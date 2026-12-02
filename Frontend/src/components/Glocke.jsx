@@ -31,8 +31,8 @@ function Eintrag({ titel, text, zeit, neu, ziel, onClick, t, live = false }) {
           <span className="truncate">{titel}</span>
         </span>
         <span className="flex items-center gap-2 shrink-0">
-          {neu && <span className="text-[10px] font-bold uppercase tracking-wider text-accent-soft">{t.neu}</span>}
-          {zeit && <span className="text-[11px] text-white/50 tabular-nums">{zeit}</span>}
+          {neu && <span className="text-xs font-bold uppercase tracking-wider text-accent-soft">{t.neu}</span>}
+          {zeit && <span className="text-xs text-white/50 tabular-nums">{zeit}</span>}
         </span>
       </span>
       {text && <span className="block mt-1 text-xs text-white/55 leading-relaxed whitespace-pre-line break-words">{text}</span>}
@@ -184,7 +184,7 @@ export default function Glocke({ ausrichtung = "rechts", className = "" }) {
 
               {daten.eintraege.length > 0 && (
                 <div>
-                  <p className="px-4 pt-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-white/50">{t.fuerDich}</p>
+                  <p className="px-4 pt-3 pb-1 text-xs font-bold uppercase tracking-widest text-white/50">{t.fuerDich}</p>
                   {daten.eintraege.slice(0, 15).map((e) => (
                     <Eintrag key={e.id} t={t} titel={e.titel?.[lang] || e.titel?.de} text={e.text?.[lang] || e.text?.de}
                       zeit={vorZeit(e.erstellt, { jetzt, lang, gerade: t.zeit.gerade })} neu={s.eintraege.has(e.id)}
@@ -195,7 +195,7 @@ export default function Glocke({ ausrichtung = "rechts", className = "" }) {
 
               {daten.updates.length > 0 && (
                 <div>
-                  <p className="px-4 pt-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-white/50">{t.updates}</p>
+                  <p className="px-4 pt-3 pb-1 text-xs font-bold uppercase tracking-widest text-white/50">{t.updates}</p>
                   {daten.updates.slice(0, 3).map((u) => {
                     const { nummer, titel } = teileVersion(u.version);
                     return (

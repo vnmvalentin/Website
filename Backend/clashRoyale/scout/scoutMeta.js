@@ -8,7 +8,7 @@
 // erst wieder gesammelt, wenn der Stand älter als das Intervall ist. Zwei Einträge:
 //   "meta"        Karten und die häufigsten Decks — geht an jede Decks-/Karten-Seite, bleibt deshalb schlank
 //   "metaDetails" je Deck: Gegner-Decks, Gegner-Karten, Spieler — nur die Deck-Seite fragt danach
-//   "metaTiers"   dieselbe Auswertung wie "meta", nur aus den Kämpfen der Top 100 / 250 / 500 ({ 100: …, 250: … })
+//   "metaTiers"   dieselbe Auswertung wie "meta", nur aus den Kämpfen der Top 100 / 200 / 250 / 500 ({ 100: …, 200: … })
 //                 — gleiche Abrufe, nur zusätzlich getrennt gezählt (Filter auf der Meta-Decks-Seite)
 //
 // Die Zählung (createAccumulator) ist eine reine Funktion über aufbereitete Kämpfe (scoutShape.shapeBattles) und
@@ -26,7 +26,8 @@ const VS_CARD_MIN = 6;
 const DECK_PLAYERS = 12;
 const MIN_CROWN_BATTLES = 20;
 // Teil-Auswertungen nach Platz der Spieler, deren Kämpfe gezählt werden (die ganze Liste ist die Hauptauswertung)
-const TIERS = [100, 250, 500];
+// 250 nutzt die Meta-Decks-Seite, 200 die Karten-Seite (dort dieselbe Auswahl wie in der Rangliste)
+const TIERS = [100, 200, 250, 500];
 
 const { createCrownAccumulator } = require('./scoutCrown');
 
@@ -41,11 +42,17 @@ const topTower = (d) => {
   for (const t of d?.towers?.values() || []) if (!best || t.n > best.n) best = t;
   return best ? best.card : undefined;
 };
+// Alle Turmtruppen eines Decks, häufigste zuerst — damit lässt sich die Deck-Liste nach Turmtruppe filtern
+const deckTowers = (d) => [...(d?.towers?.values() || [])]
+  .sort((a, b) => b.n - a.n)
+  .map((t) => ({ name: t.card.name, icon: t.card.icon, uses: t.n, winRate: rate(t.wins, t.n) }));
 
 function createAccumulator({ now = Date.now(), maxAgeMs = MAX_BATTLE_AGE_MS } = {}) {
   const seen = new Set();
   const cards = new Map();
   const decks = new Map();
+  // Turmtruppen über alle Decks: Nutzung und Siegquote wie bei den Karten (Schlüssel = Name, die API gibt ihnen keine ID bei uns)
+  const towers = new Map();
   let battles = 0;
 
   function addDeck(side, won, other) {
@@ -61,20 +68,31 @@ function createAccumulator({ now = Date.now(), maxAgeMs = MAX_BATTLE_AGE_MS } = 
     if (side.tag) d.players.add(side.tag);
     if (side.tower?.name) {
       const tk = side.tower.id || side.tower.name;
-      const tw = d.towers.get(tk) || { card: { id: side.tower.id || undefined, name: side.tower.name, icon: side.tower.icon || undefined }, n: 0 };
+      const tw = d.towers.get(tk) || { card: { id: side.tower.id || undefined, name: side.tower.name, icon: side.tower.icon || undefined }, n: 0, wins: 0 };
       tw.n += 1;
+      if (won) tw.wins += 1;
       d.towers.set(tk, tw);
+      const all = towers.get(side.tower.name) || { name: side.tower.name, icon: side.tower.icon || undefined, uses: 0, wins: 0 };
+      all.uses += 1;
+      if (won) all.wins += 1;
+      towers.set(side.tower.name, all);
     }
     for (const c of deck) {
       const k = cardKey(c);
       let entry = cards.get(k);
       if (!entry) {
-        entry = { id: c.id, name: c.name, icon: c.icon || undefined, uses: 0, wins: 0, special: 0 };
+        entry = { id: c.id, name: c.name, icon: c.icon || undefined, uses: 0, wins: 0, special: 0, ev: { uses: 0, wins: 0 }, hero: { uses: 0, wins: 0 } };
         cards.set(k, entry);
       }
       entry.uses += 1;
       if (won) entry.wins += 1;
       if (c.variant) entry.special += 1;
+      // Evolution und Held getrennt: wie oft die Karte in dieser Form im Deck stand und wie oft sie dabei gewann
+      const form = c.variant === 'ev1' ? entry.ev : c.variant === 'hero' ? entry.hero : null;
+      if (form) {
+        form.uses += 1;
+        if (won) form.wins += 1;
+      }
     }
     // Bilanz gegen das Deck und die Karten der Gegenseite
     const otherKey = deckKey(other.cards);
@@ -115,14 +133,21 @@ function createAccumulator({ now = Date.now(), maxAgeMs = MAX_BATTLE_AGE_MS } = 
 
   function result({ players = 0 } = {}) {
     const totalDecks = battles * 2;
+    const share = (uses) => (totalDecks ? Math.round((uses / totalDecks) * 1000) / 1000 : 0);
+    // Eine Form, die niemand gespielt hat, fehlt in der Ausgabe
+    const form = (f) => (f.uses ? { uses: f.uses, usage: share(f.uses), winRate: rate(f.wins, f.uses) } : undefined);
     return {
       updatedAt: now,
+      formsCounted: true,
       players,
       battles,
       cards: [...cards.values()]
-        .map((c) => ({ id: c.id, name: c.name, icon: c.icon, uses: c.uses, usage: totalDecks ? Math.round((c.uses / totalDecks) * 1000) / 1000 : 0, winRate: rate(c.wins, c.uses), special: rate(c.special, c.uses) }))
+        .map((c) => ({ id: c.id, name: c.name, icon: c.icon, uses: c.uses, usage: totalDecks ? Math.round((c.uses / totalDecks) * 1000) / 1000 : 0, winRate: rate(c.wins, c.uses), special: rate(c.special, c.uses), ev: form(c.ev), hero: form(c.hero) }))
         .sort((a, b) => b.uses - a.uses),
-      decks: topDecks().map((d) => ({ key: d.key, cards: d.cards, tower: topTower(d), uses: d.uses, winRate: rate(d.wins, d.uses), players: d.players.size })),
+      towers: [...towers.values()]
+        .map((c) => ({ name: c.name, icon: c.icon, uses: c.uses, usage: totalDecks ? Math.round((c.uses / totalDecks) * 1000) / 1000 : 0, winRate: rate(c.wins, c.uses) }))
+        .sort((a, b) => b.uses - a.uses),
+      decks: topDecks().map((d) => ({ key: d.key, cards: d.cards, tower: topTower(d), towers: deckTowers(d), uses: d.uses, winRate: rate(d.wins, d.uses), players: d.players.size })),
     };
   }
 
@@ -259,7 +284,11 @@ function createMetaCrawler({ fetchTopPlayers, fetchBattles, store, players = 300
       const snap = current();
       // Ein Stand aus der Zeit vor den Deck-Schlüsseln bzw. vor den Top-Filtern (beides Nov. 2026) wird sofort ersetzt
       const noTiers = !store.getValue('metaTiers');
-      if (!snap || Date.now() - snap.updatedAt >= intervalMs || (snap.decks?.length && !snap.decks[0].key) || noTiers) run();
+      // … ebenso ein Stand ohne Turmtruppen-Auswertung (vor dem 21.11.2026)
+      const noTowers = !Array.isArray(snap?.towers);
+      // … und einer, der Evolutionen und Helden noch nicht getrennt zählt (vor dem 23.11.2026; seitdem auch die Top 200)
+      const noForms = !snap?.formsCounted;
+      if (!snap || Date.now() - snap.updatedAt >= intervalMs || (snap.decks?.length && !snap.decks[0].key) || noTiers || noTowers || noForms) run();
     };
     const first = setTimeout(check, firstDelayMs);
     first.unref?.();

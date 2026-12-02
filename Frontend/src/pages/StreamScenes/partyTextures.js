@@ -225,6 +225,22 @@ function drawChristmasSky(ctx, t, w, h) {
   }
 }
 
+/**
+ * LED-Wand beim Intro: aus (k ≤ 0), dann springt sie an wie ein alter Bildschirm — ein weißer Strich
+ * wächst aus der Mitte in die Breite und klappt zur vollen Fläche auf (k = 1: ganz weiß).
+ */
+export function drawLedBoot(ctx, k) {
+  const w = LED_W, h = LED_H;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, w, h);
+  if (!(k > 0)) return;
+  const a = Math.min(1, k / 0.55), b = Math.min(1, Math.max(0, (k - 0.55) / 0.45));
+  const lw = w * (0.03 + 0.97 * a * a);
+  const lh = 8 + (h - 8) * b * b;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect((w - lw) / 2, (h - lh) / 2, lw, lh);
+}
+
 export function drawLedWall(ctx, t, s) {
   const w = LED_W, h = LED_H;
   const spooky = s.theme === 'halloween';

@@ -346,6 +346,12 @@ export const PAGE_I18N = {
     fishIdle: 'Angel-Zwang',
     fishIdleNote: 'Wer so lange nicht angelt, bekommt automatisch eine zufällige Karte aus dem Fluss — sonst kann man in Ruhe auf die perfekte Karte warten.',
     fishIdleOff: 'Aus',
+    speedCardCount: 'Karten im Raster',
+    speedCardCountNote: (spare) => (spare <= 0
+      ? 'Mindestzahl: genau acht Karten je Spieler — am Ende bleibt nichts liegen.'
+      : `${spare} Karte${spare === 1 ? '' : 'n'} mehr als gebraucht — so viele bleiben am Ende liegen.`),
+    speedTime: 'Zeitlimit',
+    speedTimeNote: 'Wer nach Ablauf weniger als acht Karten hat, bekommt den Rest zufällig aus dem Raster.',
     mazeTime: 'Zeitlimit im Labyrinth',
     mazeTimeNote: 'Läuft die Zeit ab, werden leere Deck-Plätze automatisch mit zufälligen Karten aufgefüllt.',
     trapDisguiseTime: 'Zeit zum Verschleiern',
@@ -769,6 +775,12 @@ export const PAGE_I18N = {
     fishIdle: 'Forced catch',
     fishIdleNote: "Anyone who doesn't fish for this long gets a random card from the river — otherwise you can just wait for the perfect card.",
     fishIdleOff: 'Off',
+    speedCardCount: 'Cards in the grid',
+    speedCardCountNote: (spare) => (spare <= 0
+      ? 'Minimum: exactly eight cards per player — nothing is left over.'
+      : `${spare} card${spare === 1 ? '' : 's'} more than needed — that many are left over at the end.`),
+    speedTime: 'Time limit',
+    speedTimeNote: 'Anyone with fewer than eight cards when time runs out gets the rest at random from the grid.',
     mazeTime: 'Maze time limit',
     mazeTimeNote: 'When time runs out, empty deck slots are filled with random cards automatically.',
     trapDisguiseTime: 'Disguise time',
@@ -1187,6 +1199,12 @@ export const PAGE_I18N = {
     fishIdle: 'Pesca forzada',
     fishIdleNote: 'Quien no pesque durante este tiempo recibe una carta aleatoria del río — así se puede esperar tranquilamente a la carta perfecta.',
     fishIdleOff: 'Desactivado',
+    speedCardCount: 'Cartas en la cuadrícula',
+    speedCardCountNote: (spare) => (spare <= 0
+      ? 'Mínimo: exactamente ocho cartas por jugador — no sobra ninguna.'
+      : `${spare} carta${spare === 1 ? '' : 's'} más de las necesarias — esas sobran al final.`),
+    speedTime: 'Límite de tiempo',
+    speedTimeNote: 'Quien tenga menos de ocho cartas al acabarse el tiempo recibe el resto al azar de la cuadrícula.',
     mazeTime: 'Límite de tiempo en el laberinto',
     mazeTimeNote: 'Cuando se acaba el tiempo, las casillas de mazo vacías se rellenan automáticamente con cartas aleatorias.',
     trapDisguiseTime: 'Tiempo para disfrazar',

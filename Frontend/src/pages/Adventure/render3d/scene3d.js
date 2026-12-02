@@ -518,6 +518,8 @@ export default class Scene3d {
       if (e.elite) { _c.set(ELITE_AFFIXES[e.elite]?.color || "#ffd84a"); r = r * 0.5 + _c.r * 2.2; gr = gr * 0.5 + _c.g * 2.2; bl = bl * 0.5 + _c.b * 2.2; }
       if (e.freezeT > 0) { r *= 0.7; gr *= 1.3; bl *= 2.4; }
       else if (e.burnT > 0) { r *= 1.7; gr *= 0.9; bl *= 0.55; }
+      // Aufleuchten (die Simulation setzt e.glow 0…1): Thunderwing lädt sich vor jedem Angriff auf, mit leichtem Flackern
+      if (e.glow > 0.02) { const k = e.glow * (0.8 + 0.2 * Math.sin(this.animT * 40 + e.uid)); r += k * 1.1; gr += k * 1.5; bl += k * 2.4; }
       if (e.flash > 0) { r = r * 4 + 0.6; gr = gr * 4 + 0.6; bl = bl * 4 + 0.6; }
       col[o] = r; col[o + 1] = gr; col[o + 2] = bl;
       if (nShadow < 1800) setInstance(sh, nShadow++, x, 0.012, z, 0, e.r * S * 0.95, 1, e.r * S * 0.7);
@@ -905,6 +907,15 @@ export default class Scene3d {
     const guard = p.buffs.bubble > 0 ? ["#78c8ff", 40] : p.buffs.guard > 0 ? ["#e6dcbe", 36] : p.shield > 0 ? ["#3a6a8a", 33] : null;
     if (guard && p.alive && n < 80) { setInstance(rg, n, p.x * S, 0.7, p.y * S, 0, guard[1] * S); _c.set(guard[0]).toArray(rcol, n * 3); n++; }
     if (p.spin && n < 80) { setInstance(rg, n, p.x * S, 0.6, p.y * S, 0, p.spin.r * S); _c.set("#cfe8ff").toArray(rcol, n * 3); n++; }
+    // Thunderwing: ein Ring aus Strom am Boden unter ihm, der pulsiert (heller in der Raserei und beim Aufladen)
+    const tw = g.boss && !g.boss.dead && g.boss.bossId === "thunderwing" ? g.boss : null;
+    if (tw) for (const [k, ph] of [[1.45, 0]]) {
+      if (n >= 80) break;
+      const pulse = 0.5 + 0.5 * Math.sin(this.animT * 4 + ph);
+      setInstance(rg, n, tw.x * S, 0.04, tw.y * S, 0, tw.r * (k + pulse * 0.12) * S);
+      _c.set(tw.phase2 ? "#ffffff" : "#ffe14d").multiplyScalar(0.25 + pulse * 0.3 + (tw.glow || 0) * 0.45).toArray(rcol, n * 3);
+      n++;
+    }
     commit(this.rings, n);
 
     // Blitze: Einschläge (mehrere Punkte von oben) als senkrechter Strahl am Ziel
@@ -912,7 +923,8 @@ export default class Scene3d {
     for (const b of fx.bolts) {
       if (n >= 60 || b.points.length < 3) continue;
       const end = b.points[b.points.length - 1];
-      setInstance(this.beams.instanceMatrix.array, n++, end.x * S, 0, end.y * S, 0, 0.09 * (1 - b.t / b.life) + 0.03, 9, 0.09);
+      // b.h: kurze Entladung (Thunderwing) statt Blitz aus dem Himmel
+      setInstance(this.beams.instanceMatrix.array, n++, end.x * S, 0, end.y * S, 0, 0.09 * (1 - b.t / b.life) + 0.03, b.h ? b.h * S : 9, 0.09);
     }
     commit(this.beams, n);
 

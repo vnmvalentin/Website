@@ -21,6 +21,13 @@ const JE_BILD = {
     [SHED_RESKIN_BILD.orbital]: { b: 384, h: 372, x0: 150, x1: 233, y0: 222, y1: 321, r: 41 },
     [SHED_RESKIN_BILD.seedsman]: { b: 384, h: 381, x0: 161, x1: 233, y0: 226, y1: 365, r: 36 },
     [SHED_RESKIN_BILD.void_weaver]: { b: 381, h: 384, x0: 148, x1: 236, y0: 188, y1: 345, r: 10 },
+    // Schuppen der Deko-Pakete (21.11.2026): am Bild ausgemessen
+    [SHED_RESKIN_BILD.paket_tiefsee]: { b: 470, h: 375, x0: 190, x1: 290, y0: 198, y1: 343, r: 50 },
+    [SHED_RESKIN_BILD.paket_galaxie]: { b: 438, h: 367, x0: 159, x1: 274, y0: 180, y1: 335, r: 55 },
+    [SHED_RESKIN_BILD.paket_lava]: { b: 510, h: 379, x0: 172, x1: 272, y0: 185, y1: 340, r: 45 },
+    [SHED_RESKIN_BILD.paket_schrott]: { b: 488, h: 378, x0: 181, x1: 281, y0: 215, y1: 340, r: 10 },
+    [SHED_RESKIN_BILD.paket_spuk]: { b: 504, h: 564, x0: 236, x1: 322, y0: 355, y1: 525, r: 43 },
+    [SHED_RESKIN_BILD.paket_feen]: { b: 482, h: 566, x0: 180, x1: 270, y0: 355, y1: 525, r: 45 },
 };
 
 /** Türmaße eines Bilds in dessen eigenen Bildpunkten. */

@@ -1,0 +1,169 @@
+/* ui/tabletGeraet.css — das Tablet als Gerät (ui/TabletGeraet.jsx, Runde 64). Der Bildschirm ist weiter ein .pk-tablet
+   (Spieleabend/ui/theme.css): Farben (--t-…) und alle pk-t-… Bauteile kommen von dort. Hier steht nur, was das Gerät
+   ausmacht: Gehäuse, Statusleiste, Startbildschirm, App-Kopf, Dock, Home-Leiste. Kein Verlauf, kein Leuchten, keine
+   Unschärfe — das Gehäuse ist eine flache dunkle Fläche mit einer feinen hellen Kante. */
+
+/* ── Gehäuse ── */
+/* (eine feste Zeile im Hintergrund: Sonst rechnet „height: 100 %“ gegen eine Zeile, die mit dem Inhalt wächst — am
+   Handy schob eine lange App das Dock unter den Bildschirmrand) */
+.pk-tg-hinten { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.pk-tg {
+  position: relative; width: 100%; max-width: 1110px; height: min(770px, calc(100% - 8px));
+  padding: 14px; border-radius: 30px; background: #141419;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.13), inset 0 0 0 2px #08080b, 0 18px 50px rgb(0 0 0 / 0.55);
+}
+.pk-tg.pk-tg-menue { max-width: 890px; height: min(700px, calc(100% - 8px)); }
+.pk-tg-kamera { position: absolute; top: 5px; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #2a2b36; box-shadow: inset 0 0 0 1.5px #0a0a10; }
+/* Taste an der rechten Kante: legt das Tablet weg (der Klickbereich ist breiter als die Taste) */
+.pk-tg-taste { position: absolute; right: -4px; top: 86px; width: 5px; height: 58px; padding: 0; border: 0; border-radius: 0 4px 4px 0; background: #3b3c48; cursor: pointer; }
+.pk-tg-taste::before { content: ""; position: absolute; inset: -6px -10px -6px -6px; }
+.pk-tg-taste:hover { background: #ff3f9e; }
+.pk-tg-taste:focus-visible { outline: 2px solid #ff3f9e; outline-offset: 3px; }
+
+/* ── Bildschirm ── (überschreibt Rahmen und Größe des alten .pk-tablet / .pk-tablet-pult / .pk-tablet-menue) */
+.pk-tg > .pk-tablet.pk-tg-schirm {
+  position: relative; width: 100%; height: 100%; max-width: none; border: 0; outline: 0; border-radius: 18px;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; overflow: hidden; isolation: isolate;
+}
+.pk-tg > .pk-tablet.pk-tg-schirm:focus { outline: none; }
+/* Startbildschirm (Runde 65): schlichtes Dunkel, Neon in einer Ecke (SVG aus ../tabletLook.js) — Menü Wellen unten
+   links auf Blauschwarz, Pult Kreise oben rechts auf Schwarz; auch hinter Statusleiste und Dock */
+.pk-tg-schirm.zuhause.pk-tablet-menue { background: #0b0c14; }
+.pk-tg-schirm.zuhause.pk-tablet-pult { background: #0a090d; }
+.pk-tg-neon { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+/* Ausschalten: Bild aus, Schirm zieht sich zur Mitte zusammen */
+.pk-tg-schirm.geht-aus > * { transition: opacity 160ms; opacity: 0; }
+.pk-tg-schirm.geht-aus { transition: transform 240ms ease-in, filter 240ms; transform: scaleY(0.02); filter: brightness(3); }
+
+/* ── Statusleiste ── */
+.pk-tg-status { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 36px; padding: 3px 14px; border-bottom: 1px solid var(--t-linie); background: var(--t-bg); }
+.pk-tg-schirm.zuhause .pk-tg-status { background: transparent; border-bottom-color: transparent; }
+.pk-tg-uhr { font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.pk-tg-mitte { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; overflow: hidden; }
+.pk-tg-netz { display: inline-flex; align-items: center; gap: 9px; color: var(--t-dim); }
+.pk-tg-netz .weg { color: #ff8f8f; }
+.pk-tg-akku { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--t-text); }
+.pk-tg-akku.leer { color: #ff6b6b; }
+/* Mobilfunk: vier Balken, wachsend; ungefüllte nur als Umriss */
+.pk-tg-balken { display: inline-flex; align-items: flex-end; gap: 2px; height: 13px; color: var(--t-text); }
+.pk-tg-balken > i { width: 3px; border-radius: 1px; background: rgb(241 241 245 / 0.22); }
+.pk-tg-balken > i.an { background: currentColor; }
+.pk-tg-balken > small { margin-left: 4px; font-size: 12px; font-weight: 800; line-height: 1; letter-spacing: 0.02em; align-self: center; }
+/* Ausschalter: rund, rot umrandet — auffällig, aber nicht laut */
+.pk-tg-aus { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid #ff5a6a; color: #ff5a6a; background: transparent; }
+.pk-tg-aus:hover { background: #ff5a6a; color: #16070a; }
+.pk-tg-aus:focus-visible { outline: 2px solid #ff5a6a; outline-offset: 2px; }
+/* was die Tablets in die Mitte legen: kompakter als im alten Kopf */
+.pk-tg-mitte .pk-t-tempo { margin-left: 0; padding: 2px 10px; }
+.pk-tg-mitte .pk-t-tempo b { font-size: 15px; }
+.pk-tg-mitte .pk-t-wertung { padding-top: 2px; padding-bottom: 2px; }
+.pk-tg-mitte .pk-m-name { min-width: 0; }
+
+/* ── App-Symbole ── */
+.pk-tg-symbol { position: relative; display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 22%; background: var(--app); color: var(--app-auf); }
+.pk-tg-dock .pk-tg-symbol { width: 40px; height: 40px; }
+.pk-tg-symbol.gross { width: 64px; height: 64px; }
+.pk-tg-marke { position: absolute; top: -6px; right: -7px; min-width: 20px; height: 20px; padding: 0 6px; display: inline-grid; place-items: center; border-radius: 99px; background: #4a4b58; color: #fff; font-style: normal; font-size: 12px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--t-bg); }
+.pk-tg-marke.dringend { background: #ff3b4e; }
+.pk-tg-symbol:not(.gross) .pk-tg-marke { top: -5px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; }
+
+/* ── Startbildschirm ── */
+.pk-tg-home { display: grid; grid-template-rows: auto 1fr; gap: 26px; align-content: start; padding: 22px 28px 12px; overflow-y: auto; min-height: 0; }
+.pk-tg-widget { max-width: 520px; padding: 14px 16px; border-radius: 20px; background: rgb(14 14 19 / 0.86); border: 1px solid rgb(255 255 255 / 0.1); display: grid; gap: 8px; }
+.pk-tg-apps { display: grid; grid-template-columns: repeat(auto-fill, 96px); justify-content: start; gap: 18px 14px; align-content: start; }
+.pk-tg-appknopf { display: grid; justify-items: center; gap: 7px; padding: 6px 2px; border-radius: 16px; }
+.pk-tg-appknopf > span:last-child { font-size: 13px; font-weight: 700; color: var(--t-text); text-align: center; line-height: 1.2; }
+.pk-tg-appknopf:hover .pk-tg-symbol { transform: translateY(-2px); }
+.pk-tg-appknopf:active .pk-tg-symbol { transform: scale(0.94); }
+.pk-tg-symbol { transition: transform 120ms; }
+
+/* Widgets (Inhalt kommt von den Tablets): Kopfzeile, großer Titel, Zeilen mit Werten */
+.pk-tg-wkopf { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--t-blass); }
+.pk-tg-wkopf .pk-tg-symbol { width: 20px; height: 20px; border-radius: 6px; }
+.pk-tg-wkopf .pk-tg-symbol svg { width: 13px; height: 13px; }
+.pk-tg-wzeile { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; }
+.pk-tg-wzeile > .pk-t-daumen { width: 104px; height: 58px; border-radius: 10px; }
+.pk-tg-wtitel { display: grid; gap: 3px; min-width: 0; }
+.pk-tg-wtitel b { font-family: Gabarito, "DM Sans", sans-serif; font-size: 18px; font-weight: 800; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-tg-wtitel small { font-size: 13px; color: var(--t-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-tg-werte { display: flex; flex-wrap: wrap; gap: 6px; }
+.pk-tg-wert { display: inline-flex; align-items: baseline; gap: 5px; padding: 4px 10px; border-radius: 99px; background: var(--t-fl2); font-size: 13px; font-weight: 700; color: var(--t-dim); }
+.pk-tg-wert b { color: var(--t-text); font-variant-numeric: tabular-nums; }
+.pk-tg-wert.farbig { background: var(--w, var(--t-akzent)); color: var(--w-auf, #fff); }
+.pk-tg-wert.farbig b { color: inherit; }
+.pk-tg-widget .pk-t-btn { justify-self: start; }
+
+/* ── App offen ── */
+.pk-tg-app { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; transform-origin: var(--ox) var(--oy); animation: pk-tg-auf 160ms cubic-bezier(0.2, 0.8, 0.3, 1); }
+.pk-tg-app > .pk-t-inhalt { min-height: 0; }
+@keyframes pk-tg-auf { from { opacity: 0; transform: scale(0.82); } }
+@keyframes pk-tg-blende { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pk-tg-app { animation-name: pk-tg-blende; } }
+.pk-tg-appkopf { display: flex; align-items: center; gap: 10px; padding: 5px 16px 5px 8px; border-bottom: 1px solid var(--t-linie); }
+.pk-tg-appkopf h2 { margin: 0; font-family: Gabarito, "DM Sans", sans-serif; font-size: 18px; font-weight: 800; }
+.pk-tg-zurueck { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--t-dim); }
+.pk-tg-zurueck:hover { background: var(--t-fl2); color: var(--t-text); }
+
+/* ── Dock ── */
+.pk-tg-dock { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 6px 12px 0; min-width: 0; }
+.pk-tg-schirm:not(.zuhause) .pk-tg-dock { border-top: 1px solid var(--t-linie); background: var(--t-bg); }
+.pk-tg-dock-apps { display: flex; align-items: center; gap: 8px; padding: 6px 8px 7px; border-radius: 18px; background: var(--t-fl); border: 1px solid var(--t-linie); min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.pk-tg-dock-apps > button { position: relative; padding: 0; border-radius: 11px; }
+.pk-tg-dock-apps > button::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: transparent; }
+.pk-tg-dock-apps > button.an::after { background: var(--t-text); }
+.pk-tg-dock-apps > button.an .pk-tg-symbol { box-shadow: 0 0 0 2px var(--t-bg), 0 0 0 4px var(--t-text); }
+.pk-tg-dock-apps > button:hover .pk-tg-symbol { transform: translateY(-2px); }
+.pk-tg-dock-seite { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+/* (Streamer-Modus und „Pult freigeben“ stehen links bzw. rechts im Dock, durch eine Linie von den Apps getrennt) */
+.pk-tg-dock-seite:not(.rechts) { padding-right: 10px; border-right: 1px solid var(--t-linie2); }
+.pk-tg-dock-seite.rechts { padding-left: 10px; border-left: 1px solid var(--t-linie2); }
+/* auf dem Startbildschirm stehen die Apps groß darüber — im Dock bleiben nur die Schalter, ohne Trennlinie */
+.pk-tg-schirm.zuhause .pk-tg-dock-seite { padding: 0; border: 0; }
+.pk-tg-dock .pk-m-streamer { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--t-linie2); background: var(--t-fl); font-weight: 700; font-size: 12.5px; color: var(--t-dim); }
+.pk-tg-dock .pk-m-streamer.an { color: var(--t-text); border-color: var(--t-akzent); }
+.pk-tg-dock .pk-tg-dockknopf { padding: 9px 12px; border-radius: 12px; border: 1px solid var(--t-linie2); background: var(--t-fl); font-weight: 700; font-size: 12.5px; color: var(--t-dim); }
+.pk-tg-dock .pk-tg-dockknopf:hover, .pk-tg-dock .pk-m-streamer:hover { color: var(--t-text); background: var(--t-fl2); }
+
+/* ── Home-Leiste ── */
+.pk-tg-heim { display: grid; place-items: center; height: 18px; padding: 0; }
+.pk-tg-heim i { width: 132px; height: 5px; border-radius: 99px; background: var(--t-dim); }
+.pk-tg-heim:hover i { background: var(--t-text); }
+.pk-tablet .pk-tg-heim:disabled { opacity: 1; cursor: default; }
+.pk-tablet .pk-tg-heim:disabled i { background: rgb(241 241 245 / 0.3); }
+
+/* ── Handy: keine Blende, alles Bildschirm ── */
+@media (max-width: 640px) {
+  .pk-tg-hinten { padding: 0; }
+  .pk-tg, .pk-tg.pk-tg-menue { max-width: none; height: 100%; padding: 0; border-radius: 0; box-shadow: none; background: var(--t-bg, #0b0b0f); }
+  .pk-tg-kamera, .pk-tg-taste { display: none; }
+  .pk-tg > .pk-tablet.pk-tg-schirm { border-radius: 0; height: 100%; }
+  .pk-tg-status { gap: 8px; padding: 3px 8px 3px 12px; }
+  .pk-tg-mitte { justify-content: flex-start; }
+  .pk-tg-mitte .pk-t-wertung { display: none; }
+  .pk-tg-akku > span { display: none; }
+  /* (Runde 65: am Handy war für den eigenen Namen nur noch ein Buchstabe übrig — Netzname und „Saal“ fallen weg) */
+  .pk-tg-balken > small, .pk-tg-mitte .pk-t-tempo small { display: none; }
+  .pk-tg-netz { gap: 7px; }
+  .pk-tg-home { padding: 16px 14px 8px; gap: 20px; }
+  .pk-tg-apps { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 6px; }
+  .pk-tg-symbol.gross { width: 58px; height: 58px; }
+  .pk-tg-dock { justify-content: flex-start; overflow-x: auto; padding: 6px 8px 2px; gap: 6px; scrollbar-width: none; }
+  .pk-tg-dock-apps { overflow: visible; }
+  .pk-tg-dock .pk-tg-symbol { width: 36px; height: 36px; }
+}
+
+/* Widget „Du“ im Menü: Farbpunkt des eigenen Blobs statt eines Vorschaubilds */
+.pk-tg-wpunkt { width: 44px; height: 44px; border-radius: 50%; box-shadow: inset 0 0 0 3px rgb(0 0 0 / 0.25); }
+.pk-tg-wert .pk-vip-abz, .pk-tg-wert svg { align-self: center; }
+
+/* App „DJ“ im Menü (Runde 65, ui/DjApp.jsx): oben wer auflegt und was läuft */
+.pk-dj-kopf { display: grid; gap: 12px; }
+.pk-dj-wer { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.pk-dj-wer > svg { flex: none; color: #e8ff5a; }
+.pk-dj-wer > span:first-of-type { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.pk-dj-wer b { font-size: 18px; font-weight: 800; line-height: 1.2; }
+.pk-dj-wer small { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; color: var(--t-dim); }
+.pk-dj-wer small svg { flex: none; }
+.pk-dj-wer small span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-dj-schnitt { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 5px 11px; border-radius: 99px; background: rgb(233 185 58 / 0.16); color: #e9b93a; font-size: 14px; font-variant-numeric: tabular-nums; }
+.pk-dj-kopf > .pk-t-btn { justify-self: start; }

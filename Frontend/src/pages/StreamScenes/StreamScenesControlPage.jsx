@@ -5,7 +5,7 @@
 // die Einstellungen alle 1,5 s ab (Backend /api/stream-scenes) — alles wirkt live, auch vom Handy aus.
 // Musik kommt von der YTMusicApp auf dem Streamer-PC; der Test verbindet sich von hier aus direkt.
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Copy, Check, Flame, PartyPopper, DoorOpen, Users, Timer, ExternalLink, Flag, X, RotateCcw, AlignCenterHorizontal } from 'lucide-react';
+import { Copy, Check, Flame, PartyPopper, DoorOpen, Users, Timer, Clapperboard, ExternalLink, Flag, X, RotateCcw, AlignCenterHorizontal } from 'lucide-react';
 import { TwitchAuthContext } from '../../components/TwitchAuthContext';
 import { PageHeader, Tabs } from '../../components/ui';
 import { isOwner } from '../../config/owner';
@@ -71,7 +71,7 @@ function Switch({ checked, onChange, label }) {
     <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
       className="group flex items-center gap-2.5 text-sm">
       {label && <span className={checked ? 'text-white/85' : 'text-white/45'}>{label}</span>}
-      <span className={`relative h-5 w-9 rounded-[4px] border transition-colors ${checked ? 'border-violet-400 bg-violet-500' : 'border-white/15 bg-white/[0.06]'}`}>
+      <span className={`relative h-5 w-9 rounded-[4px] border transition-colors ${checked ? 'border-accent bg-accent' : 'border-white/15 bg-white/[0.06]'}`}>
         <span className={`absolute top-[2px] h-3.5 w-3.5 rounded-[3px] bg-white transition-[left] ${checked ? 'left-[18px]' : 'left-[2px] opacity-60'}`} />
       </span>
     </button>
@@ -83,7 +83,7 @@ function Segmented({ value, options, onChange }) {
     <div className="inline-flex max-w-full overflow-x-auto rounded-md border border-white/10">
       {options.map(([v, l], i) => (
         <button key={v} type="button" onClick={() => onChange(v)}
-          className={`whitespace-nowrap px-3 py-1.5 text-sm transition-colors ${i ? 'border-l border-white/10' : ''} ${value === v ? 'bg-violet-500/25 text-white' : 'text-white/55 hover:bg-white/[0.04] hover:text-white'}`}>
+          className={`whitespace-nowrap px-3 py-1.5 text-sm transition-colors ${i ? 'border-l border-white/10' : ''} ${value === v ? 'bg-accent/25 text-on-accent' : 'text-white/55 hover:bg-white/[0.04] hover:text-white'}`}>
           {l}
         </button>
       ))}
@@ -94,7 +94,7 @@ function Segmented({ value, options, onChange }) {
 function Range({ value, min, max, step = 1, onChange, suffix = '' }) {
   return (
     <div className="flex w-full items-center gap-3 sm:max-w-xs">
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="min-w-0 flex-1 accent-violet-500" />
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="min-w-0 flex-1 accent-accent" />
       <span className="w-16 text-right text-sm tabular-nums text-white/80">{step < 1 ? value.toFixed(1) : value}{suffix}</span>
     </div>
   );
@@ -103,7 +103,7 @@ function Range({ value, min, max, step = 1, onChange, suffix = '' }) {
 function Btn({ onClick, icon: Icon, children, primary = false }) {
   return (
     <button type="button" onClick={onClick}
-      className={`flex items-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium transition-colors ${primary ? 'bg-violet-600 text-white hover:bg-violet-500' : 'border border-white/15 text-white/80 hover:bg-white/[0.05]'}`}>
+      className={`flex items-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium transition-colors ${primary ? 'bg-accent text-on-accent hover:bg-accent-hover' : 'border border-white/15 text-white/80 hover:bg-white/[0.05]'}`}>
       {Icon && <Icon size={16} />} {children}
     </button>
   );
@@ -169,7 +169,7 @@ function MusicTest({ port }) {
           <span className="text-emerald-400">YTMusicApp verbunden</span>
           <span className="tabular-nums text-white/70">Tempo {state.bpm ? `${Math.round(state.bpm)} BPM` : '—'}</span>
           <span className="flex items-center gap-2 text-white/70">Bass
-            <span className="inline-block h-2 w-24 overflow-hidden rounded-sm bg-white/10"><span className="block h-full bg-violet-500" style={{ width: `${Math.round(state.bass * 100)}%` }} /></span>
+            <span className="inline-block h-2 w-24 overflow-hidden rounded-sm bg-white/10"><span className="block h-full bg-accent" style={{ width: `${Math.round(state.bass * 100)}%` }} /></span>
           </span>
           {state.song && <span className="min-w-0 truncate text-white/70">{state.song.artist} — {state.song.title}</span>}
           {state.src && <span className="basis-full text-xs text-white/40">Hört auf: {state.src} — falsches Gerät? In der YTMusicApp unter Overlay umstellen.</span>}
@@ -197,7 +197,11 @@ function StartingTab({ s, update, command, origin }) {
               <Btn icon={Flame} onClick={() => command('fire', 'Feuer')}>Feuer</Btn>
               <Btn icon={Users} onClick={() => command('polonaise', 'Polonaise')}>Polonaise</Btn>
               <Btn icon={DoorOpen} onClick={() => command('clearFloor', 'Fläche räumen')}>Fläche räumen</Btn>
+              <Btn icon={Clapperboard} onClick={() => command('intro', 'Intro')}>Intro abspielen</Btn>
             </div>
+            <Field label="Intro beim Laden" hint="Saal dunkel, du läufst im Verfolger auf die Bühne, dann geht die Wand an und die Chatter kommen herein">
+              <Switch checked={s.intro !== false} onChange={(v) => update({ intro: v })} />
+            </Field>
           </Card>
           <Card title="Countdown & Titel">
             <Field stack label="Countdown" hint={s.countdownTo && countdownLeft > 0 ? `läuft noch ca. ${countdownLeft} min` : 'aus'}>
@@ -235,7 +239,7 @@ function StartingTab({ s, update, command, origin }) {
             </Field>
             <Field label="Höchstens Tänzer" hint="danach gehen die Stillsten"><Range value={s.maxDancers} min={5} max={60} onChange={(v) => update({ maxDancers: v })} /></Field>
             <Field label="Statisten" hint="namenlose Tänzer, zählen nicht mit"><Range value={s.extras} min={0} max={40} onChange={(v) => update({ extras: v })} /></Field>
-            <Field label="Ich am DJ-Pult" hint="deine Figur legt auf, deine Nachrichten erscheinen dort">
+            <Field label="Ich am DJ-Pult" hint="dein Blob legt auf, deine Nachrichten erscheinen dort">
               <Switch checked={s.dj !== false} onChange={(v) => update({ dj: v })} />
             </Field>
           </Card>
@@ -440,7 +444,7 @@ function GambleTab({ s, update, origin }) {
           const p = g[id];
           return (
             <div key={id} onPointerDown={() => setSelected(id)}
-              className={`rounded-md ${selected === id ? 'ring-1 ring-violet-400/60' : ''}`}>
+              className={`rounded-md ${selected === id ? 'ring-1 ring-accent/60' : ''}`}>
               <Card title={title} hint={hint} className="h-full">
                 <Field label="Sichtbar"><Switch checked={p.enabled} onChange={(v) => setPart(id, { enabled: v })} /></Field>
                 <Field stack label="Größe">
@@ -483,8 +487,8 @@ function GeneralTab({ s, update, origin }) {
     <div className="grid gap-5 lg:grid-cols-2">
       <div className="space-y-5">
         <Card title="Thema" hint="Gilt für Stream Starting und für den BRB-Planeten auf „Automatisch“.">
-          <Field label="Thema" hint={s.theme === 'halloween' ? 'Kürbisse, Spinnennetze, Fledermäuse; wer keine eigene Figur hat, kommt verkleidet'
-            : s.theme === 'christmas' ? 'Tannen, Lichterketten, Geschenke, Schneefall; wer keine eigene Figur hat, trägt Weihnachtsmütze oder Geweih. Der Planet wird winterlich.' : 'normale Party'}>
+          <Field label="Thema" hint={s.theme === 'halloween' ? 'Kürbisse, Spinnennetze, Fledermäuse; wer kein eigenes Aussehen hat, kommt verkleidet'
+            : s.theme === 'christmas' ? 'Tannen, Lichterketten, Geschenke, Schneefall; wer kein eigenes Aussehen hat, trägt eine Mütze. Der Planet wird winterlich.' : 'normale Party'}>
             <Segmented value={s.theme || 'party'} onChange={(v) => update({ theme: v })} options={[['party', 'Party'], ['halloween', 'Halloween'], ['christmas', 'Weihnachten']]} />
           </Field>
         </Card>
@@ -494,7 +498,7 @@ function GeneralTab({ s, update, origin }) {
       </div>
       <div className="space-y-5">
         <Card title="Für deine Zuschauer">
-          <p className="py-3 text-sm leading-relaxed text-white/60">Jeder kann sich unter <a href="/tanzfigur" className="text-violet-300 hover:underline">{origin.replace(/^https?:\/\//, '')}/tanzfigur</a> eine eigene Figur bauen. Die tanzt dann im Party-Saal, sitzt im Kino und steht vor ihrem Haus auf dem Planeten.</p>
+          <p className="py-3 text-sm leading-relaxed text-white/60">In allen drei Szenen sind die Zuschauer Blobs. Unter <a href="/tanzfigur" className="text-accent-soft hover:underline">{origin.replace(/^https?:\/\//, '')}/tanzfigur</a> (oder in der Umkleide des Partykellers) zieht jeder seinen Blob an; wer dabei mit Twitch angemeldet ist, kommt genau so auf die Tanzfläche, ins Kino und vor sein Haus auf dem Planeten. Alle anderen bekommen einen festen Zufalls-Blob. Am Pult stehst du mit deinem eigenen Aussehen.</p>
         </Card>
       </div>
     </div>

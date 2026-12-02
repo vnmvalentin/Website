@@ -17,15 +17,19 @@ Skelette stehen im ersten Bild in T-Pose mit Blick nach +z), Schleifenpunkt per 
 Hüfte auf 30 % der Wanderung gedämpft, Boden über das 10-%-Quantil des tiefsten Fußes.
 Danach `gltf-transform resample → prune → meshopt`.
 
-## Comic-Figuren (`people/`)
+## Bewegungen der Blobs (`people/`)
 
-Standard-Figuren beider Szenen seit 21.10.2026 (Roboter weiter per `?figuren=roboter`), geladen über
-`src/pages/StreamScenes/peopleFigure.js`.
+Bis 2.12.2026 lagen hier 38 Comic-Figuren (Quaternius „Ultimate Animated Character Pack“, CC0) für die Stream-Szenen.
+Seitdem zeigen alle Szenen Blobs; die Figuren-Dateien sind gelöscht (stehen in der git-Geschichte). Geblieben ist nur
+`clips.glb` — das Skelett mit allen Bewegungen, das `src/pages/Worldflip/scene/blobRig.js` lädt.
 
-- **Figuren:** Quaternius „Ultimate Animated Character Pack“ (Nov 2019), **CC0** (OpenGameArt). 38 Figuren,
-  je eine Datei, alle mit demselben Skelett. Ausgelassen: Ninjas (fehlerhafte Hüllbox), Soldaten, Knight_Male.
 - **`clips.glb`:** BaseCharacter + alle 29 Bewegungen aus `dancer.glb`, übertragen mit
   `scripts/dancerBake/retargetPeople.mjs` (Ziel erst rechnerisch in T-Pose, Füße sind IK-Knochen).
+- **Nachgerüstet am 24.11.2026** (für den Partykeller, nur in `clips.glb`, nicht in `dancer.glb`): zehn weitere
+  CMU-Tänze mit längerer Abfolge — macarena (143_35), toprock (85_03), breakdance (85_12), russian2 (90_31),
+  bhangra2 (94_03), bhangra3 (94_07), bhangra4 (94_11), charleston3 (93_04), twistTanz (141_12), salsa3 (60_08).
+  Quelle und Lizenz wie oben (CMU, BVH-Fassung github.com/Shriinivas/cmubvh). Ausschnitte und Schleifenlängen:
+  `scripts/dancerBake/dances2.json`; Ablauf: `scripts/dancerBake/nachruesten.mjs`. Die Datei wuchs von 814 KB auf 1,4 MB.
 - Umwandlung: FBX → GLB mit FBX2glTF, dann gltf-transform `dedup → weld → resample → prune → meshopt`
   (Werkzeuge nur im Scratch-Ordner installiert). Haut ist im Paket ein schwarzer Platzhalter — der Hautton
   wird zur Laufzeit gesetzt; „Face“ sind die Augen.

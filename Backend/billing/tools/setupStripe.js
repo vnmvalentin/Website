@@ -3,6 +3,8 @@
 //
 //   node billing/tools/setupStripe.js                    legt an (4,00 € pro Monat, Endpreis inkl. Steuer)
 //   node billing/tools/setupStripe.js --cent 500         anderer Preis in Cent
+//   node billing/tools/setupStripe.js --vip              dasselbe für den VIP-Pass des Partykellers (STRIPE_PRICE_VIP);
+//                                                        lässt sich mit --cent, --pruefen und --steuer-inklusive verbinden
 //   node billing/tools/setupStripe.js --pruefen          nur nachsehen: Preis, Steuer-Verhalten, Stripe-Tax-Einstellungen
 //   node billing/tools/setupStripe.js --steuer-inklusive vorhandenen Preis auf „inklusive Steuer“ festlegen
 //
@@ -16,7 +18,10 @@
 require("dotenv").config({ quiet: true });
 const Stripe = require("stripe");
 
-const LOOKUP_KEY = "premium_monatlich";
+// --vip: statt des Premium-Abos der VIP-Pass des Partykellers (eigenes Produkt, eigener Preis)
+const vip = process.argv.includes("--vip");
+const LOOKUP_KEY = vip ? "vip_monatlich" : "premium_monatlich";
+const ENV_NAME = vip ? "STRIPE_PRICE_VIP" : "STRIPE_PRICE_PREMIUM";
 const centArg = process.argv.indexOf("--cent");
 const cent = centArg > -1 ? Math.round(Number(process.argv[centArg + 1])) : 400;
 const nurPruefen = process.argv.includes("--pruefen");
@@ -59,8 +64,8 @@ async function zeigeSteuerEinstellungen(stripe) {
   if (found.data.length) {
     let p = found.data[0];
     console.log(`[${mode}] Preis gibt es schon: ${(p.unit_amount / 100).toFixed(2)} ${p.currency.toUpperCase()} pro Monat`);
-    console.log(`STRIPE_PRICE_PREMIUM=${p.id}`);
-    if (p.id !== process.env.STRIPE_PRICE_PREMIUM) console.log("  Achtung: In .env steht eine andere Preis-ID.");
+    console.log(`${ENV_NAME}=${p.id}`);
+    if (p.id !== process.env[ENV_NAME]) console.log("  Achtung: In .env steht eine andere Preis-ID.");
     if (steuerInklusive && p.tax_behavior === "unspecified") {
       p = await stripe.prices.update(p.id, { tax_behavior: "inclusive" });
       console.log("  Steuer-Verhalten jetzt festgelegt.");
@@ -76,10 +81,11 @@ async function zeigeSteuerEinstellungen(stripe) {
     return;
   }
 
-  const product = await stripe.products.create({
-    name: "vnmvalentin Premium",
-    description: "Schaltet die Stream-Szenen der Twitch-Overlay-Tools frei: Hype Train, Raid-Ansturm, Flugzeug-Banner, Murmelbahn.",
-  });
+  const product = await stripe.products.create(
+    vip
+      ? { name: "vnmvalentin Partykeller VIP-Pass", description: "VIP im Partykeller: VIP-Lounge, Spaßraum mit Bulle und Spielen, als DJ vorn in die Schlange, Abfahrt in die Halle, eigene Sachen, mehr Favoriten, Stimm-Effekte." }
+      : { name: "vnmvalentin Premium", description: "Schaltet die Stream-Szenen der Twitch-Overlay-Tools frei: Hype Train, Raid-Ansturm, Flugzeug-Banner, Murmelbahn." },
+  );
   const price = await stripe.prices.create({
     product: product.id,
     currency: "eur",
@@ -89,7 +95,7 @@ async function zeigeSteuerEinstellungen(stripe) {
     lookup_key: LOOKUP_KEY,
   });
   console.log(`[${mode}] Angelegt: ${(cent / 100).toFixed(2)} EUR pro Monat (inkl. Steuer)`);
-  console.log(`STRIPE_PRICE_PREMIUM=${price.id}`);
+  console.log(`${ENV_NAME}=${price.id}`);
 })().catch((e) => {
   console.error("Fehler:", e.message);
   process.exit(1);

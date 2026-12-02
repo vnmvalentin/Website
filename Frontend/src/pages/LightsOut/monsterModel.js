@@ -87,6 +87,15 @@ const KINDS = {
     run: true,
     mannequin: true,
   },
+  // Der Nachbar vor der Wohnungstür (prolog.js): fast schwarz, Kopf schief — man sieht ihn nur als Umriss im Gegenlicht
+  nachbar: {
+    height: 1.84,
+    bones: {},
+    bend: { neck: 0.18 },
+    roll: 0.5,
+    skin: '#08090b',
+    mannequin: true,
+  },
 };
 
 /**

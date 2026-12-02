@@ -139,7 +139,7 @@ function AnmeldeDialog() {
             </button>
             {/* Rechtsseiten sind live ausgeblendet, solange die Betreiber-Angaben fehlen (config/legal.js) — sonst 404 */}
             {salesVisible() && (
-              <Link to="/datenschutz" onClick={schliesseAnmeldung} className="text-[11px] text-white/50 hover:text-white/60">
+              <Link to="/datenschutz" onClick={schliesseAnmeldung} className="text-xs text-white/50 hover:text-white/60">
                 {t.rechtliches}
               </Link>
             )}

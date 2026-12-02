@@ -3,6 +3,7 @@ import { X, Search, Pencil, Trash2 } from 'lucide-react';
 import { DcAddTile, DcHelp } from '../ui';
 import EmojiTextField from '../EmojiTextField';
 import { isErrorStatus, serverErrorText, useDiscordText } from '../discordI18n.js';
+import { bestaetige, melde } from "../../../utils/rueckfrage.js";
 
 const EMPTY_FORM = {
     title: '',
@@ -93,9 +94,9 @@ export default function ApprovalTab({ selectedServer, channels, serverRoles, ser
 
 
     const handleSave = async () => {
-        if (!form.channelId) return alert(ta.needChannel);
-        if (form.approverIds.length === 0) return alert(ta.needApprover);
-        if (!form.accessId) return alert(ta.needAccess);
+        if (!form.channelId) return melde(ta.needChannel, "fehler");
+        if (form.approverIds.length === 0) return melde(ta.needApprover, "fehler");
+        if (!form.accessId) return melde(ta.needAccess, "fehler");
 
         setIsSaving(true);
         setSaveStatus('');
@@ -125,7 +126,7 @@ export default function ApprovalTab({ selectedServer, channels, serverRoles, ser
     };
 
     const handleDelete = async (id) => {
-        if (!window.confirm(ta.confirmDelete)) return;
+        if (!(await bestaetige({ text: ta.confirmDelete, gefaehrlich: true }))) return;
         await fetch(`/api/discord/settings/${selectedServer.id}/approvals/${id}`, { method: 'DELETE' });
         loadConfigs();
     };
@@ -233,7 +234,7 @@ export default function ApprovalTab({ selectedServer, channels, serverRoles, ser
                                 {form.approverIds.map(id => {
                                     const m = members.find(m => m.id === id);
                                     return (
-                                        <span key={id} className="flex items-center gap-1.5 bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs px-2 py-1.5 rounded-md">
+                                        <span key={id} className="flex items-center gap-1.5 bg-accent/10 border border-accent/20 text-accent-soft text-xs px-2 py-1.5 rounded-md">
                                             {m?.avatar
                                                 ? <img src={m.avatar} alt="" className="w-5 h-5 rounded-full object-cover shrink-0" />
                                                 : <span className="w-5 h-5 rounded-full bg-[#5865F2] flex items-center justify-center text-white font-bold shrink-0" style={{ fontSize: 10 }}>{(m?.displayName || id).charAt(0).toUpperCase()}</span>
@@ -241,7 +242,7 @@ export default function ApprovalTab({ selectedServer, channels, serverRoles, ser
                                             {getApproverName(id)}
                                             <button
                                                 onClick={() => toggleApprover(id)}
-                                                className="text-indigo-400/60 hover:text-red-400 ml-0.5 transition-colors"
+                                                className="text-accent-soft/60 hover:text-red-400 ml-0.5 transition-colors"
                                                 type="button"
                                                 aria-label={t.common.remove}
                                             >×</button>
@@ -323,8 +324,8 @@ export default function ApprovalTab({ selectedServer, channels, serverRoles, ser
                                         onClick={() => { setField('accessType', val); setField('accessId', ''); }}
                                         className={`flex-1 py-2.5 px-4 rounded-md text-sm font-medium transition-colors border ${
                                             form.accessType === val
-                                                ? 'bg-indigo-500/20 border-indigo-500/50 text-indigo-400'
-                                                : 'bg-[#0e0e1a]/85 border-white/10 text-white/50 hover:border-white/20'
+                                                ? 'bg-accent/20 border-accent/50 text-accent-soft'
+                                                : 'bg-surface/85 border-white/10 text-white/50 hover:border-white/20'
                                         }`}
                                     >
                                         {label}
@@ -419,7 +420,7 @@ export default function ApprovalTab({ selectedServer, channels, serverRoles, ser
                                 <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                     <button
                                         onClick={() => openEditor(cfg)}
-                                        className="bg-white/5 hover:bg-indigo-500 hover:text-white text-white/50 p-2 rounded-md transition-colors"
+                                        className="bg-white/5 hover:bg-accent-hover hover:text-white text-white/50 p-2 rounded-md transition-colors"
                                         title={t.common.edit} aria-label={t.common.edit}
                                     ><Pencil size={14} /></button>
                                     <button
@@ -446,7 +447,7 @@ export default function ApprovalTab({ selectedServer, channels, serverRoles, ser
                                             </span>
                                         )}
                                         {cfg.accessType === 'channel' && accessChannel && (
-                                            <span className="text-indigo-400">#{accessChannel.name}</span>
+                                            <span className="text-accent-soft">#{accessChannel.name}</span>
                                         )}
                                         {!accessRole && !accessChannel && (
                                             <span className="text-red-400">{ta.notConfigured}</span>

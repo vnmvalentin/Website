@@ -1,6 +1,8 @@
 // overlayUtils.js — Konstanten und Hilfsfunktionen, die das OBS-Overlay, die
 // Editor-Vorschau und die Bausteine in overlayParts.jsx gemeinsam nutzen.
 
+import { fontFamilyOf, fontIsSingle } from "../StreamTool/streamToolConfig.js";
+
 export const OVERLAY_FONT = "Inter, system-ui, Avenir, Helvetica, Arial, sans-serif";
 export const OVERLAY_TEXT_SHADOW = "0 2px 6px rgba(0,0,0,.65)";
 
@@ -339,6 +341,12 @@ export function resolveOverlayStyle(style) {
     counterStyle: COUNTER_STYLES.includes(s.counterStyle) ? s.counterStyle : "plain",
     headerProgress: HEADER_PROGRESS_MODES.includes(s.headerProgress) ? s.headerProgress : "off",
     doneToBottom: !!s.doneToBottom,
+    // Abo-Extras (Backend/winchallenge/premiumExtras.js): eigene Schrift (IDs wie in den Twitch-Overlay-Tools) und
+    // Zielfeier. Ohne Abo liefert der Server sie nicht an die OBS-Quelle aus.
+    font: typeof s.font === "string" ? s.font : "inter",
+    fontFamily: fontFamilyOf(s.font) || OVERLAY_FONT,
+    fontSingle: fontIsSingle(s.font),
+    finish: s.finish === "card" ? "card" : "off",
     // Nur für den Stil „Leiste“
     barWidth: resolveBarWidth(s),
     barTitle: s.barTitle !== false,

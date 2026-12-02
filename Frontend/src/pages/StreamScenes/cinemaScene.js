@@ -24,8 +24,7 @@ import {
   ROLL_CHUNK_H, ROLL_STEP,
   layoutCredits, rollPosition, chunkBlocks, drawChunkBlock, clearChunk, drawVignette, drawWaiting, drawLeader, drawClipFrame, drawEnd,
 } from './cinemaScreen';
-import { createAudience, creditNames, PERSON_SEATED_HEAD_TOP } from './cinemaAudience';
-import { SEATED_HEAD_TOP } from './chatterFigure';
+import { createAudience, creditNames, BLOB_SEATED_HEAD_TOP } from './cinemaAudience';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createAssets, createPostFX, warmUp } from '../ClashRoyale/modes/scene3d/kit';
 import {
@@ -191,7 +190,7 @@ function curtainGeometry(w, h, dir) {
  * @param {{ overlay?: HTMLElement|null, skipIntro?: boolean, skipNames?: string[], onClip?: (clip: object|null, rect: object|null) => void }} opts
  *   overlay: Ebene für die Namensschilder des Publikums; skipNames: nehmen nie Platz (Kanal, Bots)
  */
-export function createCinemaScene(canvas, { overlay = null, skipIntro = false, skipNames = [], onClip, figures = 'people', theme = 'party', onFatal } = {}) {
+export function createCinemaScene(canvas, { overlay = null, skipIntro = false, skipNames = [], onClip, theme = 'party', onFatal } = {}) {
   // Thema „christmas“: Tannen, Girlanden und Lichterketten im Saal und im Flur, das Publikum trägt Mützen
   const festive = theme === 'christmas';
   let seatFov = 40;
@@ -372,9 +371,8 @@ export function createCinemaScene(canvas, { overlay = null, skipIntro = false, s
         const y = row * ROW_RISE;
         const z = seatZ(row);
         if (row === MY_ROW && x > -0.1) continue;
-        // Oberkante des Kopfs im Sitzen (höhere der beiden Figurarten)
-        // … mit Weihnachtsmütze entsprechend höher
-        const top = y + Math.max(SEATED_HEAD_TOP, PERSON_SEATED_HEAD_TOP) + (festive ? 0.27 : 0.03);
+        // Oberkante des Kopfs samt Hut im Sitzen
+        const top = y + BLOB_SEATED_HEAD_TOP;
         const blocks = [-0.26, 0.26].some((dx) => {
           head.set(x + dx, top, z + 0.1).project(cam);
           return head.z < 1 && head.x > minX && head.x < maxX && head.y > minY;
@@ -386,7 +384,7 @@ export function createCinemaScene(canvas, { overlay = null, skipIntro = false, s
   // Spiegelungen für die Metall-Roboter und die Murmelköpfe
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  const audience = createAudience(scene, overlay, audienceSeats, { skip: skipNames, envMap: envTex, figures, festive });
+  const audience = createAudience(scene, overlay, audienceSeats, { skip: skipNames, festive });
   const xmas = festive ? createChristmasDecor(scene, { envMap: envTex, layout: 'cinema' }) : null;
   xmas?.setVisible(true);
 

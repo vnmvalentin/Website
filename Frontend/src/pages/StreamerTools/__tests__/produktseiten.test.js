@@ -52,18 +52,16 @@ test('Strukturierte Daten folgen der Sprache und dem sichtbaren Text', () => {
   assert.equal(buildProductJsonLd('twitch-overlays', 'de')[1].itemListElement[2].item, 'https://vnmvalentin.de/tools/twitch-overlays');
 });
 
-test('Adressen: Sprache im Link, Werkzeuge und Galerie-Reiter gibt es', () => {
+test('Adressen: Sprache im Link, Werkzeuge gibt es', () => {
   assert.equal(withLang('/twitch-tools', 'en'), '/twitch-tools?lang=en');
   assert.equal(withLang('/twitch-tools', 'de'), '/twitch-tools');
-  assert.equal(withLang('/tools/vorlagen?reiter=twitch', 'en'), '/tools/vorlagen?reiter=twitch&lang=en');
+  assert.equal(withLang('/tools/win-challenge?vorschau=poll', 'en'), '/tools/win-challenge?vorschau=poll&lang=en');
   const app = read('../../../App.jsx');
-  const gallery = read('../OverlayGalleryPage.jsx');
   const pre = read('../../../../prerender.js');
   for (const id of PRODUCT_IDS) {
     assert.ok(app.includes(`path="tools/${id}" element={<ProductPage id="${id}" />}`), `Route ${id}`);
     // Die Werkzeuge selbst sind öffentliche, vorgerenderte Seiten — der Knopf „Einrichten“ führt also nie ins Leere
     assert.ok(pre.includes(`'${PRODUCT_META[id].tool}'`), `Werkzeug ${PRODUCT_META[id].tool}`);
-    assert.ok(gallery.includes(`id: "${PRODUCT_META[id].gallery}"`), `Galerie-Reiter ${PRODUCT_META[id].gallery}`);
     assert.ok(fs.existsSync(new URL(`../../../../public${PRODUCT_META[id].image}`, import.meta.url)), `Bild ${PRODUCT_META[id].image}`);
   }
 });
@@ -78,5 +76,4 @@ test('Vorrendern und Sitemap: jede Produktseite steht drin, samt englischer Fass
     assert.ok(pre.includes(`'${productPath(id)}'`), `Vorrendern ${id}`);
     assert.ok(re.test(productPath(id)), `Sitemap ${id}`);
   }
-  assert.equal(re.test('/tools/vorlagen'), false, 'die Galerie kann kein ?lang=en');
 });

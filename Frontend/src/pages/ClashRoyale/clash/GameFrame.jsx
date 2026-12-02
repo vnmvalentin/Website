@@ -10,20 +10,23 @@ import LanguageSelect from '../components/LanguageSelect';
 import { useCrPrefs } from '../ui/crPrefs';
 import { CrSettings } from '../ui/CrIcons';
 import { useClashLang } from './clashI18n';
+import HubSections from './HubSections';
 
 export const CHIP = 'cr-chip flex items-center gap-2 h-11 rounded-xl font-cr text-[15px] text-white transition-colors';
 
 /**
- * @param back  { to, label } — Ziel und Beschriftung des Zurück-Knopfs (Standard: /clash)
+ * @param back  { to, label } — Ziel und Beschriftung des Zurück-Knopfs (Standard: /clash/daily, siehe unten)
+ * @param more  Bereich dieser Seite ('daily', 'viewer-games') — zeigt darunter die Leiste „Mehr Clash Royale“ (HubSections)
  * @param seo   Props für <SEO>; path wird um ?lang=en ergänzt, wenn Englisch gewählt ist
  */
-export default function GameFrame({ title, icon, seo, back, children, wide = false }) {
+export default function GameFrame({ title, icon, seo, back, more, children, wide = false }) {
   const { openSettings } = useCrPrefs();
   const { lang, t, changeLang } = useClashLang();
   const { pathname } = useLocation();
-  // Standard-Zurück führt in den passenden Reiter des /clash-Hubs (Viewer Games → Für Streamer, sonst Kartenspiele)
-  const hubTab = pathname.startsWith('/clash/viewer-games') ? 'streamer' : 'kartenspiele';
-  const backTo = back || { to: `/clash?reiter=${hubTab}`, label: t.clashRoyale };
+  // Standard-Zurück: aus einem Kartenrätsel zur Übersicht „Daily Games“ (DailyGamesPage.jsx); von dort und aus den
+  // Viewer Games zur Stats-Seite /clash
+  const toMain = pathname.startsWith('/clash/viewer-games') || pathname === '/clash/daily';
+  const backTo = back || (toMain ? { to: '/clash', label: t.clashRoyale } : { to: '/clash/daily', label: t.dailyGames });
   return (
     <div className="page-fade cr-arcade-bg h-full overflow-y-auto custom-scrollbar relative">
       {seo && (
@@ -51,6 +54,7 @@ export default function GameFrame({ title, icon, seo, back, children, wide = fal
             </div>
           )}
           {children}
+          {more && <HubSections current={more} lang={lang} className="mt-6" />}
         </div>
       </div>
     </div>

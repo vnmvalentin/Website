@@ -18,6 +18,7 @@ const routesToPrerender = [
   '/tutorial/ytm-bot',
   '/fun',
   '/community',
+  '/clash-menue',
   '/clash',
   // Kartenrätsel unter /clash (reine Browserspiele, Text + Kartenpool sind Inhalt)
   '/clash/kartenraten',
@@ -29,6 +30,7 @@ const routesToPrerender = [
   '/clash/farbe',
   '/clash/viewer-games',
   '/clash/heute',
+  '/clash/daily',
   '/tools',
   '/contact',
   // Clash Royale: die Minigame-Hubseite ist die wichtigste Unterseite überhaupt und war
@@ -56,6 +58,11 @@ const routesToPrerender = [
   '/tools/twitch-overlays',
   // Einstiegsseite des Discord-Bots (Ausbauplan „discord-verzeichnis“, Discord/landingTexts.js)
   '/tools/discord-bot',
+  // Lesbare Seite über den Partykeller (Website/PartykellerInfo.jsx) — das Spiel selbst ist ein 3D-Bild ohne Text
+  '/partykeller/info',
+  // … und deshalb auch /partykeller selbst (nur der Startbildschirm, Partykeller/ui/StartVorschau.jsx): Ohne eigene
+  // index.html war dist/partykeller/ ein Ordner, auf den nginx mit 301 auf /partykeller/ und dann 403 antwortete
+  '/partykeller',
 ];
 
 // Unterseiten, die das Vorrendern selbst über die Links einer fertigen Seite findet — wie ein Suchmaschinen-Crawler.
@@ -167,6 +174,9 @@ function extendSitemap(routes) {
 
   async function renderRoute({ route, found }) {
     const page = await browser.newPage();
+    // Kennzeichen fürs Vorrendern: Seiten, die sonst 3D und einen Server bräuchten, zeigen dann nur ihren Text
+    // (Partykeller/seo.js imVorrendern). navigator.webdriver taugt nicht — das haben auch die Prüfstände.
+    await page.evaluateOnNewDocument(() => { window.__vorrendern = true; });
     const skip = (why) => { skippedRoutes.push(route); console.log(`⚠️ ${route}: ${why} — übersprungen.`); };
     let liveFailed = false;
 
@@ -394,6 +404,25 @@ function extendSitemap(routes) {
   // das löst den libuv-Absturz "Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)"
   // aus (dieselbe Windows-Eigenheit wie der Kommentar an closeDb() in garden/store/farms.js).
   await server.close();
+
+  // Ordner ohne eigene Seite: Liegt eine vorgerenderte Seite unter /a/b, ist dist/a/ ein Ordner. Hat er keine
+  // index.html, antwortet nginx auf /a mit 301 nach /a/ und dann 403 (try_files … $uri/ …) — so geschehen mit
+  // /partykeller, nachdem /partykeller/info dazukam (2.12.2026). Darum muss jede Elternadresse selbst vorgerendert sein,
+  // außer sie ist ausdrücklich keine Seite.
+  const OHNE_SEITE = new Set(['/tutorial']);
+  const geschrieben = new Set(writtenRoutes);
+  const verwaist = new Set();
+  for (const r of writtenRoutes) {
+    const teile = r.split('/').filter(Boolean);
+    for (let i = 1; i < teile.length; i++) {
+      const eltern = `/${teile.slice(0, i).join('/')}`;
+      if (!geschrieben.has(eltern) && !OHNE_SEITE.has(eltern)) verwaist.add(eltern);
+    }
+  }
+  for (const eltern of verwaist) {
+    failedRoutes.push(eltern);
+    console.error(`❌ ${eltern}: Unterseiten sind vorgerendert, die Adresse selbst nicht — auf dem Server gäbe das 403. In routesToPrerender aufnehmen (oder in OHNE_SEITE, wenn sie keine Seite ist).`);
+  }
 
   extendSitemap(writtenRoutes);
   if (skippedRoutes.length) {

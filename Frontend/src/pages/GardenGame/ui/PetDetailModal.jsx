@@ -3,7 +3,7 @@
 // um es wortlos einzupacken — was es überhaupt kann, stand nirgends.
 import React, { useEffect, useState } from 'react';
 import { StandFenster } from "./laden/Marktstand";
-import { fischBild, fischName } from "./fische";
+import { fischBild, fischName, sattStunden, SATT_STUNDEN, SATT_MAX_STUNDEN } from "./fische";
 import { istSatt, sattBis } from "../engine/PetSystem";
 import { Clock, Percent, Pencil } from 'lucide-react';
 import { HudIcon, PetIcon, SpecialIcon } from './gameIcons';
@@ -44,7 +44,16 @@ function StatLine({ icon: Icon, label, value, valueClass = "text-[#3b2516]" }) {
 }
 
 export default function PetDetailModal({ pet, zuechter = 0, onClose, onStow, onSell, onRename, fische = [], onFuettern, plotPlants = {} }) {
-    const futterFische = (Array.isArray(fische) ? fische : []).filter((f) => f.fischId !== "stiefel");
+    // Farbvarianten und Prachtexemplare (21.11.) stehen nicht zur Wahl — zu schade als Futter
+    const futterFische = (Array.isArray(fische) ? fische : []).filter((f) => f.fischId !== "stiefel" && !f.variante && !f.pracht);
+    // Je Art ein Knopf (21.11.): vorher standen die ersten zehn Fische des Eimers da, ein seltener
+    // dahinter war nicht zu erreichen. Verfüttert wird das billigste Stück der Art; kurze Sattzeit zuerst.
+    const futterArten = [...futterFische.reduce((m, f) => {
+        const e = m.get(f.fischId) || { fischId: f.fischId, anzahl: 0, stueck: f };
+        e.anzahl++;
+        if ((Number(f.wert) || 0) < (Number(e.stueck.wert) || 0)) e.stueck = f;
+        return m.set(f.fischId, e);
+    }, new Map()).values()].sort((a, b) => sattStunden(a.fischId) - sattStunden(b.fischId) || fischName(a.fischId).localeCompare(fischName(b.fischId)));
     const [draftName, setDraftName] = useState("");
     useEffect(() => {
         setDraftName(pet ? (pet.customName || "") : "");
@@ -195,19 +204,21 @@ export default function PetDetailModal({ pet, zuechter = 0, onClose, onStow, onS
                         )}
                     </div>
                     {futterFische.length === 0 ? (
-                        <p className="text-[11px] text-[#6e4426]">Kein Fisch im Eimer. Angeln kannst du am Steg im Dorfteich.</p>
+                        <p className="text-[11px] text-[#6e4426]">Kein Fisch zum Verfüttern im Rucksack. Angeln kannst du am Steg im Dorfteich.</p>
                     ) : (
                         <div className="grid grid-cols-5 gap-1.5">
-                            {futterFische.slice(0, 10).map((f) => (
-                                <button key={f.instanceId} type="button" title={`${fischName(f.fischId)} verfüttern`}
-                                    onClick={() => onFuettern(pet, f.instanceId)}
-                                    className="flex aspect-square items-center justify-center border-[3px] border-[#3b2516] bg-[#bfe6f2] transition-transform duration-75 hover:-translate-y-0.5">
-                                    <img src={fischBild(f.fischId)} alt="" className="h-8 w-auto" style={{ imageRendering: "pixelated" }} />
+                            {futterArten.map((a) => (
+                                <button key={a.fischId} type="button" title={`${fischName(a.fischId)} verfüttern — hält ${sattStunden(a.fischId)} Stunden satt (du hast ${a.anzahl})`}
+                                    onClick={() => onFuettern(pet, a.stueck.instanceId)}
+                                    className="relative flex aspect-square flex-col items-center justify-center border-[3px] border-[#3b2516] bg-[#bfe6f2] transition-transform duration-75 hover:-translate-y-0.5">
+                                    <img src={fischBild(a.fischId)} alt="" className="h-7 w-auto" style={{ imageRendering: "pixelated" }} />
+                                    <span className="text-[10px] font-bold leading-tight text-[#2f5a9a]">+{sattStunden(a.fischId)} Std.</span>
+                                    {a.anzahl > 1 && <span className="absolute right-0.5 top-0 text-[10px] font-bold text-[#3b2516]">×{a.anzahl}</span>}
                                 </button>
                             ))}
                         </div>
                     )}
-                    <p className="mt-1.5 text-[10px] text-[#8a7a5a]">Tiere arbeiten nur, solange sie satt sind. Ein Fisch hält 3 Stunden, seltenere länger — bis zu 24 Stunden im Voraus.</p>
+                    <p className="mt-1.5 text-[10px] text-[#8a7a5a]">Tiere arbeiten nur, solange sie satt sind. Ein gewöhnlicher Fisch hält {SATT_STUNDEN.COMMON} Stunden, ein seltener {SATT_STUNDEN.RARE}, ein legendärer {SATT_STUNDEN.LEGENDARY} — bis zu {SATT_MAX_STUNDEN} Stunden im Voraus.</p>
                 </div>
             )}
 

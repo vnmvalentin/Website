@@ -158,8 +158,49 @@ const S = {
     "hud/fisch_pixel": (b) => { b.kreis(9, 10, 6, F.blau[1]); b.kreis(8, 8, 3, F.blau[0]); b.poly([[14, 10], [19, 5], [19, 15]], F.blau[2]); b.rect(5, 8, 2, 2, "#2b1d12"); },
     // Laden: Angeln (06.11.)
     "laden/profiangel": (b) => { b.linie(2, 18, 15, 2, "#3b3f46", 2); b.linie(3, 17, 6, 13, F.gold[2], 2); b.px(15, 2, F.gold[1]); b.linie(16, 2, 17, 12, "#e8eef2"); b.rect(15, 12, 4, 3, F.gold[1]); b.rect(15, 14, 4, 1, F.gold[3]); b.kreis(5, 15, 2.5, F.grau[1]); b.px(5, 15, F.grau[3]); },
+    // Aquarium (21.11.): Becken auf einem Unterschrank, darin ein Goldfisch und eine Wasserpflanze
+    "laden/aquarium": (b) => {
+        b.rect(1, 15, 18, 4, F.holz[2]); b.rect(1, 15, 18, 1, F.holz[0]); b.rect(2, 19, 2, 1, F.holz[3]); b.rect(16, 19, 2, 1, F.holz[3]);
+        b.rect(2, 3, 16, 12, F.grau[3]); b.rect(2, 3, 16, 1, F.grau[2]);
+        b.rect(3, 5, 14, 9, "#2f7fa8"); b.rect(3, 5, 14, 4, "#3f93bc"); b.rect(3, 5, 14, 1, "#8fd0e4");
+        b.rect(3, 13, 14, 1, F.creme[2]);
+        for (const [x, y] of [[5, 12], [4, 11], [5, 10], [5, 9], [6, 11]]) b.px(x, y, F.gruen[1]);
+        b.px(4, 8, F.gruen[0]);
+        // Goldfisch
+        b.rect(10, 9, 4, 3, F.gold[2]); b.rect(10, 9, 4, 1, F.gold[1]); b.px(14, 10, F.gold[2]); b.px(9, 9, F.gold[1]); b.px(9, 11, F.gold[1]); b.px(8, 8, F.gold[1]); b.px(8, 12, F.gold[1]); b.px(13, 10, "#2b1d12");
+        b.px(15, 7, "#e8f6f9"); b.px(14, 6, "#e8f6f9");
+        b.px(4, 6, "#ffffff"); b.px(5, 6, "#ffffff"); b.px(4, 7, "#ffffff");
+    },
+    // Haus-Ausbau (22.11.): Haus mit angesetztem Anbau; Altar = Steinsockel mit Tuch und Frucht
+    "laden/anbau": (b) => {
+        b.poly([[1, 9], [6, 3], [11, 9]], F.rot[1]); b.linie(1, 9, 6, 3, F.rot[2]); b.linie(6, 3, 11, 9, F.rot[2]);
+        b.rect(2, 9, 8, 9, F.creme[1]); b.rect(2, 9, 8, 1, F.creme[2]); b.rect(5, 13, 3, 5, F.holz[3]);
+        b.rect(10, 8, 9, 2, F.gold[2]); b.rect(10, 8, 9, 1, F.gold[1]);
+        b.rect(10, 10, 9, 8, F.creme[0]); b.rect(10, 10, 9, 1, F.creme[2]);
+        b.rect(13, 12, 3, 3, F.eis[1]); b.px(14, 12, F.eis[0]);
+        b.rect(1, 18, 18, 1, F.holz[3]);
+    },
+    "laden/altar": (b) => {
+        b.rect(6, 9, 8, 8, F.grau[1]); b.rect(6, 9, 2, 8, F.grau[0]); b.rect(12, 9, 2, 8, F.grau[2]);
+        b.rect(4, 6, 12, 3, F.grau[0]); b.rect(4, 6, 12, 1, F.wolke[0]);
+        b.rect(8, 6, 4, 6, F.rot[1]); b.rect(8, 6, 4, 1, F.rot[0]); b.rect(9, 12, 2, 1, F.gold[1]); b.px(8, 11, F.gold[1]); b.px(11, 11, F.gold[1]);
+        b.rect(3, 17, 14, 2, F.grau[1]); b.rect(3, 17, 14, 1, F.grau[0]);
+        // Goldene Frucht obenauf (ein roter Apfel verschwamm mit dem Tuch)
+        b.kreis(10, 3.5, 2.6, F.gold[2]); b.kreis(9.6, 3.2, 1.6, F.gold[1]); b.px(9, 2, F.gold[0]); b.px(10, 0, F.gruen[2]); b.px(11, 0, F.gruen[1]);
+    },
     "laden/wurm": (b) => { b.rect(2, 13, 16, 5, F.holz[3]); b.rect(3, 12, 14, 2, F.holz[2]); b.linie(5, 11, 9, 7, "#e88a8a", 2); b.linie(9, 7, 13, 9, "#e88a8a", 2); b.linie(13, 9, 15, 6, "#e88a8a", 2); b.px(15, 5, "#c85a5a"); b.linie(7, 12, 10, 10, "#d87070", 2); },
     "laden/teig": (b) => { b.kreis(7, 12, 4, "#f2dca0"); b.kreis(13, 12, 4, "#e8c880"); b.kreis(10, 7, 4, "#f6e4b0"); b.px(8, 6, "#ffffff"); b.px(5, 11, "#ffffff"); b.px(14, 13, "#c8a050"); },
+    // Rauschtrank (21.11.): bauchige Flasche, grün wie der Balken des Ernte-Rauschs
+    "laden/rauschtrank": (b) => {
+        const glas = "#dff3f6";
+        b.rect(9, 1, 3, 2, F.holz[1]); b.rect(9, 1, 3, 1, F.holz[0]);
+        b.rect(8, 3, 5, 5, glas); b.rect(7, 3, 7, 1, F.grau[0]);
+        b.kreis(10, 13, 6, glas);
+        for (let y = 11; y <= 18; y++) for (let x = 5; x <= 15; x++) if ((x - 10) ** 2 + (y - 13) ** 2 <= 25) b.px(x, y, y === 11 ? F.gruen[0] : y >= 17 ? F.gruen[2] : F.gruen[1]);
+        b.px(12, 14, F.gruen[0]); b.px(9, 16, F.gruen[0]); b.px(11, 9, F.gruen[0]);
+        b.rect(6, 12, 1, 3, "#ffffff"); b.px(9, 4, "#ffffff");
+        b.px(16, 4, F.gold[1]); b.px(3, 7, F.gold[1]); b.px(17, 9, F.gold[0]);
+    },
     "laden/leucht": (b) => { b.kreis(10, 11, 6, F.lila[1]); b.kreis(10, 11, 4, F.lila[0]); b.kreis(9, 10, 2, "#ffffff"); b.linie(10, 2, 10, 5, F.grau[1]); b.rect(9, 1, 3, 1, F.grau[2]); for (const [x, y] of [[3, 4], [17, 5], [16, 17], [3, 17]]) b.px(x, y, F.gold[1]); },
     "hud/lupe_pixel": (b) => { b.linie(12, 12, 17, 17, F.holz[2], 3); b.linie(13, 13, 17, 17, F.holz[1], 1); b.kreis(8, 8, 6, F.grau[2]); b.kreis(8, 8, 4, "#bfe3f2"); b.rect(5, 5, 2, 2, "#ffffff"); b.px(7, 5, "#ffffff"); },
     "pets/empty_slot": (b) => { for (let i = 1; i < 19; i += 3) { b.rect(i, 1, 2, 1, F.creme[2]); b.rect(i, 18, 2, 1, F.creme[2]); b.rect(1, i, 1, 2, F.creme[2]); b.rect(18, i, 1, 2, F.creme[2]); } b.rect(9, 6, 2, 8, F.creme[2]); b.rect(6, 9, 8, 2, F.creme[2]); },

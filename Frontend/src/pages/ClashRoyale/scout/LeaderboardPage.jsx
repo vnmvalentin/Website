@@ -1,6 +1,6 @@
 // LeaderboardPage.jsx — /clash/ranglisten: Ranked-Rangliste der Spieler (je Zeile ihr zuletzt gespieltes Ranked-Deck
 // groß in einer Reihe, die Turmtruppe dahinter), Clans nach Punkten und nach Kriegstrophäen; weltweit oder je Land. Die Auswahl steht
-// in der Adresse (?liste=&land=&top=&karten=), damit man sie teilen kann.
+// in der Adresse (?liste=&land=&top=&karten=&turm=), damit man sie teilen kann.
 //
 // Decks: die API liefert in Ranglisten keine. Der Server hängt an, was er aus Battlelogs schon kennt; für die
 // sichtbaren Zeilen ohne Deck fragt die Seite in kleinen Paketen nach (/decks), der Server merkt sich das Ergebnis.
@@ -21,6 +21,7 @@ import { fmtDec, fmtNum, useScoutText } from './scoutI18n';
 import { CARD_BY_ID, deckPath, expandDeck } from './scoutUtil';
 
 const KINDS = ['players', 'clans', 'wars'];
+const TOPS = ['100', '200', '500', '1000'];
 const SHOW_STEP = 50;
 const DECK_BATCH = 12;
 const MAX_PICKED = 4;
@@ -30,7 +31,8 @@ export default function LeaderboardPage() {
   const [params, setParams] = useSearchParams();
   const kind = KINDS.includes(params.get('liste')) ? params.get('liste') : 'players';
   const loc = /^5700\d{4}$/.test(params.get('land') || '') ? params.get('land') : 'global';
-  const top1000 = params.get('top') === '1000' && kind === 'players' && loc === 'global';
+  // Top 100 / 200 / 500 / 1000 gibt es nur in der Weltrangliste der Spieler; ohne Angabe die Top 200
+  const top = kind === 'players' && loc === 'global' && TOPS.includes(params.get('top')) ? params.get('top') : '200';
   const picked = useMemo(
     () => (kind === 'players' ? (params.get('karten') || '').split(',').filter((id) => CARD_BY_ID[id]).slice(0, MAX_PICKED) : []),
     [params, kind],
@@ -50,9 +52,14 @@ export default function LeaderboardPage() {
     }, { replace: true });
   };
   const toggleCard = (id) => set({ karten: (picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]).join(',') });
+  // Turmtruppe (?turm=Name): höchstens eine; Auswahl aus dem Kartenkatalog des Spiels
+  const pickedTower = kind === 'players' ? (params.get('turm') || '').slice(0, 40) : '';
+  const toggleTower = (name) => set({ turm: pickedTower === name ? '' : name });
+  const filtering = picked.length > 0 || !!pickedTower;
+  const { data: catalog } = useScout('/catalog');
 
   const { data: locs } = useScout('/locations');
-  const { data, error, loading, reload } = useScout(`/ranking/${kind}?loc=${loc}${top1000 ? '&top=1000' : ''}`);
+  const { data, error, loading, reload } = useScout(`/ranking/${kind}?loc=${loc}${top !== '200' ? `&top=${top}` : ''}`);
   const isPlayers = data?.kind === 'players';
 
   // Nachgeladenes geht vor; undefined = wird noch geladen, null = kein Ranked-Deck bekannt
@@ -63,24 +70,26 @@ export default function LeaderboardPage() {
     const needle = filter.trim().toLowerCase();
     return needle ? list.filter((it) => it.name.toLowerCase().includes(needle) || it.tag.toLowerCase().includes(needle.replace(/^#/, '')) || it.clan?.name?.toLowerCase().includes(needle)) : list;
   }, [data, filter]);
-  // Karten-Filter: nur Zeilen, deren Deck alle gewählten Karten enthält; pending = Decks, die noch geladen werden
+  const towerOf = (it) => towers[it.tag] || it.deckTower || null;
+  // Karten-Filter: nur Zeilen, deren Deck alle gewählten Karten (und die gewählte Turmtruppe) enthält;
+  // pending = Decks, die noch geladen werden
   const { items, pending } = useMemo(() => {
-    if (!picked.length || !isPlayers) return { items: named, pending: 0 };
+    if (!filtering || !isPlayers) return { items: named, pending: 0 };
     let waiting = 0;
     const hits = named.filter((it) => {
       const deck = rawDeckOf(it);
       if (deck === undefined) { waiting += 1; return false; }
-      return !!deck && picked.every((id) => deck.some((c) => c.id === id));
+      return !!deck && picked.every((id) => deck.some((c) => c.id === id)) && (!pickedTower || towerOf(it)?.name === pickedTower);
     });
     return { items: hits, pending: waiting };
-  }, [named, picked, isPlayers, decks]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [named, picked, pickedTower, isPlayers, decks, towers]); // eslint-disable-line react-hooks/exhaustive-deps
   const visible = useMemo(() => items.slice(0, shown), [items, shown]);
 
   // Decks nachladen, die der Server noch nicht (oder nur veraltet) kennt: für die sichtbaren Zeilen — mit
   // Karten-Filter für die ganze Liste, sonst ließe sich nicht filtern
   useEffect(() => {
     if (!isPlayers) return;
-    const pool = picked.length ? data.items : visible;
+    const pool = filtering ? data.items : visible;
     const want = pool.filter((it) => (it.deck === undefined || it.deckStale) && !asked.current.has(it.tag)).map((it) => it.tag);
     if (!want.length) return;
     want.forEach((tag) => asked.current.add(tag));
@@ -96,7 +105,7 @@ export default function LeaderboardPage() {
         if (!res.ok) break;
       }
     })();
-  }, [data, visible, isPlayers, picked.length]);
+  }, [data, visible, isPlayers, filtering]);
 
   const scoreIcon = kind === 'players' ? <img src={MEDAL_ICON_URL} alt="" className="h-5 w-auto" /> : kind === 'wars' ? <CrBattle size={18} /> : <CrTrophy size={18} />;
 
@@ -112,8 +121,11 @@ export default function LeaderboardPage() {
             {(locs?.items || []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
           {kind === 'players' && loc === 'global' && (
-            <Seg label="Top" value={top1000 ? '1000' : '200'} onChange={(id) => set({ top: id === '1000' ? '1000' : '' })}
-              options={[{ id: '200', label: t.top200 }, { id: '1000', label: t.top1000 }]} />
+            <span className="crs-topseg">
+              <span className="crs-topseg-label" aria-hidden="true">Top</span>
+              <Seg label="Top" value={top} onChange={(id) => set({ top: id === '200' ? '' : id })}
+                options={TOPS.map((id) => ({ id, label: fmtNum(Number(id), lang) }))} />
+            </span>
           )}
           <div className="flex-1" />
           <input type="text" className="cr-input h-10 px-3 text-sm max-w-56" placeholder={t.filterPh} aria-label={t.filterPh}
@@ -121,9 +133,9 @@ export default function LeaderboardPage() {
         </div>
         {kind === 'players' && (
           <div className="flex flex-wrap items-center gap-2 mb-4 relative z-10">
-            <CardPicker picked={picked} onToggle={toggleCard} max={MAX_PICKED} label={t.playsCard} />
-            <PickedCards picked={picked} onToggle={toggleCard} />
-            {picked.length > 0 && data && (
+            <CardPicker picked={picked} onToggle={toggleCard} max={MAX_PICKED} label={t.playsCard} towers={catalog?.towers} tower={pickedTower} onTower={toggleTower} />
+            <PickedCards picked={picked} onToggle={toggleCard} tower={pickedTower} onTower={toggleTower} />
+            {filtering && data && (
               <span className="text-sm crs-muted">
                 {t.playsCardHits(items.length, named.length)}{pending > 0 ? ` · ${t.decksLoading(pending)}` : ''}
               </span>
@@ -133,7 +145,7 @@ export default function LeaderboardPage() {
 
         {!data ? <LoadState loading={loading} error={error} onRetry={reload} /> : !items.length ? (
           <p className="crs-empty">
-            {picked.length && isPlayers ? (pending > 0 ? t.decksLoading(pending) : t.playsCardNone) : `${t.rankingEmpty}${kind === 'players' && !filter ? ` ${t.rankingSeasonStart}` : ''}`}
+            {filtering && isPlayers ? (pending > 0 ? t.decksLoading(pending) : t.playsCardNone) : `${t.rankingEmpty}${kind === 'players' && !filter ? ` ${t.rankingSeasonStart}` : ''}`}
           </p>
         ) : (
           <>
@@ -142,7 +154,7 @@ export default function LeaderboardPage() {
                 const deck = expandDeck(rawDeckOf(it));
                 const page = deck ? deckPath(deck) : null;
                 const { avgElixir: elixir = null, cycle = null } = deck ? deckStats(deck) : {};
-                const tower = towers[it.tag] || it.deckTower || null;
+                const tower = towerOf(it);
                 return (
                   <div key={it.tag} className="crs-rankrow">
                     <span className={`crs-rank crs-rank--${it.rank}`}>{it.rank ?? '–'}</span>

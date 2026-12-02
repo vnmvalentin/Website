@@ -24,8 +24,8 @@ export const ROYALE_PANELS = {
   dark: { light: "#2c3c55", base: "#152034", edge: "#04080f" },
 };
 
-// Fertige Looks für die Overlay-Galerie (/tools) — "Verwenden" öffnet den Editor mit ?vorlage=<id>, der übernimmt
-// die Einstellungen (WinTrackerPage.jsx, load). Nur Theme-Felder: Inhalt und Sprache bleiben, wie der Streamer sie hat.
+// Fertige Looks des Win-Tracker-Overlays — laufen nacheinander in der Vorschau der Produktseite
+// (StreamerTools/ProductPreviews.jsx). Nur Theme-Felder: Inhalt und Sprache bleiben, wie der Streamer sie hat.
 export const OVERLAY_TEMPLATES = [
   { id: "classic", label: "Klassisch", settings: { overlayTheme: "classic" } },
   { id: "royale-blue", label: "Royale Blau", settings: { overlayTheme: "royale", royalePanel: "blue", royalePattern: true } },

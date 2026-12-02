@@ -42,13 +42,28 @@ export default function DecksPage() {
     }, { replace: true });
   };
 
+  // Turmtruppe (?turm=Name): höchstens eine, ein Deck hat nur eine. Auswahl aus dem Kartenkatalog des Spiels.
+  const { data: catalog } = useScout('/catalog');
+  const tower = (params.get('turm') || '').slice(0, 40);
+  const toggleTower = (name) => {
+    setCount(STEP);
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (tower === name) next.delete('turm'); else next.set('turm', name);
+      return next;
+    }, { replace: true });
+  };
+
   const decks = useMemo(() => {
+    // Ein Deck zählt, wenn es mit der gewählten Turmtruppe gespielt wurde — gezeigt wird dann diese statt der häufigsten.
+    // Stände aus der Zeit vor der Liste je Deck kennen nur die häufigste (d.tower).
+    const towerOf = (d) => (d.towers ? d.towers.find((x) => x.name === tower) : d.tower?.name === tower ? d.tower : null);
     const list = (meta?.decks || [])
-      .filter((d) => picked.every((id) => d.cards.some((c) => c.id === id)))
-      .map((d) => ({ ...d, elixir: deckStats(d.cards).avgElixir }));
+      .filter((d) => picked.every((id) => d.cards.some((c) => c.id === id)) && (!tower || towerOf(d)))
+      .map((d) => ({ ...d, tower: tower ? towerOf(d) : d.tower, elixir: deckStats(d.cards).avgElixir }));
     const value = { players: (d) => d.players, winRate: (d) => d.winRate, elixir: (d) => d.elixir ?? 99 }[sort.by] || ((d) => d.players);
     return sortBy(list, value, sort.dir, () => '');
-  }, [meta, picked, sort]);
+  }, [meta, picked, tower, sort]);
 
   const pickTop = (v) => {
     setCount(STEP);
@@ -77,8 +92,8 @@ export default function DecksPage() {
           <Panel className="relative z-20 my-4">
             <div className="flex flex-wrap items-center gap-3">
               {topSeg}
-              <CardPicker picked={picked} onToggle={toggleCard} max={MAX_PICKED} />
-              <PickedCards picked={picked} onToggle={toggleCard} />
+              <CardPicker picked={picked} onToggle={toggleCard} max={MAX_PICKED} towers={catalog?.towers} tower={tower} onTower={toggleTower} />
+              <PickedCards picked={picked} onToggle={toggleCard} tower={tower} onTower={toggleTower} />
               <div className="flex-1" />
               <SortControl options={sortOptions} value={sort.by} dir={sort.dir} onChange={(by, dir) => { setSort({ by, dir }); setCount(STEP); }} />
               {/* Eigenes Deck bauen (BuilderPage.jsx) — gewählte Karten gehen gleich mit */}

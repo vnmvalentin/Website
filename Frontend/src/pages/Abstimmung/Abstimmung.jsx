@@ -7,6 +7,7 @@ import { socket, useFeedRoom } from "../../utils/socket";
 import { Page, PageHeader, Card, EmptyState, Button, Dialog, Tabs, Field, Input, Select } from "../../components/ui";
 
 import { STREAMER_ID } from "../../config/owner";
+import { bestaetige, melde } from "../../utils/rueckfrage.js";
 
 // --- HELPER COMPONENTS ---
 
@@ -30,7 +31,7 @@ function PollCard({ poll, onClick, isAdmin, onDelete }) {
             <BarChart2 size={28} />
           </div>
         )}
-        {isExpired && <div className="absolute inset-0 bg-black/60 flex items-center justify-center text-[10px] font-bold uppercase tracking-wider text-white/70">Beendet</div>}
+        {isExpired && <div className="absolute inset-0 bg-black/60 flex items-center justify-center text-xs font-bold uppercase tracking-wider text-white/70">Beendet</div>}
       </div>
 
       {/* Content */}
@@ -272,16 +273,16 @@ export default function AbstimmungPage() {
       if (!res.ok) throw new Error("Failed to create");
       setShowModal(false);
     } catch {
-      alert("Fehler beim Erstellen.");
+      melde("Fehler beim Erstellen.", "fehler");
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm("Wirklich löschen?")) return;
+    if (!(await bestaetige({ text: "Wirklich löschen?", gefaehrlich: true }))) return;
     try {
       await fetch(`/api/polls/${id}`, { method: "DELETE", credentials: "include" });
     } catch {
-      alert("Fehler beim Löschen.");
+      melde("Fehler beim Löschen.", "fehler");
     }
   };
 

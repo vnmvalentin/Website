@@ -32,7 +32,7 @@ export function normalizeSettings(raw) {
     crossNet: raw?.crossNet !== false,
     // mit zwei Bällen zählt niemand Berührungen
     maxTouches: party.includes("doppelball") ? 0 : Number(raw?.maxTouches) === 3 ? 3 : 0,
-    powerups: !!raw?.powerups,
+    powerups: field !== "beach" && !!raw?.powerups,   // Blobby 3D spielt ohne Powerups
     field,
     party,
     koenig: field !== "beach" && !!raw?.koenig,
@@ -44,10 +44,8 @@ export function settingsSummary(s) {
   const n = normalizeSettings(s);
   if (n.field === "beach") {
     return [
-      "Ego 3D",
       n.mode === "2v2" ? "2 gegen 2" : "1 gegen 1",
       n.maxTouches === 3 ? "max. 3 Berührungen" : "Berührungen frei",
-      n.powerups ? "Powerups an" : "Powerups aus",
     ];
   }
   return [

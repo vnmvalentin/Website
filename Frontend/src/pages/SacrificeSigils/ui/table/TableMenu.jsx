@@ -7,10 +7,8 @@
 // Die Szene gehört TableHost; die Zeilen stehen schon, bevor der Tisch fertig gedeckt ist.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Settings2, Volume2, VolumeX } from "lucide-react";
 import TableHost from "./TableHost.jsx";
 import CardDetail from "../card/CardDetail.jsx";
-import BackToSite from "../../../../components/shell/BackToSite";
 import { COLLECTIBLE, resolveCard } from "../../engine/cards.js";
 import { DEFAULT_SETTINGS, normalizeSettings } from "../../engine/match.js";
 import { ZIRKEL } from "../../engine/zirkel/index.js";
@@ -95,7 +93,6 @@ function MenuTable({ room, cards, onInspect }) {
 export default function TableMenu({ onFallback }) {
   const navigate = useNavigate();
   const prefs = usePrefs();
-  const { openSettings } = useShell();
   const [view, setView] = useState(/** @type {"main"|"join"|"practice"} */ ("main"));
   const [name, setName] = useState(prefs.name || "");
   const [editName, setEditName] = useState(!prefs.name);
@@ -103,7 +100,6 @@ export default function TableMenu({ onFallback }) {
   const [err, setErr] = useState("");
   const [hint, setHint] = useState("");
   const [detail, setDetail] = useState(/** @type {any} */ (null));
-  const [muted, setMuted] = useState(sound.settings.muted);
   const [foe, setFoe] = useState("normal");
   const [settings, setSettings] = useState({ ...DEFAULT_SETTINGS, turnTimer: 0 });
   const [seed, setSeed] = useState("");
@@ -111,7 +107,6 @@ export default function TableMenu({ onFallback }) {
   const nameRef = useRef(/** @type {HTMLInputElement|null} */ (null));
   const cards = useMemo(cardsOfTheDay, []);
 
-  useEffect(() => sound.subscribe((s) => setMuted(s.muted)), []);
   // Esc: aus einem Untermenü zurück (das Kartenblatt schließt sich selbst)
   useEffect(() => {
     const on = (e) => {
@@ -268,14 +263,7 @@ export default function TableMenu({ onFallback }) {
 
         {view === "main" && <p className="sm-hint" aria-live="polite">{err ? "" : hint}</p>}
         {err && <p className="sm-err" role="alert">{err}</p>}
-
-        <footer className="sm-foot">
-          <button type="button" className="sm-quiet" onClick={openSettings}><Settings2 size={15} aria-hidden /> {de.ui.settings}</button>
-          <button type="button" className="sm-quiet" onClick={() => sound.set({ muted: !muted })} aria-label={muted ? "Ton an" : "Ton aus"}>
-            {muted ? <VolumeX size={15} aria-hidden /> : <Volume2 size={15} aria-hidden />} {muted ? "Ton an" : "Ton aus"}
-          </button>
-          <BackToSite className="sm-quiet" iconSize={15} alwaysLabel />
-        </footer>
+        {/* Einstellungen, Ton und der Weg zur Website stehen seit 20.11.2026 in der Kopfzeile der Website (ui/Shell.jsx) */}
       </div>
       {detail && <CardDetail card={detail} onClose={() => setDetail(null)} />}
     </>

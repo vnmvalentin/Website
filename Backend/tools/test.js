@@ -25,5 +25,9 @@ if (fehlend.length) {
 const basen = ordner.length ? ordner.map((o) => path.posix.join(root.replace(/\\/g, '/'), o)) : [root.replace(/\\/g, '/')];
 const muster = basen.flatMap((b) => [`${b}/**/*.test.js`, `${b}/**/*.test.mjs`]);
 
-const res = spawnSync(process.execPath, ['--test', ...muster], { stdio: 'inherit' });
+// testPorts.js vor jedem Test laden (auch in den Unterprozessen von node --test): Zufalls-Ports, die fetch ablehnt,
+// werden dort neu gewürfelt — sonst schlägt gelegentlich ein Test mit „bad port“ fehl
+const vorab = path.join(__dirname, 'testPorts.js').replace(/\\/g, '/');
+const env = { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS || ''} --require "${vorab}"`.trim() };
+const res = spawnSync(process.execPath, ['--test', ...muster], { stdio: 'inherit', env });
 process.exit(res.status ?? 1);

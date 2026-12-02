@@ -71,7 +71,8 @@ const VITRINE_SNAPSHOT_MAX = 12;
 
 // Begehbare Innenräume (Browser: ui/HausInnen.jsx, Maße aus ui/hausRaum.js W×H)
 const RAUM_ARTEN = new Set(["haus", "goldshop"]);
-const RAUM_BREITE = 200;
+// 340 = Haus mit Anbau (Frontend ui/hausRaum.js W + ANBAU_W); ohne Anbau lässt der Browser niemanden über 200 hinaus
+const RAUM_BREITE = 340;
 const RAUM_HOEHE = 130;
 const PUBLIC_CODE = "OEFFENTLICH";
 const CODE_LENGTH = 5;
@@ -327,10 +328,16 @@ function buildPlotSnapshot(twitchId) {
         // Standort, damit sie bei den anderen gezeichnet und anklickbar wird, und der
         // Inhalt, damit das Fenster ohne weitere Anfrage aufgeht.
         vitrine: buildVitrineSnapshot(state),
+        // Das Aquarium steht im Haus und ist wie die Vitrine zum Zeigen da (core/angeln.js).
+        aquarium: require("../core/angeln").aquariumAnsicht(state),
         // Inkubator und Mülleimer hat jeder, die Kiste erst nach dem Kauf. Ohne dieses
         // Ja/Nein stünde bei den Nachbarn eine Kiste, die es gar nicht gibt. Der INHALT
         // bleibt bewusst draußen — die Kiste ist privat, nur die Vitrine ist zum Zeigen.
         hasChest: state?.toolInventory?.hasChest === true,
+        // Anbau des Hauses (core/werkzeug.js): Besucher sehen den Schauraum auch, wenn noch kein Altar steht
+        hasAnbau: state?.toolInventory?.hasAnbau === true,
+        // Einrichtung: wo die Möbel stehen und welche gekauften Möbel dazugehören (core/haus.js)
+        haus: require("../core/haus").ansicht(state),
         gebaeudeVersatz: state.gebaeudeVersatz || null,
         // Kosmetische Reskins (Schuppen/Briefkasten/Nameplate) sind fürs GANZE
         // Grundstück sichtbar — Nachbarn sehen das gerade ausgerüstete Stück
@@ -363,12 +370,16 @@ function dekoFuerSnapshot(liste) {
     return [...boeden, ...objekte];
 }
 
-/** Sichtbarer Teil der Vitrine — nur Schaustücke, keine Verkaufswerte. */
+/**
+ * Sichtbarer Teil der Schauplätze (bis 22.11.2026: der Vitrine) — nur Schaustücke, keine Verkaufswerte.
+ * `altare` = wie viele Altäre im Anbau stehen; null = kein Anbau oder noch kein Altar.
+ */
 function buildVitrineSnapshot(state) {
-    const hatVitrine = state?.toolInventory?.hasVitrine === true;
-    if (!hatVitrine) return null;
+    const altare = Math.max(0, Math.min(VITRINE_SNAPSHOT_MAX, Math.floor(Number(state?.toolInventory?.altare) || 0)));
+    if (state?.toolInventory?.hasAnbau !== true || altare === 0) return null;
     const stuecke = Array.isArray(state.vitrineItems) ? state.vitrineItems : [];
     return {
+        altare,
         items: stuecke.slice(0, VITRINE_SNAPSHOT_MAX).map((i) => ({
             seedId: i?.seedId,
             name: i?.name,
@@ -779,7 +790,8 @@ function registerGardenSocket(socket, io, getSessionFromSocket, farmStates) {
         }
         player.raum = {
             art, wirt,
-            x: Math.max(0, Math.min(RAUM_BREITE, Math.round(x * 10) / 10)),
+            // links vom Wohnraum liegt das Fischzimmer bei negativen x (core/haus.js LINKS)
+            x: Math.max(-130, Math.min(RAUM_BREITE, Math.round(x * 10) / 10)),
             y: Math.max(0, Math.min(RAUM_HOEHE, Math.round(y * 10) / 10)),
             rechts: data?.rechts !== false,
             laeuft: Boolean(data?.laeuft),
@@ -808,7 +820,9 @@ function registerGardenSocket(socket, io, getSessionFromSocket, farmStates) {
             const skin = normalisiereSkin(roh);
             const stand = farmStatesRef?.get(String(twitchId));
             const level = skillStand(stand || {}).level;
-            erlaubt = istFreigeschaltet(skin, level, twitchId) ? { skin } : { skin: STANDARD_SKIN };
+            // Fellmuster und besondere Kostüme aus dem Laden: der Besitz steht im Farm-Stand (reskins.gekauft, core/reskins.js)
+            const ausLaden = [...(stand?.reskins?.gekauft?.fell || []), ...(stand?.reskins?.gekauft?.kostuem || [])];
+            erlaubt = istFreigeschaltet(skin, level, twitchId, ausLaden) ? { skin } : { skin: STANDARD_SKIN };
         }
         player.appearance = erlaubt;
         // Das Admin-Abzeichen vergibt der SERVER anhand der Twitch-ID, nicht der

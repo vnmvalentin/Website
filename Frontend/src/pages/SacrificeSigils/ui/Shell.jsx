@@ -1,7 +1,7 @@
 // ui/Shell.jsx — Hülle aller Seiten von Sacrifice & Sigils: eigener Look statt Website-Layout.
 // Holztisch, flackerndes Kerzenlicht (folgt leicht der Maus), Partikel-Overlay, Tooltip, Ton- und Anzeige-Einstellungen.
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Volume2, VolumeX, Settings2 } from "lucide-react";
 import { ShellContext } from "./shellContext.js";
 import Table3DLayer from "./battle/table3d/Table3DLayer.jsx";
@@ -16,6 +16,9 @@ import { de } from "../i18n/de.js";
 import "./theme.css";
 import { useFontLink } from "../../../components/shell/useFontLink";
 import BackToSite from "../../../components/shell/BackToSite";
+import SiteKopf, { KopfKnopf } from "../../../components/SiteKopf.jsx";
+import { HUELLE_TEXTE } from "../../../components/huelleTexte.js";
+import { useLanguage } from "../../../i18n/language.js";
 import { ssKonto } from "../konto.js";
 
 const FONT_HREF = "https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap";
@@ -207,6 +210,10 @@ export default function Shell() {
   }, [prefs.reduceMotion]);
 
   const openSettings = useCallback(() => setSettingsOpen(true), []);
+  // Im Hauptmenü die Kopfzeile der Website (mit Ton und Einstellungen), an Tisch, Kartenbuch und Anleitung die eigene Leiste
+  const imMenue = useLocation().pathname.replace(/\/+$/, "") === "/sacrifice-and-sigils";
+  // Sprache der Website-Kopfzeile im Hauptmenü
+  const { lang: siteLang } = useLanguage({ supported: HUELLE_TEXTE.langs });
   const ctx = useMemo(() => ({ showTip: setTip, setTension, shake, openSettings }), [shake, openSettings]);
 
   return (
@@ -215,6 +222,14 @@ export default function Shell() {
         <div ref={bgRef} className="ss-table-bg" aria-hidden />
         {/* 3D-Tisch für alle Spielphasen; die Bildschirme melden per useTableStage, was sie zeigen */}
         {prefs.table3d !== false && !isLowGfx() && <Table3DLayer reduced={prefs.reduceMotion} />}
+        {imMenue ? (
+          <SiteKopf lang={siteLang} anmeldung="konto" navAb="lg" kompakt extra={(
+            <>
+              <KopfKnopf onClick={() => sound.set({ muted: !muted })} icon={muted ? VolumeX : Volume2} label={muted ? "Ton an" : "Ton aus"} />
+              <KopfKnopf onClick={() => setSettingsOpen((o) => !o)} icon={Settings2} label={de.ui.settings} />
+            </>
+          )} />
+        ) : (
         <header className="ss-content ss-topbar">
           <div className="max-w-[1500px] mx-auto px-3 md:px-5 h-14 flex items-center gap-3 md:gap-6">
             <Link to="/sacrifice-and-sigils" className="ss-title text-lg md:text-xl whitespace-nowrap" title="Hauptmenü">
@@ -234,10 +249,11 @@ export default function Shell() {
               <button type="button" className="ss-btn ss-btn-sm ss-btn-ghost" onClick={() => setSettingsOpen((o) => !o)} aria-label={de.ui.settings} aria-expanded={settingsOpen}>
                 <Settings2 size={16} />
               </button>
-              <BackToSite className="ss-btn ss-btn-sm ss-btn-ghost" />
+              <BackToSite mitHerz className="ss-btn ss-btn-sm ss-btn-ghost" />
             </div>
           </div>
         </header>
+        )}
         {/* Hochkant bleibt der flache Tisch (Phase 7): ein leiser Hinweis, wie man an den Tisch im Kerzenlicht kommt */}
         {rotateHint && (
           <div className="ss-content ss-rotate-hint" role="note">

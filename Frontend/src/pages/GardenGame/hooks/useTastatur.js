@@ -9,7 +9,7 @@ export default function useTastatur({
     setDecoGespiegelt, editorAktivRef, setEditorAktiv, setSelectedDecoToPlace,
     setVerschiebtGebaeude, toolInventoryRef, setSelectedSeed, setSelectedPetToPlace,
     setSelectedCarryItem, setSelectedTool, setMovingPlantSource, istGartenAdminRef,
-    teleportToMarketArea, teleportToShopArea, teleportToMyFarm,
+    teleportToMarketArea, teleportToShopArea, teleportToMyFarm, teleportToAngelSteg,
 }) {
     useEffect(() => {
         if (showLobbyScreen) return undefined;
@@ -81,9 +81,12 @@ export default function useTastatur({
             } else if (e.code === "Digit3") {
                 e.preventDefault();
                 teleportToMyFarm();
+            } else if (e.code === "Digit4") {
+                e.preventDefault();
+                teleportToAngelSteg();
             }
         };
         window.addEventListener("keydown", onKeyDown);
         return () => window.removeEventListener("keydown", onKeyDown);
-    }, [showLobbyScreen, teleportToMyFarm, teleportToShopArea, teleportToMarketArea]);
+    }, [showLobbyScreen, teleportToMyFarm, teleportToShopArea, teleportToMarketArea, teleportToAngelSteg]);
 }

@@ -48,10 +48,30 @@ export default function useSpielflaecheMaus({
             const mySlot = layout.current.slots[mySlotRef.current] || layout.current.slots[0];
             const acker = engineRef.current.plotPlants || {};
             const zelle = getHoveredCell(mySlot, worldX, worldY, acker);
-            if (!zelle) return false;
+            if (!zelle) {
+                // 19.11.: Dieselbe Regel auf fremden Grundstücken. Dort gewann sonst immer die
+                // Krone der Pflanze eine Reihe davor — die Infokarte zeigte die falsche Pflanze.
+                for (const [slotIndex, snapshot] of plotsRef.current) {
+                    if (slotIndex === mySlotRef.current) continue;
+                    const slot = layout.current.slots[slotIndex];
+                    if (!slot || !snapshot?.plants) continue;
+                    fremdHoverSlot.x = slot.x;
+                    fremdHoverSlot.anchorY = slot.anchorY;
+                    fremdHoverSlot.isTopRow = slot.isTopRow;
+                    fremdHoverSlot.unlockedCells = snapshot.plotUnlockedCells || [];
+                    const fremd = getHoveredCell(fremdHoverSlot, worldX, worldY, snapshot.plants);
+                    if (fremd) return Boolean(snapshot.plants[`${fremd.cellX}_${fremd.cellY}`]);
+                }
+                return false;
+            }
             const key = `${zelle.cellX}_${zelle.cellY}`;
             const jetzt = Date.now();
             if ((engineRef.current.stoerer || []).some((s) => s.key === key && Number(s.bis) > jetzt)) return true;
+            // 18.11.: Steht auf dem Feld unter dem Zeiger selbst eine Pflanze, zählt DIESES Feld.
+            // Vorher gewann die Krone der Pflanze eine Reihe davor (aufrecht gezeichnet, ragt
+            // über das Feld dahinter) — Schaufel, Topf und Ernte trafen dann die falsche Pflanze.
+            // Gilt auch für die Umtopf-Quelle: sie liegt noch im Acker, ist nur ausgeblendet.
+            if (acker[key]) return true;
             // Umtopfen (11.11.): ist die Quelle gewählt, zählt ein LEERES Feld unter dem Zeiger —
             // sonst traf der Klick die Krone der Pflanze davor („Zielfeld ist bereits belegt“).
             if (selectedTool === "pot" && engineRef.current.umtopfQuelle && !acker[key]) return true;
@@ -79,6 +99,7 @@ export default function useSpielflaecheMaus({
                 // 07.11.: Das Feld unter dem Zeiger gewinnt, wenn dort ein Käfer/Unkraut sitzt
                 // oder man mit einem Samen auf ein leeres Feld zeigt — sonst verdeckte die
                 // Krone der Pflanze davor das Feld (Infokarte statt Pflanzen, Käfer nicht klickbar).
+                // 18.11.: ebenso, wenn dort selbst eine Pflanze steht (siehe bodenHatVorrang3d).
                 if (boden && bodenHatVorrang3d(boden.worldX, boden.worldY)) return boden;
                 // Sonst zuerst die aufrecht gezeichneten Pflanzen, dann der Boden
                 const aufPflanze = engineRef.current.renderer?.trefferStehend3d?.(

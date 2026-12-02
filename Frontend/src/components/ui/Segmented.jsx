@@ -23,7 +23,7 @@ export default function Segmented({ options, value, onChange, label, size = "md"
             aria-pressed={active}
             onClick={() => onChange(v)}
             className={`inline-flex items-center gap-1.5 rounded-md font-semibold transition-colors ${h} ${
-              active ? "bg-accent text-white" : "text-white/50 hover:text-white"
+              active ? "bg-accent text-on-accent" : "text-white/50 hover:text-white"
             }`}
           >
             {Icon && <Icon size={14} />}

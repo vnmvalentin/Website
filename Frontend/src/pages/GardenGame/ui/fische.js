@@ -34,6 +34,34 @@ export const FISCH_INFO = {
     stiefel:     { name: "Alter Stiefel", rarity: "COMMON",  zeit: "immer", kram: true },
 };
 
+/** So viele Stunden hält ein Fisch dieser Seltenheit ein Tier satt — Spiegel von SATT_STUNDEN in Backend core/angeln.js. */
+export const SATT_STUNDEN = { COMMON: 3, UNCOMMON: 6, RARE: 9, EPIC: 15, LEGENDARY: 24, MYTHIC: 48 };
+/** Höchstens so viele Stunden im Voraus lässt sich füttern (Backend SATT_MAX_MS). */
+export const SATT_MAX_STUNDEN = 48;
+/** Sattzeit in Stunden für diese Art; der Stiefel ist kein Futter (0). */
+export const sattStunden = (id) => (FISCH_INFO[id]?.kram ? 0 : SATT_STUNDEN[FISCH_INFO[id]?.rarity] || SATT_STUNDEN.COMMON);
+
+/**
+ * Farbvarianten (21.11.2026) — Spiegel von VARIANTEN in Backend core/angeln.js (gewürfelt
+ * wird dort). `wert` = Faktor auf den Preis, nur für die Anzeige.
+ */
+export const VARIANTEN = {
+    albino: { name: "Albino", wert: 2, farbe: "#f4ece4" },
+    schatten: { name: "Schatten", wert: 2, farbe: "#3a3448" },
+    gold: { name: "Gold", wert: 5, farbe: "#e8a81a" },
+    regenbogen: { name: "Regenbogen", wert: 12, farbe: "#c85ad8" },
+};
+export const VARIANTE_IDS = Object.keys(VARIANTEN);
+/** So viele Fische passen ins Aquarium (Backend AQUARIUM_MAX). */
+export const AQUARIUM_MAX = 8;
+/** Name eines gefangenen Fischs samt Variante, z. B. „Gold-Barsch“. */
+export const fischTitel = (f) => {
+    const name = FISCH_INFO[f?.fischId]?.name || f?.fischId || "Fisch";
+    return VARIANTEN[f?.variante] ? `${VARIANTEN[f.variante].name}-${name}` : name;
+};
+/** Zusatz hinter der Länge: Variante und Prachtexemplar. */
+export const fischMerkmale = (f) => [f?.pracht ? "Prachtexemplar" : null, f?.geschenkt ? "geschenkt" : null].filter(Boolean).join(" · ");
+
 /** Köder aus dem Werkzeugladen — Spiegel von KOEDER in Backend core/angeln.js. */
 export const KOEDER = [
     { id: "wurm",   name: "Wurm",       feld: "koederWurm",   text: "Einfacher Köder" },
@@ -273,19 +301,71 @@ function zeichneFisch(g, info) {
     }
 }
 
+/** h 0…360, s und l 0…1 → [r, g, b] */
+function hsl(h, s, l) {
+    const k = (n) => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = (n) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)))));
+    return [f(0), f(8), f(4)];
+}
 
-/** Pixelbild eines Fischs als Bildadresse (vierfach, mit Umriss). */
-export function fischBild(id) {
-    if (cache.has(id)) return cache.get(id);
+/**
+ * Färbt das fertige Pixelbild für eine Variante um: Helligkeit und Zeichnung der Art bleiben,
+ * nur die Farbe wechselt. So sieht jede Variante bei jeder der 24 Arten nach derselben Art
+ * aus, ohne dass je Art vier weitere Farbsätze gepflegt werden müssen. Das Weiß des Auges
+ * bleibt, die Pupille wird beim Albino rot.
+ */
+function faerbeVariante(g, variante) {
+    const bild = g.getImageData(0, 0, B, Hh);
+    const d = bild.data;
+    // Regenbogen läuft vom Schwanz bis zum Maul einmal durch alle Farben — über die Länge
+    // DIESES Fischs, nicht der ganzen Fläche (sonst sähe ein kurzer Fisch nur Grün und Blau).
+    let links = B, rechts = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { const x = (i / 4) % B; if (x < links) links = x; if (x > rechts) rechts = x; }
+    const lang = Math.max(1, rechts - links);
+    for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] === 0) continue;
+        const r = d[i], gr = d[i + 1], b = d[i + 2];
+        const weiss = r === 255 && gr === 255 && b === 255;
+        const pupille = r === 0x2b && gr === 0x1d && b === 0x12;
+        const hell = (0.299 * r + 0.587 * gr + 0.114 * b) / 255;
+        const x = (i / 4) % B;
+        let neu = null;
+        if (variante === "albino") {
+            if (pupille) neu = [216, 64, 58];
+            else { const v = 196 + 59 * hell; neu = [v, v - 10 + 6 * hell, v - 6]; }
+        } else if (variante === "schatten") {
+            if (weiss) neu = [200, 184, 255];
+            else if (!pupille) { const v = 22 + 78 * hell; neu = [v * 0.92, v * 0.88, v * 1.2]; }
+        } else if (variante === "gold") {
+            if (!weiss && !pupille) {
+                neu = hell < 0.5
+                    ? [122 + (232 - 122) * hell * 2, 74 + (168 - 74) * hell * 2, 10 + (26 - 10) * hell * 2]
+                    : [232 + (255 - 232) * (hell - 0.5) * 2, 168 + (242 - 168) * (hell - 0.5) * 2, 26 + (168 - 26) * (hell - 0.5) * 2];
+            }
+        } else if (variante === "regenbogen") {
+            if (!weiss && !pupille) neu = hsl(((x - links) / lang) * 320, 0.85, 0.34 + 0.4 * hell);
+        }
+        if (neu) { d[i] = Math.round(Math.min(255, neu[0])); d[i + 1] = Math.round(Math.min(255, neu[1])); d[i + 2] = Math.round(Math.min(255, neu[2])); }
+    }
+    g.putImageData(bild, 0, 0);
+}
+
+const spriteCache = new Map();
+/**
+ * Der Fisch mit Umriss als kleine Zeichenfläche (38 × 22, Maul rechts) — für das Aquarium
+ * im Haus (ui/HausInnen.jsx), wo er jedes Bild neu gemalt wird.
+ */
+export function fischSprite(id, variante = null) {
+    const key = `${id}|${VARIANTEN[variante] ? variante : ""}`;
+    if (spriteCache.has(key)) return spriteCache.get(key);
     const info = FISCH_INFO[id];
     if (!info || typeof document === "undefined") return null;
     const roh = document.createElement("canvas");
     roh.width = B; roh.height = Hh;
-    zeichneFisch(roh.getContext("2d"), info);
-    const c = document.createElement("canvas");
-    c.width = (B + 2) * 4; c.height = (Hh + 2) * 4;
-    const g = c.getContext("2d");
-    g.imageSmoothingEnabled = false;
+    const rg = roh.getContext("2d", { willReadFrequently: true });
+    zeichneFisch(rg, info);
+    if (VARIANTEN[variante] && !info.kram) faerbeVariante(rg, variante);
     const m = document.createElement("canvas");
     m.width = B + 2; m.height = Hh + 2;
     const mg = m.getContext("2d");
@@ -295,8 +375,22 @@ export function fischBild(id) {
     mg.fillRect(0, 0, m.width, m.height);
     mg.globalCompositeOperation = "source-over";
     mg.drawImage(roh, 1, 1);
+    spriteCache.set(key, m);
+    return m;
+}
+
+/** Pixelbild eines Fischs als Bildadresse (vierfach, mit Umriss); `variante` färbt ihn um. */
+export function fischBild(id, variante = null) {
+    const key = `${id}|${VARIANTEN[variante] ? variante : ""}`;
+    if (cache.has(key)) return cache.get(key);
+    const m = fischSprite(id, variante);
+    if (!m) return null;
+    const c = document.createElement("canvas");
+    c.width = (B + 2) * 4; c.height = (Hh + 2) * 4;
+    const g = c.getContext("2d");
+    g.imageSmoothingEnabled = false;
     g.drawImage(m, 0, 0, c.width, c.height);
     const url = c.toDataURL("image/png");
-    cache.set(id, url);
+    cache.set(key, url);
     return url;
 }

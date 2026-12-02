@@ -12,9 +12,10 @@ import { groesseText } from "../groesse";
 import { SpecialItemIcon } from "../ItemIcon";
 import { wetterListe, wetterBoost } from "../../engine/PlantSystem";
 import { PET_ABILITY_LABELS } from "../../engine/PetSystem";
+import { fischBild, fischTitel, fischMerkmale, sattStunden, VARIANTEN } from "../fische";
 
 export function RucksackFenster({
-    toolInventory, inventory, harvestedItems, eggInventory, petInventory, decoInventory,
+    toolInventory, inventory, harvestedItems, eggInventory, petInventory, decoInventory, fische = [],
     inventoryFilter, inventarSortierung, inventoryMaxSlots, setItemHoverTooltip, setBackpackOpen,
     setInventoryFilter, setInventarSortierung, setSelectedTool, setMovingPlantSource,
     setSelectedPetToPlace, setSelectedDecoToPlace, setSelectedCarryItem, setSelectedSeed,
@@ -28,15 +29,17 @@ export function RucksackFenster({
     const allItems = [
         ...inventory.map(s => ({ ...withVisuals(s), _type: "seed" })),
         ...harvestedItems.map(p => ({ ...withVisuals(p), _type: "plant" })),
+        // Fische (21.11.): liegen im Rucksack und belegen Plätze wie Samen und Ernte
+        ...fische.map(f => ({ ...f, id: f.instanceId, name: fischTitel(f), image: fischBild(f.fischId, f.variante), sellValue: f.wert, _type: "fisch" })),
         ...eggInventory.map(e => ({ ...e, _type: "egg" })),
         ...petInventory.map(p => ({ ...p, _type: "pet" })),
         ...decoInventory.map(d => ({ ...d, _type: "deco" })),
         ...toolItems,
     ];
-    // Slot cap applies only to seeds + harvested plants (the expandable main inventory)
-    const slottedItems = inventory.length + harvestedItems.length;
-    const backpackFilters = ["all", "seed", "plant", "egg", "pet", "deco", "tool"];
-    const filterLabels = { all: "Alle", seed: "Samen", plant: "Ernte", egg: "Eier", pet: "Tiere", deco: "Deko", tool: "Werkzeug" };
+    // Plätze belegen Samen, Ernte und Fische (Backend core/rucksack.js)
+    const slottedItems = inventory.length + harvestedItems.length + fische.length;
+    const backpackFilters = ["all", "seed", "plant", "fisch", "egg", "pet", "deco", "tool"];
+    const filterLabels = { all: "Alle", seed: "Samen", plant: "Ernte", fisch: "Fische", egg: "Eier", pet: "Tiere", deco: "Deko", tool: "Werkzeug" };
     const activeFilter = inventoryFilter || "all";
     const gefiltert = activeFilter === "all" ? allItems : allItems.filter(i => i._type === activeFilter);
     const displayed = sortiere(gefiltert, INVENTAR_SORTIERUNGEN, inventarSortierung);
@@ -192,7 +195,7 @@ function RucksackRahmen({ onClose, kopfRechts, children }) {
                         <img src={versionedAsset("/garden-assets/tools/rucksack.png")} alt="" draggable={false} className="h-12 w-12 object-contain" style={{ imageRendering: "pixelated" }} />
                         <div className="flex-1 border-[3px] border-[#3b2516] bg-[#f3e3c3] px-3 py-1" style={{ boxShadow: "0 3px 0 0 #3b2516" }}>
                             <h2 className="text-lg font-bold leading-tight text-[#3b2516]">Rucksack</h2>
-                            <div className="text-[11px] text-[#6e4426]">Deko, Tiere und Werkzeug belegen keine Plätze</div>
+                            <div className="text-[11px] text-[#6e4426]">Samen, Ernte und Fische belegen Plätze · Eier, Tiere, Deko und Werkzeug nicht</div>
                         </div>
                         <button type="button" onClick={onClose} aria-label="Schließen"
                             className="flex h-9 w-9 items-center justify-center border-[3px] border-[#3b2516] bg-[#f3e3c3] hover:bg-[#ffd0c4]" style={{ boxShadow: "0 3px 0 0 #3b2516" }}>
@@ -258,6 +261,22 @@ export function GegenstandTooltip({
                             {" % Verkauf"}
                         </div>
                     )}
+                </>
+            )}
+            {itemHoverTooltip.item._type === "fisch" && (
+                <>
+                    <div className="mt-1 font-bold tabular-nums text-[#a8740f]">
+                        {(itemHoverTooltip.item.wert || 0).toLocaleString("de-DE")} Gold
+                    </div>
+                    <div className="text-[11px] tabular-nums text-[#6e4426]">
+                        {String(itemHoverTooltip.item.cm).replace(".", ",")} cm{fischMerkmale(itemHoverTooltip.item) ? ` · ${fischMerkmale(itemHoverTooltip.item)}` : ""}
+                    </div>
+                    {VARIANTEN[itemHoverTooltip.item.variante] && (
+                        <div className="text-[11px] font-bold text-[#a8307a]">Farbvariante {VARIANTEN[itemHoverTooltip.item.variante].name} · {VARIANTEN[itemHoverTooltip.item.variante].wert}× Wert</div>
+                    )}
+                    <div className="mt-1 text-[10px] text-[#6e4426]">
+                        {sattStunden(itemHoverTooltip.item.fischId) ? `Hält ein Tier ${sattStunden(itemHoverTooltip.item.fischId)} Std. satt · ` : ""}Verkaufen am Steg, ausstellen im Aquarium
+                    </div>
                 </>
             )}
             {itemHoverTooltip.item._type === "pet" && itemHoverTooltip.item.ability && (

@@ -85,6 +85,19 @@ test("Datenquelle: Token im Kopf, höchstens alle 30 s, Sprache des Zuschauers, 
     await api.getOverlayData();
     assert.equal(calls.length, 2);
     assert.deepEqual(seen, ["ok", "no_tracker"]);
+    // Störung: auch Fehlversuche sind gedrosselt — erst nach 30 s der nächste Abruf
+    const heil = globalThis.fetch;
+    globalThis.fetch = async (url, opts) => { calls.push({ url, auth: opts.headers.Authorization }); return { ok: false, status: 502, json: async () => ({}) }; };
+    now += 31000;
+    await assert.rejects(api.getOverlayData());
+    assert.equal(calls.length, 3);
+    now += 8000; await assert.rejects(api.getOverlayData());
+    now += 8000; await assert.rejects(api.getOverlayData());
+    assert.equal(calls.length, 3, "Fehlversuch darf nicht im 8-s-Takt wiederholt werden");
+    globalThis.fetch = heil;
+    now += 15000;
+    await api.getOverlayData();
+    assert.equal(calls.length, 4);
   } finally {
     Date.now = realNow;
     delete globalThis.window;

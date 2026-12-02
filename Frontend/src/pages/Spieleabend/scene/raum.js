@@ -10,13 +10,17 @@
 import * as THREE from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { buildDraussen } from "./draussen.js";
-import { buildRegal } from "./regal.js";
+import { buildRegal, coverMalen } from "./regal.js";
 import { bogenhanf, pflanzeEntsorgen } from "./pflanzen.js";
+import { themaVon } from "./themen.js";
 
 export const BODEN = -1.55;
 export const TISCH_R = 2.05;
 export const RAUM = 8; // halbe Kantenlänge des Zimmers
 const WAND_H = 6.4;
+// Durchgang: Breite und Höhe der Öffnung in der Wand
+export const OB = 2.4;
+export const OH = 3.1;
 // Fenster in der Rückwand: Breite, Höhe, Mitte (Weltkoordinaten)
 const FB = 3.2;
 const FH = 2.3;
@@ -94,111 +98,21 @@ function zufall(seed) {
   };
 }
 
-function dielen(ctx, w, h) {
-  const rnd = zufall(11);
-  const reihen = 8;
-  const rh = h / reihen;
-  for (let r = 0; r < reihen; r += 1) {
-    let x = -rnd() * 200;
-    while (x < w) {
-      const len = 160 + rnd() * 220;
-      const t = rnd();
-      ctx.fillStyle = `rgb(${Math.round(112 + t * 34)}, ${Math.round(72 + t * 22)}, ${Math.round(44 + t * 14)})`;
-      ctx.fillRect(x, r * rh, len, rh);
-      // Maserung
-      ctx.strokeStyle = "rgba(60, 34, 18, 0.18)";
-      ctx.lineWidth = 1;
-      for (let k = 0; k < 4; k += 1) {
-        const y = r * rh + 4 + rnd() * (rh - 8);
-        ctx.beginPath();
-        ctx.moveTo(x + 4, y);
-        ctx.bezierCurveTo(x + len * 0.3, y + rnd() * 6 - 3, x + len * 0.7, y + rnd() * 6 - 3, x + len - 4, y);
-        ctx.stroke();
-      }
-      ctx.fillStyle = "rgba(40, 22, 12, 0.55)";
-      ctx.fillRect(x, r * rh, 2, rh);
-      x += len;
-    }
-    ctx.fillStyle = "rgba(40, 22, 12, 0.6)";
-    ctx.fillRect(0, r * rh, w, 2);
-  }
-}
-
-function teppich(ctx, w, h) {
-  const cx = w / 2;
-  const cy = h / 2;
-  const ringe = [
-    [1, "#7a2633"], [0.93, "#d9a441"], [0.9, "#7a2633"], [0.74, "#2c4a5a"], [0.7, "#d9a441"], [0.67, "#8c2f3c"],
-    [0.45, "#d9a441"], [0.42, "#2c4a5a"], [0.2, "#d9a441"], [0.16, "#8c2f3c"],
-  ];
-  for (const [r, f] of ringe) {
-    ctx.fillStyle = f;
-    ctx.beginPath();
-    ctx.arc(cx, cy, (w / 2) * r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // Rautenkranz
-  ctx.fillStyle = "#e8c070";
-  for (let i = 0; i < 24; i += 1) {
-    const a = (i / 24) * Math.PI * 2;
-    const r = (w / 2) * 0.56;
-    ctx.save();
-    ctx.translate(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
-    ctx.rotate(a);
-    ctx.beginPath();
-    ctx.moveTo(-14, 0);
-    ctx.lineTo(0, -8);
-    ctx.lineTo(14, 0);
-    ctx.lineTo(0, 8);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-}
-
-function tapete(ctx, w, h) {
-  ctx.fillStyle = "#2c4743";
-  ctx.fillRect(0, 0, w, h);
-  for (let x = 0; x < w; x += 32) {
-    ctx.fillStyle = "rgba(255, 255, 255, 0.035)";
-    ctx.fillRect(x, 0, 12, h);
-  }
-  // kleine Blüten in Reihen
-  ctx.fillStyle = "rgba(226, 198, 140, 0.16)";
-  for (let y = 24; y < h; y += 64) {
-    for (let x = (y / 64) % 2 ? 22 : 54; x < w; x += 64) {
-      for (let k = 0; k < 4; k += 1) {
-        const a = (k / 4) * Math.PI * 2;
-        ctx.beginPath();
-        ctx.arc(x + Math.cos(a) * 5, y + Math.sin(a) * 5, 4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-  }
-}
-
-function bild(seed) {
-  return (ctx, w, h) => {
-    const rnd = zufall(seed);
-    const farben = ["#e07a5f", "#3d405b", "#81b29a", "#f2cc8f", "#f4f1de", "#c8553d"];
-    ctx.fillStyle = "#f2e8cf";
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 7; i += 1) {
-      ctx.fillStyle = farben[Math.floor(rnd() * farben.length)];
-      if (rnd() < 0.5) {
-        ctx.beginPath();
-        ctx.arc(rnd() * w, rnd() * h, 14 + rnd() * 40, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.fillRect(rnd() * w * 0.8, rnd() * h * 0.8, 20 + rnd() * 70, 14 + rnd() * 50);
-      }
-    }
-  };
-}
-
 /** Baut das Zimmer. Gibt Gruppe, die Lampenlichter (für leichtes Flackern) und Aufräumen zurück. */
-/** @param {{ low?: boolean, spiele: { id: string, name: string }[] }} opts  spiele: Kartons im Regal */
-export function buildRaum({ low = false, spiele = [] } = {}) {
+/**
+ * @param {{ low?: boolean, spiele: { id: string, name: string }[], spielId?: string, oeffnungen?: { wand: number, pos: number, ziel: string, raum: string, spiel: string }[] }} opts
+ *   spiele: Kartons im Regal; spielId: wessen Raum das ist (Thema aus themen.js)
+ *   oeffnungen: Durchgänge in den Wänden (Wand 0 hinten, 1 links, 2 vorn, 3 rechts; pos entlang der Wand in
+ *   Raumkoordinaten; ziel: Ort dahinter) — das Gebäude legt sie fest (scene/gebaeude.js)
+ */
+export function buildRaum({ low = false, spiele = [], spielId = "vierGewinnt", oeffnungen = [] } = {}) {
+  const th = themaVon(spielId);
+  const CT = th.snack || COUCHTISCH; // wo der Snacktisch steht
+  // Lichtschalter an der Vorderwand: dort, wo keine Öffnung ist
+  const vornOeffnungen = oeffnungen.filter((o) => o.wand === 2).map((o) => o.pos);
+  let schalterX = th.schalterX ?? 3.95;
+  if (th.schalterX === undefined) for (const p of vornOeffnungen) if (Math.abs(p - schalterX) < OB / 2 + 0.6) schalterX = p - OB / 2 - 0.75;
+  const LS = { x: schalterX, y: LICHTSCHALTER.y, z: LICHTSCHALTER.z, steh: { x: schalterX, z: 6.85 } };
   const root = new THREE.Group();
   const geos = [];
   const mats = [];
@@ -222,33 +136,43 @@ export function buildRaum({ low = false, spiele = [] } = {}) {
   };
 
   // Boden und Teppich
-  const boden = mesh(new THREE.PlaneGeometry(RAUM * 2, RAUM * 2), mat({ map: tex(512, 512, dielen, { wiederholen: [3, 3] }), roughness: 0.7 }), false);
+  const boden = mesh(new THREE.PlaneGeometry(RAUM * 2, RAUM * 2), mat({ map: tex(512, 512, th.boden, { wiederholen: th.bodenWdh }), roughness: 0.7 }), false);
   boden.rotation.x = -Math.PI / 2;
   boden.position.y = BODEN;
   root.add(boden);
-  const tep = mesh(new THREE.CircleGeometry(4.3, 64), mat({ map: tex(512, 512, teppich), roughness: 1 }), false);
+  const tep = mesh(new THREE.CircleGeometry(4.3, 64), mat({ map: tex(512, 512, th.teppich), roughness: 1 }), false);
   tep.rotation.x = -Math.PI / 2;
   tep.position.y = BODEN + 0.012;
   root.add(tep);
 
   // Wände mit Tapete, unten Holzverkleidung, oben Leiste
-  const tapetenTex = tex(256, 256, tapete, { wiederholen: [6, 2.4] });
+  const tapetenTex = tex(256, 256, th.tapete, { wiederholen: th.tapeteWdh });
   const wandMat = mat({ map: tapetenTex, roughness: 0.95 });
-  const holz = mat({ color: "#5a3a24", roughness: 0.6 });
-  const holzHell = mat({ color: "#8a5a36", roughness: 0.55 });
+  const holz = mat({ color: th.holz, roughness: 0.6 });
+  const holzHell = mat({ color: th.holzHell, roughness: 0.55 });
   // Wände merken: steht die Kamera dahinter (Laufen, Blick von oben), blendet zimmerSzene.js sie aus
   const waende = [];
+  // Öffnungen liegen in Raumkoordinaten (pos: x an Rück- und Vorderwand, z an den Seitenwänden); die Wand selbst
+  // zählt entlang ihrer eigenen Achse — bei Wand 1 und 2 läuft die andersherum
+  const lokalX = (i, pos) => (i === 0 || i === 3 ? pos : -pos);
   for (let i = 0; i < 4; i += 1) {
     const w = new THREE.Group();
-    let wand;
-    if (i === 0) {
-      // Rückwand: Fläche mit Loch für das Fenster; UV aus der Lage, damit die Tapete wie auf den anderen Wänden sitzt
-      const form = new THREE.Shape();
-      form.moveTo(-RAUM, BODEN);
-      form.lineTo(RAUM, BODEN);
-      form.lineTo(RAUM, BODEN + WAND_H);
-      form.lineTo(-RAUM, BODEN + WAND_H);
-      form.closePath();
+    const luecken = oeffnungen.filter((o) => o.wand === i).map((o) => lokalX(i, o.pos)).sort((a, b) => a - b);
+    // Wandfläche als Umriss mit ausgesparten Öffnungen (und dem Fensterloch in der Rückwand); UV aus der Lage, damit
+    // die Tapete auf allen Wänden gleich sitzt
+    const form = new THREE.Shape();
+    form.moveTo(-RAUM, BODEN);
+    for (const lx of luecken) {
+      form.lineTo(lx - OB / 2, BODEN);
+      form.lineTo(lx - OB / 2, BODEN + OH);
+      form.lineTo(lx + OB / 2, BODEN + OH);
+      form.lineTo(lx + OB / 2, BODEN);
+    }
+    form.lineTo(RAUM, BODEN);
+    form.lineTo(RAUM, BODEN + WAND_H);
+    form.lineTo(-RAUM, BODEN + WAND_H);
+    form.closePath();
+    if (i === 0 && th.fenster !== false) {
       const loch = new THREE.Path();
       loch.moveTo(-FB / 2, FY - FH / 2);
       loch.lineTo(-FB / 2, FY + FH / 2);
@@ -256,29 +180,36 @@ export function buildRaum({ low = false, spiele = [] } = {}) {
       loch.lineTo(FB / 2, FY - FH / 2);
       loch.closePath();
       form.holes.push(loch);
-      const geo = new THREE.ShapeGeometry(form);
-      const p = geo.attributes.position;
-      const uv = geo.attributes.uv;
-      for (let k = 0; k < p.count; k += 1) uv.setXY(k, (p.getX(k) + RAUM) / (RAUM * 2), (p.getY(k) - BODEN) / WAND_H);
-      wand = mesh(geo, wandMat, false);
-    } else {
-      wand = mesh(new THREE.PlaneGeometry(RAUM * 2, WAND_H), wandMat, false);
-      wand.position.y = BODEN + WAND_H / 2;
     }
-    const paneel = mesh(new THREE.BoxGeometry(RAUM * 2, 1.15, 0.08), holz, false);
-    paneel.position.set(0, BODEN + 0.575, 0.04);
-    const leiste = mesh(new THREE.BoxGeometry(RAUM * 2, 0.08, 0.14), holzHell, false);
-    leiste.position.set(0, BODEN + 1.17, 0.07);
+    const geo = new THREE.ShapeGeometry(form);
+    const p = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    for (let k = 0; k < p.count; k += 1) uv.setXY(k, (p.getX(k) + RAUM) / (RAUM * 2), (p.getY(k) - BODEN) / WAND_H);
+    const wand = mesh(geo, wandMat, false);
+    w.add(wand);
+    // Holzverkleidung und Leiste laufen zwischen den Öffnungen durch
+    // sie enden am äußeren Rand des Rahmens (0,16 breit) — im Rahmen selbst lägen sie Fläche auf Fläche und flimmerten
+    const kanten = [-RAUM, ...luecken.flatMap((lx) => [lx - OB / 2 - 0.16, lx + OB / 2 + 0.16]), RAUM];
+    for (let k = 0; k < kanten.length; k += 2) {
+      const lang = kanten[k + 1] - kanten[k];
+      if (lang < 0.05) continue;
+      const mitte = (kanten[k] + kanten[k + 1]) / 2;
+      const paneel = mesh(new THREE.BoxGeometry(lang, 1.15, 0.08), holz, false);
+      paneel.position.set(mitte, BODEN + 0.575, 0.04);
+      const leiste = mesh(new THREE.BoxGeometry(lang, 0.08, 0.14), holzHell, false);
+      leiste.position.set(mitte, BODEN + 1.17, 0.07);
+      w.add(paneel, leiste);
+    }
     const decke = mesh(new THREE.BoxGeometry(RAUM * 2, 0.16, 0.16), holzHell, false);
     decke.position.set(0, BODEN + WAND_H - 0.08, 0.08);
-    w.add(wand, paneel, leiste, decke);
+    w.add(decke);
     w.rotation.y = (i * Math.PI) / 2;
     w.position.set(Math.sin((i * Math.PI) / 2 + Math.PI) * RAUM, 0, Math.cos((i * Math.PI) / 2 + Math.PI) * RAUM);
     root.add(w);
     // innen liegt die Seite, auf die die Wand schaut: i 0 → z > −8, 1 → x > −8, 2 → z < 8, 3 → x < 8
     waende.push({ gruppe: w, achse: i % 2 ? "x" : "z", innen: i < 2 ? 1 : -1, wert: i < 2 ? -RAUM : RAUM });
   }
-  const deckeM = mesh(new THREE.PlaneGeometry(RAUM * 2, RAUM * 2), mat({ color: "#1e1a1c", roughness: 1 }), false);
+  const deckeM = mesh(new THREE.PlaneGeometry(RAUM * 2, RAUM * 2), mat({ color: th.decke, roughness: 1 }), false);
   deckeM.rotation.x = Math.PI / 2;
   deckeM.position.y = BODEN + WAND_H;
   root.add(deckeM);
@@ -391,7 +322,7 @@ export function buildRaum({ low = false, spiele = [] } = {}) {
   kaktus.add(kTopf, kKoerper, kArm);
   kaktus.position.set(1.76, -FH / 2, 0.1);
   fenster.add(kaktus);
-  const vorhangMat = mat({ color: "#7c2232", roughness: 0.95, side: THREE.DoubleSide });
+  const vorhangMat = mat({ color: th.vorhang, roughness: 0.95, side: THREE.DoubleSide });
   for (const sx of [-1, 1]) {
     const v = new THREE.Group();
     for (let k = 0; k < 5; k += 1) {
@@ -413,14 +344,20 @@ export function buildRaum({ low = false, spiele = [] } = {}) {
   stange.position.set(0, 1.55, 0.25);
   fenster.add(stange);
   fenster.position.set(0, FY, -RAUM + 0.02);
-  root.add(fenster);
+  // Fenster nur, wo das Thema eins hat (der Flur liegt innen). Das Kerzenlicht bleibt in jedem Raum: alle Räume
+  // haben so dieselbe Zahl Lichter — sonst übersetzte three.js beim Gang von Raum zu Raum die Materialien neu.
+  if (th.fenster !== false) root.add(fenster);
+  else {
+    kerzenLicht.position.set(0, BODEN + 2.4, -RAUM + 1);
+    root.add(kerzenLicht);
+  }
   const draussen = buildDraussen({ low, boden: BODEN });
-  root.add(draussen.root);
+  if (th.fenster !== false) root.add(draussen.root);
 
   // Spieleregal an der Rückwand links (Spielkartons sind anklickbar, siehe regal.js)
   const regal = buildRegal({ low, spiele });
   regal.root.position.set(REGAL.x, BODEN, REGAL.z);
-  root.add(regal.root);
+  if (th.regal) root.add(regal.root);
 
   // Sofa rechts hinten
   const sofa = new THREE.Group();
@@ -448,7 +385,7 @@ export function buildRaum({ low = false, spiele = [] } = {}) {
   }
   sofa.rotation.y = SOFA.r;
   sofa.position.set(SOFA.x, BODEN, SOFA.z);
-  root.add(sofa);
+  if (th.sofa) root.add(sofa);
 
   // Stehlampe neben dem Sofa
   const steh = new THREE.Group();
@@ -461,7 +398,7 @@ export function buildRaum({ low = false, spiele = [] } = {}) {
   schirm.position.y = 3.2;
   steh.add(fussS, stangeS, schirm);
   steh.position.set(7.0, BODEN, -3.2);
-  root.add(steh);
+  if (th.sofa) root.add(steh); // die Stehlampe gehört zur Sofaecke (ihr Licht bleibt als Aufhellung)
   const stehLicht = new THREE.PointLight("#ffbf6a", 9, 9, 1.6);
   stehLicht.position.set(7.0, BODEN + 3.0, -3.2);
   root.add(stehLicht);
@@ -529,17 +466,17 @@ export function buildRaum({ low = false, spiele = [] } = {}) {
     s.position.set(x, 0.63 + 0.055, z);
     couch.add(g, s);
     limoTeile.push(g, s);
-    glaeser.push(new THREE.Vector3(COUCHTISCH.x + x, BODEN + 0.71, COUCHTISCH.z + z));
+    glaeser.push(new THREE.Vector3(CT.x + x, BODEN + 0.71, CT.z + z));
   }
-  couch.position.set(COUCHTISCH.x, BODEN, COUCHTISCH.z);
+  couch.position.set(CT.x, BODEN, CT.z);
   root.add(couch);
   const chips = {
     teile: [schaleM, haufen],
     geo: chipGeo,
     mat: chipMat,
     // Mitte der Schale (Welt) und wo ein Blob zum Essen steht (zur Zimmermitte hin)
-    schale: new THREE.Vector3(COUCHTISCH.x, BODEN + 0.78, COUCHTISCH.z),
-    stehPlatz: new THREE.Vector3(COUCHTISCH.x - 0.8, BODEN, COUCHTISCH.z + 0.8),
+    schale: new THREE.Vector3(CT.x, BODEN + 0.78, CT.z),
+    stehPlatz: new THREE.Vector3(CT.x - 0.8, BODEN, CT.z + 0.8),
   };
 
   // Umkleide an der linken Wand: Standspiegel (spiegelt wirklich, auch den eigenen Blob in der Ich-Sicht),
@@ -648,10 +585,10 @@ export function buildRaum({ low = false, spiele = [] } = {}) {
   matte.position.set(UMKLEIDE.stehX, BODEN + 0.015, UMKLEIDE.z);
   umkleide.add(matte);
   uTeile.push(matte);
-  root.add(umkleide);
+  if (th.umkleide) root.add(umkleide);
   const umkleideInfo = {
-    teile: uTeile,
-    spiegel: low ? null : spiegel,
+    teile: th.umkleide ? uTeile : [],
+    spiegel: low || !th.umkleide ? null : spiegel,
     stehPlatz: new THREE.Vector3(UMKLEIDE.stehX, BODEN, UMKLEIDE.z),
     blick: -Math.PI / 2, // Blob schaut zum Spiegel (−x)
     // Anprobe: Kamera im Raum, der Blob dreht sich zu ihr um; im Spiegel dahinter sieht man seinen Rücken
@@ -662,7 +599,7 @@ export function buildRaum({ low = false, spiele = [] } = {}) {
   // Bogenhanf in der Ecke vorne links (pflanzen.js)
   const pflanze = bogenhanf({ low });
   pflanze.position.set(-6.6, BODEN, 6.2);
-  root.add(pflanze);
+  if (th.pflanze) root.add(pflanze);
 
   // Eingangstür an der vorderen Wand: Zarge, Türblatt mit Kassetten, Klinke, Fußmatte
   const tuer = new THREE.Group();
@@ -691,7 +628,6 @@ export function buildRaum({ low = false, spiele = [] } = {}) {
   tuer.add(klinke);
   tuer.rotation.y = Math.PI; // schaut ins Zimmer (−z)
   tuer.position.set(TUER.x, BODEN, RAUM - 0.12); // vor der Holzverkleidung
-  root.add(tuer);
   const fussmatte = mesh(new THREE.PlaneGeometry(1.6, 0.9), mat({
     map: tex(128, 64, (c, w, h) => {
       c.fillStyle = "#7a5a32";
@@ -708,7 +644,6 @@ export function buildRaum({ low = false, spiele = [] } = {}) {
   }), false);
   fussmatte.rotation.x = -Math.PI / 2;
   fussmatte.position.set(TUER.x, BODEN + 0.012, RAUM - 0.75);
-  root.add(fussmatte);
 
   // Lichtschalter neben der Tür: Abdeckung mit Wippe (oben = an); eine unsichtbare, größere Fläche macht ihn leicht
   // zu treffen
@@ -723,27 +658,31 @@ export function buildRaum({ low = false, spiele = [] } = {}) {
   schalterZiel.position.z = 0.05;
   schalter.add(abdeckung, wippe, schalterZiel);
   schalter.rotation.y = Math.PI; // schaut ins Zimmer (−z)
-  schalter.position.set(LICHTSCHALTER.x, LICHTSCHALTER.y, LICHTSCHALTER.z);
+  schalter.position.set(LS.x, LS.y, LS.z);
   root.add(schalter);
 
   // Bilder an den Wänden
   const rahmenB = mat({ color: "#3a2618", roughness: 0.6 });
-  for (const [seed, x, y, z, ry, w, h] of [
-    [21, 7.94, 2.0, 2.8, -Math.PI / 2, 1.6, 1.15],
-    [33, 7.94, 1.75, 0.7, -Math.PI / 2, 0.9, 1.25],
-    [47, -2.5, 2.1, 7.94, Math.PI, 1.4, 1.0],
-    [52, 2.6, 1.9, 7.94, Math.PI, 1.0, 1.3],
-    [64, -7.94, 2.05, -2.6, Math.PI / 2, 1.5, 1.1],
-    [71, -7.94, 1.85, -0.4, Math.PI / 2, 0.85, 1.15],
-  ]) {
+  for (const [seed, x, y, z, ry, w, h] of th.bilder) {
+    // wo eine Öffnung in der Wand ist, hängt kein Bild
+    const wandB = z < -7.5 ? 0 : x < -7.5 ? 1 : z > 7.5 ? 2 : x > 7.5 ? 3 : -1;
+    const entlang = wandB === 0 || wandB === 2 ? x : z;
+    if (oeffnungen.some((o) => o.wand === wandB && Math.abs(o.pos - entlang) < OB / 2 + w / 2 + 0.25)) continue;
+    if (wandB === 2 && Math.abs(LS.x - x) < w / 2 + 0.3) continue;
     const g = new THREE.Group();
     const rahmen = mesh(new THREE.BoxGeometry(w + 0.14, h + 0.14, 0.06), rahmenB, false);
-    const flaeche = mesh(new THREE.PlaneGeometry(w, h), mat({ map: tex(160, 128, bild(seed)), roughness: 0.9 }), false);
+    const flaeche = mesh(new THREE.PlaneGeometry(w, h), mat({ map: tex(160, 128, th.bildMaler(seed)), roughness: 0.9 }), false);
     flaeche.position.z = 0.032;
     g.add(rahmen, flaeche);
     g.position.set(x, BODEN + y + 1.2, z);
     g.rotation.y = ry;
     root.add(g);
+    // das Bild gehört zu seiner Wand: wird sie ausgeblendet (Kamera dahinter), schwebt es nicht als dunkle Rückseite im Bild
+    const wandNr = z < -7.5 ? 0 : x < -7.5 ? 1 : z > 7.5 ? 2 : x > 7.5 ? 3 : -1;
+    if (wandNr >= 0) {
+      root.updateMatrixWorld(true);
+      waende[wandNr].gruppe.attach(g);
+    }
   }
 
   // Tisch: runde Platte auf einem Fuß
@@ -770,13 +709,13 @@ export function buildRaum({ low = false, spiele = [] } = {}) {
   const fussT = mesh(new THREE.CylinderGeometry(0.5, 0.95, 0.18, 24), holz);
   fussT.position.y = BODEN + 0.09;
   tisch.add(platte, kante, saeule, fussT);
-  root.add(tisch);
+  if (th.tisch !== false) root.add(tisch); // der Flur hat keinen Spieltisch
 
   // Hängelampe über dem Tisch
   const lampe = new THREE.Group();
   const kabel = mesh(new THREE.CylinderGeometry(0.012, 0.012, 2.1, 6), mat({ color: "#111111" }), false);
   kabel.position.y = 1.05;
-  const glockeMat = mat({ color: "#1f3d36", roughness: 0.4, metalness: 0.3, side: THREE.DoubleSide });
+  const glockeMat = mat({ color: th.lampe, roughness: 0.4, metalness: 0.3, side: THREE.DoubleSide });
   const glocke = mesh(new THREE.CylinderGeometry(0.18, 0.95, 0.55, 32, 1, true), glockeMat, false);
   const birneMat = new THREE.MeshBasicMaterial({ color: "#fff1c9" });
   mats.push(birneMat);
@@ -818,6 +757,8 @@ export function buildRaum({ low = false, spiele = [] } = {}) {
   mondKegel.visible = false;
   if (!low) {
     mondKegel.castShadow = true;
+    // steht fest und beleuchtet fast nur Festes: sein Schatten wird nur jedes vierte Bild neu berechnet (zimmerSzene.js)
+    mondKegel.userData.schattenSelten = true;
     mondKegel.shadow.mapSize.set(1024, 1024);
     mondKegel.shadow.bias = -0.002;
     mondKegel.shadow.camera.near = 4;
@@ -828,8 +769,119 @@ export function buildRaum({ low = false, spiele = [] } = {}) {
   waende[0].gruppe.children[0].castShadow = !low;
 
   // Tür und Lichtschalter gehören zur Vorderwand: steht die Kamera dahinter, verschwinden sie mit ihr
-  waende[2].gruppe.attach(tuer);
   waende[2].gruppe.attach(schalter);
+
+  // ── Furzkissen: liegt in jedem Raum rechts vom Fenster auf dem Boden; wer draufdrückt, hören alle ──
+  const FURZ = th.furz || { x: 2.9, z: -6.6 };
+  const furzKissen = mesh(new THREE.SphereGeometry(0.36, 20, 12), mat({ color: "#d6418a", roughness: 0.55 }));
+  furzKissen.scale.set(1, 0.32, 1);
+  furzKissen.position.set(FURZ.x, BODEN + 0.115, FURZ.z);
+  const furzTuelle = mesh(new THREE.CylinderGeometry(0.04, 0.06, 0.16, 10), furzKissen.material, false);
+  furzTuelle.rotation.z = Math.PI / 2;
+  furzTuelle.position.set(FURZ.x + 0.4, BODEN + 0.08, FURZ.z);
+  root.add(furzKissen, furzTuelle);
+  let furzT = 0; // 1 → 0: gerade gedrückt (wird platt und bläst sich wieder auf)
+  const furz = {
+    teile: [furzKissen, furzTuelle],
+    ort: new THREE.Vector3(FURZ.x, BODEN + 0.15, FURZ.z),
+    steh: { x: FURZ.x - 0.2, z: FURZ.z + 1.25 },
+    druecken() {
+      furzT = 1;
+    },
+  };
+
+  // ── Durchgänge: echte Öffnungen in der Wand (oben ausgespart), auf der Zimmerseite ein Rahmen mit Schwelle und
+  // darüber ein Schild, wohin es geht. Man läuft einfach hindurch (zimmerSzene.js wechselt dabei den Raum).
+  const tuerenTeile = [];
+  const tuerenListe = [];
+  for (const o of oeffnungen) {
+    const g = new THREE.Group();
+    for (const [w, h, x, y] of [[0.16, OH + 0.16, -OB / 2 - 0.08, (OH + 0.16) / 2], [0.16, OH + 0.16, OB / 2 + 0.08, (OH + 0.16) / 2], [OB + 0.32, 0.16, 0, OH + 0.08]]) {
+      const zarge = mesh(new THREE.BoxGeometry(w, h, 0.2), zargeMat, false);
+      zarge.position.set(x, y, 0.1);
+      g.add(zarge);
+    }
+    const schwelle = mesh(new THREE.BoxGeometry(OB, 0.03, 0.22), holzHell, false);
+    schwelle.position.set(0, 0.015, 0.11);
+    const schildT = mesh(new THREE.PlaneGeometry(2.0, 0.62), mat({
+      map: tex(320, 100, (c, w, h) => {
+        c.fillStyle = "#2a1c14";
+        c.fillRect(0, 0, w, h);
+        c.strokeStyle = "#d9a441";
+        c.lineWidth = 4;
+        c.strokeRect(4, 4, w - 8, h - 8);
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillStyle = "#f4e3b5";
+        c.font = '900 40px Rubik, "Arial Black", sans-serif';
+        c.fillText(o.raum, w / 2, o.spiel ? 38 : h / 2 + 2, w - 28);
+        if (o.spiel) {
+          c.fillStyle = "#d9a441";
+          c.font = "700 20px Rubik, Arial, sans-serif";
+          c.fillText(o.spiel, w / 2, 76, w - 28);
+        }
+      }),
+      roughness: 0.7,
+    }), false);
+    schildT.position.set(0, OH + 0.62, 0.13);
+    // unsichtbare Fläche in der Öffnung: antippen oder anklicken = hindurchgehen
+    const zielT = new THREE.Mesh(new THREE.PlaneGeometry(OB, OH), new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide }));
+    geos.push(zielT.geometry);
+    mats.push(zielT.material);
+    zielT.position.set(0, OH / 2, 0.02);
+    zielT.userData.tuer = o.ziel;
+    tuerenTeile.push(zielT);
+    g.add(schwelle, schildT, zielT);
+    // im Flur hängt neben jeder Öffnung das Bild des Spiels: man sieht schon von weitem, wohin es geht
+    if (o.spiel) {
+      // auf der Seite zur Wandmitte hin (bei Öffnungen in der Wandmitte: weg von der Garderobe)
+      const s = o.wand === 0 ? (o.pos <= 0 ? 1 : -1) : o.wand === 2 ? (o.pos <= 0 ? -1 : 1) : o.wand === 1 ? 1 : -1;
+      const bild = new THREE.Group();
+      const rahmenP = mesh(new THREE.BoxGeometry(1.14, 1.31, 0.06), mat({ color: "#2a1c14", roughness: 0.6 }), false);
+      const flaecheP = mesh(new THREE.PlaneGeometry(1.0, 1.17), mat({ map: tex(256, 300, coverMalen(o.ziel, o.spiel)), roughness: 0.85 }), false);
+      flaecheP.position.z = 0.032;
+      bild.add(rahmenP, flaecheP);
+      bild.position.set(s * (OB / 2 + 0.16 + 0.78), 2.1, 0.04);
+      g.add(bild);
+    }
+    // an die Wand stellen (schaut ins Zimmer) und an ihr festmachen: wird die Wand ausgeblendet, verschwindet er mit
+    const hinter = RAUM + 0.9;
+    if (o.wand === 0) {
+      g.position.set(o.pos, BODEN, -RAUM);
+      tuerenListe.push({ id: o.ziel, durch: { x: o.pos, z: -hinter } });
+    } else if (o.wand === 2) {
+      g.rotation.y = Math.PI;
+      g.position.set(o.pos, BODEN, RAUM);
+      tuerenListe.push({ id: o.ziel, durch: { x: o.pos, z: hinter } });
+    } else {
+      const seite = o.wand === 1 ? -1 : 1;
+      g.rotation.y = -seite * (Math.PI / 2);
+      g.position.set(seite * RAUM, BODEN, o.pos);
+      tuerenListe.push({ id: o.ziel, durch: { x: seite * hinter, z: o.pos } });
+    }
+    root.add(g);
+    root.updateMatrixWorld(true);
+    waende[o.wand].gruppe.attach(g);
+  }
+
+  // ── Was nur dieser Raum hat (themen.js) und wo man deshalb nicht hinkann ──
+  // hoch: was unter der Decke hängt (Balken, Wimpel) — zimmerSzene.js blendet es mit der Hängelampe aus, sobald die
+  // Kamera von oben auf den Tisch schaut, sonst hinge es mitten im Bild
+  const hoch = new THREE.Group();
+  root.add(hoch);
+  const dekoHindernisse = th.deko ? th.deko({ root, hoch, mesh, mat, tex, low, BODEN, RAUM }) : null;
+  const K = HINDERNISSE.kreise;
+  const furzKreis = { x: FURZ.x, z: FURZ.z, r: 0.3 + BLOB };
+  const hindernisse = {
+    grenze: HINDERNISSE.grenze,
+    // kreise[0] bleibt der Tisch (zimmerSzene.js führt Wege außen um ihn herum)
+    kreise: [th.tisch === false ? { x: 0, z: 0, r: 0.01 } : K[0], ...(th.sofa ? [K[1], K[2], K[3], K[5]] : []), { ...K[4], x: CT.x, z: CT.z }, ...(th.pflanze ? [K[6]] : []), furzKreis, ...(dekoHindernisse?.kreise || []).map((k) => ({ ...k, r: k.r + BLOB }))],
+    rechtecke: [
+      ...(th.regal ? [HINDERNISSE.rechtecke[0]] : []),
+      ...(th.umkleide ? [HINDERNISSE.rechtecke[1]] : []),
+      ...(dekoHindernisse?.rechtecke || []).map((r) => ({ x0: r.x0 - BLOB, x1: r.x1 + BLOB, z0: r.z0 - BLOB, z1: r.z1 + BLOB })),
+    ],
+  };
 
   // ── Licht an/aus ──
   let lichtAn = true;
@@ -837,6 +889,15 @@ export function buildRaum({ low = false, spiele = [] } = {}) {
   let flackern = 0;
   const birneHell = new THREE.Color("#fff1c9");
   const birneDunkel = new THREE.Color("#3b3631");
+  /**
+   * Welche Lichter mitrechnen: im Dunkeln stehen die Raumlichter auf Stärke 0, kosten aber weiter Rechenzeit in jedem
+   * Bildpunkt, solange sie sichtbar sind — deshalb ganz ausblenden. (Ändert die Zahl der Lichter: three.js übersetzt
+   * die Materialien dafür einmal neu, danach liegen beide Fassungen im Speicher.)
+   */
+  function lichterSichtbar(an) {
+    mondKegel.visible = !an;
+    for (const l of [kegel, warm, stehLicht, vorn, hinten]) l.visible = an;
+  }
   /** Licht an oder aus (Schalter für alle). Beim Einschalten flackert die Birne kurz. */
   function setLicht(an) {
     if (an === lichtAn) return;
@@ -844,9 +905,7 @@ export function buildRaum({ low = false, spiele = [] } = {}) {
     wippe.rotation.x = an ? -0.3 : 0.3;
     if (an) flackern = 0.42;
     else lichtWert = 0;
-    // Lichter ein- und ausblenden (ändert die Zahl der Lichter: einmal neu übersetzen, danach im Speicher)
-    mondKegel.visible = !an;
-    kegel.visible = an;
+    lichterSichtbar(an);
   }
 
   // ── Fenster auf/zu ──
@@ -883,6 +942,13 @@ export function buildRaum({ low = false, spiele = [] } = {}) {
 
   function update(dt, time) {
     draussen.update(dt, time);
+    if (furzT > 0) {
+      furzT = Math.max(0, furzT - dt * 1.6);
+      // schnell platt, langsam wieder prall
+      const platt = furzT > 0.85 ? (1 - furzT) / 0.15 : furzT / 0.85;
+      furzKissen.scale.set(1 + platt * 0.18, 0.32 - platt * 0.22, 1 + platt * 0.18);
+      furzKissen.position.y = BODEN + 0.115 - platt * 0.07;
+    }
     regal.update(dt);
     // Licht: beim Einschalten ein paar Aussetzer, sonst an oder aus
     if (flackern > 0) {
@@ -970,10 +1036,22 @@ export function buildRaum({ low = false, spiele = [] } = {}) {
   return {
     root, lampe, kegel, warm, regal, chips, umkleide: umkleideInfo, waende, decke: deckeM, deckeY: BODEN + WAND_H, update, dispose,
     // Sofa (Klick: hinsetzen), Limo am Couchtisch, Lichtschalter, Fenster (Flügel: auf/zu; Öffnung: Schnee holen)
-    sofa: { teile: sofaTeile },
+    sofa: { teile: th.sofa ? sofaTeile : [] },
+    // Durchgänge (in den Flur bzw. vom Flur in die Räume) und die Hindernisse dieses Raums
+    tueren: { teile: tuerenTeile, liste: tuerenListe },
+    // Öffnungen für das Laufen (zimmerSzene.js): durch welche Wand, wo, wohin, halbe Breite
+    oeffnungen: oeffnungen.map((o) => ({ wand: o.wand, pos: o.pos, ziel: o.ziel, halb: OB / 2 })),
+    // die Welt vor dem Fenster (nur für den Raum zeigen, in dem man steht)
+    draussen: draussen.root,
+    hochDeko: hoch,
+    furz,
+    // Dartscheibe (nur wo das Thema eine aufhängt): { gruppe, teile, radius, steh, ort }
+    dart: dekoHindernisse?.dart || null,
+    hindernisse,
     limo: { teile: limoTeile, glaeser },
-    licht: { teile: [abdeckung, wippe, schalterZiel], setAn: setLicht, get an() { return lichtAn; }, get wert() { return lichtWert; } },
-    fenster: { teile: fluegelTeile, schneeTeile: [schneeFlaeche], setOffen: setFenster, get offen() { return fensterOffen; }, schneeNehmen },
+    // wo der Schalter hängt und wo man davor steht
+    licht: { ort: LS, teile: [abdeckung, wippe, schalterZiel], setAn: setLicht, lichterSichtbar, get an() { return lichtAn; }, get wert() { return lichtWert; } },
+    fenster: { teile: th.fenster === false ? [] : fluegelTeile, schneeTeile: th.fenster === false ? [] : [schneeFlaeche], setOffen: setFenster, get offen() { return fensterOffen; }, schneeNehmen },
   };
 }
 

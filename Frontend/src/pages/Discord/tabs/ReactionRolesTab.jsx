@@ -4,6 +4,7 @@ import { DcAddTile } from '../ui';
 import EmojiTextField from '../EmojiTextField';
 import { renderDiscordText } from '../discordText';
 import { isErrorStatus, useDiscordText } from '../discordI18n.js';
+import { bestaetige, melde } from "../../../utils/rueckfrage.js";
 
 // Discords Button-Farben (ButtonStyle 1–4); Namen in discordI18n.js (reactionRoles.colors)
 const BUTTON_COLORS = [
@@ -58,7 +59,7 @@ function EmojiPick({ value, onChange, serverEmojis }) {
                     </form>
                     {serverEmojis.length > 0 && (
                         <>
-                            <div className="text-[11px] font-semibold text-white/40 mt-2.5 mb-1 px-0.5">{t.reactionRoles.serverEmojis}</div>
+                            <div className="text-xs font-semibold text-white/40 mt-2.5 mb-1 px-0.5">{t.reactionRoles.serverEmojis}</div>
                             <div className="grid grid-cols-7 gap-0.5 max-h-44 overflow-y-auto custom-scrollbar">
                                 {serverEmojis.map((e) => (
                                     <button key={e.id} type="button" title={`:${e.name}:`} onClick={() => pick(e.id)}
@@ -126,9 +127,9 @@ export default function ReactionRolesTab({ selectedServer, channels, serverRoles
     };
 
     const handleSave = async () => {
-        if (!rrChannel) return alert(tr.needChannel);
+        if (!rrChannel) return melde(tr.needChannel, "fehler");
         const valid = mappings.filter(m => (m.emoji.trim() || m.label.trim()) && m.roleId);
-        if (!valid.length) return alert(tr.needButton);
+        if (!valid.length) return melde(tr.needButton, "fehler");
         setIsSaving(true); setSaveStatus('');
         try {
             const url = editingId
@@ -145,7 +146,7 @@ export default function ReactionRolesTab({ selectedServer, channels, serverRoles
     };
 
     const handleDelete = async (id) => {
-        if (!confirm(tr.confirmDelete)) return;
+        if (!(await bestaetige({ text: tr.confirmDelete, gefaehrlich: true }))) return;
         await fetch(`/api/discord/settings/${selectedServer.id}/reaction-roles/${id}`, { method: 'DELETE' });
         loadList();
     };

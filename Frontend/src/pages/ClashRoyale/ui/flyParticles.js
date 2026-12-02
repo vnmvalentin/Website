@@ -14,6 +14,9 @@ const animationsOff = () => document.documentElement.dataset.crAnim === 'off';
  */
 export function flyParticles({ from, to, count, src, size = 22 }) {
   if (animationsOff() || !from || !to) return 0;
+  // Sparsame Fassung (crPrefs.js sparAnimationen): höchstens 4 Teilchen, ohne Schlagschatten (ein Filter je Bild)
+  const lite = document.documentElement.dataset.crAnim === 'lite';
+  if (lite) count = Math.min(count, 4);
   let longest = 0;
   const fx = from.left + from.width / 2, fy = from.top + from.height / 2;
   const tx = to.left + to.width / 2, ty = to.top + to.height / 2;
@@ -24,7 +27,7 @@ export function flyParticles({ from, to, count, src, size = 22 }) {
     el.setAttribute('aria-hidden', 'true');
     Object.assign(el.style, {
       position: 'fixed', left: `${fx - size / 2}px`, top: `${fy - size / 2}px`, width: `${size}px`, height: 'auto',
-      zIndex: '9999', pointerEvents: 'none', filter: 'drop-shadow(0 3px 3px rgba(2,8,20,0.5))',
+      zIndex: '9999', pointerEvents: 'none', ...(lite ? {} : { filter: 'drop-shadow(0 3px 3px rgba(2,8,20,0.5))' }),
     });
     document.body.appendChild(el);
     const jx = (Math.random() - 0.5) * 40, jy = (Math.random() - 0.5) * 20;

@@ -13,7 +13,7 @@ export default function useLadenRotation({
     toolShopSeededForGenAtRef, toolNextRotationAtRef, letzterToolKaufAtRef, setEggShopRotation,
     eggRotationKeyRef, eggShopSeededForGenAtRef, eggNextRotationAtRef, setShopCountdown,
     setToolShopCountdown, setEggShopCountdown, ladenOffenRef, shopRotation, shopBootstrapTriedRef,
-    weltUebersteuerung, setWeatherState, playSound, notify,
+    weltUebersteuerung, setWeatherState, playSound, notify, setWerkzeugPreise,
 }) {
     /**
      * Ladenbestand aus der Serverantwort übernehmen.
@@ -110,6 +110,19 @@ export default function useLadenRotation({
                 // Sorten mit echtem Kontingent (plant_pot, watering_can): Spitzhacke
                 // und Rucksack sind absichtlich unbegrenzt, ihr `stock` aus
                 // werkzeugladen ist dafür nicht gedacht.
+                // Preise, wie DIESER Spieler sie zahlt (Backend core/werkzeug.js preisFuer):
+                // Gießkanne, Köder und Rauschtrank wachsen mit dem Acker. Der Laden zeigte
+                // bisher den Grundpreis aus der Rotation, abgebucht wurde der echte.
+                if (Array.isArray(data.werkzeugladen)) {
+                    setWerkzeugPreise((prev) => {
+                        const neu = {};
+                        for (const e of data.werkzeugladen) if (Number.isFinite(e?.preis)) neu[e.id] = e.preis;
+                        const ids = Object.keys(neu);
+                        const gleich = ids.length === Object.keys(prev).length && ids.every((id) => prev[id] === neu[id]);
+                        return gleich ? prev : neu; // gleiche Preise: kein Neuzeichnen alle paar Sekunden
+                    });
+                }
+
                 if (Array.isArray(data.werkzeugladen) && angefordertAm >= letzterToolKaufAtRef.current) {
                     const mitKontingent = new Set(
                         (data.toolShopRotation?.items || [])

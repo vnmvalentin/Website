@@ -441,6 +441,32 @@ export const HOST_SETTINGS = [
     apply: (a, v) => a.setTrapGridSize(v),
   },
 
+  // ── Speeddraft ───────────────────────────────────────────────────────────
+  {
+    key: 'speedCardCount',
+    modes: ['speed-draft'],
+    control: 'slider',
+    icon: CrCards, accent: 'amber',
+    label: ({ t }) => t.speedCardCount,
+    // Untergrenze 8 je Spieler (mit mindestens zwei gerechnet), Obergrenze der ganze Pool —
+    // dieselben Grenzen wie sanitize() in modes/speedDraft.js.
+    min: ({ activeCount }) => 8 * Math.max(2, activeCount || 2),
+    max: ({ activeCount, poolSize }) => Math.max(8 * Math.max(2, activeCount || 2), poolSize),
+    step: 1,
+    note: ({ t, value, activeCount }) => t.speedCardCountNote(value - 8 * Math.max(2, activeCount || 2)),
+    apply: (a, v) => a.setSpeedCardCount(v),
+  },
+  {
+    key: 'speedTimeSeconds',
+    modes: ['speed-draft'],
+    control: 'slider',
+    icon: CrClock, accent: 'amber',
+    label: ({ t }) => t.speedTime,
+    min: 10, max: 180, step: 5, format: secs,
+    note: ({ t }) => t.speedTimeNote,
+    apply: (a, v) => a.setSpeedTime(v),
+  },
+
   // ── Pyramidendraft ───────────────────────────────────────────────────────
   {
     key: 'pyramidBlocksPerRound',

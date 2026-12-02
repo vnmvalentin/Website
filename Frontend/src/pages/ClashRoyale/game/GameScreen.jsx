@@ -32,6 +32,7 @@ const TrapSetter = lazy(() => import('../modes/TrapSetter'));
 const PyramidDraft = lazy(() => import('../modes/PyramidDraft'));
 const ElixirAuction2v2 = lazy(() => import('../modes/ElixirAuction2v2'));
 const ElixirRush2v2 = lazy(() => import('../modes/ElixirRush2v2'));
+const SpeedDraft = lazy(() => import('../modes/SpeedDraft'));
 
 /**
  * Welche Komponente spielt welchen Modus, und woher kommen ihre Daten.
@@ -141,6 +142,10 @@ const MODE_VIEWS = {
   'elixir-rush-2v2': {
     Component: ElixirRush2v2,
     props: (s, a) => ({ rushState: s.rush2v2State, onBuy: a.rush2v2Buy, denied: s.rush2v2Denied }),
+  },
+  'speed-draft': {
+    Component: SpeedDraft,
+    props: (s, a) => ({ speedState: s.speedState, onPick: a.speedPick, denied: s.speedDenied }),
   },
   snake: {
     Component: SnakeRoyale,

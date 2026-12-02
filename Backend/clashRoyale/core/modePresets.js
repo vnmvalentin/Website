@@ -64,6 +64,10 @@ const carouselSize = (lobby, activeCount, wanted) => {
   return [wanted, 12, 8].find(size => Math.floor(pool / size) >= needed) ?? 8;
 };
 
+// Speeddraft: gewünschte Kartenzahl, aber nie mehr als der Pool hergibt — sanitize() in
+// speedDraft.js klemmt genauso, der angekündigte Wert muss dem gesetzten gleichen.
+const speedCardCountFor = (lobby, wanted) => Math.min(getCardPool(lobby).length, wanted);
+
 // Kopien der Whitelists aus den Modus-Dateien — atLeast() darf nur Werte vorschlagen,
 // die sanitize() dort auch annimmt. Bei Änderungen in angelRoyale.js / elixirRush.js
 // müssen diese Listen mitwandern.
@@ -209,6 +213,19 @@ const MODE_PRESETS = {
   // 2v2: Marktgröße/Kartenlebensdauer 1:1 wie Solo-Rush, Tempo eine Stufe schneller, Team-Balken 10.
   'elixir-rush-2v2': [
     { id: 'suggested', values: () => ({ rush2v2MarketSize: 5, rush2v2CardLifetime: 8, rush2v2ElixirSpeed: 'fast', rush2v2MaxElixir: 10 }) },
+  ],
+  // Speeddraft: "Vorgeschlagen" legt anderthalbmal so viele Karten aus, wie gebraucht werden —
+  // genug Auswahl, dass der Langsamste nicht bloß die Reste bekommt. "Chaos" ist die
+  // Mindestzahl: jede Karte landet in einem Deck, und die Zeit ist knapp.
+  'speed-draft': [
+    {
+      id: 'suggested',
+      values: (lobby, n) => ({ speedCardCount: speedCardCountFor(lobby, n * 12), speedTimeSeconds: 60 }),
+    },
+    {
+      id: 'chaos',
+      values: (lobby, n) => ({ speedCardCount: speedCardCountFor(lobby, n * 8), speedTimeSeconds: 20 }),
+    },
   ],
   // "Vorgeschlagen" ist bewusst die kleinste tragfähige Pyramide (kein Puffer verschenkt) —
   // damit kommt man am ehesten bis zur Spitze durch. "Chaos" blockiert viel mehr pro Runde

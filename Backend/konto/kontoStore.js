@@ -8,6 +8,9 @@
 //   erfolge      freigeschaltete Abzeichen (Katalog in erfolge.js)
 //   bestwerte    der beste Wert je Konto, Spiel und Bestwert (Katalog in bestwerte.js), für die Visitenkarte /u/
 //   aktiv_tage   an welchen Tagen ein Konto aktiv war — nur für die Wiederkehr-Zahl im Admin, nach 120 Tagen gelöscht
+//   kk_*         Kronkorken, die Währung der Website (Regeln in kronkorken.js): kk_beutel (Stand je Konto, angelegt beim
+//                ersten Zugriff mit Startguthaben), kk_xp (höchste je ausgezahlte XP je Spiel), kk_tag (heute schon
+//                Verdientes je Quelle, für die Tagesgrenzen), kk_buchungen (Verlauf: + verdient, − ausgegeben)
 //
 // Die Twitch-Bereiche (Farm, adVentures, Win Tracker, Streamer-Werkzeuge …) speichern weiter unter der Twitch-ID;
 // ein Konto kennt seine Twitch-ID über konto_links. Zusammengeführt wird, wenn jemand einen Anmeldeweg verknüpft, der
@@ -23,6 +26,7 @@ const { SPIELE } = require("../analytics/spiele");
 const { stufeAusXp } = require("./stufe");
 const { erfolgErlaubt: katalogErlaubt } = require("./erfolge");
 const { KATALOG: BESTWERT_KATALOG, bestwertInfo, sichererWert, istBesser } = require("./bestwerte");
+const { REGELN: KK_REGELN, QUELLEN: KK_QUELLEN, startGuthaben } = require("./kronkorken");
 
 const ARTEN = ["twitch", "discord"];
 const SPIEL_IDS = new Set(SPIELE.map((s) => s.id));
@@ -32,6 +36,8 @@ const MAX_XP = 1_000_000_000;
 const MAX_ERFOLGE_JE_MELDUNG = 200;
 const MAX_BESTWERTE_JE_MELDUNG = 50;
 const AKTIV_BEHALTEN_TAGE = 120;
+const KK_TAG_BEHALTEN_TAGE = 7; // Tageszähler der Kronkorken braucht nur heute; ein paar Tage zum Nachsehen
+const KK_VERLAUF_MAX = 30;
 const KONTO_ID_FORM = /^k[A-Za-z0-9_-]{16}$/;
 const CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; // Crockford: ohne I, L, O, U
 // Bilder nur von den Plattformen selbst — kein fremder Server erfährt so, wer ein Profil ansieht
@@ -147,6 +153,35 @@ function createKontoStore({
       PRIMARY KEY (konto_id, tag)
     ) WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS aktiv_tage_tag ON aktiv_tage (tag);
+    CREATE TABLE IF NOT EXISTS kk_beutel (
+      konto_id TEXT PRIMARY KEY,
+      stand INTEGER NOT NULL,
+      verdient INTEGER NOT NULL DEFAULT 0,
+      ausgegeben INTEGER NOT NULL DEFAULT 0,
+      angelegt INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS kk_xp (
+      konto_id TEXT NOT NULL,
+      spiel TEXT NOT NULL,
+      xp INTEGER NOT NULL,
+      PRIMARY KEY (konto_id, spiel)
+    ) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS kk_tag (
+      konto_id TEXT NOT NULL,
+      tag TEXT NOT NULL,
+      quelle TEXT NOT NULL,
+      menge INTEGER NOT NULL,
+      PRIMARY KEY (konto_id, tag, quelle)
+    ) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS kk_buchungen (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      konto_id TEXT NOT NULL,
+      menge INTEGER NOT NULL,
+      grund TEXT NOT NULL,
+      ref TEXT,
+      at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS kk_buchungen_konto ON kk_buchungen (konto_id, id);
   `);
 
   const st = {
@@ -164,6 +199,7 @@ function createKontoStore({
     kontoWeg: db.prepare("DELETE FROM konten WHERE id = ?"),
 
     link: db.prepare("SELECT * FROM konto_links WHERE art = ? AND extern_id = ?"),
+    linkVonName: db.prepare("SELECT konto_id, extern_id FROM konto_links WHERE art = ? AND name = ? COLLATE NOCASE LIMIT 2"),
     linkVonArt: db.prepare("SELECT * FROM konto_links WHERE konto_id = ? AND art = ?"),
     linksVon: db.prepare("SELECT art, extern_id, name, avatar, verknuepft FROM konto_links WHERE konto_id = ?"),
     linkNeu: db.prepare("INSERT INTO konto_links (art, extern_id, konto_id, name, avatar, verknuepft) VALUES (?, ?, ?, ?, ?, ?)"),
@@ -209,6 +245,37 @@ function createKontoStore({
     anzahlNurGast: db.prepare("SELECT COUNT(*) AS n FROM konten k WHERE NOT EXISTS (SELECT 1 FROM konto_links l WHERE l.konto_id = k.id)"),
     anzahlMitCode: db.prepare("SELECT COUNT(*) AS n FROM konten WHERE code_hash IS NOT NULL"),
     anzahlMitStand: db.prepare("SELECT COUNT(DISTINCT konto_id) AS n FROM fortschritt"),
+
+    erfolgeZahl: db.prepare("SELECT COUNT(*) AS n FROM erfolge WHERE konto_id = ?"),
+    kkBeutel: db.prepare("SELECT * FROM kk_beutel WHERE konto_id = ?"),
+    kkBeutelNeu: db.prepare("INSERT INTO kk_beutel (konto_id, stand, verdient, ausgegeben, angelegt) VALUES (?, ?, ?, 0, ?)"),
+    // verdient: Stand und Summe des Verdienten wachsen; ausgegeben: nur, wenn genug da ist (sonst 0 Zeilen geändert)
+    kkPlus: db.prepare("UPDATE kk_beutel SET stand = stand + ?, verdient = verdient + ? WHERE konto_id = ?"),
+    kkMinus: db.prepare("UPDATE kk_beutel SET stand = stand - ?, ausgegeben = ausgegeben + ? WHERE konto_id = ? AND stand >= ?"),
+    kkErstatte: db.prepare("UPDATE kk_beutel SET stand = stand + ?, ausgegeben = MAX(0, ausgegeben - ?) WHERE konto_id = ?"),
+    kkAbzug: db.prepare("UPDATE kk_beutel SET stand = stand - ?, verdient = MAX(0, verdient - ?) WHERE konto_id = ?"),
+    kkBeutelAddiere: db.prepare(`UPDATE kk_beutel SET stand = stand + ?, verdient = verdient + ?, ausgegeben = ausgegeben + ?,
+      angelegt = MIN(angelegt, ?) WHERE konto_id = ?`),
+    kkBeutelWeg: db.prepare("DELETE FROM kk_beutel WHERE konto_id = ?"),
+    kkXp: db.prepare("SELECT xp FROM kk_xp WHERE konto_id = ? AND spiel = ?"),
+    kkXpSetze: db.prepare(`INSERT INTO kk_xp (konto_id, spiel, xp) VALUES (?, ?, ?)
+      ON CONFLICT(konto_id, spiel) DO UPDATE SET xp = MAX(xp, excluded.xp)`),
+    kkXpUebernimm: db.prepare(`INSERT INTO kk_xp (konto_id, spiel, xp) SELECT ?, spiel, xp FROM kk_xp WHERE konto_id = ?
+      ON CONFLICT(konto_id, spiel) DO UPDATE SET xp = MAX(xp, excluded.xp)`),
+    kkXpWeg: db.prepare("DELETE FROM kk_xp WHERE konto_id = ?"),
+    kkTag: db.prepare("SELECT menge FROM kk_tag WHERE konto_id = ? AND tag = ? AND quelle = ?"),
+    kkTagPlus: db.prepare(`INSERT INTO kk_tag (konto_id, tag, quelle, menge) VALUES (?, ?, ?, ?)
+      ON CONFLICT(konto_id, tag, quelle) DO UPDATE SET menge = menge + excluded.menge`),
+    kkTagUebernimm: db.prepare(`INSERT INTO kk_tag (konto_id, tag, quelle, menge) SELECT ?, tag, quelle, menge FROM kk_tag WHERE konto_id = ?
+      ON CONFLICT(konto_id, tag, quelle) DO UPDATE SET menge = menge + excluded.menge`),
+    kkTagWeg: db.prepare("DELETE FROM kk_tag WHERE konto_id = ?"),
+    kkTagAlt: db.prepare("DELETE FROM kk_tag WHERE tag < ?"),
+    kkBuchung: db.prepare("INSERT INTO kk_buchungen (konto_id, menge, grund, ref, at) VALUES (?, ?, ?, ?, ?)"),
+    kkLetzte: db.prepare("SELECT * FROM kk_buchungen WHERE konto_id = ? ORDER BY id DESC LIMIT 1"),
+    kkBuchungPlus: db.prepare("UPDATE kk_buchungen SET menge = menge + ?, at = ? WHERE id = ?"),
+    kkVerlauf: db.prepare("SELECT menge, grund, ref, at FROM kk_buchungen WHERE konto_id = ? ORDER BY id DESC LIMIT ?"),
+    kkBuchungenUmzug: db.prepare("UPDATE kk_buchungen SET konto_id = ? WHERE konto_id = ?"),
+    kkBuchungenWeg: db.prepare("DELETE FROM kk_buchungen WHERE konto_id = ?"),
   };
 
   const neueId = () => `k${crypto.randomBytes(12).toString("base64url")}`;
@@ -234,6 +301,17 @@ function createKontoStore({
   function kontoVonLink(art, externId) {
     if (!ARTEN.includes(art) || externId == null) return null;
     return st.link.get(art, String(externId))?.konto_id || null;
+  }
+
+  /**
+   * Konto zu einem Anmelde-Namen (Groß-/Kleinschreibung egal) → { kontoId, externId } oder null. Nur wenn der Name
+   * genau einmal vorkommt — für die Stream-Szenen, die im Abspann nur Namen kennen (streamScenesRoutes.js /blobs).
+   */
+  function kontoVonLinkName(art, name) {
+    const n = String(name || "").trim();
+    if (!ARTEN.includes(art) || !n) return null;
+    const treffer = st.linkVonName.all(art, n);
+    return treffer.length === 1 ? { kontoId: treffer[0].konto_id, externId: treffer[0].extern_id } : null;
   }
 
   /**
@@ -295,6 +373,18 @@ function createKontoStore({
     const zk = st.konto.get(ziel);
     const qk = st.konto.get(quelle);
     if (!zk || !qk) throw new Error("Konto nicht gefunden");
+
+    // Kronkorken: beide Geldbeutel anlegen, solange jedes Konto noch seine eigenen Stände hat (Startguthaben je Konto),
+    // dann zusammenlegen — Stände und Tageszähler addiert, bezahlte XP je Spiel das Größere
+    beutelSicher(ziel);
+    const qb = beutelSicher(quelle);
+    st.kkBeutelAddiere.run(qb.stand, qb.verdient, qb.ausgegeben, qb.angelegt, ziel);
+    st.kkBeutelWeg.run(quelle);
+    st.kkBuchungenUmzug.run(ziel, quelle);
+    st.kkXpUebernimm.run(ziel, quelle);
+    st.kkXpWeg.run(quelle);
+    st.kkTagUebernimm.run(ziel, quelle);
+    st.kkTagWeg.run(quelle);
 
     for (const q of st.staendeVoll.all(quelle)) {
       const z = st.stand.get(ziel, q.spiel);
@@ -435,8 +525,12 @@ function createKontoStore({
     return { ok: true, sprache: s };
   }
 
-  /** Konto mit allem löschen (Spielstände, Abzeichen, Anmeldewege, aktive Tage) */
+  /** Konto mit allem löschen (Spielstände, Abzeichen, Anmeldewege, aktive Tage, Kronkorken) */
   const loesche = db.transaction((kontoId) => {
+    st.kkBeutelWeg.run(kontoId);
+    st.kkXpWeg.run(kontoId);
+    st.kkTagWeg.run(kontoId);
+    st.kkBuchungenWeg.run(kontoId);
     st.staendeWeg.run(kontoId);
     st.erfolgeWeg.run(kontoId);
     st.bestwerteWeg.run(kontoId);
@@ -485,9 +579,18 @@ function createKontoStore({
     if (v !== aktuell) {
       return { ok: false, konflikt: true, stand: { daten: JSON.parse(alt.daten), xp: alt.xp, version: alt.version, geaendert: alt.geaendert } };
     }
+    // Kronkorken: Geldbeutel VOR dem Schreiben anlegen (Startguthaben aus dem alten Stand), danach nur das Neue bezahlen
+    beutelSicher(kontoId);
     const t = now();
-    st.standSchreib.run(kontoId, spiel, text, Math.floor(x), aktuell + 1, t);
-    return { ok: true, version: aktuell + 1, geaendert: t };
+    const neuXp = Math.floor(x);
+    st.standSchreib.run(kontoId, spiel, text, neuXp, aktuell + 1, t);
+    let kronkorken = null;
+    const bezahlt = st.kkXp.get(kontoId, spiel)?.xp ?? 0;
+    if (neuXp > bezahlt) {
+      st.kkXpSetze.run(kontoId, spiel, neuXp);
+      kronkorken = verdieneKronkorken(kontoId, { quelle: "xp", spiel, menge: (neuXp - bezahlt) * KK_REGELN.jeXp });
+    }
+    return { ok: true, version: aktuell + 1, geaendert: t, kronkorken };
   });
 
   // ── Abzeichen ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -501,6 +604,7 @@ function createKontoStore({
     if (!istSpiel(spiel) && spiel !== "website") return { ok: false, fehler: "spiel" };
     if (!Array.isArray(ids) || ids.length > MAX_ERFOLGE_JE_MELDUNG) return { ok: false, fehler: "liste" };
     if (!st.konto.get(kontoId)) return { ok: false, fehler: "konto-fehlt" };
+    beutelSicher(kontoId); // Kronkorken: vor dem Schreiben anlegen, sonst zählten neue Abzeichen doppelt
     const t = now();
     const neu = [];
     const abgelehnt = [];
@@ -511,7 +615,8 @@ function createKontoStore({
       }
       if (st.erfolgNeu.run(kontoId, spiel, id, t).changes) neu.push(id);
     }
-    return { ok: true, neu, abgelehnt };
+    const kronkorken = neu.length ? verdieneKronkorken(kontoId, { quelle: "abzeichen", spiel, menge: neu.length * KK_REGELN.jeAbzeichen }) : null;
+    return { ok: true, neu, abgelehnt, kronkorken };
   });
 
   /**
@@ -519,7 +624,17 @@ function createKontoStore({
    * Die Vitrine der Visitenkarte zeigt nur vorhandene Abzeichen, ein entzogenes fällt dort von selbst heraus.
    * @returns {boolean} true, wenn es das Abzeichen gab
    */
-  const entziehErfolg = (kontoId, spiel, id) => st.erfolgEinzelnWeg.run(kontoId, spiel, id).changes > 0;
+  const entziehErfolg = db.transaction((kontoId, spiel, id) => {
+    if (st.erfolgEinzelnWeg.run(kontoId, spiel, id).changes === 0) return false;
+    // Die Kronkorken dafür gehen mit zurück, soweit noch da (nie unter null)
+    const b = st.kkBeutel.get(kontoId);
+    const m = b ? Math.min(b.stand, KK_REGELN.jeAbzeichen) : 0;
+    if (m > 0) {
+      st.kkAbzug.run(m, m, kontoId);
+      st.kkBuchung.run(kontoId, -m, "abzeichen-weg", spiel, now());
+    }
+    return true;
+  });
 
   // ── Bestwerte ────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -558,6 +673,119 @@ function createKontoStore({
     return { ok: true, neu, abgelehnt };
   });
 
+  // ── Kronkorken ───────────────────────────────────────────────────────────────────────────────────────────────
+  // Regeln und Zahlen: kronkorken.js. Der Geldbeutel entsteht beim ersten Zugriff (lazy) mit dem Startguthaben aus dem
+  // Stand, den das Konto in diesem Augenblick hat — deshalb legen ihn auch speichereStand und meldeErfolge an, BEVOR sie
+  // etwas schreiben: Sonst stünden die neuen XP oder Abzeichen einmal im Startguthaben und noch einmal als Verdienst.
+
+  /** Geldbeutel des Kontos, beim ersten Mal mit Startguthaben angelegt; null, wenn es das Konto nicht gibt */
+  const beutelSicher = db.transaction((kontoId) => {
+    const b = st.kkBeutel.get(kontoId);
+    if (b) return b;
+    if (!st.konto.get(kontoId)) return null;
+    const t = now();
+    const staendeJetzt = st.staende.all(kontoId);
+    const xp = staendeJetzt.reduce((s, x) => s + x.xp, 0);
+    const abzeichen = st.erfolgeZahl.get(kontoId).n;
+    const start = startGuthaben(xp, abzeichen);
+    st.kkBeutelNeu.run(kontoId, start, start, t);
+    // Was bis jetzt an XP da war, steckt im Startguthaben — bezahlt wird künftig nur, was dazukommt
+    for (const s of staendeJetzt) st.kkXpSetze.run(kontoId, s.spiel, s.xp);
+    // ref: XP-Summe und Zahl der Abzeichen, aus denen das Startguthaben entstand (für den Verlauf)
+    if (start > 0) st.kkBuchung.run(kontoId, start, "start", `${xp}/${abzeichen}`, t);
+    return st.kkBeutel.get(kontoId);
+  });
+
+  /**
+   * Eine Buchung in den Verlauf. Verdienste derselben Art aus derselben Quelle am selben Tag werden zu einer Zeile
+   * zusammengefasst („Blobby Volley +120 heute“ statt zwölf Zeilen zu je zehn).
+   */
+  function verbuche(kontoId, menge, grund, ref, t, zusammenfassen) {
+    if (zusammenfassen) {
+      const l = st.kkLetzte.get(kontoId);
+      if (l && l.grund === grund && (l.ref ?? null) === (ref ?? null) && Math.sign(l.menge) === Math.sign(menge) && tagVon(l.at) === tagVon(t)) {
+        st.kkBuchungPlus.run(menge, t, l.id);
+        return;
+      }
+    }
+    st.kkBuchung.run(kontoId, menge, grund, ref ?? null, t);
+  }
+
+  /**
+   * Kronkorken gutschreiben. quelle: xp | zeit | abzeichen (kronkorken.js QUELLEN); xp und zeit haben eine Grenze je
+   * Kalendertag (deutsche Zeit) — was darüber liegt, verfällt. spiel: Spiel-ID (bei zeit Pflicht), steht im Verlauf.
+   * @returns {{ gutgeschrieben: number, stand: number|null }}
+   */
+  const verdieneKronkorken = db.transaction((kontoId, { quelle, spiel = null, menge } = {}) => {
+    if (!Object.prototype.hasOwnProperty.call(KK_QUELLEN, quelle)) return { gutgeschrieben: 0, stand: null };
+    if (spiel !== null && !istSpiel(spiel) && spiel !== "website") return { gutgeschrieben: 0, stand: null };
+    if (quelle === "zeit" && !istSpiel(spiel)) return { gutgeschrieben: 0, stand: null };
+    const b = beutelSicher(kontoId);
+    if (!b) return { gutgeschrieben: 0, stand: null };
+    let m = Math.floor(Number(menge));
+    if (!Number.isFinite(m) || m <= 0) return { gutgeschrieben: 0, stand: b.stand };
+    const t = now();
+    const tag = tagVon(t);
+    const grenze = KK_QUELLEN[quelle];
+    if (grenze !== null) {
+      const schon = st.kkTag.get(kontoId, tag, quelle)?.menge || 0;
+      m = Math.min(m, Math.max(0, grenze - schon));
+      if (m <= 0) return { gutgeschrieben: 0, stand: b.stand };
+      st.kkTagPlus.run(kontoId, tag, quelle, m);
+    }
+    st.kkPlus.run(m, m, kontoId);
+    verbuche(kontoId, m, quelle, spiel, t, true);
+    return { gutgeschrieben: m, stand: b.stand + m };
+  });
+
+  /**
+   * Kronkorken ausgeben (Laden). Nur, wenn genug da ist.
+   * @returns {{ ok: true, stand: number } | { ok: false, fehler: "menge"|"konto-fehlt"|"zu-wenig", stand?: number, fehlt?: number }}
+   */
+  const zahleKronkorken = db.transaction((kontoId, menge, { grund = "laden", ref = null } = {}) => {
+    const m = Number(menge);
+    if (!Number.isInteger(m) || m <= 0) return { ok: false, fehler: "menge" };
+    const b = beutelSicher(kontoId);
+    if (!b) return { ok: false, fehler: "konto-fehlt" };
+    if (b.stand < m || st.kkMinus.run(m, m, kontoId, m).changes === 0) return { ok: false, fehler: "zu-wenig", stand: b.stand, fehlt: m - b.stand };
+    st.kkBuchung.run(kontoId, -m, String(grund), ref === null ? null : String(ref), now());
+    return { ok: true, stand: b.stand - m };
+  });
+
+  /** Ausgegebenes zurückgeben (ein Kauf ließ sich nicht verbuchen). @returns {number|null} neuer Stand */
+  const erstatteKronkorken = db.transaction((kontoId, menge, { grund = "zurueck", ref = null } = {}) => {
+    const m = Number(menge);
+    if (!Number.isInteger(m) || m <= 0) return null;
+    const b = beutelSicher(kontoId);
+    if (!b) return null;
+    st.kkErstatte.run(m, m, kontoId);
+    st.kkBuchung.run(kontoId, m, String(grund), ref === null ? null : String(ref), now());
+    return b.stand + m;
+  });
+
+  /** Stand des Geldbeutels (legt ihn bei Bedarf an); null ohne Konto */
+  const kronkorkenStand = (kontoId) => (gueltigeId(kontoId) ? beutelSicher(kontoId)?.stand ?? null : null);
+
+  /**
+   * Alles für die Anzeige (Laden, Profil): Stand, heute Verdientes je Quelle mit Grenze, Regeln, letzte Buchungen.
+   * @returns {null | { stand, verdient, ausgegeben, heute: { xp: { verdient, max }, zeit: { verdient, max } }, regeln, verlauf }}
+   */
+  function kronkorken(kontoId) {
+    if (!gueltigeId(kontoId)) return null;
+    const b = beutelSicher(kontoId);
+    if (!b) return null;
+    const tag = tagVon(now());
+    const heute = (q) => st.kkTag.get(kontoId, tag, q)?.menge || 0;
+    return {
+      stand: b.stand,
+      verdient: b.verdient,
+      ausgegeben: b.ausgegeben,
+      heute: { xp: { verdient: heute("xp"), max: KK_REGELN.tagXp }, zeit: { verdient: heute("zeit"), max: KK_REGELN.tagZeit } },
+      regeln: KK_REGELN,
+      verlauf: st.kkVerlauf.all(kontoId, KK_VERLAUF_MAX).map((r) => ({ menge: r.menge, grund: r.grund, ref: r.ref, at: r.at })),
+    };
+  }
+
   // ── Aktive Tage und Wiederkehr ───────────────────────────────────────────────────────────────────────────────
 
   // Pro Tag und Konto nur ein Schreibvorgang, auch wenn jede Anfrage merkeAktiv aufruft
@@ -580,8 +808,9 @@ function createKontoStore({
     return neu;
   }
 
-  /** Löscht aktive Tage, die älter als 120 Tage sind */
+  /** Löscht aktive Tage, die älter als 120 Tage sind, und alte Tageszähler der Kronkorken */
   function raeumeAuf(ts = now()) {
+    st.kkTagAlt.run(tagPlus(tagVon(ts), -KK_TAG_BEHALTEN_TAGE));
     return st.aktivAlt.run(tagPlus(tagVon(ts), -AKTIV_BEHALTEN_TAGE)).changes;
   }
 
@@ -656,7 +885,7 @@ function createKontoStore({
   }
 
   return {
-    kontoVonLink, anmelden, erstelleGast, kontoVonCode, erneuereCode,
+    kontoVonLink, kontoVonLinkName, anmelden, erstelleGast, kontoVonCode, erneuereCode,
     verknuepfe(...args) {
       const r = verknuepfe(...args);
       if (r.ok && r.entfernt) melde("zusammengefuehrt", r.kontoId, r.entfernt);
@@ -676,6 +905,8 @@ function createKontoStore({
     },
     beobachte,
     staende, stand, speichereStand, meldeErfolge, entziehErfolg, meldeBestwerte,
+    // Kronkorken (kronkorken.js): verdieneKronkorken(kontoId, { quelle: "zeit", spiel, menge }) → { gutgeschrieben, stand }
+    verdieneKronkorken, zahleKronkorken, erstatteKronkorken, kronkorkenStand, kronkorken,
     merkeAktiv(kontoId, ts = now()) {
       const neu = merkeAktiv(kontoId, ts);
       if (neu) melde("aktiv", kontoId, tagVon(ts));

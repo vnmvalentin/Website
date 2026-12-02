@@ -24,8 +24,9 @@ export function ring(g, x, y, r, color, life = 0.35) {
   g.fx.rings.push({ x, y, r, color, t: 0, life });
 }
 
-export function lightning(g, points, color = "#cfe8ff", life = 0.18) {
-  g.fx.bolts.push({ points, color, t: 0, life });
+// height (Welt-px): wie hoch der Einschlag in der 3D-Ansicht steht — ohne Angabe ein Blitz aus dem Himmel
+export function lightning(g, points, color = "#cfe8ff", life = 0.18, height = 0) {
+  g.fx.bolts.push({ points, color, t: 0, life, h: height });
 }
 
 // Waffenhieb (Kettenpeitsche): Bogen in Richtung angle (0 = rechts)

@@ -20,6 +20,8 @@ import {
 import { SLOT_COLOR, POWERUP_COLOR, drawGlyph } from "./render";
 import { setzeZier } from "./zier3d.js";
 import { sauberZier } from "./zier.js";
+import { sauberDesign } from "./designs.js";
+import { setzeStoff, ballWechsler, platzWechsler } from "./look3d.js";
 
 const COURT_HALF_DEPTH = 240;   // nur Optik: so tief ist das Feld nach vorn und hinten
 const TAU = Math.PI * 2;
@@ -246,37 +248,32 @@ export function createBlobby3D(canvas, { width }) {
   const half = width / 2;
 
   const scene = new THREE.Scene();
-  scene.background = own(skyTexture());
   scene.fog = new THREE.Fog(0xbfe0ea, 2200, 7000);
 
   const camera = new THREE.PerspectiveCamera(46, 4 / 3, 10, 12000);
 
-  scene.add(new THREE.HemisphereLight(0xd6ecff, 0xd8b078, 1.6));
+  // Himmel, Lichtfarben, Boden- und Wasserfläche und die Bäume setzt der Platz (look3d.js platzWechsler, unten)
+  const hemi = new THREE.HemisphereLight(0xd6ecff, 0xd8b078, 1.6);
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff1d6, 2.2);
   sun.position.set(-900, 1400, 900);
   scene.add(sun);
 
   // Boden, Meer, Kulisse
-  const sand = new THREE.Mesh(
-    own(new THREE.PlaneGeometry(9000, 6000)),
-    own(new THREE.MeshLambertMaterial({ map: own(sandTexture()) })),
-  );
+  const sandMat = own(new THREE.MeshLambertMaterial());
+  const sand = new THREE.Mesh(own(new THREE.PlaneGeometry(9000, 6000)), sandMat);
   sand.rotation.x = -Math.PI / 2;
   sand.position.z = 1400;
   scene.add(sand);
 
-  const sea = new THREE.Mesh(
-    own(new THREE.PlaneGeometry(14000, 6000)),
-    own(new THREE.MeshLambertMaterial({ map: own(seaTexture()), color: 0xbfe9ff })),
-  );
+  const seaMat = own(new THREE.MeshLambertMaterial());
+  const sea = new THREE.Mesh(own(new THREE.PlaneGeometry(14000, 6000)), seaMat);
   sea.rotation.x = -Math.PI / 2;
   sea.position.set(0, 1, -4600);
   scene.add(sea);
   // Schaumkante zwischen Strand und Meer — fest an beiden Seiten, also nur hier einmal
-  const foam = new THREE.Mesh(
-    own(new THREE.PlaneGeometry(14000, 50)),
-    own(new THREE.MeshBasicMaterial({ color: 0xeefcff })),
-  );
+  const foamMat = own(new THREE.MeshBasicMaterial({ color: 0xeefcff }));
+  const foam = new THREE.Mesh(own(new THREE.PlaneGeometry(14000, 50)), foamMat);
   foam.rotation.x = -Math.PI / 2;
   foam.position.set(0, 1.5, -1600);
   scene.add(foam);
@@ -298,21 +295,6 @@ export function createBlobby3D(canvas, { width }) {
     scene.add(l);
   }
 
-  const palmMats = {
-    trunk: own(new THREE.MeshLambertMaterial({ color: 0x6d4a2f })),
-    leaf: own(new THREE.MeshLambertMaterial({ color: 0x2f9155 })),
-    leafDark: own(new THREE.MeshLambertMaterial({ color: 0x1f6b41 })),
-  };
-  const palms = [
-    [-half - 330, -330, 300, 1, 0.4], [half + 340, -360, 320, -1, -0.3],
-    [-half - 900, -1250, 260, -1, 1.2], [half + 950, -1300, 280, 1, 2.1],
-    [-half - 620, 180, 340, 1, -0.8], [half + 640, 220, 300, -1, 0.6],
-  ];
-  for (const [x, z, h, lean, yaw] of palms) {
-    const p = makePalm(own, palmMats, h, lean, yaw);
-    p.position.set(x, 0, z);
-    scene.add(p);
-  }
 
   // Pfeiler + Netz. Die Höhe ändert sich mit den Powerups, deshalb wird nur skaliert.
   const pillarMat = own(new THREE.MeshStandardMaterial({ color: 0xe8e8f1, roughness: 0.6 }));
@@ -355,6 +337,18 @@ export function createBlobby3D(canvas, { width }) {
     return s;
   };
 
+  // Bäume am Feldrand: am Strand Palmen, auf den Laden-Plätzen Tannen oder Sonnenschirme
+  const platz = platzWechsler({
+    scene, hemi, sun, sandMat, seaMat, foamMat, lineMat, shadowMat,
+    baeume: [
+      [-half - 330, -330, 300, 1, 0.4], [half + 340, -360, 320, -1, -0.3],
+      [-half - 900, -1250, 260, -1, 1.2], [half + 950, -1300, 280, 1, 2.1],
+      [-half - 620, 180, 340, 1, -0.8], [half + 640, 220, 300, -1, 0.6],
+    ],
+    bausteine: { sandTexture, seaTexture, makePalm },
+  });
+  platz.setze(0);
+
   // Blobs
   const blobGeo = own(blobGeometry());
   const eyeGeo = own(new THREE.SphereGeometry(7.5, 16, 12));
@@ -364,9 +358,10 @@ export function createBlobby3D(canvas, { width }) {
   const blobs = {};
   for (const slot of [1, 2, 3, 4]) {
     const group = new THREE.Group();
-    const body = new THREE.Mesh(blobGeo, own(new THREE.MeshStandardMaterial({
+    const grundMat = own(new THREE.MeshStandardMaterial({
       color: SLOT_COLOR[slot].hex, roughness: 0.32, metalness: 0,
-    })));
+    }));
+    const body = new THREE.Mesh(blobGeo, grundMat);
     group.add(body);
     const eyes = [-1, 1].map((side) => {
       const eye = new THREE.Mesh(eyeGeo, eyeMat);
@@ -378,7 +373,7 @@ export function createBlobby3D(canvas, { width }) {
     });
     group.visible = false;
     scene.add(group);
-    blobs[slot] = { group, eyes, shadow: makeShadow(), yaw: 0, label: null, labelText: "" };
+    blobs[slot] = { group, eyes, body, grundMat, farbe: SLOT_COLOR[slot].hex, shadow: makeShadow(), yaw: 0, label: null, labelText: "" };
   }
 
   // Ball
@@ -394,6 +389,7 @@ export function createBlobby3D(canvas, { width }) {
   scene.add(ball2);
   const ball2Shadow = makeShadow();
   ball2Shadow.visible = false;
+  const ballDesign = ballWechsler([ball, ball2], ball.material, BALL_RADIUS);
 
   // Powerup: Kugel in seiner Farbe + Sinnbild als Schild, das immer zur Kamera schaut
   const powerupTex = Object.fromEntries(POWERUP_TYPES.map((t) => [t, own(powerupTexture(t))]));
@@ -427,9 +423,12 @@ export function createBlobby3D(canvas, { width }) {
     b.label = sprite;
   }
 
-  function render(w, { slots, names, ziers, mySlot, mirror, dt }) {
+  function render(w, { slots, names, ziers, stoffe, ball: ballWahl, platz: platzWahl, mySlot, mirror, dt }) {
     const k = 1 - Math.exp(-(dt || 16) / 220);
     const active = new Set(slots);
+    // Laden-Designs (designs.js): wechseln nur, wenn sich die Wahl ändert
+    platz.setze(sauberDesign("platz", platzWahl));
+    ballDesign.setze(sauberDesign("ball", ballWahl));
 
     for (const slot of [1, 2, 3, 4]) {
       const b = blobs[slot];
@@ -471,6 +470,7 @@ export function createBlobby3D(canvas, { width }) {
 
       setLabel(b, names?.[slot] || "");
       setzeZier(b, sauberZier(ziers?.[slot]));
+      setzeStoff(b, sauberDesign("stoff", stoffe?.[slot]));
     }
 
     // Ball: Drehung um die Tiefenachse, wie in 2D
@@ -555,7 +555,9 @@ export function createBlobby3D(canvas, { width }) {
   }
 
   function dispose() {
-    for (const b of Object.values(blobs)) { setLabel(b, ""); setzeZier(b, 0); }
+    for (const b of Object.values(blobs)) { setLabel(b, ""); setzeZier(b, 0); setzeStoff(b, 0); }
+    ballDesign.dispose();
+    platz.dispose();
     for (const d of disposables) d.dispose?.();
     renderer.dispose();
   }

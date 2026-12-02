@@ -9,7 +9,8 @@
 //             Dunkelkur gemeldet und die Station danach nie mehr verlassen
 //   Keller  → Patient 12 aus dem Dunkelraum: Emil Vogt (Lauscher)
 //   Garten  → Wilhelm, der Gärtner, der die Gräber aushob (Gärtner)
-// Man selbst ist Lena und sucht den Bruder Jonas, der vor drei Tagen hierher aufgebrochen ist. Die Geschichte baut
+// Man selbst ist Lena und sucht den Bruder Jonas. Er ist freiwillig hierher aufgebrochen, um die Dunkelkur an sich
+// selbst zu machen: Er will vergessen, was am See geschehen ist (siehe NOTES.home). Die Geschichte baut
 // sich Ebene für Ebene auf: erst der Förster, dann wer die Nachtschwester war, dann wessen Kur das Ganze eigentlich
 // war, zuletzt die Gräber — und überall Spuren von Jonas (Rucksack, Uhr, Kamera, Handy), an denen man sieht, dass
 // er vor einem denselben Weg genommen hat.
@@ -25,6 +26,47 @@
 
 /** Notizen und Fundstücke je Welt (theme aus levels.js), in Lesereihenfolge. */
 export const NOTES = {
+  // Zu Hause (prolog.js): was Jonas geschickt hat. Hier steht zum ersten Mal, was am See geschehen ist, was die
+  // Dunkelkur sein soll und dass er freiwillig hingegangen ist. Die Geschichte: Jonas (damals vierzehn) sollte auf
+  // die kleine Schwester Marie (sechs) aufpassen und war kurz am Kiosk. Lena (elf, man selbst) hat sie im Wasser
+  // gefunden und nach ihm gerufen. Das ist dreizehn Jahre her.
+  home: [
+    {
+      id: 'p0',
+      title: 'Zettel im Briefkasten',
+      text: 'Frau Brandt, der Paketbote war da, als Sie auf der Arbeit waren. Ich habe es angenommen und Ihnen vor die Tür gelegt. Es ist von Ihrem Bruder. Grüßen Sie ihn von mir, er hat mir im Frühjahr das Fahrrad geflickt. — K. Albrecht',
+    },
+    {
+      id: 'p1',
+      title: 'Brief von Jonas',
+      text: 'Lena, ich weiß, du rufst sofort an, wenn du das liest. Tu es nicht. Ich habe etwas gefunden, das hilft. Keine Tabletten, kein Reden — ein Ort. Dort wird man es los, für immer. Seit dem See habe ich keine Nacht durchgeschlafen, das weißt du. Hör dir das Band an, dann verstehst du es. Und nimm das Foto. Ich kann es nicht mehr ansehen. — Jonas',
+    },
+    {
+      id: 'p2',
+      title: 'Prospekt, Sanatorium Erlengrund',
+      text: '„Die Dunkelkur nach Dr. med. A. Vogt. Was das Auge nicht mehr füttert, lässt der Kopf verhungern. Bei Schwermut, Schreckbildern und Schlaflosigkeit nach schweren Erlebnissen. Vierzig Tage in vollkommener Dunkelheit, in vier Stufen. Aufnahme nur auf eigenen Wunsch.“ Am Rand, in Jonas’ Schrift: Geschlossen 1987. Das Haus steht noch.',
+    },
+    {
+      id: 'p3',
+      title: 'Foto vom See',
+      text: 'Ein Nachmittag im August. Ihr drei am Ende des Stegs, die Füße über dem Wasser: Jonas, du, und zwischen euch Marie mit ihren orangen Schwimmflügeln. Mama hat euch von hinten fotografiert. Auf der Rückseite, in Jonas’ Schrift: „Der letzte Tag. Ich war nur kurz weg.“',
+    },
+    {
+      id: 'p4',
+      title: 'Familienfoto',
+      text: 'Der Zeltplatz am See, derselbe Sommer. Vorn das orange Zelt, das Papa nie gerade aufgebaut bekam. Unten am Wasser ihr drei, klein im Gegenlicht: Jonas, du, und zwischen euch Marie, die sich an seinem Hosenbein festhält. Mama hat das Bild nie abgehängt. Du auch nicht.',
+    },
+    {
+      id: 'p5',
+      title: 'Karton im Keller',
+      text: 'Ein Umzugskarton, mit Filzstift beschriftet: „See“. Obenauf zwei orange Schwimmflügel, in einem ist noch Luft. Darunter ein Handtuch mit Enten, ein Sandeimer, ein Paar Sandalen, Größe 28. Mama wollte, dass alles wegkommt. Du hast den Karton hier heruntergetragen und seitdem nicht mehr aufgemacht.',
+    },
+    {
+      id: 'p6',
+      title: 'Schuhkarton im Schrank',
+      text: 'Postkarten von Jonas, mit Gummiband zusammengehalten. Lissabon, Oslo, ein Dorf in den Pyrenäen. Auf jeder steht dasselbe: „Hier geht es. Hier schlafe ich.“ Nach ein paar Wochen kommt die nächste, von woanders. Die letzte ist vom Februar. Seitdem nichts mehr.',
+    },
+  ],
   forest: [
     {
       id: 'w1',

@@ -100,7 +100,6 @@ export default function StreamBrb() {
         sceneRef.current?.applySettings(s);
       },
       onCommand: (type) => sceneRef.current?.command(type),
-      onLooks: (list) => { for (const c of list) sceneRef.current?.refreshLook(c); },
       onError: setLinkError,
     });
     return () => link.stop();

@@ -12,12 +12,12 @@ import { PREMIUM_INCLUDES } from '../../../utils/billingApi.js';
 
 const ID = 'AbCdEfGhIjKl_-12';
 
-test('Schriften: zehn, Inter ist Standard, jede ID passt in eine Community-Vorlage', () => {
+test('Schriften: zehn, Inter ist Standard, IDs sind einfache Kennungen', () => {
   assert.equal(THEME_DEFAULTS.font, 'inter');
   assert.equal(OVERLAY_FONTS.length, 10);
   const ids = OVERLAY_FONTS.map((f) => f.id);
   assert.equal(new Set(ids).size, ids.length);
-  // WORD_RE in Backend/overlayVorlagen/core.js — sonst ginge die Schrift beim Teilen verloren
+  // Die ID steht so in der gespeicherten Einstellung und in der Adresse der Schrift
   for (const id of ids) assert.match(id, /^[a-z0-9-]{1,20}$/);
   assert.equal(fontFamilyOf('inter'), null, 'Inter steht schon im Stylesheet');
   assert.equal(fontHref('inter'), null);

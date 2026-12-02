@@ -126,6 +126,38 @@ test('Nach dem Abpfiff: Aufstellung ändern, Revanche-Wunsch sichtbar, Revanche 
   assert.deepEqual(room.match.formations, ['V', '2-2']);
 });
 
+test('Nach dem Abpfiff: Host ändert die Regeln, Revanche-Zusagen verfallen, die Revanche läuft mit den neuen Regeln', async () => {
+  const { engine, m, c, room, log } = await setup({ goalsToWin: 1, turnSeconds: 10 });
+  m.join('B', { code: c.code, name: 'Bob', token: 'tokenBBBB' });
+  m.setReady('A', { ready: true });
+  m.setReady('B', { ready: true });
+  room.match = { ...room.match, state: { ...room.match.state, ball: { x: engine.FIELD.W + engine.BALL.R + 5, y: 320 } } };
+  m.shoot('A', { piece: 0, sx: 0.01, sy: 0 });
+  assert.equal(room.phase, 'over');
+  // Gast darf nicht, Host schon
+  assert.equal(m.setSettings('B', { settings: { goalsToWin: 5 } }).ok, false);
+  m.rematch('B');
+  assert.equal(room.seats[1].rematch, true);
+  // Gleiche Regeln noch einmal geschickt: Zusage bleibt
+  assert.equal(m.setSettings('A', { settings: { goalsToWin: 1 } }).ok, true);
+  assert.equal(room.seats[1].rematch, true, 'ohne Änderung bleibt die Zusage');
+  // Echte Änderung: Zusage verfällt, beide bekommen einen Hinweis
+  assert.equal(m.setSettings('A', { settings: { goalsToWin: 3, field: 'halle', chaos: true } }).ok, true);
+  assert.equal(room.phase, 'over', 'der Raum bleibt im Abpfiff');
+  assert.equal(room.seats[1].rematch, false, 'Zusage zu den alten Regeln verfällt');
+  assert.ok(log.some((l) => l.id === 'B' && l.event === 'fs:notice' && /Regeln geändert/.test(l.payload.text)));
+  const stand = log.filter((l) => l.id === 'B' && l.event === 'fs:room').pop().payload;
+  assert.equal(stand.settings.goalsToWin, 3, 'der Gast sieht die neuen Regeln');
+  m.rematch('A');
+  m.rematch('B');
+  assert.equal(room.phase, 'playing');
+  assert.equal(room.match.state.field, 'halle');
+  assert.equal(room.match.settings?.goalsToWin ?? room.settings.goalsToWin, 3);
+  assert.ok(room.match.chaos, 'Chaos gilt in der Revanche');
+  // Während des Spiels bleibt es gesperrt
+  assert.equal(m.setSettings('A', { settings: { goalsToWin: 5 } }).ok, false);
+});
+
 test('Feld und Chaos: Einstellungen des Hosts gelten fürs Spiel; der Schuss trägt seine Karte; eigene Aufstellungen werden geprüft', async () => {
   const { engine, m, c, room } = await setup({ goalsToWin: 3, turnSeconds: 10, field: 'halle', chaos: true });
   m.join('B', { code: c.code, name: 'Bob', token: 'tokenBBBB' });

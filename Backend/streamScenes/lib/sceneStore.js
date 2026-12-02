@@ -1,11 +1,11 @@
-// sceneStore.js — 3D-Stream-Szenen (Stream Starting / Ending): Steuerpult und Figurbaukasten.
+// sceneStore.js — 3D-Stream-Szenen (Stream Starting / Ending / BRB): Steuerpult.
 //
-// Zwei Tabellen:
+// Eine Tabelle in Gebrauch:
 //   • scene_controls — je Streamer: Overlay-Key (steckt im OBS-Link), Einstellungen des
 //     Steuerpults und der zuletzt ausgelöste Befehl (Drop, Fläche räumen …). Die OBS-Quelle
 //     fragt das alle ~1,5 s ab; ein Befehl gilt einmal (Zähler `command_seq`).
-//   • avatar_looks — je Zuschauer (Twitch-ID) die selbst gebaute Figur. Öffentlich lesbar,
-//     damit die Szenen sie ohne Login laden können.
+// Die Tabelle avatar_looks (selbst gebaute Tanzfiguren der Zuschauer, bis 2.12.2026) bleibt liegen, wird aber nicht
+// mehr gelesen oder geschrieben: Seitdem zeigen alle Szenen Blobs mit dem Aussehen aus dem Konto (kontoStore).
 //
 // Keine Zugangsdaten in dieser DB; sie liegt trotzdem nicht im Repo (data/ ist ausgenommen),
 // damit ein Deploy nie die echten Looks mit Testdaten überschreibt. STREAM_SCENES_DB lenkt die
@@ -57,6 +57,7 @@ const DEFAULT_SETTINGS = {
   demo: false,               // Testmodus: simulierte Zuschauer tanzen (zum Ausprobieren, vor dem Stream ausschalten)
   theme: 'party',            // party | halloween | christmas (Deko, Lichtfarben, verkleidete Tänzer bzw. Weihnachtsmützen)
   dj: true,                  // Streamer steht als Figur hinter dem DJ-Pult
+  intro: true,               // Stream Starting beginnt mit dem Auftritt (dunkler Saal, Streamer läuft auf die Bühne)
   // BRB-Planet (/overlay/brb): Modus, Thema (auto = Halloween-Thema oder Jahreszeit), Rückkehr-Zeitpunkt, eigene Zeile
   // showCard: Tafel unten links; race: Planetenlauf per !rennen (Anmeldezeit s, Pause zwischen Läufen min)
   brb: {
@@ -122,6 +123,7 @@ function sanitizeSettings(input, base = DEFAULT_SETTINGS) {
     theme: oneOf(s.theme, ['party', 'halloween', 'christmas'], base.theme ?? 'party'),
     groupDance: bool(s.groupDance, base.groupDance ?? true),
     dj: bool(s.dj, base.dj ?? true),
+    intro: bool(s.intro, base.intro ?? true),
     brb: {
       mode: oneOf(brbIn.mode, ['brb', 'difficulties'], brbBase.mode),
       theme: oneOf(brbIn.theme, ['auto', 'day', 'halloween', 'winter'], brbBase.theme),
@@ -159,7 +161,7 @@ function parseSettings(text) {
   try { return sanitizeSettings(JSON.parse(text)); } catch { return { ...DEFAULT_SETTINGS }; }
 }
 
-const COMMANDS = new Set(['drop', 'fire', 'clearFloor', 'polonaise', 'brbRace', 'brbRaceStop']);
+const COMMANDS = new Set(['drop', 'fire', 'clearFloor', 'polonaise', 'intro', 'brbRace', 'brbRaceStop']);
 
 function getOrCreateControl(userId, login) {
   let row = db.prepare('SELECT * FROM scene_controls WHERE user_id = ?').get(userId);
@@ -174,19 +176,6 @@ function getOrCreateControl(userId, login) {
   return row;
 }
 
-// ── Geänderte Figuren (nur im Speicher) ─────────────────────────────────────
-// Die OBS-Quellen fragen /live alle 1,5 s ab; darüber erfahren sie, wer gerade im Figurbaukasten
-// gespeichert hat, und bauen genau diese Figur live um. Nach einem Neustart beginnt der Zähler bei 0
-// (die Szenen erkennen das am kleineren Wert und fangen neu an).
-let lookSeq = 0;
-const lookChanges = [];          // { seq, id, login, at }
-const LOOK_CHANGE_KEEP_MS = 5 * 60e3;
-
-function noteLookChange(twitchId, login) {
-  lookChanges.push({ seq: ++lookSeq, id: String(twitchId), login: String(login || '').toLowerCase(), at: Date.now() });
-  while (lookChanges.length > 100 || (lookChanges.length && Date.now() - lookChanges[0].at > LOOK_CHANGE_KEEP_MS)) lookChanges.shift();
-}
-
 const controlView = (row) => ({
   overlayKey: row.overlay_key,
   channel: row.twitch_login,
@@ -194,8 +183,6 @@ const controlView = (row) => ({
   settingsSeq: row.settings_seq,
   command: row.command ? JSON.parse(row.command) : null,
   commandSeq: row.command_seq,
-  lookSeq,
-  lookChanges: lookChanges.slice(-50).map(({ seq, id, login }) => ({ seq, id, login })),
 });
 
 function getControl(userId, login) {
@@ -233,7 +220,6 @@ function getLiveForUser(userId) {
   if (!row) {
     return {
       overlayKey: '', channel: '', settings: { ...DEFAULT_SETTINGS }, settingsSeq: 0, command: null, commandSeq: 0,
-      lookSeq, lookChanges: lookChanges.slice(-50).map(({ seq, id, login }) => ({ seq, id, login })),
     };
   }
   return controlView(row);
@@ -246,73 +232,7 @@ function getLiveByKey(key) {
   return row ? controlView(row) : null;
 }
 
-// ── Figurbaukasten ──────────────────────────────────────────────────────────
-const SLOTS = ['hat', 'head', 'body', 'legs', 'shoes'];
-const PART_ID = /^[A-Za-z0-9_]{1,40}$/;
-
-/** Form prüfen; ob es die Teile gibt, prüft die Szene (unbekannte Teile → Standard). */
-function sanitizeLook(input) {
-  if (!input || typeof input !== 'object') return null;
-  const out = {};
-  for (const slot of SLOTS) {
-    if (typeof input[slot] !== 'string' || !PART_ID.test(input[slot])) return null;
-    out[slot] = input[slot];
-  }
-  // Accessoire: später dazugekommen — ältere Seiten im Browser-Cache schicken es noch nicht mit
-  out.extra = typeof input.extra === 'string' && PART_ID.test(input.extra) ? input.extra : 'none';
-  const skin = Number(input.skin);
-  if (!Number.isInteger(skin) || skin < 0 || skin > 15) return null;
-  out.skin = skin;
-  return out;
-}
-
-function getLook(twitchId) {
-  const row = db.prepare('SELECT look, updated_at FROM avatar_looks WHERE twitch_id = ?').get(String(twitchId));
-  if (!row) return null;
-  try { return { look: JSON.parse(row.look), updatedAt: row.updated_at }; } catch { return null; }
-}
-
-function saveLook(twitchId, login, look) {
-  const clean = sanitizeLook(look);
-  if (!clean) return null;
-  db.prepare(`INSERT INTO avatar_looks (twitch_id, twitch_login, look, updated_at) VALUES (?, ?, ?, ?)
-    ON CONFLICT(twitch_id) DO UPDATE SET twitch_login = excluded.twitch_login, look = excluded.look, updated_at = excluded.updated_at`)
-    .run(String(twitchId), login || '', JSON.stringify(clean), Date.now());
-  noteLookChange(twitchId, login);
-  return getLook(twitchId);
-}
-
-function deleteLook(twitchId) {
-  const row = db.prepare('SELECT twitch_login FROM avatar_looks WHERE twitch_id = ?').get(String(twitchId));
-  db.prepare('DELETE FROM avatar_looks WHERE twitch_id = ?').run(String(twitchId));
-  if (row) noteLookChange(twitchId, row.twitch_login);
-}
-
-/** Viele Looks auf einmal (für die Szenen). ids: Twitch-IDs als Strings. */
-function getLooks(ids) {
-  if (!ids.length) return {};
-  const rows = db.prepare(`SELECT twitch_id, look, updated_at FROM avatar_looks WHERE twitch_id IN (${ids.map(() => '?').join(',')})`).all(...ids);
-  const out = {};
-  for (const r of rows) {
-    try { out[r.twitch_id] = { look: JSON.parse(r.look), updatedAt: r.updated_at }; } catch { /* kaputte Zeile überspringen */ }
-  }
-  return out;
-}
-
-/** Looks nach Login (Abspann-Namen kommen ohne Twitch-ID). Schlüssel: Login in Kleinbuchstaben. */
-function getLooksByLogins(logins) {
-  if (!logins.length) return {};
-  const rows = db.prepare(`SELECT lower(twitch_login) AS login, look, updated_at FROM avatar_looks
-    WHERE lower(twitch_login) IN (${logins.map(() => '?').join(',')})`).all(...logins);
-  const out = {};
-  for (const r of rows) {
-    try { out[r.login] = { look: JSON.parse(r.look), updatedAt: r.updated_at }; } catch { /* kaputte Zeile überspringen */ }
-  }
-  return out;
-}
-
 module.exports = {
-  DEFAULT_SETTINGS, sanitizeSettings, sanitizeLook,
+  DEFAULT_SETTINGS, sanitizeSettings,
   getControl, saveSettings, sendCommand, rotateKey, getLiveByKey, getLiveForUser,
-  getLook, saveLook, deleteLook, getLooks, getLooksByLogins,
 };

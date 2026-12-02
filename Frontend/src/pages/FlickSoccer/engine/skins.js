@@ -39,6 +39,14 @@ export const SKINS = Object.freeze({
   // Aus dem Laden (Backend/laden/katalog.js): frei, sobald das Konto den Artikel `laden` besitzt — nie über Erfolge
   pizza: { name: 'Pizza', motif: true, laden: 'fs-scheibe-pizza' },
   sushi: { name: 'Sushi', motif: true, laden: 'fs-scheibe-sushi' },
+  kiwi: { name: 'Kiwi', motif: true, laden: 'fs-scheibe-kiwi' },
+  orange: { name: 'Orange', motif: true, laden: 'fs-scheibe-orange' },
+  spiegelei: { name: 'Spiegelei', motif: true, laden: 'fs-scheibe-spiegelei' },
+  reifen: { name: 'Reifen', motif: true, laden: 'fs-scheibe-reifen' },
+  uhr: { name: 'Uhr', motif: true, laden: 'fs-scheibe-uhr' },
+  katze: { name: 'Katze', motif: true, laden: 'fs-scheibe-katze' },
+  panzer: { name: 'Schildkröte', motif: true, laden: 'fs-scheibe-panzer' },
+  kaefer: { name: 'Marienkäfer', motif: true, laden: 'fs-scheibe-kaefer' },
 });
 
 export const SKIN_IDS = Object.freeze(Object.keys(SKINS));

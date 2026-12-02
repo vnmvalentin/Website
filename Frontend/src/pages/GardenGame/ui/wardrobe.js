@@ -59,6 +59,44 @@ export const KOSTUEME = [
     { id: "astronaut",  name: "Astronaut", ab: 48 },
 ];
 
+/**
+ * Fellmuster aus dem Laden der Website (Spiegel von Backend/garden/core/wardrobe.js FELLMUSTER). Kein Level —
+ * wählbar mit dem gekauften Artikel `laden`; ohne Kauf zeigt die Umkleide sie mit dem Weg in den Laden.
+ */
+export const FELLMUSTER = [
+    { id: "siam", name: "Siam", laden: "gf-fell-siam" },
+    { id: "schneetiger", name: "Schneetiger", laden: "gf-fell-schneetiger" },
+    { id: "kuh", name: "Kuhflecken", laden: "gf-fell-kuh" },
+    { id: "galaxie", name: "Galaxie", laden: "gf-fell-galaxie" },
+    { id: "panda", name: "Panda", laden: "gf-fell-panda" },
+    { id: "fuchs", name: "Fuchs", laden: "gf-fell-fuchs" },
+    { id: "rauch", name: "Rauch", laden: "gf-fell-rauch" },
+    { id: "biene", name: "Biene", laden: "gf-fell-biene" },
+];
+
+/**
+ * Besondere Kostüme aus dem Laden der Website (Spiegel von Backend/garden/core/wardrobe.js LADEN_KOSTUEME).
+ * Kein Level — wählbar mit dem gekauften Artikel `laden`.
+ */
+export const LADEN_KOSTUEME = [
+    { id: "drachenritter", name: "Drachenritter", laden: "gf-kostuem-drachenritter" },
+    { id: "waldlaeufer", name: "Waldläufer", laden: "gf-kostuem-waldlaeufer" },
+    { id: "frostsoldat", name: "Frostsoldat", laden: "gf-kostuem-frostsoldat" },
+    { id: "geisterpirat", name: "Geisterpirat", laden: "gf-kostuem-geisterpirat" },
+    { id: "kapitaen", name: "Kapitän", laden: "gf-kostuem-kapitaen" },
+    { id: "pharao", name: "Pharao", laden: "gf-kostuem-pharao" },
+    { id: "samurai", name: "Neon-Samurai", laden: "gf-kostuem-samurai" },
+    { id: "tiefsee", name: "Tiefseewächter", laden: "gf-kostuem-tiefsee" },
+    { id: "cyborg", name: "Cyborg", laden: "gf-kostuem-cyborg" },
+    { id: "schattenninja", name: "Schattenninja", laden: "gf-kostuem-schattenninja" },
+    { id: "sternenmagier", name: "Sternenmagier", laden: "gf-kostuem-sternenmagier" },
+    { id: "hoellenritter", name: "Höllenritter", laden: "gf-kostuem-hoellenritter" },
+    { id: "wikinger", name: "Wikinger", laden: "gf-kostuem-wikinger" },
+    { id: "tueftler", name: "Tüftler", laden: "gf-kostuem-tueftler" },
+    { id: "nekromant", name: "Nekromant", laden: "gf-kostuem-nekromant" },
+    { id: "paladin", name: "Paladin", laden: "gf-kostuem-paladin" },
+];
+
 export const farmerPfad = (id) => `${BASIS}/farmer/${id}.png`;
 export const skinPfad = (id) => `${BASIS}/${id}.png`;
 
@@ -67,7 +105,9 @@ export const STANDARD_SKIN = farmerPfad("normal");
 /** Flache Liste für Vorladen und Nachschlagen. */
 export const ALLE_SKINS = [
     ...FARMER_FARBEN.map((f) => ({ ...f, skin: farmerPfad(f.id), ab: 1, gruppe: "farbe" })),
+    ...FELLMUSTER.map((f) => ({ ...f, skin: farmerPfad(f.id), ab: 1, gruppe: "fell" })),
     ...KOSTUEME.map((k) => ({ ...k, skin: skinPfad(k.id), gruppe: "kostuem" })),
+    ...LADEN_KOSTUEME.map((k) => ({ ...k, skin: skinPfad(k.id), ab: 1, gruppe: "ladenkostuem" })),
 ];
 
 const NACH_PFAD = new Map(ALLE_SKINS.map((s) => [s.skin, s]));
@@ -99,9 +139,11 @@ export function skinInfo(pfad) {
 }
 
 /** Darf dieses Level diesen Skin tragen? */
-export function istFreigeschaltet(pfad, level, twitchId = null) {
+export function istFreigeschaltet(pfad, level, twitchId = null, besitz = null) {
     const eintrag = skinInfo(pfad);
     if (!eintrag) return false;
+    // Fellmuster aus dem Laden: nur mit Kauf (besitz = Set gekaufter Artikel, utils/ladenBesitz.js)
+    if (eintrag.laden && !besitz?.has?.(eintrag.laden)) return false;
     if (eintrag.nurTwitchId && String(twitchId || "") !== eintrag.nurTwitchId) return false;
     return (Number(level) || 1) >= eintrag.ab;
 }

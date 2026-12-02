@@ -376,7 +376,7 @@ export default function BingoEditorPage() {
                         </div>
                         <button 
                             disabled={!canEditWords || lockWordsAndRandomize || busy.words} 
-                            className="w-full py-3 rounded-lg bg-accent text-white font-bold hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors" 
+                            className="w-full py-3 rounded-lg bg-accent text-on-accent font-bold hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors" 
                             onClick={applyWords}
                         >
                             {busy.words ? t.saving : t.saveList}
@@ -398,7 +398,7 @@ export default function BingoEditorPage() {
                                         key={n}
                                         disabled={!canEditDesign || lockGridSize || busy.grid}
                                         onClick={() => handleGridChange(n)}
-                                        className={`py-2 rounded-lg border font-bold text-sm transition-colors ${session.gridSize === n ? "bg-accent text-white border-accent" : "bg-white/5 border-white/10 text-white/60 hover:bg-white/10"}`}
+                                        className={`py-2 rounded-lg border font-bold text-sm transition-colors ${session.gridSize === n ? "bg-accent text-on-accent border-accent" : "bg-white/5 border-white/10 text-white/60 hover:bg-white/10"}`}
                                      >
                                          {n}x{n}
                                      </button>
@@ -510,7 +510,7 @@ export default function BingoEditorPage() {
                                     </div>
                                 </div>
 
-                                <div className="text-[10px] text-white/40 text-center pt-1">
+                                <div className="text-xs text-white/40 text-center pt-1">
                                     {t.codeHint}
                                 </div>
                              </div>
@@ -524,7 +524,7 @@ export default function BingoEditorPage() {
                                         <div className={`w-2 h-2 rounded-full ${p.role === 'host' ? "bg-accent-soft" : "bg-emerald-500"}`} />
                                         <div className="flex flex-col">
                                             <span className="font-semibold text-sm">{p.twitchLogin}</span>
-                                            <span className="text-[10px] text-white/40 uppercase tracking-wider">{t.roles[p.role] || p.role}</span>
+                                            <span className="text-xs text-white/40 uppercase tracking-wider">{t.roles[p.role] || p.role}</span>
                                         </div>
                                     </div>
                                     {isHost && p.role !== 'host' && (
@@ -545,7 +545,7 @@ export default function BingoEditorPage() {
             <div className="flex items-center justify-between p-2 bg-black/30 border border-white/10 rounded-lg">
                  <div className="flex items-center gap-2">
                     <span className="text-xs text-white/40 uppercase font-bold px-2 hidden sm:block">{t.tool}</span>
-                    <button onClick={() => setMarkMode("none")} className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${markMode === "none" ? "bg-accent text-white" : "text-white/60 hover:bg-white/5"}`}>{t.toolMouse}</button>
+                    <button onClick={() => setMarkMode("none")} className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${markMode === "none" ? "bg-accent text-on-accent" : "text-white/60 hover:bg-white/5"}`}>{t.toolMouse}</button>
                     <button onClick={() => setMarkMode("x")} className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${markMode === "x" ? "bg-red-500 text-white shadow-lg shadow-red-500/20" : "text-white/60 hover:bg-white/5"}`}>X</button>
                     <button onClick={() => setMarkMode("color")} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${markMode === "color" ? "bg-emerald-600 text-white shadow-lg shadow-emerald-500/20" : "text-white/60 hover:bg-white/5"}`}>
                         <span>{t.toolColor}</span>

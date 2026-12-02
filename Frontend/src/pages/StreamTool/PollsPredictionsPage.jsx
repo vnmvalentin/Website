@@ -8,7 +8,7 @@
 // Die Widgets kommen aus OverlayWidgets.jsx und sind identisch mit dem, was die
 // OBS-Quelle rendert.
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ToolHeader, ToolScroll } from '../../components/toolShell/ToolParts';
+import { ToolScroll } from '../../components/toolShell/ToolParts';
 import { Button } from '../../components/ui';
 import {
   Copy, Check, Eye, EyeOff, RefreshCw, BarChart3, Scale, Crosshair, Grid3x3,
@@ -41,7 +41,6 @@ import { useFontLink } from '../../components/shell/useFontLink';
 import { OverlayLangContext, OVERLAY_TEXTS, overlayFormat } from './overlayI18n';
 import { AlertWidget, useAlertPlayer, playAlertSound, speakAlert, alertSpeech } from './OverlayAlerts';
 import { SubathonWidget } from './OverlaySubathon';
-import { getVorlage, markVorlageUsed as countVorlageUse, userVorlageId } from '../StreamerTools/vorlagen/vorlagenApi';
 import { EDITOR_TEXTS, apiErrorText, clipWarningText, useEditorText } from './editorI18n';
 import { useLanguage } from '../../i18n/language';
 import {
@@ -51,6 +50,7 @@ import {
 import {
   HypeTrainScene, RaidStormScene, PlaneBannerScene, MarbleRunWidget, STORM_LANE_H,
 } from './OverlayScenes';
+import { bestaetige } from "../../utils/rueckfrage.js";
 
 const LIVE_POLL_MS = 2500;
 const SAVE_DEBOUNCE_MS = 700;
@@ -147,27 +147,27 @@ const goalTypeLabel = (t, value) => t.goalTypes[value] || value;
 /* ── kleine Bausteine ─────────────────────────────────────────────────────── */
 
 const Label = ({ children, htmlFor }) => (
-  <label htmlFor={htmlFor} className="block text-[11px] font-bold uppercase tracking-wider text-white/45">
+  <label htmlFor={htmlFor} className="block text-xs font-bold uppercase tracking-wider text-white/45">
     {children}
   </label>
 );
 
 /** Erklärung unter einem Feld. Bewusst knapp — die Seite soll nicht zutexten. */
 const Note = ({ children }) => (
-  <p className="text-[11px] text-white/45 leading-relaxed mt-1.5">{children}</p>
+  <p className="text-xs text-white/45 leading-relaxed mt-1.5">{children}</p>
 );
 
 const Field = (props) => (
   <input
     {...props}
-    className={`w-full bg-[#1a1a20] border border-white/10 rounded-lg px-3 py-2 text-white placeholder-white/30 focus:border-accent outline-none text-sm transition-colors ${props.className || ''}`}
+    className={`w-full bg-surface-raised border border-white/10 rounded-lg px-3 py-2 text-white placeholder-white/30 focus:border-accent outline-none text-sm transition-colors ${props.className || ''}`}
   />
 );
 
 const Select = ({ children, ...props }) => (
   <select
     {...props}
-    className="w-full mt-1.5 bg-[#1a1a20] border border-white/10 rounded-lg px-3 py-2 text-white outline-none text-sm focus:border-accent"
+    className="w-full mt-1.5 bg-surface-raised border border-white/10 rounded-lg px-3 py-2 text-white outline-none text-sm focus:border-accent"
   >
     {children}
   </select>
@@ -201,7 +201,7 @@ function ToggleRow({ label, description, checked, onChange }) {
       </span>
       <span className="min-w-0">
         <span className="block text-[13px] font-semibold text-white">{label}</span>
-        {description && <span className="block text-[11px] text-white/45 leading-snug">{description}</span>}
+        {description && <span className="block text-xs text-white/45 leading-snug">{description}</span>}
       </span>
     </label>
   );
@@ -212,7 +212,7 @@ function CheckItem({ label, checked, onChange }) {
   return (
     <label className="flex items-center gap-2.5 cursor-pointer py-[3px] text-[12.5px] font-semibold text-white/75 hover:text-white transition-colors">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)}
-        className="w-3.5 h-3.5 accent-violet-500 shrink-0" />
+        className="w-3.5 h-3.5 accent-accent shrink-0" />
       {label}
     </label>
   );
@@ -226,7 +226,7 @@ function Slider({ label, value, min, max, step, unit, onChange }) {
         <span className="text-xs font-bold text-white tabular-nums">{value}{unit}</span>
       </div>
       <input type="range" min={min} max={max} step={step} value={value}
-        onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-violet-500" />
+        onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-accent" />
     </div>
   );
 }
@@ -239,7 +239,7 @@ function Callout({ tone = 'warn', children }) {
       ok ? 'bg-green-500/10 border-green-500/25' : 'bg-amber-500/10 border-amber-500/30'
     }`}>
       <Info size={13} className={`shrink-0 mt-0.5 ${ok ? 'text-green-400' : 'text-amber-400'}`} />
-      <p className={`text-[11.5px] leading-relaxed ${ok ? 'text-green-200' : 'text-amber-200'}`}>{children}</p>
+      <p className={`text-xs leading-relaxed ${ok ? 'text-green-200' : 'text-amber-200'}`}>{children}</p>
     </div>
   );
 }
@@ -259,7 +259,7 @@ function MiniButton({ icon: Icon, children, spin, ...props }) {
 function PremiumMark() {
   const t = useEditorText();
   return (
-    <span className="ml-1.5 inline-flex items-center gap-1 rounded-sm bg-accent/15 px-1.5 py-px align-middle text-[9.5px] font-bold text-accent-soft normal-case tracking-normal">
+    <span className="ml-1.5 inline-flex items-center gap-1 rounded-sm bg-accent/15 px-1.5 py-px align-middle text-xs font-bold text-accent-soft normal-case tracking-normal">
       <Lock size={9} /> {t.premiumExtra}
     </span>
   );
@@ -274,7 +274,7 @@ function PremiumNote({ premium }) {
   const t = useEditorText();
   if (!premium || premium.on) return null;
   return (
-    <div className="flex items-center gap-2.5 text-[11.5px] leading-snug text-white/65">
+    <div className="flex items-center gap-2.5 text-xs leading-snug text-white/65">
       <Lock size={13} className="shrink-0 text-accent-soft" />
       <span className="min-w-0 flex-1">{t.premiumExtraNote}</span>
       {premium.sales
@@ -295,7 +295,7 @@ function PremiumNote({ premium }) {
 function Section({ title, children }) {
   return (
     <section className="border-t border-white/[0.08] pt-3.5">
-      <h3 className="text-[10.5px] font-bold uppercase tracking-wider text-white/45 mb-2.5">{title}</h3>
+      <h3 className="text-xs font-bold uppercase tracking-wider text-white/45 mb-2.5">{title}</h3>
       <div className="grid gap-2 [&>*]:min-w-0 [&>*]:rounded-md [&>*]:border [&>*]:border-white/10 [&>*]:bg-white/[0.03] [&>*]:p-3">
         {children}
       </div>
@@ -422,7 +422,7 @@ function ColorRow({ meta, module, set, labels }) {
       <div className="flex items-center justify-between mb-2">
         <Label>{t.colors}</Label>
         <button onClick={() => set({ colors: [...MODULE_DEFAULTS[meta.id].colors] })}
-          className="text-[11px] font-semibold text-white/45 hover:text-accent-soft transition-colors">
+          className="text-xs font-semibold text-white/45 hover:text-accent-soft transition-colors">
           {t.standard}
         </button>
       </div>
@@ -572,7 +572,7 @@ function PlaneSettings({ meta, module, set, tab }) {
         <Label htmlFor={`${meta.id}-msg`}>{t.message}</Label>
         <textarea id={`${meta.id}-msg`} rows={4} maxLength={1500} value={module.messages}
           onChange={(e) => set({ messages: e.target.value })}
-          className="w-full mt-1.5 bg-[#1a1a20] border border-white/10 rounded-lg px-3 py-2 text-white placeholder-white/30 focus:border-accent outline-none text-sm transition-colors resize-y"
+          className="w-full mt-1.5 bg-surface-raised border border-white/10 rounded-lg px-3 py-2 text-white placeholder-white/30 focus:border-accent outline-none text-sm transition-colors resize-y"
           placeholder={t.messagePlaceholder} />
         <Note>
           {count > 1
@@ -808,7 +808,7 @@ function MarbleSettings({ meta, module, set, tools, tab }) {
           {top.length > 0 && (
             <div className="mt-2.5">
               <MiniButton icon={RotateCcw} disabled={tools?.busy}
-                onClick={() => { if (window.confirm(t.confirmClearTop)) tools?.onResetTop(); }}>
+                onClick={async () => { if (await bestaetige({ text: t.confirmClearTop, gefaehrlich: true })) tools?.onResetTop(); }}>
                 {t.clearList}
               </MiniButton>
             </div>
@@ -908,7 +908,7 @@ function StatsSettings({ meta, module, set, tools }) {
                 ? t.streamDetected(sinceText(t, live.startedAt), !live.live)
                 : t.streamAuto}
             </Note>
-            {tools?.note && <p className="text-[11px] font-semibold text-green-400 mt-1.5">{tools.note}</p>}
+            {tools?.note && <p className="text-xs font-semibold text-green-400 mt-1.5">{tools.note}</p>}
           </div>
         </div>
       </Section>
@@ -1008,7 +1008,7 @@ function GoalSettings({ meta, module, set, tools }) {
               spin={tools.busy}>
               {tools.busy ? t.loading : t.refreshNow}
             </MiniButton>
-            {tools.note && <span className="text-[11px] font-semibold text-green-400">{tools.note}</span>}
+            {tools.note && <span className="text-xs font-semibold text-green-400">{tools.note}</span>}
           </div>
           <Note>
             {t.every30}
@@ -1235,7 +1235,7 @@ function AlertSettings({ meta, module, set, tools }) {
 /** Was der Datei-Dialog anbietet. Geprüft wird am Server an den ersten Bytes (Backend/streamTool/lib/streamToolMedia.js). */
 const MEDIA_ACCEPT = 'image/png,image/jpeg,image/gif,image/webp,audio/mpeg,audio/ogg,audio/wav,.mp3,.ogg,.wav';
 const MB = 1024 * 1024;
-const mediaSelect = 'w-full min-w-0 bg-[#1a1a20] border border-white/10 rounded-lg px-2 py-1.5 text-white outline-none text-[12px] focus:border-accent disabled:text-white/30';
+const mediaSelect = 'w-full min-w-0 bg-surface-raised border border-white/10 rounded-lg px-2 py-1.5 text-white outline-none text-[12px] focus:border-accent disabled:text-white/30';
 
 /**
  * Eigene Töne und Bilder je Alert-Art (Abo-Extra). Die Dateien liegen am Server (eine Liste je Konto), das Modul
@@ -1293,7 +1293,7 @@ function AlertMediaSection({ module, set, tools }) {
   };
 
   const remove = async (f) => {
-    if (!window.confirm(t.alertMediaDeleteConfirm(f.name || f.id))) return;
+    if (!(await bestaetige({ text: t.alertMediaDeleteConfirm(f.name || f.id), gefaehrlich: true }))) return;
     setBusy(true);
     try {
       const d = await api.deleteMedia(f.id);
@@ -1319,7 +1319,7 @@ function AlertMediaSection({ module, set, tools }) {
       ) : (
         <>
           <div>
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_32px] gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-white/40">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_32px] gap-1.5 text-xs font-bold uppercase tracking-wider text-white/40">
               <span>{t.alertMediaImage}</span>
               <span>{t.alertMediaSound}</span>
             </div>
@@ -1356,7 +1356,7 @@ function AlertMediaSection({ module, set, tools }) {
             <div className="flex items-center justify-between gap-2">
               <Label>{t.alertMediaFiles}</Label>
               {lib?.usage && lib?.limits && (
-                <span className="text-[11px] text-white/45 tabular-nums">
+                <span className="text-xs text-white/45 tabular-nums">
                   {t.alertMediaUsage(lib.usage.files, lib.limits.files, sizeText(lib.usage.bytes), sizeText(lib.limits.total))}
                 </span>
               )}
@@ -1450,7 +1450,7 @@ function SubathonSettings({ module, set, tools, tab }) {
                 <div className="flex items-center gap-1.5">
                   <Field id={`sub-rule-${k}`} type="number" min={0} step={0.5} value={ruleMinutes(k)}
                     onChange={(e) => setRule(k, e.target.value)} />
-                  <span className="text-[11px] text-white/45">{t.subMinutes}</span>
+                  <span className="text-xs text-white/45">{t.subMinutes}</span>
                 </div>
               </div>
             ))}
@@ -1557,7 +1557,7 @@ function SubathonSettings({ module, set, tools, tab }) {
                 <span className="text-[34px] font-extrabold leading-none tabular-nums text-white">
                   {subathonClock(status === 'idle' ? subathonStartMs(module) : remaining)}
                 </span>
-                <span className={`text-[11px] font-bold uppercase tracking-wider ${SUB_STATUS_TONE[status] || ''}`}>
+                <span className={`text-xs font-bold uppercase tracking-wider ${SUB_STATUS_TONE[status] || ''}`}>
                   {t.subStatusLabels[status]}
                 </span>
               </div>
@@ -1573,7 +1573,7 @@ function SubathonSettings({ module, set, tools, tab }) {
                 {status === 'paused' && <MiniButton icon={Play} disabled={busy} onClick={() => action('start')}>{t.subResume}</MiniButton>}
                 {status !== 'idle' && (
                   <MiniButton icon={RotateCcw} disabled={busy}
-                    onClick={() => { if (window.confirm(t.subResetConfirm)) action('reset'); }}>
+                    onClick={async () => { if (await bestaetige({ text: t.subResetConfirm, gefaehrlich: true })) action('reset'); }}>
                     {t.subReset}
                   </MiniButton>
                 )}
@@ -1665,7 +1665,7 @@ function SubathonSettings({ module, set, tools, tab }) {
             </div>
             <div className="flex flex-wrap items-center gap-2 mt-2.5">
               <MiniButton icon={HandCoins} disabled={busy || !canDonate || !(amountNum > 0)} onClick={submitDonation}>{t.subDonationAdd}</MiniButton>
-              {donationMs > 0 && <span className="text-[11.5px] text-white/60 tabular-nums">{t.subDonationPreview(subathonDelta(donationMs))}</span>}
+              {donationMs > 0 && <span className="text-xs text-white/60 tabular-nums">{t.subDonationPreview(subathonDelta(donationMs))}</span>}
             </div>
             <Note>{t.subDonationNote}</Note>
           </div>
@@ -1684,8 +1684,8 @@ function SubathonSettings({ module, set, tools, tab }) {
                       {e.name && <b className="text-white">{e.name} </b>}
                       <span className="text-white/55">{subathonWhat(e, ot, num, cur)}</span>
                     </span>
-                    {e.capped && <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-amber-300">{t.subLogCapped}</span>}
-                    {e.x > 1 && <span className="shrink-0 text-[10px] font-bold text-accent-soft">×{e.x}</span>}
+                    {e.capped && <span className="shrink-0 text-xs font-bold uppercase tracking-wider text-amber-300">{t.subLogCapped}</span>}
+                    {e.x > 1 && <span className="shrink-0 text-xs font-bold text-accent-soft">×{e.x}</span>}
                     <span className={`shrink-0 tabular-nums font-bold ${e.ms < 0 ? 'text-red-300' : 'text-green-300'}`}>{subathonDelta(e.ms)}</span>
                   </li>
                 ))}
@@ -1727,7 +1727,7 @@ function ModuleSettings({ meta, module, onChange, warning, goalTools, raidTools,
   return (
     <div>
       {/* Unterstrich-Reiter, bleiben beim Blättern oben stehen */}
-      <div className="sticky top-0 z-10 flex gap-5 px-4 border-b border-white/10 bg-[#0f0f16]" role="tablist">
+      <div className="sticky top-0 z-10 flex gap-5 px-4 border-b border-white/10 bg-surface" role="tablist">
         {tabs.map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
             className={`h-10 -mb-px border-b-2 text-[12.5px] font-bold transition-colors ${
@@ -1739,7 +1739,7 @@ function ModuleSettings({ meta, module, onChange, warning, goalTools, raidTools,
       </div>
 
     <div className="p-4 space-y-4">
-      {main && <p className="text-[11.5px] text-white/45 leading-relaxed max-w-3xl">{meta.hint}</p>}
+      {main && <p className="text-xs text-white/45 leading-relaxed max-w-3xl">{meta.hint}</p>}
       {warning && <Callout>{warning}</Callout>}
 
       {main && meta.kind === 'feed' && <FeedSettings meta={meta} module={module} set={set} />}
@@ -1813,7 +1813,7 @@ function ModuleSettings({ meta, module, onChange, warning, goalTools, raidTools,
           <div className="flex items-center justify-between mb-2">
             <Label>{t.colors}</Label>
             <button onClick={() => set({ colors: [...MODULE_DEFAULTS[meta.id].colors] })}
-              className="text-[11px] font-semibold text-white/45 hover:text-accent-soft transition-colors">
+              className="text-xs font-semibold text-white/45 hover:text-accent-soft transition-colors">
               {t.standard}
             </button>
           </div>
@@ -1868,7 +1868,7 @@ function BarMenu({ label, icon: Icon, width = 340, mark, children }) {
           {/* Klick daneben schließt */}
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
           <div
-            className="absolute right-0 top-full mt-1.5 z-20 rounded-md border border-white/10 bg-[#14141c] shadow-xl max-h-[80dvh] overflow-y-auto custom-scrollbar"
+            className="absolute right-0 top-full mt-1.5 z-20 rounded-md border border-white/10 bg-surface-raised shadow-xl max-h-[calc(100dvh-8.5rem)] overflow-y-auto custom-scrollbar"
             style={{ width, maxWidth: 'calc(100vw - 16px)' }}
           >
             {children}
@@ -1964,7 +1964,7 @@ function TestItem({ title, text, off, busy, onStart, onStop, children }) {
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-bold text-white">{title}</p>
-          <p className="text-[11px] text-white/45 leading-snug">{off ? t.moduleOff : text}</p>
+          <p className="text-xs text-white/45 leading-snug">{off ? t.moduleOff : text}</p>
         </div>
         {onStop && (
           <button type="button" onClick={onStop} title={t.stop} disabled={off}
@@ -1973,7 +1973,7 @@ function TestItem({ title, text, off, busy, onStart, onStop, children }) {
           </button>
         )}
         <button type="button" onClick={onStart} disabled={off || busy}
-          className="h-8 px-3 shrink-0 inline-flex items-center gap-1.5 rounded-md bg-accent hover:bg-accent-hover disabled:bg-white/5 disabled:text-white/30 text-white text-[12px] font-bold transition-colors">
+          className="h-8 px-3 shrink-0 inline-flex items-center gap-1.5 rounded-md bg-accent hover:bg-accent-hover disabled:bg-white/5 disabled:text-white/30 text-on-accent text-[12px] font-bold transition-colors">
           <Play size={12} />
           {t.startShort}
         </button>
@@ -1993,7 +1993,7 @@ function TestMenu({ modules, busy, note, demoOn, setDemoOn, demoOutcomes, setDem
   const [viewers, setViewers] = useState(40);
   const [channel, setChannel] = useState('');
   const [alertKind, setAlertKind] = useState('follow');
-  const small = 'mt-2 w-full bg-[#1a1a22] border border-white/10 rounded-md px-2.5 py-1.5 text-white placeholder-white/30 focus:border-accent outline-none text-[12px]';
+  const small = 'mt-2 w-full bg-surface-raised border border-white/10 rounded-md px-2.5 py-1.5 text-white placeholder-white/30 focus:border-accent outline-none text-[12px]';
 
   return (
     <div className="divide-y divide-white/[0.08]">
@@ -2003,10 +2003,10 @@ function TestMenu({ modules, busy, note, demoOn, setDemoOn, demoOutcomes, setDem
           checked={demoOn} onChange={setDemoOn} />
         {demoOn && (
           <div className="flex items-center gap-2 mt-2 pl-12">
-            <span className="text-[11px] text-white/45">{t.predWith}</span>
+            <span className="text-xs text-white/45">{t.predWith}</span>
             {[2, 4].map((n) => (
               <button key={n} type="button" onClick={() => setDemoOutcomes(n)}
-                className={`h-6 px-2 rounded-sm border text-[11px] font-bold transition-colors ${
+                className={`h-6 px-2 rounded-sm border text-xs font-bold transition-colors ${
                   demoOutcomes === n ? 'border-accent-soft/40 bg-accent/15 text-white' : 'border-white/10 text-white/45 hover:text-white'
                 }`}>
                 {t.nOptions(n)}
@@ -2031,7 +2031,7 @@ function TestMenu({ modules, busy, note, demoOn, setDemoOn, demoOutcomes, setDem
       <TestItem title={t.modules.raidStorm.label} text={t.testStorm}
         off={!modules.raidStorm.enabled} busy={busy}
         onStart={() => onScene('storm', viewers)} onStop={() => onStopScene('storm')}>
-        <label className="flex items-center gap-2 text-[11px] text-white/45">
+        <label className="flex items-center gap-2 text-xs text-white/45">
           <span className="mt-2 shrink-0">{t.viewers}</span>
           <input type="number" min={1} max={5000} value={viewers} className={small}
             onChange={(e) => setViewers(Math.max(1, Number(e.target.value) || 1))} />
@@ -2051,7 +2051,7 @@ function TestMenu({ modules, busy, note, demoOn, setDemoOn, demoOutcomes, setDem
         onStart={() => onRaid(channel)} onStop={onStopRaid}>
         <input value={channel} maxLength={30} placeholder={t.channelPlaceholder} className={small}
           onChange={(e) => setChannel(e.target.value)} />
-        {note && <p className="text-[11px] font-semibold text-green-400 mt-1.5">{note}</p>}
+        {note && <p className="text-xs font-semibold text-green-400 mt-1.5">{note}</p>}
       </TestItem>
     </div>
   );
@@ -2079,12 +2079,12 @@ function ObsLinkSection({ overlayKey, onRegenerate }) {
     <div className="p-3.5 space-y-3">
       <div>
         <p className="text-[13px] font-bold text-white">{t.obsSource}</p>
-        <p className="text-[11px] text-white/45 leading-relaxed mt-0.5">
+        <p className="text-xs text-white/45 leading-relaxed mt-0.5">
           {t.obsNote}
         </p>
       </div>
       <div className="flex items-center gap-1.5">
-        <div className={`flex-1 min-w-0 h-8 flex items-center bg-[#1a1a22] border border-white/10 rounded-md px-2.5 text-white/55 text-[11px] truncate ${hidden ? 'blur-sm select-none' : ''}`}>
+        <div className={`flex-1 min-w-0 h-8 flex items-center bg-surface-raised border border-white/10 rounded-md px-2.5 text-white/55 text-xs truncate ${hidden ? 'blur-sm select-none' : ''}`}>
           <span className="truncate">{link || t.loading}</span>
         </div>
         <button type="button" onClick={() => setHidden((v) => !v)} title={hidden ? t.show : t.hide} className={iconButton}>
@@ -2092,14 +2092,14 @@ function ObsLinkSection({ overlayKey, onRegenerate }) {
         </button>
       </div>
       <button type="button" onClick={copy} disabled={!link}
-        className="w-full h-8 inline-flex items-center justify-center gap-2 rounded-md bg-accent hover:bg-accent-hover disabled:bg-white/5 disabled:text-white/30 text-white text-[12px] font-bold transition-colors">
+        className="w-full h-8 inline-flex items-center justify-center gap-2 rounded-md bg-accent hover:bg-accent-hover disabled:bg-white/5 disabled:text-white/30 text-on-accent text-[12px] font-bold transition-colors">
         {copied ? <Check size={13} /> : <Copy size={13} />}
         {copied ? t.copied : t.copyLink}
       </button>
       <div className="flex items-center justify-between gap-2 pt-1">
-        <p className="text-[11px] text-white/45">{t.demoHintBefore} <span className="text-white/75">?demo=1</span>{t.demoHintAfter}</p>
+        <p className="text-xs text-white/45">{t.demoHintBefore} <span className="text-white/75">?demo=1</span>{t.demoHintAfter}</p>
         <button type="button" onClick={onRegenerate} disabled={!overlayKey}
-          className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white/45 hover:text-red-400 transition-colors">
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/45 hover:text-red-400 transition-colors">
           <RefreshCw size={11} />
           {t.newLink}
         </button>
@@ -2252,30 +2252,6 @@ export default function PollsPredictionsPage() {
       return next;
     });
   }, [saveSoon]);
-
-  /* ── Community-Vorlage aus der Overlay-Galerie (?vorlage=u:<id>, StreamerTools/vorlagen) ── */
-  // Nach dem Laden der eigenen Einstellungen einmal das Design übernehmen (wie ein Klick im Design-Menü), die Angabe
-  // aus der Adresse nehmen und als Übernahme zählen
-  const vorlageDone = useRef(false);
-  useEffect(() => {
-    if (!loaded || !user || vorlageDone.current) return;
-    vorlageDone.current = true;
-    const params = new URLSearchParams(window.location.search);
-    const vorlageId = userVorlageId(params.get('vorlage'));
-    if (!vorlageId) return;
-    params.delete('vorlage');
-    const rest = params.toString();
-    window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : ''));
-    getVorlage(vorlageId)
-      .then((v) => {
-        if (!v || v.tool !== 'twitch') return;
-        // Die Schrift gehört zum Abo — ohne bleibt die eigene stehen
-        const { font, ...rest } = v.style || {};
-        patchTheme(premium?.active && font ? { ...rest, font } : rest);
-        countVorlageUse(vorlageId).catch(() => {});
-      })
-      .catch(() => {});
-  }, [loaded, user, patchTheme, premium]);
 
   /* ── Sprache: Editor und Overlays sprechen dieselbe ─────────────────────── */
   // Wie bei der Win Challenge: beim ersten Laden gewinnt eine bewusst gewählte Sprache der Website (Adresse,
@@ -2846,7 +2822,7 @@ export default function PollsPredictionsPage() {
   if (!user) {
     return (
       <ToolScroll>
-        <div className="page-fade max-w-6xl mx-auto">
+        <div>
           <SEO
             title={seoText.title}
             description={seoText.description}
@@ -2855,11 +2831,13 @@ export default function PollsPredictionsPage() {
             jsonLd={buildStreamToolJsonLd(lang)}
           />
           <StreamToolSeoContent lang={lang}>
-            <div className="flex flex-col items-center gap-2">
-              <Button variant="twitch" size="lg" icon={TwitchGlyph} onClick={() => login(false, loginScopes)}>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              {/* Am Handy darf der lange Text umbrechen, sonst ragt der Knopf über den Rand */}
+              <Button variant="twitch" size="lg" icon={TwitchGlyph} onClick={() => login(false, loginScopes)}
+                className="max-sm:w-full max-sm:h-auto max-sm:py-3 max-sm:whitespace-normal">
                 {t.loginCta}
               </Button>
-              <p className="text-white/30 text-xs">{t.loginFree}</p>
+              <p className="text-white/45 text-sm">{t.loginFree}</p>
             </div>
           </StreamToolSeoContent>
         </div>
@@ -2917,80 +2895,19 @@ export default function PollsPredictionsPage() {
 
   const railGroup = (title, list) => (
     <section>
-      <p className="text-[10.5px] font-bold uppercase tracking-wider text-white/45 px-3.5 pt-3.5 pb-1.5">{title}</p>
+      <p className="text-xs font-bold uppercase tracking-wider text-white/45 px-3.5 pt-3.5 pb-1.5">{title}</p>
       {list.map(railItem)}
     </section>
   );
 
-  // Arbeitsfläche über die ganze Höhe der Tool-Hülle (components/toolShell), damit die Bühne den
-  // Platz bekommt. Verbindung, Raster, Testen und OBS-Link stehen in deren Kopfleiste (ToolHeader).
+  // Arbeitsfläche über die ganze Höhe der Tool-Hülle (components/toolShell), damit die Bühne den Platz bekommt.
+  // Drei Spalten mit gleich hoher Kopfzeile: links die Verbindung mit Twitch über der Kartenliste, in der Mitte Name,
+  // Raster, Design, Testen und OBS-Link über der Bühne, rechts das gewählte Modul. (Bis 20.11.2026 standen Verbindung
+  // und Knöpfe in der Kopfzeile der Website.)
   return (
-    <div className="h-full flex flex-col bg-[#0b0b11] text-white overflow-y-auto lg:overflow-hidden">
+    <div className="h-full flex flex-col bg-[var(--site-bg)] text-white overflow-y-auto lg:overflow-hidden">
       {seo}
-      <h1 className="sr-only">{t.pageTitle}</h1>
 
-      {/* ══════════ Kopfleiste (in der Leiste der Tool-Hülle) ══════════ */}
-      <ToolHeader>
-        {connected ? (
-          <span className="hidden sm:inline-flex items-center gap-1.5 text-[12px] text-white/55 min-w-0">
-            <span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />
-            <span className="truncate">{twitchLogin || t.connectedFallback}</span>
-            <button type="button" onClick={disconnect} title={t.disconnect}
-              className="p-1 rounded-sm text-white/30 hover:text-red-400 transition-colors">
-              <LogOut size={12} />
-            </button>
-          </span>
-        ) : (
-          <button type="button" onClick={connect} disabled={busy} title={t.connect} aria-label={t.connect}
-            className="h-8 px-2.5 sm:px-3 shrink-0 whitespace-nowrap inline-flex items-center gap-2 rounded-md bg-accent hover:bg-accent-hover disabled:bg-white/5 disabled:text-white/30 text-white text-[12px] font-bold transition-colors">
-            <TwitchGlyph size={13} />
-            <span className="hidden sm:inline">{busy ? t.connecting : t.connect}</span>
-          </button>
-        )}
-
-        <div className="ml-auto flex items-center gap-1.5">
-          <button type="button" onClick={() => setGridOn((v) => !v)} title={t.grid} className={`hidden sm:inline-flex ${iconToggle(gridOn)}`}>
-            <Grid3x3 size={14} />
-          </button>
-          <button type="button" onClick={() => setSnapOn((v) => !v)} title={t.snap}
-            className={`hidden sm:inline-flex ${iconToggle(snapOn)}`}>
-            <Crosshair size={14} />
-          </button>
-
-          <BarMenu label={t.design} icon={Palette} width={340}>
-            <ThemeMenu
-              theme={{ ...THEME_DEFAULTS, ...config.theme }}
-              set={patchTheme}
-              ownCount={THEMED_IDS.filter((id) => config.modules[id].ownLook).length}
-              premium={premiumInfo}
-            />
-          </BarMenu>
-
-          <BarMenu label={t.test} icon={FlaskConical} width={360}>
-            <TestMenu
-              modules={m}
-              busy={sceneBusy || raidBusy}
-              note={raidNote}
-              demoOn={demoOn}
-              setDemoOn={setDemoOn}
-              demoOutcomes={demoOutcomes}
-              setDemoOutcomes={setDemoOutcomes}
-              onScene={testScene}
-              onStopScene={stopScene}
-              onRaid={testRaid}
-              onStopRaid={stopRaid}
-              onMarbles={() => marbleAction('test')}
-              onAlert={testAlertKind}
-            />
-          </BarMenu>
-
-          <BarMenu label={t.obsLink} icon={Link2} width={340}>
-            <ObsLinkSection overlayKey={overlayKey} onRegenerate={async () => {
-              try { setOverlayKey((await api.regenerateOverlayKey()).overlayKey); } catch (e) { flash(apiErrorText(tRef.current, e)); }
-            }} />
-          </BarMenu>
-        </div>
-      </ToolHeader>
 
       {/* Meldungen: eine schmale Zeile je Sache, nur wenn es etwas zu sagen gibt */}
       {(error || live.notice || needsRights || aboNote) && (
@@ -3030,18 +2947,37 @@ export default function PollsPredictionsPage() {
       <div className="lg:flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-[200px_minmax(0,1fr)_340px] xl:grid-cols-[224px_minmax(0,1fr)_388px]">
 
         {/* Modul-Liste */}
-        <aside className="min-w-0 lg:min-h-0 lg:overflow-y-auto custom-scrollbar border-b lg:border-b-0 lg:border-r border-white/10 bg-[#0f0f16] pb-3">
+        <aside className="min-w-0 lg:min-h-0 lg:overflow-y-auto custom-scrollbar border-b lg:border-b-0 lg:border-r border-white/10 bg-surface pb-3">
+          {/* Verbindung mit Twitch */}
+          <div className="sticky top-0 z-10 h-12 flex items-center gap-2 px-3.5 border-b border-white/10 bg-surface">
+            {connected ? (
+              <>
+                <span className="w-2 h-2 rounded-full bg-green-400 shrink-0" aria-hidden="true" />
+                <span className="flex-1 min-w-0 truncate text-[13px] font-semibold text-white/80" title={twitchLogin || t.connectedFallback}>{twitchLogin || t.connectedFallback}</span>
+                <button type="button" onClick={disconnect} title={t.disconnect} aria-label={t.disconnect}
+                  className="p-1.5 rounded-sm text-white/35 hover:text-red-400 transition-colors">
+                  <LogOut size={14} />
+                </button>
+              </>
+            ) : (
+              <button type="button" onClick={connect} disabled={busy}
+                className="w-full h-8 px-3 inline-flex items-center justify-center gap-2 rounded-md bg-twitch hover:bg-twitch-hover disabled:bg-white/5 disabled:text-white/30 text-white text-[12.5px] font-bold transition-colors">
+                <TwitchGlyph size={13} />
+                {busy ? t.connecting : t.connect}
+              </button>
+            )}
+          </div>
           {railGroup(t.railCards, modules.filter((x) => !x.scene))}
           {railGroup(t.railScenes, modules.filter((x) => x.scene))}
           {/* Abo: Hinweis unter den Szenen — abschließen oder verwalten */}
           {premium && !premium.active && salesVisible() && (
             <button type="button" onClick={() => setPremiumOpen(true)}
-              className="mx-3 mt-3 w-[calc(100%-1.5rem)] h-9 inline-flex items-center justify-center gap-2 rounded-md bg-accent hover:bg-accent-hover text-white text-[12px] font-bold transition-colors">
+              className="mx-3 mt-3 w-[calc(100%-1.5rem)] h-9 inline-flex items-center justify-center gap-2 rounded-md bg-accent hover:bg-accent-hover text-on-accent text-[12px] font-bold transition-colors">
               <Lock size={13} /> {t.unlockScenes}
             </button>
           )}
           {premium?.source === 'subscription' && (
-            <p className="px-3.5 mt-3 text-[11px] text-white/45">
+            <p className="px-3.5 mt-3 text-xs text-white/45">
               {premium.cancelAtPeriodEnd ? t.aboRunsUntil(untilText(premium.until)) : t.aboActiveUntil(untilText(premium.until))}{' '}
               <button type="button" onClick={() => openPortal('/twitch-tools').catch((e) => flash(apiErrorText(tRef.current, e)))} className="text-accent-soft hover:text-white">{t.manage}</button>
             </p>
@@ -3051,6 +2987,49 @@ export default function PollsPredictionsPage() {
 
         {/* Bühne */}
         <main className="min-w-0 lg:min-h-0 flex flex-col">
+          {/* Name und Werkzeuge der Bühne */}
+          <div className="shrink-0 h-12 flex items-center gap-1.5 px-3 lg:px-4 border-b border-white/10">
+            <h1 className="mr-auto min-w-0 truncate font-display text-[17px] font-extrabold tracking-tight text-white">{t.pageTitle}</h1>
+            <button type="button" onClick={() => setGridOn((v) => !v)} title={t.grid} aria-label={t.grid} aria-pressed={gridOn} className={`hidden sm:inline-flex ${iconToggle(gridOn)}`}>
+              <Grid3x3 size={14} />
+            </button>
+            <button type="button" onClick={() => setSnapOn((v) => !v)} title={t.snap} aria-label={t.snap} aria-pressed={snapOn}
+              className={`hidden sm:inline-flex ${iconToggle(snapOn)}`}>
+              <Crosshair size={14} />
+            </button>
+              <BarMenu label={t.design} icon={Palette} width={340}>
+                <ThemeMenu
+                  theme={{ ...THEME_DEFAULTS, ...config.theme }}
+                  set={patchTheme}
+                  ownCount={THEMED_IDS.filter((id) => config.modules[id].ownLook).length}
+                  premium={premiumInfo}
+                />
+              </BarMenu>
+
+              <BarMenu label={t.test} icon={FlaskConical} width={360}>
+                <TestMenu
+                  modules={m}
+                  busy={sceneBusy || raidBusy}
+                  note={raidNote}
+                  demoOn={demoOn}
+                  setDemoOn={setDemoOn}
+                  demoOutcomes={demoOutcomes}
+                  setDemoOutcomes={setDemoOutcomes}
+                  onScene={testScene}
+                  onStopScene={stopScene}
+                  onRaid={testRaid}
+                  onStopRaid={stopRaid}
+                  onMarbles={() => marbleAction('test')}
+                  onAlert={testAlertKind}
+                />
+              </BarMenu>
+
+              <BarMenu label={t.obsLink} icon={Link2} width={340}>
+                <ObsLinkSection overlayKey={overlayKey} onRegenerate={async () => {
+                  try { setOverlayKey((await api.regenerateOverlayKey()).overlayKey); } catch (e) { flash(apiErrorText(tRef.current, e)); }
+                }} />
+              </BarMenu>
+          </div>
           <div ref={hostRef} className="relative aspect-video lg:aspect-auto lg:flex-1 lg:min-h-0 m-3 lg:m-4">
             <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md overflow-hidden border border-white/10 stw-checker"
               style={{ width: Math.round(STAGE_W * scale), height: Math.round(STAGE_H * scale) }}>
@@ -3097,7 +3076,7 @@ export default function PollsPredictionsPage() {
             </div>
           </div>
 
-          <p className="shrink-0 px-4 pb-3 text-[11px] text-white/45 flex flex-wrap gap-x-4 gap-y-1">
+          <p className="shrink-0 px-4 pb-3 text-xs text-white/45 flex flex-wrap gap-x-4 gap-y-1">
             <span className="tabular-nums">1920 × 1080 · {Math.round(scale * 100)} %</span>
             <span>{t.stageHelp}</span>
             {!connected && <span className="text-amber-300/80">{t.connectForData}</span>}
@@ -3106,7 +3085,7 @@ export default function PollsPredictionsPage() {
 
         {/* Einstellungen des gewählten Moduls */}
         {activeMeta && (
-          <aside className="min-w-0 lg:min-h-0 flex flex-col border-t lg:border-t-0 lg:border-l border-white/10 bg-[#0f0f16]">
+          <aside className="min-w-0 lg:min-h-0 flex flex-col border-t lg:border-t-0 lg:border-l border-white/10 bg-surface">
             <div className="shrink-0 h-12 flex items-center gap-2.5 px-3.5 border-b border-white/10">
               <activeMeta.icon size={15} className="text-accent-soft shrink-0" />
               <p className="text-[13.5px] font-bold text-white truncate">{activeMeta.label}</p>

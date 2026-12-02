@@ -1,37 +1,26 @@
 // pages/Website/startseiteTexte.js — Texte der Startseite (Home.jsx), Deutsch und Englisch über den Sprachkern
-// (i18n/core.js). Die Texte der Tagesaufgaben stehen bei ihnen (utils/tagesaufgaben.js).
+// (i18n/core.js).
 import { defineMessages } from "../../i18n/core.js";
 
 export const STARTSEITE_TEXTE = defineMessages({
   de: {
     metaTitel: "Home",
     metaBeschreibung: "Die offizielle Website von vnmvalentin. Streaming, Tools und Community.",
-    heroTitel: "Spiele, Overlays & Tools vom Stream",
-    heroText: "Kostenlos, direkt im Browser und ohne Download.",
-    spieleEntdecken: "Spiele entdecken",
-    toolsFuerStreamer: "Tools für Streamer",
+    heroGruss: "Hi, ich bin Valentin.",
+    heroTitel: "Ich baue Spiele und Stream-Werkzeuge. Alles hier kannst du sofort benutzen.",
+    heroText: "Zehn Spiele für dich und deine Freunde, dazu Overlays und Bots für deinen eigenen Stream. Kostenlos, ohne Download.",
+    spieleEntdecken: "Spiel aussuchen",
+    toolsFuerStreamer: "Ich streame selbst",
+    heldBild: (spiel) => `${spiel} öffnen`,
 
-    // Persönlich (angemeldet)
-    willkommen: "Willkommen zurück",
-    stufe: (n) => `Stufe ${n}`,
-    visitenkarteAnsehen: "Deine Visitenkarte",
-    visitenkarteEinrichten: "Visitenkarte einrichten",
-    heute: "Heute",
-    erledigt: "Erledigt",
-    neuTitel: "Neu seit deinem letzten Besuch",
-    neuWeitere: (n) => (n === 1 ? "und 1 weiteres Update" : `und ${n} weitere Updates`),
-    alleUpdates: "Alle Updates",
-    ausblenden: "Ausblenden",
 
-    zuletztBesucht: "Zuletzt besucht",
-    zuletztUndBeliebt: "Zuletzt besucht & beliebt",
-    beliebt: "Beliebt",
+    beliebt: "Am meisten besucht",
     featured: {
+      garden: { titel: "Virtual Farm", text: "Deine eigene Farm: pflanzen, ernten und ausbauen." },
+      blobby: { titel: "Blobby Volley", text: "Strandvolleyball im Browser, 1v1 oder 2v2. Link teilen und spielen." },
       "cr-minigames": { titel: "Clash Royale Minigames", text: "Zehn Draft-Modi für 2–8 Spieler — mit Freunden oder dem Chat, ohne Anmeldung." },
       "win-tracker": { titel: "Win Tracker", text: "OBS-Overlay mit Liga, Trophäen, Deck und den letzten Matches. Aktualisiert sich von selbst." },
-      "win-challenge": { titel: "Win Challenge", text: "OBS-Overlay für deine Challenges mit Zählern, Timer und Chat-Befehlen." },
     },
-    allesAufEinenBlick: "Alles auf einen Blick",
     mehrVon: "Mehr von vnmvalentin",
     social: "Social Media",
     socialText: "Alle Kanäle auf einen Blick",
@@ -43,39 +32,25 @@ export const STARTSEITE_TEXTE = defineMessages({
     hardwareAnsehen: "Ansehen",
     keineHardware: "Keine Hardware gefunden.",
 
-    streamBereich: "Stream auf Twitch",
-    streamAnsehen: "Stream hier ansehen",
-    live: "Live",
-    kanalOeffnen: "Kanal öffnen",
   },
   en: {
     metaTitel: "Home",
     metaBeschreibung: "The official website of vnmvalentin. Streaming, tools and community.",
-    heroTitel: "Games, overlays & tools from the stream",
-    heroText: "Free, right in your browser, no download.",
-    spieleEntdecken: "Discover games",
-    toolsFuerStreamer: "Tools for streamers",
+    heroGruss: "Hi, I'm Valentin.",
+    heroTitel: "I build games and stream tools. You can use everything here right away.",
+    heroText: "Ten games for you and your friends, plus overlays and bots for your own stream. Free, no download.",
+    spieleEntdecken: "Pick a game",
+    toolsFuerStreamer: "I stream myself",
+    heldBild: (spiel) => `Open ${spiel}`,
 
-    willkommen: "Welcome back",
-    stufe: (n) => `Level ${n}`,
-    visitenkarteAnsehen: "Your profile card",
-    visitenkarteEinrichten: "Set up your profile card",
-    heute: "Today",
-    erledigt: "Done",
-    neuTitel: "New since your last visit",
-    neuWeitere: (n) => (n === 1 ? "and 1 more update" : `and ${n} more updates`),
-    alleUpdates: "All updates",
-    ausblenden: "Dismiss",
 
-    zuletztBesucht: "Recently visited",
-    zuletztUndBeliebt: "Recently visited & popular",
-    beliebt: "Popular",
+    beliebt: "Most visited",
     featured: {
+      garden: { titel: "Virtual Farm", text: "Your own farm: plant, harvest and expand." },
+      blobby: { titel: "Blobby Volley", text: "Beach volleyball in your browser, 1v1 or 2v2. Share the link and play." },
       "cr-minigames": { titel: "Clash Royale Minigames", text: "Ten draft modes for 2–8 players — with friends or your chat, no sign-in needed." },
       "win-tracker": { titel: "Win Tracker", text: "OBS overlay with league, trophies, deck and your latest matches. Updates on its own." },
-      "win-challenge": { titel: "Win Challenge", text: "OBS overlay for your challenges with counters, timer and chat commands." },
     },
-    allesAufEinenBlick: "Everything at a glance",
     mehrVon: "More from vnmvalentin",
     social: "Social media",
     socialText: "All channels at a glance",
@@ -87,9 +62,5 @@ export const STARTSEITE_TEXTE = defineMessages({
     hardwareAnsehen: "View",
     keineHardware: "No hardware found.",
 
-    streamBereich: "Stream on Twitch",
-    streamAnsehen: "Watch the stream here",
-    live: "Live",
-    kanalOeffnen: "Open channel",
   },
 });

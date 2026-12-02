@@ -9,6 +9,7 @@
 import {
   CrMegaDraft, CrElixir, CrClassicDecks, CrTrader, CrDoubleElixir, CrBoost, CrFisherman,
   CrTelescope, CrSkull, CrTripleDraft, CrElixirPair, CrTwoVsTwo, CrCheck, CrRage, CrRandom,
+  CrStopwatch,
 } from './ui/CrIcons';
 
 // partyModes: in welchen Lobby-Arten der Modus im Moduswähler auftaucht ('solo' / 'duo').
@@ -95,6 +96,14 @@ export const MODES = [
     partyModes: ['solo'],
   },
   {
+    id: 'speed-draft',
+    name: 'Speeddraft',
+    icon: CrStopwatch,
+    desc: 'Alle Karten liegen gleichzeitig in einem Raster. Nach dem Countdown klickt sich jeder so schnell wie möglich acht Karten zusammen — ohne Reihenfolge, ohne Wartezeit. Wer zuerst klickt, hat die Karte.',
+    available: true,
+    partyModes: ['solo'],
+  },
+  {
     id: 'elixir-auction-2v2',
     name: 'Elixier Auktion 2v2',
     icon: CrElixirPair,
@@ -135,6 +144,7 @@ const MODE_DESC_EN = {
   'dark-maze': 'A maze regenerated on every start, in complete darkness — you only see your own cone of light. Collect draft chests (1 of 2) and loose floor cards; a joker waits in the center. When time runs out, empty deck slots are filled randomly.',
   'trap-setter': 'Disguise one of your trap cards as something attractive and drop it into a shared grid alongside real cards. After a short countdown, everyone clicks as fast as possible — lose a collision and you\'re redirected at random, maybe straight into someone else\'s trap.',
   'pyramid-draft': 'Only the bottom row of the card pyramid lies face up — everything else is hidden. A card is only revealed once both cards directly beneath it are gone. Draft in turn order that rotates every round; at the end of each round one more face-up card gets randomly blocked.',
+  'speed-draft': 'All cards lie in one grid at the same time. After the countdown, everyone clicks together eight cards as fast as they can — no turn order, no cooldown. First click gets the card.',
   'elixir-auction-2v2': 'Two to four teams, each with its own shared elixir pool. Each round you see one card and send your partner 2 of its traits — then you both bid blind on the other pair\'s card. Highest bid wins it for their own deck.',
   'elixir-rush-2v2': 'Separate marketplaces, one shared elixir bar. You and your partner buy independently from the team\'s elixir — it refills faster and holds more than in solo mode.',
 };
@@ -164,6 +174,7 @@ const MODE_DESC_ES = {
   'dark-maze': 'Un laberinto que se regenera en cada partida, en completa oscuridad — solo ves tu propio cono de luz. Recoge cofres de draft (1 de 2) y cartas sueltas en el suelo; en el centro espera un comodín. Cuando se acaba el tiempo, las casillas de mazo vacías se rellenan al azar.',
   'trap-setter': 'Disfraza una de tus cartas trampa como algo atractivo y colócala en una cuadrícula compartida junto a cartas reales. Tras una breve cuenta atrás, todos hacen clic lo más rápido posible — si pierdes una colisión te redirigen al azar, quizá directo a la trampa de otro.',
   'pyramid-draft': 'Solo la fila inferior de la pirámide de cartas está boca arriba — el resto permanece oculto. Una carta solo se revela cuando las dos que tiene justo debajo han sido elegidas. Se draftea por turnos que rotan cada ronda; al final de cada ronda, una carta boca arriba más se bloquea al azar.',
+  'speed-draft': 'Todas las cartas están a la vez en una cuadrícula. Tras la cuenta atrás, cada uno reúne ocho cartas tan rápido como pueda — sin turnos, sin espera. El primer clic se lleva la carta.',
   'elixir-auction-2v2': 'De dos a cuatro equipos, cada uno con su propio pool de elixir compartido. Cada ronda ves una carta y le envías a tu compañero 2 de sus características — luego ambos pujáis a ciegas por la carta del otro par. La puja más alta se la lleva para su propio mazo.',
   'elixir-rush-2v2': 'Mercados separados, una barra de elixir compartida. Tú y tu compañero compráis de forma independiente del elixir del equipo — se recarga más rápido y tiene más capacidad que en solitario.',
 };
@@ -201,6 +212,7 @@ export const MODE_CHUNK_LOADERS = {
   'pyramid-draft': () => import('./modes/PyramidDraft'),
   'elixir-auction-2v2': () => import('./modes/ElixirAuction2v2'),
   'elixir-rush-2v2': () => import('./modes/ElixirRush2v2'),
+  'speed-draft': () => import('./modes/SpeedDraft'),
 };
 
 // Einstellungs-Presets: die konkreten Werte kommen vom Server (lobbyData.modePresets),

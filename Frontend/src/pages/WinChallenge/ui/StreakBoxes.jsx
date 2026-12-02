@@ -8,7 +8,7 @@ import { Check } from "lucide-react";
 // Größen der Kästchen: „lg“ für die eigene Serien-Zeile der Challenge-Karte. 30px, damit
 // eine Zehner-Serie auf einem 1366er-Laptop noch in eine Reihe neben „Auf 0“ passt.
 const SIZES = {
-  md: { box: "w-6 h-6 text-[11px]", wrap: "shrink-0", check: 14 },
+  md: { box: "w-6 h-6 text-xs", wrap: "shrink-0", check: 14 },
   lg: { box: "w-[30px] h-[30px] text-xs", wrap: "flex-1 min-w-0", check: 16 },
 };
 
@@ -28,7 +28,7 @@ export default function StreakBoxes({ total, filled, onPick, t, size = "md" }) {
       {Array.from({ length: total }).map((_, i) => {
         const on = i < filled;
         let tone = "bg-black/30 text-white/35 ring-1 ring-inset ring-white/15 hover:ring-white/45 hover:text-white";
-        if (on) tone = done ? "bg-green-500 hover:bg-green-400 text-black" : "bg-violet-600 hover:bg-violet-500 text-white";
+        if (on) tone = done ? "bg-green-500 hover:bg-green-400 text-black" : "bg-accent hover:bg-accent-hover text-on-accent";
         return (
           <button
             key={i}

@@ -7,8 +7,19 @@
 // nur von Dingen, die tatsächlich die Oberfläche ändern (eigener Slot, Post, Verbindung).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
+import { hydratePets } from './engine/gameConstants';
 
 const MOVE_SEND_MS = 66; // ~15 Hz, passend zum Server-Tick
+
+/**
+ * Tiere eines fremden Hofs mit Bild versehen. Seit dem 03.11. schlüpfen Tiere auf dem Server (core/brutkasten.js) und
+ * tragen kein `image` mehr — das baut der Browser aus dem Namen. Für die eigenen Tiere geschah das immer, für die
+ * Momentaufnahmen der Nachbarn nicht: deren neue Tiere standen bei allen anderen nur als Emoji da (Einhorn, 20.11.).
+ */
+function mitTierbildern(plot) {
+    if (Array.isArray(plot?.petPlacements)) plot.petPlacements = hydratePets(plot.petPlacements);
+    return plot;
+}
 /** So viele Chatzeilen bleiben im Fenster stehen; ältere fallen hinten raus. */
 const CHAT_VERLAUF_MAX = 80;
 
@@ -198,7 +209,7 @@ export default function useGardenLobby({ enabled, worldCode, createWorld, appear
             for (const p of data?.players || []) upsertPlayer(p);
             plotsRef.current.clear();
             for (const plot of data?.plots || []) {
-                if (Number.isInteger(plot?.slotIndex)) plotsRef.current.set(plot.slotIndex, plot);
+                if (Number.isInteger(plot?.slotIndex)) plotsRef.current.set(plot.slotIndex, mitTierbildern(plot));
             }
             syncOnlineList();
             // Hat der Server den Spielstand verändert, während wir weg waren?
@@ -235,6 +246,7 @@ export default function useGardenLobby({ enabled, worldCode, createWorld, appear
 
         socket.on("garden:plot_changed", (plot) => {
             if (!Number.isInteger(plot?.slotIndex)) return;
+            mitTierbildern(plot);
             // Tiere laufen bei jedem Zuschauer lokal herum. Kaeme mit jedem
             // Speichern des Besitzers die gespeicherte Position zurueck, wuerden
             // sie sichtbar zurueckspringen — deshalb behaelt ein bereits bekanntes

@@ -152,6 +152,10 @@ test("Zimmer: Zeichen-Hochstapler ohne Bots ab drei, Striche gehen live an die a
   zim.platz("s2", { platz: 1 });
   assert.match(zim.start("s1").error, /mindestens 3/, "zu zweit geht es nicht, Bots zeichnen nicht");
   zim.beitreten("s3", { code, name: "Cem", token: "token-3-abcdef" });
+  // wer später kommt, steht erst dort, wo das Zimmer begann, und geht selbst in den Raum der anderen
+  assert.equal(zim.platz("s3", { platz: 2 }).ok, false, "dort steht ein anderer Tisch (4 gewinnt hat nur zwei Stühle)");
+  assert.equal(letzte("s1").stuehle[2], null);
+  assert.equal(zim.raum("s3", { raum: "zeichnen" }).ok, true);
   zim.platz("s3", { platz: 2 });
   assert.equal(zim.start("s1").ok, true);
   let v = letzte("s1");

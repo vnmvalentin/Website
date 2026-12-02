@@ -122,6 +122,7 @@ function ErntefestAnsicht({ fest, onAbholen, busy }) {
     const aktuelleStufe = [...(fest.stufen || [])].reverse().find((s) => fest.punkte >= s.ab);
     const b = fest.abholbar;
     const MEDAILLE = { 0: ["#c8864a", "#8a5a2a"], 1: ["#c8ccd4", "#7d858c"], 2: ["#ffd84a", "#b8861a"] };
+    const RANG_FARBE = ["#ffd84a", "#c8ccd4", "#c8864a"];
     return (
         <div className="mt-3 space-y-4">
             {b && (
@@ -190,6 +191,38 @@ function ErntefestAnsicht({ fest, onAbholen, busy }) {
                         : `Höchste Stufe erreicht${aktuelleStufe ? ` (${aktuelleStufe.name})` : ""}.`}
                 </div>
             </Zettel>
+
+            {/* Rangliste der Beteiligten (21.11.) — gleiche Zeilen wie im Wochenwettbewerb */}
+            <div>
+                <div className="mb-2 inline-block border-[3px] px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider" style={{ borderColor: "#3b2516", background: "#f3e3c3", color: "#3b2516" }}>
+                    Rangliste · {fest.teilnehmer} dabei
+                </div>
+                <div className="border-[3px]" style={{ borderColor: "#3b2516", background: "#f3e3c3", boxShadow: "0 4px 0 0 #3b2516" }}>
+                    {fest.rangliste?.length ? fest.rangliste.map((e, i) => {
+                        const ich = fest.meinPlatz === i + 1;
+                        return (
+                            <div key={`${e.name}-${i}`} className="flex items-center gap-3 border-b-2 px-3 py-1.5 text-sm last:border-b-0"
+                                style={{ borderColor: "#e3cfa8", background: ich ? "#dcebc8" : "transparent" }}>
+                                <span className="flex h-6 w-6 shrink-0 items-center justify-center border-2 text-xs font-bold tabular-nums"
+                                    style={{ borderColor: "#3b2516", background: RANG_FARBE[i] || "#e8d7a8", color: "#3b2516" }}>{i + 1}</span>
+                                <span className="min-w-0 flex-1 truncate font-bold text-[#3b2516]">{e.name}{ich ? " (du)" : ""}</span>
+                                <span className="shrink-0 text-xs font-bold tabular-nums text-[#6e4426]">{e.punkte.toLocaleString("de-DE")}</span>
+                            </div>
+                        );
+                    }) : (
+                        <div className="px-3 py-4 text-center text-xs text-[#6e4426]">
+                            {fest.aktiv ? "Noch hat niemand Punkte gesammelt." : "Die Rangliste füllt sich, sobald das Fest beginnt."}
+                        </div>
+                    )}
+                    {fest.meinPlatz > (fest.rangliste?.length || 0) && (
+                        <div className="flex items-center gap-3 border-t-[3px] px-3 py-1.5 text-sm" style={{ borderColor: "#3b2516", background: "#dcebc8" }}>
+                            <span className="flex h-6 min-w-6 shrink-0 items-center justify-center border-2 px-1 text-xs font-bold tabular-nums" style={{ borderColor: "#3b2516", background: "#e8d7a8", color: "#3b2516" }}>{fest.meinPlatz}</span>
+                            <span className="min-w-0 flex-1 truncate font-bold text-[#3b2516]">Du</span>
+                            <span className="shrink-0 text-xs font-bold tabular-nums text-[#6e4426]">{fest.punkte.toLocaleString("de-DE")}</span>
+                        </div>
+                    )}
+                </div>
+            </div>
         </div>
     );
 }

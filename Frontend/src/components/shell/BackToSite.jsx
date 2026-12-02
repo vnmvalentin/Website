@@ -5,6 +5,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeftToLine } from "lucide-react";
+import SupportLink from "./SupportLink";
 
 export const BACK_TO_SITE_PATH = "/fun";
 
@@ -15,12 +16,18 @@ export const BACK_TO_SITE_PATH = "/fun";
  * @param {boolean} [props.alwaysLabel]  Text auch auf dem Handy zeigen (z. B. Startbildschirme mit viel Platz)
  * @param {string} [props.label]        anderer Text, etwa für übersetzte Spiele
  * @param {string} [props.title]
+ * @param {boolean} [props.mitHerz]     davor das Herz „Unterstützen“ im selben Knopf-Stil (SupportLink.jsx) — für die
+ *                                      Kopfleisten der Hüllen; in Menüs mit beschrifteten Knöpfen bleibt es weg
+ * @param {string} [props.herzTitel]
  */
-export default function BackToSite({ className = "", iconSize = 16, alwaysLabel = false, label = "Website", title = "Zurück zur Website" }) {
+export default function BackToSite({ className = "", iconSize = 16, alwaysLabel = false, label = "Website", title = "Zurück zur Website", mitHerz = false, herzTitel = "Unterstützen" }) {
   return (
-    <Link to={BACK_TO_SITE_PATH} className={className} title={title} aria-label={title}>
-      <ArrowLeftToLine size={iconSize} aria-hidden="true" />
-      <span className={alwaysLabel ? "" : "hidden sm:inline"}>{label}</span>
-    </Link>
+    <>
+      {mitHerz && <SupportLink className={className} iconSize={iconSize} title={herzTitel} />}
+      <Link to={BACK_TO_SITE_PATH} className={className} title={title} aria-label={title}>
+        <ArrowLeftToLine size={iconSize} aria-hidden="true" />
+        <span className={alwaysLabel ? "" : "hidden sm:inline"}>{label}</span>
+      </Link>
+    </>
   );
 }

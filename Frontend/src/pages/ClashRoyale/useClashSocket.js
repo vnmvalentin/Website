@@ -85,6 +85,8 @@ export function useClashSocket(user) {
   const [auction2v2Reveal, setAuction2v2Reveal] = useState(null);
   const [rush2v2State, setRush2v2State] = useState(null);
   const [rush2v2Denied, setRush2v2Denied] = useState(null);
+  const [speedState, setSpeedState] = useState(null);
+  const [speedDenied, setSpeedDenied] = useState(null);
 
   // Refs, damit Socket-Handler (einmalig beim Mount registriert) nicht auf
   // eingefrorene Werte aus ihrer Closure zugreifen
@@ -107,6 +109,7 @@ export function useClashSocket(user) {
     setPyramidState(null);
     setAuction2v2State(null); setAuction2v2Reveal(null);
     setRush2v2State(null); setRush2v2Denied(null);
+    setSpeedState(null); setSpeedDenied(null);
   }, []);
 
   /**
@@ -315,6 +318,22 @@ export function useClashSocket(user) {
     socket.on('clash:trap:clickUpdate', ({ pendingClickCount }) =>
       setTrapState(prev => (prev ? { ...prev, pendingClickCount } : prev)));
 
+    // ── Speeddraft ──────────────────────────────────────────────────────────
+    socket.on('clash:speed:state', (data) => setSpeedState({ ...data, clientReceivedAt: Date.now() }));
+    // Einzelner Zugriff: nur das Feld und das Deck des Spielers nachziehen. Das ganze Raster
+    // bei jedem Klick neu zu schicken wäre bei mehreren Zugriffen pro Sekunde unnötig schwer.
+    socket.on('clash:speed:picked', ({ cellIndex, playerId, card, serverNow }) => setSpeedState(prev => {
+      if (!prev || !prev.grid[cellIndex] || prev.grid[cellIndex].pickedBy !== null) return prev;
+      return {
+        ...prev,
+        serverNow, clientReceivedAt: Date.now(),
+        lastPick: { cellIndex, playerId },
+        grid: prev.grid.map((cell, i) => (i === cellIndex ? { ...cell, pickedBy: playerId } : cell)),
+        players: prev.players.map(p => (p.id === playerId ? { ...p, deck: [...(p.deck || []), card] } : p)),
+      };
+    }));
+    socket.on('clash:speed:denied', (d) => setSpeedDenied({ ...d, ts: Date.now() }));
+
     // ── Pyramidendraft ──────────────────────────────────────────────────────
     socket.on('clash:pyramid:state', (data) => setPyramidState({ ...data, clientReceivedAt: Date.now() }));
     // Live-Stand der Twitch-Chat-Abstimmung — nur Zahlen, passt nur zur gerade offenen Abstimmung
@@ -461,6 +480,7 @@ export function useClashSocket(user) {
     emotes,
     fishState, fishDenied, fishAutoCatch, mazeState, trapState, pyramidState,
     auction2v2State, auction2v2Reveal, rush2v2State, rush2v2Denied,
+    speedState, speedDenied,
 
     // Sitzung
     createLobby, joinLobby, leaveLobby, requestHistory,

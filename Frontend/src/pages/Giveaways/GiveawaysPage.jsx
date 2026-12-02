@@ -17,6 +17,7 @@ import { isOwner } from "../../config/owner";
 import { useLanguage } from "../../i18n/language";
 import { GIVEAWAY_TEXTS, errorText, grundText } from "./giveawayTexts";
 import * as api from "./giveawayApi";
+import { bestaetige } from "../../utils/rueckfrage.js";
 
 const STREAMER_LOGIN = "vnmvalentin";
 
@@ -80,7 +81,7 @@ function Conditions({ g, t, check, onDiscordConnect }) {
                   )}
                 </span>
               )}
-              {c.id === "streams" && <span className="block text-[11px] text-white/35">{t.streamsHint}</span>}
+              {c.id === "streams" && <span className="block text-xs text-white/35">{t.streamsHint}</span>}
             </span>
           </li>
         );
@@ -123,11 +124,11 @@ function ActiveCard({ g, t, user, login, dabei, isAdmin, flash, onMine }) {
   };
 
   const adminDraw = async () => {
-    if (!window.confirm(t.drawConfirm(g.title))) return;
+    if (!(await bestaetige({ text: t.drawConfirm(g.title) }))) return;
     try { await api.drawGiveaway(g.id); onMine(); } catch (e) { flash(errorText(t, e)); }
   };
   const adminDelete = async () => {
-    if (!window.confirm(t.deleteConfirm(g.title))) return;
+    if (!(await bestaetige({ text: t.deleteConfirm(g.title), gefaehrlich: true }))) return;
     try { await api.deleteGiveaway(g.id); onMine(); } catch (e) { flash(errorText(t, e)); }
   };
 
@@ -161,7 +162,7 @@ function ActiveCard({ g, t, user, login, dabei, isAdmin, flash, onMine }) {
 
       <div className="grid gap-4 md:grid-cols-2">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-white/45 mb-2">{t.waysTitle}</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-white/45 mb-2">{t.waysTitle}</p>
           <ul className="space-y-1.5 text-sm text-white/80">
             <li className="flex items-center gap-2"><Globe size={14} className="text-white/45 shrink-0" />{t.wayWebsite}</li>
             {g.wege.chat && g.stichwort && (
@@ -174,9 +175,9 @@ function ActiveCard({ g, t, user, login, dabei, isAdmin, flash, onMine }) {
         </div>
         <div>
           <div className="flex items-center justify-between gap-2 mb-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-white/45">{t.condTitle}</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-white/45">{t.condTitle}</p>
             {user && offen && hasConds && (
-              <button type="button" onClick={recheck} className="inline-flex items-center gap-1 text-[11px] text-white/45 hover:text-white">
+              <button type="button" onClick={recheck} className="inline-flex items-center gap-1 text-xs text-white/45 hover:text-white">
                 <RefreshCw size={11} /> {t.recheck}
               </button>
             )}
@@ -210,11 +211,11 @@ function ActiveCard({ g, t, user, login, dabei, isAdmin, flash, onMine }) {
 
 function PastCard({ g, t, isAdmin, flash, onChanged }) {
   const redraw = async (i, name) => {
-    if (!window.confirm(t.redrawConfirm(name))) return;
+    if (!(await bestaetige({ text: t.redrawConfirm(name) }))) return;
     try { await api.redrawWinner(g.id, i); onChanged(); } catch (e) { flash(errorText(t, e)); }
   };
   const adminDelete = async () => {
-    if (!window.confirm(t.deleteConfirm(g.title))) return;
+    if (!(await bestaetige({ text: t.deleteConfirm(g.title), gefaehrlich: true }))) return;
     try { await api.deleteGiveaway(g.id); onChanged(); } catch (e) { flash(errorText(t, e)); }
   };
   return (
@@ -291,7 +292,7 @@ function CreateDialog({ t, onClose, flash, settings, onChanged }) {
 
   const check = (key, label, disabled = false, note = null) => (
     <label className={`flex items-start gap-3 p-2.5 rounded-lg border border-line ${disabled ? "opacity-50" : "cursor-pointer hover:bg-white/5"}`}>
-      <input type="checkbox" className="mt-0.5 w-4 h-4 accent-violet-500 shrink-0" disabled={disabled}
+      <input type="checkbox" className="mt-0.5 w-4 h-4 accent-accent shrink-0" disabled={disabled}
         checked={!!form[key] && !disabled} onChange={(e) => set({ [key]: e.target.checked })} />
       <span className="text-sm min-w-0">
         <span className="block text-white">{label}</span>

@@ -5,12 +5,13 @@
 // Server — schaltet er kurz in einen anderen Tab, würde sonst für alle das Spiel stehen.
 // Ein Worker-Timer läuft davon weitgehend unbeeinflusst weiter.
 //
-// Nachrichten rein:  start {mode, serveTeam, maxTouches, powerups, bots: [Plätze]}
-//                    · input {slot, inp} · power {slot} · pause {v} · stop
+// Nachrichten rein:  start {mode, serveTeam, maxTouches, powerups, bots: [Plätze], tune}
+//                    · input {slot, inp} · power {slot} · pause {v} · tune {tune} · stop
+//                    (tune: Stellwerte der Sandbox, sim.js TUNE — BeachGame schickt sie nur in der Übung)
 // Nachrichten raus:  snap {snap}  (ein Schnappschuss pro gerechnetem Frame-Bündel)
 //
 // `bots` sind Plätze, die der Übungsgegner spielt (beach/bot.js) — nur beim Üben allein.
-import { createWorld, stepWorld, encodeSnapshot, zuendePowerup, TICK_MS } from "./sim";
+import { createWorld, stepWorld, encodeSnapshot, zuendePowerup, setTune, TICK_MS } from "./sim";
 import { createBot, botInput } from "./bot";
 
 let world = null;
@@ -51,7 +52,8 @@ function stop() {
 self.onmessage = (e) => {
   const m = e.data || {};
   if (m.t === "start") {
-    world = createWorld(m.mode, m.serveTeam || 1, m.maxTouches || 0, !!m.powerups);
+    world = createWorld(m.mode, m.serveTeam || 1, m.maxTouches || 0);
+    if (m.tune) setTune(world, m.tune);
     inputs = {};
     bots = (Array.isArray(m.bots) ? m.bots : []).filter((s) => s >= 1 && s <= 4).map((s) => createBot(s));
     paused = false;
@@ -64,6 +66,8 @@ self.onmessage = (e) => {
     if (m.slot >= 1 && m.slot <= 4 && m.inp) inputs[m.slot] = m.inp;
   } else if (m.t === "power") {
     if (world && m.slot >= 1 && m.slot <= 4) zuendePowerup(world, m.slot);
+  } else if (m.t === "tune") {
+    if (world) setTune(world, m.tune);
   } else if (m.t === "pause") {
     paused = !!m.v;
     last = performance.now();

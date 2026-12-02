@@ -73,7 +73,12 @@ function createKontoRouter({
   const discordBremse = bremseMiddleware({ fensterMs: 15 * 60_000, max: 30, meldung: "Zu viele Anmeldeversuche. Bitte in ein paar Minuten erneut." });
   const standBremse = bremseMiddleware({ fensterMs: 60_000, max: 120, meldung: "Zu viele Speicherungen. Bitte kurz warten." });
 
-  const meinKonto = (req) => kontoFuerBrowser(kontoStore.ansicht(req.kontoId));
+  // Das eigene Konto trägt zusätzlich den Stand der Kronkorken (Kopfzeile, Laden) — die Ansicht für andere nie
+  const eigenesKonto = (kontoId) => {
+    const k = kontoFuerBrowser(kontoStore.ansicht(kontoId));
+    return k ? { ...k, kronkorken: kontoStore.kronkorkenStand(kontoId) } : null;
+  };
+  const meinKonto = (req) => eigenesKonto(req.kontoId);
 
   // ── Ansehen ──────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -100,7 +105,7 @@ function createKontoRouter({
     const { kontoId, code } = kontoStore.erstelleGast();
     kontoStore.merkeAktiv(kontoId);
     setzeSitzungsCookie(res, sessionStore.create({ kontoId }));
-    res.json({ konto: kontoFuerBrowser(kontoStore.ansicht(kontoId)), code });
+    res.json({ konto: eigenesKonto(kontoId), code });
   });
 
   router.post("/code", codeBremse, (req, res) => {
@@ -108,7 +113,7 @@ function createKontoRouter({
     if (!kontoId) return res.status(404).json({ error: "Diesen Code kennen wir nicht. Bitte genau prüfen." });
     sessionStore.remove(req.cookies.session);
     setzeSitzungsCookie(res, sessionStore.create({ kontoId }));
-    res.json({ konto: kontoFuerBrowser(kontoStore.ansicht(kontoId)) });
+    res.json({ konto: eigenesKonto(kontoId) });
   });
 
   router.post("/code/neu", requireKonto, (req, res) => {
@@ -270,7 +275,8 @@ function createKontoRouter({
   router.put("/stand/:spiel", requireKonto, standBremse, (req, res) => {
     const { daten, xp, version } = req.body || {};
     const r = kontoStore.speichereStand(req.kontoId, req.params.spiel, daten, { xp, version });
-    if (r.ok) return res.json({ ok: true, version: r.version, geaendert: r.geaendert });
+    // kronkorken: { gutgeschrieben, stand } für die neuen XP (oder null) — der Browser zeigt den neuen Stand gleich an
+    if (r.ok) return res.json({ ok: true, version: r.version, geaendert: r.geaendert, kronkorken: r.kronkorken || null });
     if (r.konflikt) return res.status(409).json({ konflikt: true, stand: r.stand });
     const texte = {
       spiel: "Unbekanntes Spiel.", "zu-gross": "Spielstand zu groß (höchstens 64 KB).", xp: "Ungültige Erfahrungspunkte.",
@@ -284,7 +290,16 @@ function createKontoRouter({
     if (!SPIEL_NAMEN[req.params.spiel]) return res.status(400).json({ error: "Ungültige Meldung.", fehler: "spiel" });
     const r = kontoStore.meldeErfolge(req.kontoId, req.params.spiel, req.body?.ids);
     if (!r.ok) return res.status(400).json({ error: "Ungültige Meldung.", fehler: r.fehler });
-    res.json({ neu: r.neu, abgelehnt: r.abgelehnt });
+    res.json({ neu: r.neu, abgelehnt: r.abgelehnt, kronkorken: r.kronkorken || null });
+  });
+
+  // ── Kronkorken (kronkorken.js) ──────────────────────────────────────────────────────────────────────────────
+  // { stand, verdient, ausgegeben, heute: { xp: { verdient, max }, zeit: { verdient, max } }, regeln, verlauf }
+  router.get("/kronkorken", requireKonto, (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const k = kontoStore.kronkorken(req.kontoId);
+    if (!k) return res.status(401).json({ error: "Konto nicht gefunden.", fehler: "konto-fehlt" });
+    res.json(k);
   });
 
   // Bestwerte als { werte: { id: zahl } } — gespeichert wird je Wert nur eine Verbesserung (Katalog: bestwerte.js)

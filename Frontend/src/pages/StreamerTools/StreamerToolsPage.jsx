@@ -1,13 +1,15 @@
 // StreamerToolsPage.jsx — /tools „Für Streamer": eine Vorschau-Karte je Tool (components/TileCard.jsx). Win Challenge,
 // Twitch-Overlays und Bingo zeigen das echte Overlay live (ToolPreviews.jsx), der Rest Bilder aus navigation.js →
-// previews; daneben die Overlay-Galerie als
-// eigene Seite (/tools/vorlagen) und „In 2 Minuten in OBS". Gleiche Karten wie Startseite und /fun, /clash, /community.
+// previews; dazu „In 2 Minuten in OBS". Hat ein Werkzeug ein Titelbild (config/titelbilder.js), steht das vorn und die
+// Vorschaubilder laufen beim Überfahren — die Live-Vorschau gibt es dann nicht. Die Overlay-Galerie ist am 20.11.2026 entfallen. Gleiche Karten wie Startseite und /fun, /clash, /community.
 // Ersetzt die generische Kategorieseite an derselben Adresse (vorgerendert, siehe prerender.js).
 import React, { Suspense, lazy, useState } from "react";
-import { Copy, LayoutDashboard, LayoutTemplate, MonitorPlay, MousePointerClick } from "lucide-react";
+import { Copy, LayoutDashboard, MonitorPlay, MousePointerClick } from "lucide-react";
 import SEO from "../../components/SEO";
 import TileCard from "../../components/TileCard";
-import { Page, PageHeader, SectionHeading, Button } from "../../components/ui";
+import { Page, PageBanner, SectionHeading, Button } from "../../components/ui";
+import { kartenFarbe, BANNER_BILD } from "../../config/uebersichtLook.js";
+import { kartenBilder, titelbild } from "../../config/titelbilder.js";
 import { getCategory } from "../../config/navigation";
 import { isLowGfx } from "../../utils/lowGfx";
 import { PRODUCT_IDS, PRODUCT_META, PRODUCT_TEXTS, productPath } from "./productTexts";
@@ -29,7 +31,6 @@ export default function StreamerToolsPage() {
   const tools = category.links.filter((l) => l && !l.soon && !l.locked);
   // Live-Vorschau nur mit Hardwarebeschleunigung — sonst müsste der Prozessor drei laufende Overlays selbst malen
   const [live] = useState(() => !isLowGfx());
-  const galleryImages = ["/media/previews/twitch-prediction.webp", "/media/previews/twitch-goal.webp", "/media/previews/win-challenge.webp"];
 
   return (
     <Page width="wide" className="py-4 md:py-10">
@@ -56,11 +57,11 @@ export default function StreamerToolsPage() {
         ]}
       />
 
-      <PageHeader
-        size="hero"
-        kicker="Für Streamer"
-        title="Overlays & Tools für deinen Stream"
-        description="Kostenlos und ohne Download: einstellen, Link kopieren, in OBS einfügen."
+      <PageBanner
+        title="Für deinen Stream gebaut."
+        accent="In drei Schritten in OBS."
+        description="Overlays, Bots und Challenges, die ich selbst jeden Stream benutze. Kostenlos und ohne Download."
+        image={BANNER_BILD.tools}
         // Gemeinsamer Startpunkt: was läuft, was fehlt, Assistent fürs erste Overlay
         actions={<Button to="/streamer-zentrale" icon={LayoutDashboard}>Streamer-Zentrale</Button>}
       />
@@ -68,18 +69,9 @@ export default function StreamerToolsPage() {
       <section aria-label="Tools" className="mb-14 md:mb-16">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6">
           {tools.map((l, i) => (
-            <TileCard key={l.to} index={i} to={l.to} title={l.label} text={l.description} images={l.previews || []} icon={l.icon}
-              preview={live ? <Suspense fallback={null}><ToolPreview kind={l.id} /></Suspense> : undefined} />
+            <TileCard key={l.to} index={i} to={l.to} title={l.label} text={l.description} images={kartenBilder(l)} icon={l.icon} color={kartenFarbe(l.id)} hoverShow
+              preview={live && !titelbild(l.id) ? <Suspense fallback={null}><ToolPreview kind={l.id} /></Suspense> : undefined} />
           ))}
-          <TileCard
-            index={tools.length}
-            to="/tools/vorlagen"
-            kicker="Galerie"
-            title="Overlay-Vorlagen"
-            text="Fertige Looks für Win Tracker, Win Challenge und die Twitch-Overlays — mit einem Klick übernehmen."
-            images={galleryImages}
-            icon={LayoutTemplate}
-          />
         </div>
       </section>
 

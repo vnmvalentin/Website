@@ -132,9 +132,11 @@ test("Spielstand: speichern, Konflikt eines zweiten Geräts, lesen; Abzeichen nu
     assert.deepEqual(stand.stand.daten, { siege: 1 });
 
     const erfolge = await (await fetch(`${s.basis}/api/konto/erfolge/worldflip`, json({ ids: ["sieg", "erfunden"] }, sid))).json();
-    assert.deepEqual(erfolge, { neu: ["sieg"], abgelehnt: ["erfunden"] });
+    // 10 Kronkorken für die 10 XP von eben, 25 für das neue Abzeichen
+    assert.deepEqual(erfolge, { neu: ["sieg"], abgelehnt: ["erfunden"], kronkorken: { gutgeschrieben: 25, stand: 35 } });
     const ich = await (await fetch(`${s.basis}/api/konto/ich`, mitCookie(sid))).json();
     assert.equal(ich.konto.stufe.xp, 10);
+    assert.equal(ich.konto.kronkorken, 35);
     assert.equal(ich.konto.spiele[0].name, "Worldflip");
     assert.deepEqual(ich.konto.bestwerte, []);
 

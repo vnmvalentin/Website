@@ -7,10 +7,11 @@
    =================================================================== */
 
 .dc-root {
-  --dc-bg: #0b0c12;
-  --dc-rail: #0f1018;
-  --dc-line: rgba(255, 255, 255, 0.09);
-  --dc-field: #171925;
+  /* Flächen aus dem Website-Look (index.css .site), Akzent bleibt Discords Blau */
+  --dc-bg: var(--site-bg, #0b0c12);
+  --dc-rail: var(--color-surface, #0f1018);
+  --dc-line: var(--color-line, rgba(255, 255, 255, 0.09));
+  --dc-field: var(--color-surface-raised, #171925);
   --dc-accent: #5865f2;
   --dc-accent-hover: #6d78f5;
   background: var(--dc-bg);

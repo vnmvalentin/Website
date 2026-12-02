@@ -15,6 +15,7 @@ import { ENEMIES, ELITE_AFFIXES } from "../data/enemies.js";
 import { collectEnemies, nearestInGrid } from "./grid.js";
 import { noteKill } from "./timeline.js";
 import { twDealt, twTaken, twHeal, twGold, twXp, twDodge, loopDodge, loopHitFloor, rewardCoeff } from "./twists.js";
+import { PACTS } from "../data/weapons.js";
 
 // Wer hat getroffen? Für "Getötet von …" auf dem Endbildschirm
 export function describeAttacker(e) {
@@ -88,6 +89,8 @@ export function damageEnemy(g, e, amount, opts = {}) {
   // Glückspilz: Krits werfen Gold ab
   if (crit && p.items.glueckspilz && proc > 0 && g.rng.chance(0.3 * proc)) { p.gold += Math.max(1, Math.round(p.items.glueckspilz * g.coeff)); g.stats.goldCollected += 1; }
   if (e.damageTakenMult) dmg *= e.damageTakenMult;
+  // Pakt „Berserker“: je weniger Leben, desto mehr Schaden
+  if (p.pacts.berserker) dmg *= 1 + PACTS.berserker.rage * (1 - Math.max(0, p.hp) / p.stats.maxHp);
   dmg *= twDealt(g); // Wendung „Glaskanone“
 
   e.hp -= dmg;
@@ -135,6 +138,13 @@ export function killEnemy(g, e) {
   }
   if (!e.isMinion) { g.stats.kills++; noteKill(g); if (!e.isEgg) { bumpStreak(g); chargeSpecial(g, e); } }
   if (e.isEgg) return;
+  // Pakte: „Blutzoll“ heilt je Kill, „Kettenreaktion“ lässt jeden dritten Getöteten explodieren (die Explosion kann
+  // weitere auslösen; ohne Item-Effekte, sonst schaukelt es sich auf)
+  const pk = g.player.pacts;
+  if (pk.blutzoll && !e.isMinion) healPlayer(g, g.player.stats.maxHp * PACTS.blutzoll.killHeal, true);
+  if (pk.kettenreaktion && g.hazards.length < 220 && g.rng.chance(1 / 3)) {
+    addHazard(g, { shape: "circle", x: e.x, y: e.y, r: 95 * Math.sqrt(g.player.stats.area), delay: 0.12, dmg: g.player.stats.damage * PACTS.kettenreaktion.blast, friendly: true, proc: 0, color: "#ff9a3c" });
+  }
   // Fluch: +50 % Beute; Blutmond: viele Gegner, dafür nur 60 % Gold/Erfahrung pro Kill
   const reward = (e.reward ?? 0) * (g.curse ? 1.5 : 1) * (g.horde?.blood > 0 ? 0.6 : 1);
   if (reward > 0) {

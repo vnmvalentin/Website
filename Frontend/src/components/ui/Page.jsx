@@ -58,6 +58,34 @@ export function PageHeader({ title, kicker, description, icon: Icon, media, acti
 }
 
 /**
+ * Banner einer Übersichtsseite: Bild über die ganze Breite, links davor Überschrift und ein Satz. Der zweite Teil der
+ * Überschrift (`accent`) steht in der Akzentfarbe. Ohne Bild bleibt eine ruhige Fläche.
+ * @param {object} props
+ * @param {React.ReactNode} props.title
+ * @param {React.ReactNode} [props.accent]       zweiter Satz der Überschrift, hervorgehoben
+ * @param {React.ReactNode} [props.description]
+ * @param {string} [props.image]                 Bild hinter dem Text (füllt die Fläche)
+ * @param {React.ReactNode} [props.actions]      Knöpfe rechts unten
+ */
+export function PageBanner({ title, accent, description, image, actions, className = "" }) {
+  return (
+    <header className={`seitenbanner relative overflow-hidden rounded-lg border border-line bg-surface mb-6 md:mb-8 ${className}`}>
+      {image && <img src={image} alt="" className="absolute inset-0 w-full h-full object-cover" />}
+      {image && <div className="seitenbanner-schleier absolute inset-0" aria-hidden="true" />}
+      <div className="relative flex flex-col sm:flex-row sm:items-end gap-5 px-5 py-9 md:px-10 md:py-14">
+        <div className="min-w-0 flex-1">
+          <h1 className="font-display font-extrabold tracking-tight text-white text-3xl md:text-5xl xl:text-6xl leading-[1.02] max-w-3xl text-balance">
+            {title}{accent && <> <span className="text-accent-2">{accent}</span></>}
+          </h1>
+          {description && <p className="mt-3 md:mt-4 text-base md:text-lg text-white/80 leading-relaxed max-w-xl">{description}</p>}
+        </div>
+        {actions && <div className="flex items-center gap-2 shrink-0 flex-wrap">{actions}</div>}
+      </div>
+    </header>
+  );
+}
+
+/**
  * Überschrift eines Abschnitts ohne Kasten: Titel links, optional ein ruhiger Textlink rechts („Alle ansehen").
  * Für Seiten, die aus mehreren Abschnitten untereinander bestehen (Startseite, Übersichten).
  * @param {object} props
@@ -118,7 +146,7 @@ export function Section({ title, icon: Icon, kicker, description, actions, class
     <Card as="section" className={`flex flex-col ${className}`}>
       <div className="flex items-start justify-between gap-3 mb-4">
         <div className="min-w-0">
-          {kicker && <p className="text-[11px] font-bold uppercase tracking-widest text-accent-soft/80">{kicker}</p>}
+          {kicker && <p className="text-xs font-bold uppercase tracking-widest text-accent-soft/80">{kicker}</p>}
           <h2 className="font-display text-lg font-bold text-white flex items-center gap-2">
             {Icon && <Icon size={18} className="text-accent-soft shrink-0" />}
             {title}

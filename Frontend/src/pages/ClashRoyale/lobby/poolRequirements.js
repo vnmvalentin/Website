@@ -32,6 +32,9 @@ const REQUIREMENTS = {
     const n = Number.isInteger(lobby?.pyramidRows) ? Math.max(minRows, lobby.pyramidRows) : minRows;
     return (n * (n + 1)) / 2;
   },
+  // Eingestellte Kartenzahl, mindestens aber 8 je Spieler — 1:1 aus resolvedCardCount()
+  // in Backend/clashRoyale/modes/speedDraft.js.
+  'speed-draft': (lobby, active) => Math.max(lobby?.speedCardCount || 0, 8 * Math.max(1, active)),
   // Start ist reine Wildcards — echte Karten kommen erst on demand, kein Mindestpool
   'card-evolution': () => 0,
 };

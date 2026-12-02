@@ -51,20 +51,35 @@ export const statsBackgroundUrl = (prefs) => (prefs.bgChoice
 const STORAGE_KEY = 'crMinigamesPrefs';
 // animations: eigene Einstellung (Standard an) — bewusst NICHT an die System-Einstellung
 // "Bewegung reduzieren" gekoppelt, siehe index.css (html[data-cr-anim="off"]).
-// scene3d: 3D-Ansicht in Elixir Auction, Pyramidendraft, Angel Royale und Blindes Karussell (aus = alte 2D-Darstellung).
+// scene3d: 3D-Ansicht in Elixir Auction, Pyramidendraft, Angel Royale, Blindes Karussell und Dunkles Labyrinth.
+// Seit 22.11.2026 ist 2D der Standard, auch mit Grafikkarte (Nutzerwunsch: Spieler wollen einfach picken). 3D zählt
+// nur, wenn der Schalter im Einstellungsfenster selbst umgelegt wurde (scene3dChoice) — ein früher mitgespeichertes
+// scene3d: true war nur der alte Standard und gilt nicht mehr.
 //
-// Ohne Hardwarebeschleunigung (utils/lowGfx.js) starten animations und scene3d aus (autoLowGfx: true).
-// Diese erzwungenen Werte werden NICHT gespeichert — sonst blieben sie aus, wenn die Beschleunigung wieder an
-// ist. Schaltet man einen der beiden Schalter selbst um, gilt ab dann die eigene Wahl (gfxChoice: true).
+// Animationen sind überall an, auch ohne Hardwarebeschleunigung. Dort (und auf schwachen Handys) laufen sie in
+// der sparsamen Fassung: sparAnimationen() → CrShell setzt html[data-cr-anim="lite"]; index.css (Block
+// „Animationen SPARSAM“) und ui/juice.js lassen dann Dauerschleifen, Massen-Einflüge und Filter weg.
 // statsBgRotate: auf den Stats-Seiten (/clash, scout/ScoutFrame.jsx) wechseln die Hintergründe von selbst — beim
 // Aufruf ein zufälliger, danach in festem Takt der nächste (scout/StatsBackdrop.jsx). Standard aus (Nutzerwunsch
 // 15.11.2026: fester Hintergrund The Heist). Ein gespeichertes Ja zählt nur mit statsBgChoice (Schalter selbst
 // umgelegt) — kurz war „an“ der Standard und steht deshalb in manchen Browsern ungewollt im Speicher.
 // bgChoice: Hintergrund selbst gewählt (auch das Karo) → gilt überall; sonst Stats = STATS_DEFAULT_BACKGROUND.
-export const DEFAULT_PREFS = { background: DEFAULT_BACKGROUND, volume: 0.5, animations: true, scene3d: true, statsBgRotate: false, bgChoice: false, autoLowGfx: false };
+export const DEFAULT_PREFS = { background: DEFAULT_BACKGROUND, volume: 0.5, animations: true, scene3d: false, statsBgRotate: false, bgChoice: false };
 
-/** Schlüssel, deren eigenes Umschalten die automatische Grafik-Sparwahl beendet. */
-export const GFX_PREF_KEYS = ['animations', 'scene3d'];
+/**
+ * true, wenn Animationen in der sparsamen Fassung laufen sollen: Grafik nur per Prozessor (utils/lowGfx.js) oder
+ * ein Handy mit wenig Arbeitsspeicher (deviceMemory kennt nur Chrome/Android — iPhones melden nichts und gelten
+ * als stark genug).
+ */
+export function sparAnimationen() {
+  if (isLowGfx()) return true;
+  try {
+    const mem = navigator.deviceMemory;
+    return typeof mem === 'number' && mem <= 4 && window.matchMedia('(pointer: coarse)').matches;
+  } catch {
+    return false;
+  }
+}
 
 function readRaw() {
   try {
@@ -76,41 +91,32 @@ function readRaw() {
 }
 
 export function loadPrefs() {
-  const lowGfx = isLowGfx();
   try {
     const raw = readRaw();
     const background = raw.background === DEFAULT_BACKGROUND || backgroundUrl(raw.background)
       ? raw.background : DEFAULT_BACKGROUND;
     const volume = typeof raw.volume === 'number' && raw.volume >= 0 && raw.volume <= 1
       ? raw.volume : DEFAULT_PREFS.volume;
-    const gfxChoice = raw.gfxChoice === true;
-    const autoLowGfx = lowGfx && !gfxChoice;
-    const animations = autoLowGfx ? false
-      : typeof raw.animations === 'boolean' ? raw.animations : DEFAULT_PREFS.animations;
-    const scene3d = autoLowGfx ? false
-      : typeof raw.scene3d === 'boolean' ? raw.scene3d : DEFAULT_PREFS.scene3d;
+    // Ein gespeichertes Aus ist immer eine eigene Wahl (der Standard war nie aus)
+    const animations = typeof raw.animations === 'boolean' ? raw.animations : DEFAULT_PREFS.animations;
+    const scene3dChoice = raw.scene3dChoice === true;
+    const scene3d = scene3dChoice && raw.scene3d === true;
     const statsBgChoice = raw.statsBgChoice === true;
     const statsBgRotate = statsBgChoice && typeof raw.statsBgRotate === 'boolean' ? raw.statsBgRotate : DEFAULT_PREFS.statsBgRotate;
     // Früher ohne Merker gespeichert: ein Bild statt des Karos war sicher selbst gewählt
     const bgChoice = raw.bgChoice === true || background !== DEFAULT_BACKGROUND;
     return {
-      background, volume, animations, scene3d, statsBgRotate, bgChoice, autoLowGfx,
-      ...(statsBgChoice ? { statsBgChoice } : {}), ...(gfxChoice ? { gfxChoice } : {}),
+      background, volume, animations, scene3d, statsBgRotate, bgChoice,
+      ...(statsBgChoice ? { statsBgChoice } : {}), ...(scene3dChoice ? { scene3dChoice } : {}),
     };
   } catch {
-    return lowGfx ? { ...DEFAULT_PREFS, animations: false, scene3d: false, autoLowGfx: true } : { ...DEFAULT_PREFS };
+    return { ...DEFAULT_PREFS };
   }
 }
 
 export function savePrefs(prefs) {
   try {
-    const { autoLowGfx, ...toStore } = prefs;
-    if (autoLowGfx) {
-      // Erzwungene Aus-Werte nicht speichern — die zuvor gespeicherte Wahl bleibt stehen
-      const raw = readRaw();
-      for (const key of GFX_PREF_KEYS) toStore[key] = raw[key];
-    }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(toStore));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
   } catch { /* Komfort, kein Muss */ }
 }
 

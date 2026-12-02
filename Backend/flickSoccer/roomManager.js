@@ -276,10 +276,19 @@ function createRoomManager({ engine, send, now = Date.now }) {
   function setSettings(socketId, p) {
     const e = entryOf(socketId);
     if (!e || e.seat !== 0 || e.room.phase === 'playing' || e.room.locked) return { ok: false };
+    const vorher = JSON.stringify(e.room.settings);
     e.room.settings = engine.normalizeSettings({ ...e.room.settings, ...(p.settings || {}) });
+    const geaendert = JSON.stringify(e.room.settings) !== vorher;
+    // Nach dem Abpfiff (21.11.2026: Regeln für die Revanche ändern, ohne den Raum zu verlassen): Wer schon
+    // „Revanche" gedrückt hat, hat den ALTEN Regeln zugestimmt — die Zusage verfällt, sonst startete das Spiel
+    // mit Regeln, die der Gegner nie gesehen hat.
+    const zusagen = geaendert && e.room.phase === 'over' && e.room.seats.some((s) => s && s.rematch);
     e.room.seats.forEach((s) => {
-      if (s) s.ready = false;
+      if (!s) return;
+      s.ready = false;
+      if (geaendert && e.room.phase === 'over') s.rematch = false;
     });
+    if (zusagen) notice(e.room, `${e.room.seats[0].name} hat die Regeln geändert — Revanche bitte neu bestätigen.`);
     broadcast(e.room);
     return { ok: true };
   }

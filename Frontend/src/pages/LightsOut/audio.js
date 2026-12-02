@@ -4,12 +4,20 @@
 // man hört, ob etwas hinter einem ist.
 
 const SFX_URL = '/media/lightsout/sfx';
+/** Gesprochene Zeilen (Band, Telefon, Anrufbeantworter): voice/<id>.ogg — fehlt eine Datei, bleibt es beim Gemurmel */
+const VOICE_URL = '/media/lightsout/voice';
 /** Alle Aufnahmen, die geladen werden (Dateiname ohne .ogg) */
 const SAMPLES = [
   ...['tile', 'grass', 'wood', 'gravel'].flatMap((s) => [0, 1, 2, 3, 4].map((i) => `step_${s}_${i}`)),
   'monster_01', 'monster_04', 'monster_06', 'monster_07', 'roar_01', 'roar_02', 'roar_03', 'scream_01', 'scream_02',
   'breath', 'nose', 'grunt_01', 'grunt_03', 'troll_01', 'burble_02', 'bug_01', 'bug_02', 'bug_04', 'hurt_02', 'howl',
   'alien_03', 'snore',
+  // Wohnung und Türen (Kenney „RPG Audio“ und „Impact Sounds“, OpenGameArt — alles CC0, siehe README im Ordner)
+  ...[0, 1, 2].map((i) => `door_creak_${i}`), 'door_open_0', 'door_open_1', ...[0, 1, 2, 3].map((i) => `door_close_${i}`),
+  ...[0, 1, 2].map((i) => `paper_${i}`), 'keys_0', 'keys_1', 'latch', 'click',
+  ...[0, 1, 2, 3, 4].flatMap((i) => [`glass_${i}`, `glass_light_${i}`, `knock_${i}`]),
+  'rat_0', 'rat_1', 'rat_2', 'switch_on', 'switch_off', 'tape_open', 'tape_close',
+  'rain_window', 'drip_loop', 'water_run', 'water_run_b', 'splash_0', 'splash_1',
 ];
 
 function noiseBuffer(ctx, seconds, brown = false) {
@@ -111,6 +119,24 @@ export function createAudio(volume = 0.8) {
     return true;
   };
   const five = (prefix) => [0, 1, 2, 3, 4].map((i) => `${prefix}_${i}`);
+  const DOOR_CREAK = ['door_creak_0', 'door_creak_1', 'door_creak_2'];
+  const DOOR_CLOSE = ['door_close_0', 'door_close_1', 'door_close_2', 'door_close_3'];
+  const GLASS = five('glass');
+  const GLASS_LIGHT = five('glass_light');
+  const KNOCK = five('knock');
+  const PAPER = ['paper_0', 'paper_1', 'paper_2'];
+  const RAT = ['rat_0', 'rat_1', 'rat_2'];
+  // Gesprochene Zeilen laden erst, wenn sie angekündigt werden (preloadVoices); id → Puffer oder null
+  const voices = new Map();
+  const loadVoice = (id) => {
+    if (voices.has(id)) return;
+    voices.set(id, null);
+    fetch(`${VOICE_URL}/${id}.ogg`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .then((data) => ctx.decodeAudioData(data))
+      .then((buf) => voices.set(id, buf))
+      .catch(() => { /* keine Aufnahme: Gemurmel + Untertitel */ });
+  };
   /** Lautstärke der eigenen Schritte je Untergrund (Faktor auf die Aufnahme, beim Gehen) */
   const STEP_LEVEL = { tile: 0.4, wet: 0.36, grass: 0.5, wood: 0.36, gravel: 0.34 };
   /** Schritt-Aufnahmen je Untergrund */
@@ -339,6 +365,10 @@ export function createAudio(volume = 0.8) {
     doorSlam() {
       const t = ctx.currentTime;
       const dest = out(1, 0.6);
+      if (sample(dest, DOOR_CLOSE, { rate: 0.72, gain: 1.0, vary: 0.05 })) {
+        tone(dest, t, 'sine', 80, 40, 0.25, 0.35);
+        return;
+      }
       tone(dest, t, 'sine', 90, 40, 0.3, 0.7);
       noiseHit(dest, t, 0.15, 600, 1, 0.6);
       noiseHit(dest, t + 0.02, 0.05, 3000, 3, 0.3);
@@ -578,6 +608,7 @@ export function createAudio(volume = 0.8) {
 
     click() {
       const t = ctx.currentTime;
+      if (sample(out(1, 0.2), 'click', { rate: 1.3, gain: 0.45, vary: 0.03 })) return;
       noiseHit(out(1, 0.2), t, 0.03, 3200, 4, 0.35);
     },
 
@@ -814,6 +845,7 @@ export function createAudio(volume = 0.8) {
       const p = panner(x, y, z);
       p.refDistance = 1.5;
       p.connect(master);
+      if (sample(p, ['keys_0', 'keys_1'], { gain: 0.9 })) return;
       for (let i = 0; i < 3; i++) tone(p, t + i * 0.07 + Math.random() * 0.03, 'triangle', 2400 + Math.random() * 900, 2200, 0.12, 0.08);
     },
 
@@ -821,6 +853,7 @@ export function createAudio(volume = 0.8) {
     unlock() {
       const t = ctx.currentTime;
       const dest = out(1, 0.6);
+      if (sample(dest, 'latch', { gain: 0.8 })) return;
       noiseHit(dest, t, 0.04, 3000, 4, 0.5);
       noiseHit(dest, t + 0.18, 0.06, 1500, 3, 0.6);
       tone(dest, t + 0.18, 'square', 180, 90, 0.15, 0.15);
@@ -937,6 +970,10 @@ export function createAudio(volume = 0.8) {
       const r = ctx.createGain();
       r.gain.value = 0.9;
       p.connect(r).connect(reverb);
+      if (!metal && bank.has('knock_0')) {
+        for (let i = 0; i < 3; i++) sample(p, KNOCK, { rate: 0.8, gain: 1.1, at: i * 0.34 + Math.random() * 0.04, vary: 0.04 });
+        return;
+      }
       for (let i = 0; i < 3; i++) {
         const at = t + i * 0.34;
         tone(p, at, 'sine', metal ? 210 : 130, metal ? 150 : 70, 0.14, 0.9);
@@ -984,6 +1021,10 @@ export function createAudio(volume = 0.8) {
       const p = panner(x, y, z);
       p.connect(master);
       p.connect(reverb);
+      if (sample(p, DOOR_CREAK, { rate: 0.42, gain: 0.6, vary: 0.08 })) {
+        sample(p, DOOR_CREAK, { rate: 0.36, gain: 0.5, at: 0.9, vary: 0.08 });
+        return;
+      }
       const o = ctx.createOscillator();
       o.type = 'sawtooth';
       o.frequency.setValueAtTime(140, t);
@@ -1187,6 +1228,11 @@ export function createAudio(volume = 0.8) {
       const r = ctx.createGain();
       r.gain.value = 0.5;
       p.connect(r).connect(reverb);
+      if (sample(p, GLASS, { rate: 1.15, gain: 1.2 })) {
+        tone(p, t, 'sine', 180, 60, 0.12, 0.5);
+        for (let i = 0; i < 5; i++) sample(p, GLASS_LIGHT, { rate: 0.9 + Math.random() * 0.5, gain: 0.35, at: 0.18 + i * 0.09 + Math.random() * 0.05 });
+        return;
+      }
       noiseHit(p, t, 0.035, 3000, 0.8, 1.4);
       tone(p, t, 'sine', 180, 60, 0.12, 0.6);
       for (let i = 0; i < 7; i++) tone(p, t + 0.05 + Math.random() * 0.5, 'triangle', 3500 + Math.random() * 4000, 3000, 0.05, 0.05);
@@ -1197,6 +1243,8 @@ export function createAudio(volume = 0.8) {
     rats() {
       const t = ctx.currentTime;
       const dest = out(1, 0.35);
+      sample(dest, RAT, { rate: 1.1, gain: 0.5, at: 0.15 });
+      sample(dest, RAT, { rate: 1.25, gain: 0.35, at: 0.7 });
       for (let i = 0; i < 44; i++) noiseHit(dest, t + i * 0.036 + Math.random() * 0.02, 0.014, 2600 + Math.random() * 1800, 4, 0.2 + 0.26 * Math.sin((i / 44) * Math.PI));
       for (let i = 0; i < 7; i++) {
         const at = t + 0.15 + Math.random() * 1.3;
@@ -1283,6 +1331,7 @@ export function createAudio(volume = 0.8) {
     paper() {
       const t = ctx.currentTime;
       const dest = out(1, 0.2);
+      if (sample(dest, PAPER, { gain: 0.7, vary: 0.1 })) return;
       for (let i = 0; i < 4; i++) noiseHit(dest, t + i * 0.05 + Math.random() * 0.03, 0.06, 4200 + Math.random() * 2500, 1.5, 0.16);
     },
 
@@ -1618,6 +1667,163 @@ export function createAudio(volume = 0.8) {
       const dest = out(1, 0.05);
       noiseHit(dest, t, 0.35, 2200, 0.6, 0.3);
       for (let i = 0; i < 3; i++) tone(dest, t + 0.45 + i * 0.36, 'sine', 425, 425, 0.2, 0.09);
+    },
+
+    /** Lichtschalter (Aufnahme; sonst der Klick der Lampe). */
+    lightSwitch(on = true) {
+      if (!sample(out(1, 0.25), on ? 'switch_on' : 'switch_off', { gain: 0.32 })) noiseHit(out(1, 0.2), ctx.currentTime, 0.03, 2400, 4, 0.3);
+    },
+
+    /** Taste am Kassettengerät: open = Klappe/Stopp, sonst Start. */
+    tapeButton(open = false) {
+      if (!sample(out(1, 0.15), open ? 'tape_open' : 'tape_close', { gain: 0.4 })) noiseHit(out(1, 0.2), ctx.currentTime, 0.04, 1800, 3, 0.4);
+    },
+
+    /** Eine Ratte fiept (an einer Stelle). */
+    ratSqueak(x, y, z) {
+      const p = panner(x, y, z);
+      p.refDistance = 1.5;
+      p.connect(master);
+      if (!sample(p, RAT, { rate: 1.1, gain: 0.7 })) tone(p, ctx.currentTime, 'triangle', 3800, 3000, 0.12, 0.12);
+    },
+
+    /** Tür geht auf (Klinke und Schwung, an einer Stelle). */
+    doorOpen(x, y, z) {
+      const p = panner(x, y, z);
+      p.connect(master);
+      p.connect(reverb);
+      if (!sample(p, ['door_open_0', 'door_open_1'], { rate: 0.9, gain: 0.55 })) noiseHit(p, ctx.currentTime, 0.2, 500, 1, 0.4);
+    },
+
+    /** Etwas in die Hand nehmen oder abstellen: leiser, dumpfer Griff (Aufnahme) statt eines Signaltons. hart = auf Holz abstellen. */
+    handle(hart = false) {
+      sample(out(1, 0.15), hart ? STEPS.wood : five('step_carpet'), { rate: hart ? 1.5 : 1.35, gain: hart ? 0.3 : 0.2 });
+    },
+
+    /** Klopfen, das man in der ganzen Wohnung hört. */
+    knockLoud(x, y, z) {
+      const p = panner(x, y, z);
+      p.refDistance = 5;
+      p.connect(master);
+      const r = ctx.createGain();
+      r.gain.value = 0.8;
+      p.connect(r).connect(reverb);
+      for (let i = 0; i < 3; i++) sample(p, KNOCK, { rate: 0.74, gain: 1.9, at: i * 0.36 + Math.random() * 0.04, vary: 0.04 });
+    },
+
+    /** Tür knarrt deutlich hörbar, auch aus dem Nachbarzimmer. */
+    creakLoud(x, y, z) {
+      const p = panner(x, y, z);
+      p.refDistance = 4;
+      p.connect(master);
+      p.connect(reverb);
+      sample(p, DOOR_CREAK, { rate: 0.42, gain: 1.5, vary: 0.08 });
+      sample(p, DOOR_CREAK, { rate: 0.36, gain: 1.2, at: 0.9, vary: 0.08 });
+    },
+
+    /** Schreck ohne Musik und ohne Schrei: ein Schlag gegen Holz direkt vor einem (Aufnahmen von Tür und Klopfen übereinander). */
+    scareHit(soft = false) {
+      const dest = out(1, 0.5);
+      const g = soft ? 0.45 : 1;
+      sample(dest, DOOR_CLOSE, { rate: 0.55, gain: 1.5 * g, vary: 0.03 });
+      sample(dest, KNOCK, { rate: 0.5, gain: 1.6 * g, vary: 0.03 });
+    },
+
+    /** Etwas taucht ins Wasser (an einer Stelle). */
+    splash(x, y, z) {
+      const p = panner(x, y, z);
+      p.refDistance = 2.5;
+      p.connect(master);
+      p.connect(reverb);
+      if (!sample(p, ['splash_0', 'splash_1'], { rate: 0.8, gain: 0.9 })) noiseHit(p, ctx.currentTime, 0.4, 900, 0.8, 0.5);
+    },
+
+    /**
+     * Dauergeräusch aus einer Aufnahme an einer Stelle (Regen am Fenster, laufendes Wasser, Tropfen). Fängt an,
+     * sobald die Aufnahme geladen ist; ohne Aufnahme bleibt es still. Liefert { set(lautstärke), stop() }.
+     */
+    loop(name, x, y, z, { gain = 0.5, ref = 2, lowpass = 0 } = {}) {
+      const p = panner(x, y, z);
+      p.refDistance = ref;
+      p.rolloffFactor = 1.1;
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      let node = g;
+      if (lowpass) {
+        const f = ctx.createBiquadFilter();
+        f.type = 'lowpass';
+        f.frequency.value = lowpass;
+        g.connect(f);
+        node = f;
+      }
+      node.connect(p);
+      p.connect(master);
+      let src = null;
+      let stopped = false;
+      let level = gain;
+      let tries = 0;
+      const begin = () => {
+        if (stopped) return;
+        const buf = bank.get(name);
+        if (!buf) { if (tries++ < 40) setTimeout(begin, 400); return; }
+        src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        src.connect(g);
+        src.start();
+        g.gain.setTargetAtTime(level, ctx.currentTime, 0.5);
+      };
+      begin();
+      return {
+        set(v) { level = v; g.gain.setTargetAtTime(v, ctx.currentTime, 0.3); },
+        stop() {
+          stopped = true;
+          g.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
+          setTimeout(() => { try { src?.stop(); p.disconnect(); } catch { /* schon gestoppt */ } }, 800);
+        },
+      };
+    },
+
+    /** Gesprochene Zeilen ankündigen, damit sie geladen sind, wenn sie drankommen. */
+    preloadVoices(ids) { ids.forEach(loadVoice); },
+
+    /**
+     * Gesprochene Zeile abspielen, wenn es die Aufnahme gibt (voice/<id>.ogg). device färbt den Klang:
+     * 'tape' (Diktiergerät: schmal, leiert leicht), 'phone' (Telefon: sehr schmal, verzerrt), 'machine'
+     * (Anrufbeantworter). Liefert die Dauer in Sekunden — oder 0, dann spielt der Aufrufer das Gemurmel.
+     */
+    voice(id, { device = 'tape', gain = 1 } = {}) {
+      const buf = voices.get(id);
+      if (!buf) return 0;
+      const t = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = device === 'tape' ? 220 : 380;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = device === 'tape' ? 3800 : 2700;
+      const g = ctx.createGain();
+      g.gain.value = gain * 0.8;
+      let node = src.connect(hp).connect(lp);
+      if (device !== 'tape') {
+        const ws = ctx.createWaveShaper();
+        ws.curve = distortionCurve(device === 'phone' ? 30 : 14);
+        node = node.connect(ws);
+      } else {
+        // Band leiert: das Tempo schwankt ganz leicht
+        const lfo = ctx.createOscillator();
+        lfo.frequency.value = 0.7;
+        const lg = ctx.createGain();
+        lg.gain.value = 0.006;
+        lfo.connect(lg).connect(src.playbackRate);
+        lfo.start(t);
+        lfo.stop(t + buf.duration + 0.5);
+      }
+      node.connect(g).connect(out(1, 0.12));
+      src.start(t);
+      return buf.duration;
     },
 
     dispose() {

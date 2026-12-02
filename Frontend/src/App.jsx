@@ -8,6 +8,7 @@ import TwitchAuthProvider from "./components/TwitchAuthProvider";
 import AnalyticsTracker from "./components/AnalyticsTracker";
 import LeistungTracker from "./components/LeistungTracker";
 import Anmeldung from "./components/Anmeldung";
+import Rueckfragen from "./components/Rueckfragen.jsx";
 import { VisitMemory } from "./utils/visitMemory";
 import { ToolScroll } from "./components/toolShell/ToolParts";
 import { seedRunnersRoutes } from "./pages/SeedRunners/routes";
@@ -19,6 +20,7 @@ import { adventureRoutes } from "./pages/Adventure/routes";
 import { flickSoccerRoutes } from "./pages/FlickSoccer/routes";
 import { worldflipRoutes } from "./pages/Worldflip/routes";
 import { spieleabendRoutes } from "./pages/Spieleabend/routes";
+import { partykellerRoutes } from "./pages/Partykeller/routes";
 
 // ── Nachgeladene Routen ─────────────────────────────────────────────────────
 // Eager importiert bleibt nur, was auf JEDER Seite gebraucht wird (Layout, die
@@ -75,8 +77,9 @@ const LightsOut = lazy(() => import("./pages/LightsOut/LightsOut.jsx"));
 // Seiten im Website-Layout
 const CategoryPage = lazy(() => import("./pages/Website/CategoryPage"));
 const StreamerToolsPage = lazy(() => import("./pages/StreamerTools/StreamerToolsPage"));
-const OverlayGalleryPage = lazy(() => import("./pages/StreamerTools/OverlayGalleryPage"));
 const ProductPage = lazy(() => import("./pages/StreamerTools/ProductPage"));
+// Lesbare Seite über den Partykeller (Runde 61) — das Spiel selbst hängt über partykellerRoutes in seiner eigenen Hülle
+const PartykellerInfo = lazy(() => import("./pages/Website/PartykellerInfo"));
 const DiscordBotLandingPage = lazy(() => import("./pages/Discord/DiscordBotLandingPage"));
 const StreamerZentralePage = lazy(() => import("./pages/StreamerTools/zentrale/StreamerZentralePage"));
 const Profile = lazy(() => import("./pages/Website/Profile"));
@@ -96,9 +99,10 @@ const MitspielenPage = lazy(() => import("./pages/Website/MitspielenPage"));
 const Barrierefreiheit = lazy(() => import("./pages/Website/Barrierefreiheit"));
 const DiscordBotPrivacyPage = lazy(() => import("./pages/Discord/DiscordBotPrivacyPage"));
 const DiscordBotTermsPage = lazy(() => import("./pages/Discord/DiscordBotTermsPage"));
-const AvatarBuilderPage = lazy(() => import("./pages/StreamScenes/AvatarBuilderPage"));
+const BlobTanzPage = lazy(() => import("./pages/StreamScenes/BlobTanzPage"));
 const Abo = lazy(() => import("./pages/Website/Abo"));
 const Laden = lazy(() => import("./pages/Website/Laden"));
+const Unterstuetzen = lazy(() => import("./pages/Website/Unterstuetzen"));
 const Impressum = lazy(() => import("./pages/Legal/Impressum"));
 const Datenschutz = lazy(() => import("./pages/Legal/Datenschutz"));
 const Agb = lazy(() => import("./pages/Legal/Agb"));
@@ -164,6 +168,8 @@ export default function App() {
       <VisitMemory />
       {/* Konto für alle Anmeldewege: Anmelde-Dialog (Twitch, Discord, Gast) und Hinweise (utils/konto.js) */}
       <Anmeldung />
+      {/* Eigene Rückfragen und Hinweise statt window.confirm / alert (utils/rueckfrage.js) */}
+      <Rueckfragen />
       <LazyRouteBoundary>
       <Suspense fallback={<PageFallback />}>
         <Routes>
@@ -214,6 +220,7 @@ export default function App() {
           {flickSoccerRoutes}
           {worldflipRoutes}
           {spieleabendRoutes}
+          {partykellerRoutes}
 
           {/* Lights Out: Horror-Labyrinth in der Ego-Perspektive, eigene Hülle (LightsOut/LightsOut.jsx) */}
           <Route path="/lights-out" element={<LightsOut />} />
@@ -225,16 +232,18 @@ export default function App() {
             {/* Kategorie-Übersichten */}
             <Route path="fun" element={<CategoryPage categoryKey="fun" />} />
             <Route path="community" element={<CategoryPage categoryKey="community" />} />
+            {/* Clash Royale: Übersicht wie Spiele/Community — /clash selbst ist die Stats-Seite in der eigenen Hülle */}
+            <Route path="clash-menue" element={<CategoryPage categoryKey="clash-royale" />} />
             {/* „Für Streamer": Live-Vorschau aller Overlays statt der Kachel-Übersicht (gleiche Adresse) */}
             <Route path="tools" element={<StreamerToolsPage />} />
-            {/* Overlay-Galerie mit Reitern je Overlay (Vorlagen übernehmen per ?vorlage=) */}
-            <Route path="tools/vorlagen" element={<OverlayGalleryPage />} />
             {/* Produktseiten zum Verlinken und für die Suche (StreamerTools/productTexts.js) */}
             <Route path="tools/win-tracker" element={<ProductPage id="win-tracker" />} />
             <Route path="tools/win-challenge" element={<ProductPage id="win-challenge" />} />
             <Route path="tools/twitch-overlays" element={<ProductPage id="twitch-overlays" />} />
             {/* Einstiegsseite des Discord-Bots für Bot-Listen und das App-Verzeichnis (Discord/landingTexts.js) */}
             <Route path="tools/discord-bot" element={<DiscordBotLandingPage />} />
+            {/* feste Adresse schlägt /partykeller/:code — „INFO“ kann kein Saal-Code sein (ohne I und O) */}
+            <Route path="partykeller/info" element={<PartykellerInfo />} />
             <Route path="contact" element={<CategoryPage categoryKey="contact" />} />
 
             <Route path="profile" element={<Profile />} />
@@ -261,12 +270,13 @@ export default function App() {
             <Route path="barrierefreiheit" element={<Barrierefreiheit />} />
             <Route path="/discord-bot/privacy" element={<DiscordBotPrivacyPage />} />
             <Route path="/discord-bot/terms" element={<DiscordBotTermsPage />} />
-            {/* Figurbaukasten der 3D-Stream-Szenen (Zuschauer); das Steuerpult steht in der Tool-Hülle oben */}
-            <Route path="/tanzfigur" element={<AvatarBuilderPage />} />
+            {/* Blob für die Stream-Szenen einkleiden (Zuschauer); das Steuerpult steht in der Tool-Hülle oben */}
+            <Route path="/tanzfigur" element={<BlobTanzPage />} />
             {/* Premium-Abo ansehen, verwalten, kündigen (Backend/billing) */}
             <Route path="/abo" element={<Abo />} />
-            {/* Unterstützen + Designs für die Spiele (Backend/laden), erst sichtbar mit vollständigen Rechtsangaben */}
+            {/* Laden (Abo + Designs für die Spiele) und Unterstützen (Backend/laden), erst sichtbar mit vollständigen Rechtsangaben */}
             <Route path="/laden" element={<Laden />} />
+            <Route path="/unterstuetzen" element={<Unterstuetzen />} />
             {/* Rechtsseiten — die Angaben des Betreibers stehen in config/legal.js */}
             <Route path="/impressum" element={<Impressum />} />
             <Route path="/datenschutz" element={<Datenschutz />} />

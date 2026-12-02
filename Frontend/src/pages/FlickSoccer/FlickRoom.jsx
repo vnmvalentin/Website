@@ -23,6 +23,7 @@ import GoalBanner, { GOAL_MS } from "./components/GoalBanner.jsx";
 import ReplayTag from "./components/ReplayTag.jsx";
 import FinalWhistle from "./components/FinalWhistle.jsx";
 import RematchSetup from "./components/RematchSetup.jsx";
+import RematchRules from "./components/RematchRules.jsx";
 import ErgebnisTeilen from "../../components/ErgebnisTeilen.jsx";
 import { flickErgebnis } from "./ergebnis.js";
 import DiscPreview from "./components/DiscPreview.jsx";
@@ -703,6 +704,12 @@ export default function FlickRoom() {
                       );
                     })}
                   </div>
+                  <RematchRules
+                    settings={room.settings}
+                    canEdit={isHost}
+                    hostName={room.seats[0]?.name}
+                    onChange={(patch) => emit("fs:settings", { settings: patch })}
+                  />
                   <RematchSetup
                     entries={[{
                       team: seat,

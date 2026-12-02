@@ -20,6 +20,41 @@ Geprüft nach dem Eintragen: Browser, Googlebot, Discord-Vorschau, Health, Socke
 python-requests ohne Antwort; 70 Stats-Anfragen auf einmal → 42 durch, 28 mit 429; im laufenden Verkehr (OBS-Overlays,
 höchstens 94 Anfragen je Minute und Adresse) kein einziger 429.
 
+## Nachtrag 19.11.2026: eigene, weite Grenze für Bilder und Dateien (eingetragen)
+
+**Stand:** auf dem Server eingetragen, Sicherung davor `/root/nginx-backups/mywebsite.2026-11-19-vor-dateien`.
+Abweichung vom Vorschlag unten: statt eines Musters zwei einfache Blöcke `location /garden-assets/` und
+`location /media/` (je `limit_req zone=dateien_je_adresse burst=1500 nodelay; try_files $uri =404;`). `/assets/` hatte
+schon vorher einen eigenen Block ohne Grenze. Geprüft: 400 Farm-Bilder gleichzeitig → 400 × 200; Startseite und
+`/clash` 200; fehlende Datei unter `/garden-assets/` jetzt 404 statt der Startseite.
+
+Wer einen neuen Ordner mit vielen Dateien neben `assets`, `media` und `garden-assets` anlegt, braucht dafür einen
+eigenen Block, sonst gilt wieder die enge Grenze für Seitenaufrufe.
+
+### Wie es dazu kam
+
+`location /` liefert auch alle Bilder aus. Die Farm fordert beim Betreten einer Welt mehrere hundert Bilder auf einmal
+an (772 Dateien unter `/garden-assets/`); mit `rate=20r/s burst=80` bekamen echte Spieler massenhaft 429 und sahen
+leere Pflanzen, Tiere und Gebäude. Die Farm holt abgewiesene Bilder inzwischen selbst nach
+(`Frontend/src/pages/GardenGame/engine/bildLaden.js`), braucht dafür mit der alten Grenze aber rund 40 Sekunden.
+
+Vorschlag — fertige Dateien bekommen eine eigene, weite Grenze; die enge bleibt für Seitenaufrufe:
+
+```nginx
+# oben, neben den anderen Zonen
+limit_req_zone  $binary_remote_addr zone=dateien_je_adresse:10m rate=200r/s;
+
+# im server { }, VOR „location /“. Die übrigen Zeilen (root, expires, …) aus „location /“ übernehmen,
+# aber ohne den Rückfall auf die Seite: eine fehlende Datei soll 404 sein.
+location ~* ^/(garden-assets|media|assets)/ {
+    limit_req zone=dateien_je_adresse burst=1500 nodelay;
+    try_files $uri =404;
+}
+```
+
+`limit_conn` (100 Verbindungen je Adresse) gilt weiter. Danach prüfen: Farm mit leerem Cache betreten, in der Konsole
+darf kein 429 stehen.
+
 ## 1. Ganz oben in `/etc/nginx/sites-enabled/mywebsite` (außerhalb von `server { }`, neben der `$og_bot`-Map)
 
 ```nginx

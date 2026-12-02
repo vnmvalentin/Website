@@ -32,7 +32,7 @@ export default function DiscordPanel() {
 
   const aktualisieren = (
     <button type="button" onClick={laden} disabled={laedt}
-      className="ml-auto flex items-center gap-1.5 px-4 py-2.5 bg-accent hover:bg-accent-hover disabled:bg-white/5 disabled:text-white/30 text-white rounded-lg text-sm font-semibold transition-colors">
+      className="ml-auto flex items-center gap-1.5 px-4 py-2.5 bg-accent hover:bg-accent-hover disabled:bg-white/5 disabled:text-white/30 text-on-accent rounded-lg text-sm font-semibold transition-colors">
       <RefreshCw size={14} /> {laedt ? "Lädt..." : "Aktualisieren"}
     </button>
   );

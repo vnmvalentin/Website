@@ -5,7 +5,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, Copy, ExternalLink, QrCode, RefreshCw, X } from 'lucide-react';
-import { ALL_CARDS, cardImageUrl } from '../data/cards';
+import { ALL_CARDS, RARITY_COLOR, cardImageUrl } from '../data/cards';
+import { RARITY_ORDER } from '../constants';
 import { CARD_FRAME_BOX, CARD_IMAGE_SIZE } from '../modes/cardCrop';
 import { buildDeckLink } from '../data/cardDeckIds';
 import { useClanBadgeUrl } from '../data/clanBadges';
@@ -298,8 +299,11 @@ export function DeckGrid({ cards, tower, cap, size = 'md', link = true, level = 
  * Karten wählen (Filter „Deck enthält …"). Die Auswahl gehört dem Aufrufer.
  * @param {string[]} picked  gewählte Karten-IDs
  * @param {number} max       so viele Karten lassen sich höchstens wählen
+ * @param {Array<{name: string, icon?: string}>} [towers]  Turmtruppen zur Auswahl (eine je Deck) — stehen über den Karten
+ * @param {string} [tower]   gewählte Turmtruppe (Name)
+ * @param {(name: string) => void} [onTower]  Turmtruppe an- oder abwählen
  */
-export function CardPicker({ picked, onToggle, max = 8, label }) {
+export function CardPicker({ picked, onToggle, max = 8, label, towers = [], tower = '', onTower }) {
   const { t } = useScoutText();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
@@ -314,6 +318,7 @@ export function CardPicker({ picked, onToggle, max = 8, label }) {
   }, [open]);
   const needle = text.trim().toLowerCase();
   const list = needle ? ALL_CARDS.filter((c) => c.name.toLowerCase().includes(needle)) : ALL_CARDS;
+  const towerList = onTower ? towers.filter((c) => !needle || c.name.toLowerCase().includes(needle)) : [];
   return (
     <div className="crs-pick" ref={ref}>
       <button type="button" className="cr-chip flex items-center gap-2 h-10 px-3 rounded-xl font-cr text-sm text-white" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
@@ -326,28 +331,60 @@ export function CardPicker({ picked, onToggle, max = 8, label }) {
             <input type="text" autoFocus className="cr-input h-10 pl-9 pr-3 text-sm" placeholder={t.cardSearchPh} aria-label={t.cardSearchPh}
               value={text} onChange={(e) => setText(e.target.value)} />
           </div>
-          <div className="crs-pick-grid">
-            {list.map((c) => (
-              <button key={c.id} type="button" aria-pressed={picked.includes(c.id)} title={c.name} aria-label={c.name}
-                disabled={!picked.includes(c.id) && picked.length >= max} onClick={() => onToggle(c.id)}>
-                <ScoutCard card={{ id: c.id, name: c.name }} level={false} />
-              </button>
-            ))}
-          </div>
+          {towerList.length > 0 && (
+            <>
+              <p className="text-xs font-semibold crs-muted mb-1.5">{t.towerTroop}</p>
+              <div className="crs-pick-grid mb-3">
+                {towerList.map((c) => (
+                  <button key={c.name} type="button" aria-pressed={tower === c.name} title={c.name} aria-label={c.name} onClick={() => onTower(c.name)}>
+                    <ScoutCard card={{ name: c.name, icon: c.icon }} level={false} />
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {/* Nach Seltenheit in Abschnitten, in derselben Reihenfolge und mit denselben Farben wie die Kartenwahl der
+              Minigames (modals/CardGrid.jsx); Abschnitte ohne Treffer der Suche fallen weg */}
+          {RARITY_ORDER.map((rarity) => {
+            const cards = list.filter((c) => c.rarity === rarity);
+            if (!cards.length) return null;
+            return (
+              <div key={rarity} className="mb-3 last:mb-0">
+                <p className="text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: RARITY_COLOR[rarity] }}>{t.rarity[rarity] || rarity}</p>
+                <div className="crs-pick-grid">
+                  {cards.map((c) => (
+                    <button key={c.id} type="button" aria-pressed={picked.includes(c.id)} title={c.name} aria-label={c.name}
+                      disabled={!picked.includes(c.id) && picked.length >= max} onClick={() => onToggle(c.id)}>
+                      <ScoutCard card={{ id: c.id, name: c.name }} level={false} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
   );
 }
 
-/** Die gewählten Karten eines Filters als Marken zum Wegklicken. */
-export function PickedCards({ picked, onToggle }) {
+/** Die gewählten Karten eines Filters als Marken zum Wegklicken — die Turmtruppe (falls gewählt) als letzte. */
+export function PickedCards({ picked, onToggle, tower = '', onTower }) {
   const { t } = useScoutText();
-  return picked.map((id) => (
-    <button key={id} type="button" className="crs-tagchip" onClick={() => onToggle(id)} title={t.remove}>
-      {CARD_NAME[id] || id} <X size={13} />
-    </button>
-  ));
+  return (
+    <>
+      {picked.map((id) => (
+        <button key={id} type="button" className="crs-tagchip" onClick={() => onToggle(id)} title={t.remove}>
+          {CARD_NAME[id] || id} <X size={13} />
+        </button>
+      ))}
+      {tower && onTower && (
+        <button type="button" className="crs-tagchip" onClick={() => onTower(tower)} title={t.remove}>
+          <TowerIcon size={15} /> {tower} <X size={13} />
+        </button>
+      )}
+    </>
+  );
 }
 
 /**

@@ -2,7 +2,7 @@
 //
 // Dann malt der Prozessor jede CSS-Animation, jeden Weichzeichner und jede 3D-Szene selbst — die Seite ruckelt.
 // main.jsx ruft applyLowGfxFlag() einmal beim Start auf: Bei schwacher Grafik bekommt <html> data-low-gfx,
-// index.css schaltet darüber Animationen/Übergänge/Weichzeichner ab, useTilt neigt nichts mehr, und die
+// index.css schaltet darüber Animationen/Übergänge/Weichzeichner ab, und die
 // Clash-Royale-Minigames starten mit Animationen und 3D-Ansicht aus (ui/crPrefs.js; eigene Wahl gewinnt).
 //
 // Erkennung über eine WebGL-Probe:

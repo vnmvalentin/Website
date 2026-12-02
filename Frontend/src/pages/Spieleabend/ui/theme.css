@@ -81,6 +81,10 @@
 /* ── Bühne ───────────────────────────────────────────────────────────────── */
 .sa-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--sa-bg); }
 .sa-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+/* Raumwechsel: dunkle Blende mit dem Namen des Raums, blendet von selbst aus */
+.sa-wechsel { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: var(--sa-bg); pointer-events: none; animation: sa-wechsel 1100ms ease-in forwards; }
+.sa-wechsel > span { font: 900 clamp(28px, 6vw, 56px) var(--sa-font); color: var(--sa-cream); letter-spacing: 0.01em; }
+@keyframes sa-wechsel { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
 .sa-hud { position: absolute; inset: 0; pointer-events: none; }
 .sa-hud > * { pointer-events: auto; }
 .sa-panel { background: rgb(22 17 19 / 0.9); border: 1px solid var(--sa-line-2); border-radius: 8px; }
@@ -142,6 +146,21 @@
 }
 
 /* Zeichen-Hochstapler: eigene Rolle oben in der Mitte, Abstimm-Schilder */
+/* Kniffel: Punktezettel rechts im Bild */
+.sa-zettel { position: absolute; top: 58px; right: 10px; max-height: calc(100% - 130px); overflow: auto; padding: 6px 8px 8px; font-size: 13px; pointer-events: auto; }
+.sa-zettel table { border-collapse: collapse; }
+.sa-zettel th, .sa-zettel td { padding: 2px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--sa-line); }
+.sa-zettel tbody th { text-align: left; font-weight: 600; color: var(--sa-dim); }
+.sa-zettel thead th { font-weight: 800; max-width: 84px; overflow: hidden; text-overflow: ellipsis; border-bottom: 3px solid var(--farbe, var(--sa-line-2)); }
+.sa-zettel thead th.sa-zettel-dran { color: var(--sa-messing); }
+.sa-zettel td { min-width: 40px; font-variant-numeric: tabular-nums; font-weight: 700; }
+.sa-zettel-wahl { padding: 1px 2px !important; }
+.sa-zettel-wahl button { width: 100%; padding: 1px 6px; border-radius: 4px; border: 1px dashed var(--sa-line-2); background: transparent; color: var(--sa-faint); font: inherit; font-weight: 700; text-align: right; cursor: pointer; }
+.sa-zettel-wahl button:hover, .sa-zettel-wahl button:focus-visible { background: var(--sa-cream); color: var(--sa-ink); border-style: solid; }
+.sa-zettel-neu { color: var(--sa-messing); }
+.sa-zettel-summe th, .sa-zettel-summe td { color: var(--sa-dim); font-weight: 600; background: rgb(255 240 220 / 0.04); }
+.sa-zettel-gesamt th, .sa-zettel-gesamt td { color: var(--sa-text); font-weight: 900; border-bottom: 0; }
+@media (max-width: 760px) { .sa-zettel { top: 54px; right: 6px; font-size: 11.5px; padding: 4px; } .sa-zettel th, .sa-zettel td { padding: 1px 4px; } .sa-zettel td { min-width: 28px; } }
 .sa-rolle { position: absolute; top: 10px; left: 0; right: 0; margin-inline: auto; width: max-content; max-width: calc(100% - 20px); display: grid; justify-items: center; gap: 1px; padding: 8px 18px 10px; text-align: center; }
 .sa-rolle b { font-size: 22px; font-weight: 900; line-height: 1.15; }
 .sa-rolle > span:not(.sa-label) { font-size: 13px; color: var(--sa-dim); }
@@ -199,6 +218,752 @@
 .sa-menue-hinweis { font-size: 13px; color: var(--sa-dim); }
 .sa-menue-link { display: flex; gap: 6px; }
 .sa-menue-link .sa-input { font-size: 13px; padding: 6px 9px; min-width: 0; }
+/* Partykeller: Musikfenster unten links (ui/PartyMusik.jsx) und das DJ-Pult als Fenster (ui/PartyPult.jsx) */
+.sa-musik { position: absolute; left: 10px; bottom: 14px; width: 232px; padding: 6px; display: grid; gap: 5px; z-index: 4; }
+.sa-musik-bild { position: relative; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; background: #000; }
+.sa-musik-bild iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.sa-musik-start { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; z-index: 1; }
+.sa-musik-titel { font-size: 12.5px; font-weight: 600; color: var(--sa-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; }
+.sa-musik-frage { display: grid; gap: 7px; padding: 6px 4px 2px; font-size: 13.5px; font-weight: 600; justify-items: start; }
+.sa-musik-frage small { font-weight: 500; font-size: 12px; color: var(--sa-faint); }
+@media (max-width: 640px) {
+  .sa-musik { width: 168px; bottom: 64px; }
+}
+/* Partykeller: das Tablet am Pult (Gerät mit dickem Rand, Reiter oben), Tänze-Rad */
+/* Das Tablet am DJ-Pult (Partykeller/ui/PartyPult.jsx): eigener, kühler Look — fast schwarz, eine Signalfarbe (Pink
+   des Kellers), flache Flächen. Querformat mit Leiste links; am Handy rutscht die Leiste nach unten. */
+.pk-tablet {
+  --t-bg: #0b0b0f; --t-fl: #15151c; --t-fl2: #1e1e28; --t-fl3: #2a2a37;
+  --t-linie: rgb(255 255 255 / 0.09); --t-linie2: rgb(255 255 255 / 0.18);
+  --t-text: #f1f1f5; --t-dim: rgb(241 241 245 / 0.66); --t-blass: rgb(241 241 245 / 0.42);
+  --t-akzent: #ff3f9e; --t-auf-akzent: #14060d;
+  width: 100%; max-width: 900px; height: min(640px, calc(100% - 16px)); display: grid; grid-template-rows: auto 1fr;
+  background: var(--t-bg); color: var(--t-text); border: 9px solid #1b1b22; border-radius: 26px; outline: 1px solid #34343f;
+  overflow: hidden; font-size: 14px;
+}
+.pk-tablet button { color: inherit; font: inherit; cursor: pointer; }
+.pk-tablet button:disabled { opacity: 0.38; cursor: not-allowed; }
+.pk-tablet :focus-visible { outline: 2px solid var(--t-akzent); outline-offset: 2px; }
+.pk-t-label { font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--t-blass); }
+.pk-t-kopf { display: flex; align-items: center; gap: 12px; padding: 9px 12px 9px 16px; border-bottom: 1px solid var(--t-linie); }
+.pk-t-wer { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; color: var(--t-dim); min-width: 0; }
+.pk-t-wer > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-t-wer-ich { color: var(--t-akzent); }
+.pk-t-tempo { margin-left: auto; display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--t-fl); font-variant-numeric: tabular-nums; }
+.pk-t-tempo b { font-size: 16px; font-weight: 800; }
+.pk-t-tempo small { font-size: 12px; font-weight: 700; color: var(--t-blass); letter-spacing: 0.06em; }
+.pk-t-punkte { display: inline-flex; gap: 4px; align-self: center; margin-right: 2px; }
+.pk-t-punkte i { width: 8px; height: 8px; border-radius: 50%; background: var(--t-fl3); }
+.pk-t-punkte i.an { background: var(--t-akzent); }
+.pk-t-punkte i:first-child.an { background: #fff; }
+.pk-t-koerper { display: grid; grid-template-columns: 168px 1fr; min-height: 0; }
+.pk-t-nav { display: flex; flex-direction: column; gap: 4px; padding: 10px 8px; border-right: 1px solid var(--t-linie); background: #0e0e13; }
+.pk-t-nav > button { position: relative; display: flex; align-items: center; gap: 9px; padding: 10px; border-radius: 10px; font-weight: 700; font-size: 14px; color: var(--t-dim); text-align: left; }
+.pk-t-nav > button svg { flex: none; }
+.pk-t-nav > button:hover { background: var(--t-fl); color: var(--t-text); }
+.pk-t-nav > button.an { background: var(--t-akzent); color: var(--t-auf-akzent); }
+.pk-t-nav em { margin-left: auto; font-style: normal; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; opacity: 0.75; }
+.pk-t-nav .pk-t-nav-fuss { margin-top: auto; justify-content: center; font-size: 12.5px; border: 1px solid var(--t-linie2); color: var(--t-dim); }
+.pk-t-inhalt { overflow-y: auto; padding: 14px 16px 18px; display: grid; gap: 16px; align-content: start; min-width: 0; }
+.pk-t-inhalt > section { display: grid; gap: 9px; min-width: 0; }
+.pk-t-leer { font-size: 13px; color: var(--t-dim); line-height: 1.45; }
+/* Knöpfe */
+.pk-t-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 14px; border-radius: 9px; background: var(--t-fl2); border: 1px solid var(--t-linie); font-weight: 700; font-size: 13.5px; white-space: nowrap; transition: background-color 120ms, border-color 120ms; }
+.pk-t-btn:hover:not(:disabled) { background: var(--t-fl3); }
+.pk-t-btn.an, .pk-t-haupt { background: var(--t-akzent); border-color: var(--t-akzent); color: var(--t-auf-akzent) !important; }
+.pk-t-btn.an:hover:not(:disabled), .pk-t-haupt:hover:not(:disabled) { background: #ff62b0; }
+.pk-t-schmal { padding: 6px 10px; font-size: 12.5px; }
+.pk-t-gross { padding: 13px 20px; font-size: 16px; justify-self: start; }
+.pk-t-rund { display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 50%; background: var(--t-fl2); color: var(--t-dim) !important; transition: background-color 120ms, color 120ms; }
+.pk-t-rund:hover:not(:disabled) { background: var(--t-fl3); color: var(--t-text) !important; }
+.pk-t-klein { width: 30px; height: 30px; background: transparent; }
+.pk-t-stern { color: #ffc93d !important; }
+.pk-t-spiel { width: 50px; height: 50px; background: var(--t-akzent); color: var(--t-auf-akzent) !important; }
+.pk-t-spiel:hover:not(:disabled) { background: #ff62b0; color: var(--t-auf-akzent) !important; }
+.pk-t-seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 9px; background: var(--t-fl); border: 1px solid var(--t-linie); }
+.pk-t-seg > button { padding: 5px 10px; border-radius: 6px; font-weight: 700; font-size: 12.5px; color: var(--t-dim); }
+.pk-t-seg > button:hover { color: var(--t-text); }
+.pk-t-seg > button[aria-pressed="true"] { background: var(--t-text); color: var(--t-bg); }
+.pk-t-feld { flex: 1; min-width: 0; padding: 9px 12px; border-radius: 9px; background: var(--t-fl); border: 1px solid var(--t-linie2); color: var(--t-text); font: inherit; }
+.pk-t-feld:focus { outline: none; border-color: var(--t-akzent); }
+.pk-t-feld::placeholder { color: var(--t-blass); }
+.pk-t-link { display: flex; gap: 7px; }
+.pk-t-reihe { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; font-weight: 600; font-size: 13.5px; color: var(--t-dim); }
+.pk-t-reihe > span:first-child { margin-right: auto; }
+.pk-t-luecke { flex: 1; }
+/* Jetzt läuft */
+.pk-t-laeuft { grid-template-columns: 148px 1fr auto; align-items: center; column-gap: 14px; padding: 12px; border-radius: 14px; background: var(--t-fl); }
+.pk-t-daumen { width: 54px; aspect-ratio: 16 / 9; flex: none; border-radius: 5px; object-fit: cover; background: var(--t-fl3); }
+.pk-t-daumen-leer { display: grid; place-items: center; color: var(--t-blass); }
+.pk-t-laeuft > .pk-t-daumen { width: 148px; border-radius: 9px; }
+.pk-t-laeuft-text { display: grid; gap: 3px; min-width: 0; }
+.pk-t-laeuft-text b { font-size: 18px; font-weight: 800; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pk-t-laeuft-text small { font-size: 12.5px; color: var(--t-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-t-laeuft-text .pk-t-gleich { color: var(--t-akzent); font-weight: 700; }
+.pk-t-fortschritt { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; color: var(--t-dim); font-variant-numeric: tabular-nums; }
+.pk-t-balken { position: relative; flex: 1; height: 8px; border-radius: 4px; background: var(--t-fl3); overflow: hidden; }
+.pk-t-balken-klick { cursor: pointer; }
+.pk-t-balken i { position: absolute; inset: 0 auto 0 0; background: var(--t-text); border-radius: 4px; }
+.pk-t-balken u { position: absolute; inset: 0 auto 0 0; background: var(--t-akzent); opacity: 0.85; }
+.pk-t-lauf { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+/* Listen */
+.pk-t-liste { display: grid; gap: 2px; }
+.pk-t-liste li { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 4px 6px; border-radius: 9px; }
+.pk-t-liste li:hover { background: var(--t-fl); }
+/* Playlist umsortieren: Griff zum Ziehen, die Linie zeigt, wo das Lied landet */
+.pk-t-griff { flex: none; display: grid; place-items: center; width: 26px; height: 36px; margin: 0 -4px; border: 0; border-radius: 7px; background: transparent; color: var(--t-blass); cursor: grab; touch-action: none; }
+.pk-t-griff:hover, .pk-t-griff:focus-visible { color: var(--t-text); background: var(--t-fl2); }
+.pk-t-griff:active { cursor: grabbing; }
+.pk-t-liste li.pk-t-gezogen { background: var(--t-fl2); opacity: 0.55; }
+.pk-t-liste li.pk-t-ziel-vor { box-shadow: 0 -2px 0 var(--t-akzent); }
+.pk-t-liste li.pk-t-ziel-nach { box-shadow: 0 2px 0 var(--t-akzent); }
+.pk-t-nr { width: 18px; text-align: right; font-size: 12px; font-weight: 700; color: var(--t-blass); font-variant-numeric: tabular-nums; }
+.pk-t-titel { flex: 1; min-width: 0; display: grid; }
+.pk-t-titel b { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-t-titel small { font-size: 12px; color: var(--t-blass); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-t-konto.an { color: #7fe0a8; }
+.pk-t-bpmfeld { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 3px 8px 3px 4px; border-radius: 8px; background: var(--t-fl2); border: 1px solid var(--t-linie); font-size: 12px; font-weight: 700; color: var(--t-blass); }
+.pk-t-bpmfeld input { width: 34px; padding: 3px 0; border: 0; background: transparent; color: var(--t-text); font: inherit; font-size: 14px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+.pk-t-bpmfeld input:focus { outline: none; }
+.pk-t-bpmfeld:focus-within { border-color: var(--t-akzent); }
+.pk-t-bpmfeld input::placeholder { color: var(--t-blass); }
+/* Favoriten: Suche, Ordner */
+.pk-t-suche { display: flex; align-items: center; gap: 8px; color: var(--t-blass); }
+.pk-t-ordner { display: flex; flex-wrap: wrap; gap: 6px; }
+.pk-t-ordner > button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; background: var(--t-fl); border: 1px solid var(--t-linie); font-weight: 700; font-size: 12.5px; color: var(--t-dim); }
+.pk-t-ordner > button:hover { color: var(--t-text); background: var(--t-fl2); }
+.pk-t-ordner > button[aria-pressed="true"] { background: var(--t-text); border-color: var(--t-text); color: var(--t-bg); }
+.pk-t-ordner em { font-style: normal; font-size: 12px; font-variant-numeric: tabular-nums; opacity: 0.7; }
+.pk-t-ordnerzeile { padding: 8px 10px; border-radius: 10px; background: var(--t-fl); }
+.pk-t-ordnerzeile > span:first-child { color: var(--t-text); font-weight: 800; }
+.pk-t-ordnerfeld { flex: 0 1 170px; padding: 5px 9px; font-size: 13px; }
+.pk-t-wahl { flex: none; max-width: 132px; padding: 5px 6px; border-radius: 8px; background: var(--t-fl2); border: 1px solid var(--t-linie); color: var(--t-dim); font: inherit; font-size: 12.5px; font-weight: 700; }
+.pk-t-wahl:focus { outline: none; border-color: var(--t-akzent); }
+.pk-t-wahl option { background: #15151c; color: #f2f2f5; }
+.pk-t-warn { color: #ffb86b; }
+.pk-t-vipzeile { color: #e9b93a; font-weight: 700; }
+/* Licht */
+.pk-t-karte { padding: 12px; border-radius: 14px; background: var(--t-fl); }
+.pk-t-takt { display: grid; grid-template-columns: 132px 1fr; gap: 14px; align-items: stretch; }
+.pk-t-tipp { display: grid; place-content: center; gap: 2px; min-height: 104px; border-radius: 14px; background: var(--t-fl2); border: 2px solid var(--t-akzent); user-select: none; touch-action: manipulation; }
+.pk-t-tipp b { font-size: 26px; font-weight: 900; letter-spacing: 0.06em; }
+.pk-t-tipp small { font-size: 12px; font-weight: 600; color: var(--t-dim); }
+.pk-t-tipp:hover { background: var(--t-fl3); }
+.pk-t-tipp:active { background: var(--t-akzent); color: var(--t-auf-akzent); }
+.pk-t-tipp:active small { color: var(--t-auf-akzent); }
+.pk-t-takt-rechts { display: grid; gap: 10px; align-content: center; min-width: 0; }
+.pk-t-bpm { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.pk-t-bpm output { display: grid; justify-items: center; min-width: 92px; font-variant-numeric: tabular-nums; }
+.pk-t-bpm output b { font-size: 30px; font-weight: 900; line-height: 1; }
+.pk-t-bpm output small { font-size: 12px; font-weight: 600; color: var(--t-blass); }
+.pk-t-zwei { grid-template-columns: 1fr 1fr; gap: 18px !important; }
+.pk-t-regler { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; font-weight: 700; font-size: 13.5px; }
+.pk-t-regler output { font-variant-numeric: tabular-nums; color: var(--t-dim); font-size: 13px; }
+.pk-t-regler input { grid-column: 1 / -1; width: 100%; accent-color: var(--t-akzent); }
+.pk-t-farben { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.pk-t-farben > button { display: grid; gap: 6px; padding: 7px; border-radius: 10px; background: var(--t-fl); border: 2px solid transparent; font-weight: 700; font-size: 12.5px; color: var(--t-dim); text-align: left; }
+.pk-t-farben > button:hover { color: var(--t-text); background: var(--t-fl2); }
+.pk-t-farben > button[aria-pressed="true"] { border-color: var(--t-text); color: var(--t-text); }
+.pk-t-farben i { display: block; height: 22px; border-radius: 6px; }
+.pk-t-eigen label { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px 4px 4px; border-radius: 9px; background: var(--t-fl); border: 1px solid var(--t-linie); font-size: 12.5px; color: var(--t-text); cursor: pointer; }
+.pk-t-eigen input[type="color"] { width: 34px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+.pk-t-schalter { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.pk-t-schalter > button { display: flex; align-items: center; gap: 9px; padding: 9px 10px; border-radius: 10px; background: var(--t-fl); font-weight: 700; font-size: 13px; color: var(--t-dim); text-align: left; }
+.pk-t-schalter > button:hover { background: var(--t-fl2); }
+.pk-t-schalter i { position: relative; width: 30px; height: 18px; flex: none; border-radius: 9px; background: var(--t-fl3); transition: background-color 120ms; }
+.pk-t-schalter i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--t-dim); transition: transform 120ms, background-color 120ms; }
+.pk-t-schalter > button.an { color: var(--t-text); }
+.pk-t-schalter > button.an i { background: var(--t-akzent); }
+.pk-t-schalter > button.an i::after { transform: translateX(12px); background: var(--t-auf-akzent); }
+/* Reiter „Effekte“ (Runde 62): oben acht gleich große Felder für die großen Effekte in voller Farbe; läuft einer, ist
+   sein Feld umrandet, die anderen sind matt mit Schloss, und darunter steht ein Kasten in seiner Farbe mit dem, was dazu
+   gehört. Darunter die kleinen Effekte als flache Felder mit farbigem Rand. Alle Raster teilen sich Spalten und Abstand. */
+.pk-t-grosse { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.pk-t-grosser { position: relative; display: grid; justify-items: center; align-content: center; gap: 3px; height: 104px; padding: 8px; border-radius: 12px; border: 3px solid transparent; background: var(--gross); color: var(--auf) !important; text-align: center; user-select: none; touch-action: manipulation; }
+.pk-t-grosser b { font-size: 16px; font-weight: 900; line-height: 1.15; }
+.pk-t-grosser small { font-size: 12px; font-weight: 600; line-height: 1.25; }
+.pk-t-grosser:hover:not(:disabled) { filter: brightness(1.08); }
+.pk-t-grosser:active:not(:disabled) { transform: scale(0.98); }
+.pk-tablet .pk-t-grosser:disabled { opacity: 1; background: var(--t-fl); color: var(--t-blass) !important; }
+.pk-tablet .pk-t-grosser.laeuft { background: var(--gross); color: var(--auf) !important; border-color: var(--t-text); cursor: default; }
+/* (links oben: rechts oben sitzt bei VIP-Feldern das Band) */
+.pk-t-schloss { position: absolute; top: 8px; left: 8px; }
+.pk-t-unter { padding: 12px; border-radius: 12px; border: 2px solid var(--gross); }
+.pk-t-unter > .pk-t-label { color: var(--gross); }
+.pk-t-unterfelder { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.pk-t-unterfelder > .pk-t-btn { height: 52px; padding: 0 10px; font-size: 14px; white-space: normal; line-height: 1.15; }
+.pk-t-unterfelder > .pk-t-btn[aria-pressed="true"] { background: var(--t-text); border-color: var(--t-text); color: var(--t-bg) !important; }
+.pk-t-unterfelder > .pk-t-btn > i { width: 12px; height: 12px; flex: none; border-radius: 50%; }
+.pk-t-unterfelder em, .pk-t-pads em { font-style: normal; font-size: 12px; font-weight: 800; color: #e9b93a; }
+.pk-t-unterfelder > .pk-t-ende:not(:disabled) { background: var(--gross); border-color: var(--gross); color: var(--auf) !important; }
+.pk-t-pads { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.pk-t-pads > button { position: relative; display: grid; place-content: center; justify-items: center; gap: 6px; height: 78px; padding: 6px; border-radius: 12px; background: var(--t-fl); border: 2px solid var(--pad); color: var(--pad) !important; font-weight: 800; font-size: 13px; line-height: 1.15; text-align: center; user-select: none; touch-action: manipulation; }
+.pk-t-pads > button:hover:not(:disabled) { background: var(--t-fl2); }
+.pk-t-pads > button:active:not(:disabled) { background: var(--pad); color: #0b0b0f !important; }
+.pk-t-pads > button > em { position: absolute; top: 5px; right: 7px; }
+/* VIP-Band (Runde 63, ui/VipBand.jsx): schräg über der oberen rechten Ecke, Gold wie das VIP-Abzeichen. Alle sehen es;
+   ohne Pass steht ein Schloss darin, und das Feld ist gedämpft (.pk-vipzu), bleibt aber anklickbar (sagt, wo es den
+   Pass gibt). Der Rahmen schneidet das Band an der runden Ecke ab. */
+:has(> .pk-vipband) { position: relative; }
+.pk-vipband { position: absolute; top: 0; right: 0; z-index: 1; width: 60px; height: 60px; overflow: hidden; border-top-right-radius: inherit; pointer-events: none; }
+.pk-vipband > span { position: absolute; top: 11px; right: -27px; width: 96px; display: flex; align-items: center; justify-content: center; gap: 3px; transform: rotate(45deg); background: #e9b93a; color: #1c1403; font-size: 12px; font-weight: 900; line-height: 16px; letter-spacing: 0.08em; }
+.pk-vipband.klein { width: 44px; height: 44px; }
+.pk-vipband.klein > span { top: 7px; right: -31px; width: 96px; line-height: 14px; }
+.pk-tablet .pk-vipzu { cursor: help; }
+.pk-tablet .pk-t-grosser.pk-vipzu { background: color-mix(in srgb, var(--gross) 24%, var(--t-fl)); color: var(--t-dim) !important; }
+.pk-tablet .pk-t-grosser.pk-vipzu:hover { filter: none; background: color-mix(in srgb, var(--gross) 34%, var(--t-fl)); }
+.pk-t-pads > button.pk-vipzu > :not(.pk-vipband), .pk-t-unterfelder > .pk-vipzu > :not(.pk-vipband) { opacity: 0.5; }
+.pk-t-pads > button.pk-vipzu:active { background: var(--t-fl); color: var(--pad) !important; }
+/* in der Umkleide: der Haken für „trägst du“ rückt unter das Band */
+.pk-uk-kachel:has(> .pk-vipband) .pk-uk-haken { top: auto; bottom: 7px; }
+@media (max-width: 700px) {
+  .pk-t-grosse, .pk-t-unterfelder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pk-t-grosser { height: 92px; }
+  .pk-t-pads { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* Tablet am Pult: breiter als das Menü — die Favoritenliste trägt je Lied Ordner, Tempo und Dropzeit */
+.pk-tablet.pk-tablet-pult { max-width: 1080px; }
+.pk-t-dropfeld { padding: 3px 4px 3px 8px; }
+.pk-t-dropfeld input { width: 46px; text-align: left; }
+/* Dropzeit je Lied: Zeile im Reiter „Einstellungen“, Marke am Balken des Lieds */
+.pk-t-dropzeit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pk-t-dropzeit > b { font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; color: #ff5a5f; }
+.pk-t-dropzeit small { font-size: 12.5px; opacity: 0.8; line-height: 1.3; }
+.pk-t-balken b.pk-t-dropmarke { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: #ff3b4e; }
+/* Menü, Reiter „Aussehen“: Farbtupfer für die Leuchtstäbe, je Platz ein Auswahlfeld */
+.pk-m-tupfer { display: flex; flex-wrap: wrap; gap: 8px; }
+.pk-m-tupfer > button { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: var(--t-fl); border: 2px solid transparent; }
+.pk-m-tupfer > button:hover { background: var(--t-fl2); }
+.pk-m-tupfer > button.an { border-color: var(--t-akzent); background: var(--t-fl2); }
+.pk-m-tupfer i { width: 22px; height: 22px; border-radius: 50%; }
+.pk-m-tupfer-ohne { border: 2px dashed var(--t-blass); }
+.pk-m-plaetze { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.pk-m-plaetze > label { display: grid; gap: 4px; padding: 9px 11px; border-radius: 10px; background: var(--t-fl); border: 1px solid transparent; }
+.pk-m-plaetze > label.an { border-color: var(--t-akzent); }
+.pk-m-plaetze > label > span { font-size: 12px; font-weight: 700; color: var(--t-dim); }
+.pk-m-plaetze select { width: 100%; max-width: none; font-size: 13.5px; color: var(--t-text); }
+.pk-t-wertung { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; background: var(--t-fl); color: #ffc93d; font-size: 13px; }
+.pk-t-wertung b { color: var(--t-text); font-weight: 800; font-variant-numeric: tabular-nums; }
+.pk-t-wertung small { color: var(--t-blass); font-size: 12px; }
+/* DJ-Schlange im Pult-Tablet: wer wartet, anstellen, eigenes Set */
+.pk-t-danach b { font-variant-numeric: tabular-nums; }
+.pk-t-schlange { padding: 12px; border-radius: 14px; background: var(--t-fl); }
+.pk-t-schlange-kopf { display: flex; align-items: center; gap: 12px; }
+.pk-t-schlange-kopf > span { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.pk-t-schlange-kopf b { font-weight: 800; font-size: 15px; }
+.pk-t-schlange-kopf small { font-size: 12.5px; color: var(--t-dim); line-height: 1.4; }
+.pk-t-schlange-leute { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.pk-t-schlange-leute li { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px 5px 5px; border-radius: 999px; background: var(--t-fl2); font-size: 13px; font-weight: 700; }
+.pk-t-schlange-leute li.ich { background: var(--t-akzent); color: var(--t-auf-akzent); }
+.pk-t-schlange-leute em { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgba(0, 0, 0, 0.28); font-style: normal; font-size: 12px; font-variant-numeric: tabular-nums; }
+.pk-t-schlange-leute small { font-size: 12px; font-weight: 600; opacity: 0.75; }
+.pk-t-set { display: grid; gap: 8px; }
+.pk-t-sterne { justify-items: start; padding: 12px; border-radius: 14px; background: var(--t-fl); }
+.pk-t-sterne > span { font-weight: 800; font-size: 15px; }
+.pk-t-sterne > div { display: flex; gap: 4px; }
+.pk-t-sterne button { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 10px; color: var(--t-blass); }
+.pk-t-sterne button:hover { background: var(--t-fl2); color: #ffc93d; }
+.pk-t-sterne button.an { color: #ffc93d; }
+.pk-t-sterne small { font-size: 12.5px; color: var(--t-dim); line-height: 1.4; }
+/* Runde 47: über den DJ abstimmen (Tablet und Menü „Leute“), Hinweis zur Lichtshow */
+.pk-t-abstimmung { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: var(--t-fl); }
+.pk-t-abst-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; }
+.pk-t-abst-knoepfe .pk-t-btn em { font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; margin-left: 4px; opacity: 0.85; }
+.pk-t-abstimmung small { font-size: 12.5px; color: var(--t-dim); line-height: 1.4; }
+.pk-t-hinweis { display: block; font-size: 12.5px; color: var(--t-dim); line-height: 1.4; }
+/* Runde 48: Lichtshow des DJs aufnehmen */
+.pk-t-show-zeile { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.pk-t-show-info { font-size: 13px; font-weight: 700; color: var(--t-dim); margin-right: 4px; }
+.pk-t-show-rec { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 800; color: #ff5a5f; margin-right: 4px; }
+.pk-t-show-rec i { width: 10px; height: 10px; border-radius: 50%; background: #ff3b4e; animation: pk-show-rec 1s steps(2, start) infinite; }
+@keyframes pk-show-rec { to { opacity: 0.25; } }
+@media (max-width: 700px) {
+  .pk-tablet { border-width: 6px; border-radius: 18px; height: calc(100% - 8px); grid-template-rows: auto 1fr; }
+  .pk-t-koerper { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+  .pk-t-nav { grid-row: 2; flex-direction: row; border-right: 0; border-top: 1px solid var(--t-linie); padding: 6px; overflow-x: auto; }
+  .pk-t-nav > button { flex-direction: column; gap: 3px; padding: 6px 10px; font-size: 12px; flex: 1 0 auto; }
+  .pk-t-nav em { position: absolute; top: 3px; right: 6px; margin: 0; }
+  .pk-t-nav > button { min-width: 0; }
+  .pk-t-nav .pk-t-nav-fuss { margin-top: 0; flex: 0 0 74px; padding: 6px; font-size: 12px; line-height: 1.15; text-align: center; }
+  .pk-t-laeuft { grid-template-columns: 96px 1fr auto; }
+  .pk-t-laeuft > .pk-t-daumen { width: 96px; }
+  .pk-t-laeuft-text b { font-size: 15px; }
+  .pk-t-takt { grid-template-columns: 1fr; }
+  .pk-t-zwei { grid-template-columns: 1fr; }
+  .pk-t-schalter { grid-template-columns: repeat(2, 1fr); }
+  .pk-t-link { flex-wrap: wrap; }
+  .pk-t-link .pk-t-feld { flex-basis: 100%; }
+  .pk-t-link .pk-t-btn { flex: 1; }
+  .pk-t-luecke { flex-basis: 100%; height: 0; }
+}
+/* Menü des Partykellers (ui/KellerMenue.jsx): dasselbe Tablet, etwas kleiner */
+.pk-tablet-menue { max-width: 860px; height: min(620px, calc(100% - 16px)); }
+.pk-tablet-menue .pk-t-tempo small { order: -1; }
+.pk-m-schalter { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 12px; border-radius: 10px; background: var(--t-fl); text-align: left; }
+.pk-m-schalter:hover { background: var(--t-fl2); }
+.pk-m-schalter > span { display: grid; gap: 2px; min-width: 0; }
+.pk-m-schalter b { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; font-size: 14px; }
+/* Streamer-Modus: Schalter unten links in der Leiste des Menüs */
+.pk-t-nav > button.pk-m-streamer { margin-top: auto; justify-content: space-between; gap: 8px; padding: 9px 10px; border: 1px solid var(--t-linie2); font-size: 12.5px; line-height: 1.2; }
+.pk-m-streamer i { flex: none; position: relative; width: 30px; height: 17px; border-radius: 99px; background: var(--t-fl2); border: 1px solid var(--t-linie2); }
+.pk-m-streamer i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--t-dim); transition: transform 120ms; }
+.pk-t-nav > button.pk-m-streamer.an { background: var(--t-fl); color: var(--t-text); border-color: var(--t-akzent); }
+.pk-m-streamer.an i { background: var(--t-akzent); border-color: var(--t-akzent); }
+.pk-m-streamer.an i::after { transform: translateX(13px); background: var(--t-auf-akzent); }
+/* Feedback: Knopf ganz unten in der Leiste (unter dem Streamer-Modus), dazu das Textfeld im Inhalt */
+.pk-t-nav > button.pk-m-feedback { justify-content: center; padding: 9px 10px; border: 1px solid var(--t-linie2); font-size: 12.5px; }
+.pk-m-feedback-text { flex: none; width: 100%; min-height: 150px; resize: vertical; line-height: 1.45; }
+.pk-m-feedback-fehler { margin: 0; font-size: 13px; color: #ff8f8f; }
+.pk-m-feedback-dank { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; color: var(--t-text); }
+.pk-m-feedback-dank svg { flex: none; color: #2fb873; }
+@media (max-width: 640px) {
+  .pk-t-nav > button.pk-m-streamer { margin-top: 0; flex: 0 0 96px; flex-direction: column; gap: 4px; text-align: center; }
+  /* Am Handy darf der Kopf (Namensfeld + Saal + „Weiter“) das Menü nicht breiter machen als den Bildschirm:
+     Spalte ohne Mindestbreite, das Namensfeld gibt nach (seit es ein Eingabefeld ist, ragte das Menü rechts hinaus). */
+  .pk-tablet-menue { grid-template-columns: minmax(0, 1fr); }
+  .pk-tablet-menue .pk-t-koerper { grid-template-columns: minmax(0, 1fr); }
+  .pk-tablet-menue .pk-m-name { flex: 1 1 0; min-width: 0; }
+  .pk-tablet-menue .pk-m-name input { flex: 1 1 0; width: 0; }
+  /* Reiter so breit wie ihr Wort (sonst schneiden sich „Sprachchat“ und „Aussehen“ ab); die Leiste lässt sich schieben */
+  .pk-tablet-menue .pk-t-nav > button:not(.pk-m-streamer) { flex: 0 0 auto; }
+}
+/* Events (Betreiber und Leute mit Pass): große Knöpfe mit einer Zeile darunter, was geschieht */
+.pk-m-events { display: grid; gap: 8px; }
+.pk-m-events .pk-t-btn { display: grid; justify-items: start; gap: 2px; padding: 12px 14px; white-space: normal; text-align: left; font-size: 15px; }
+.pk-m-events .pk-t-btn small { font-size: 12.5px; font-weight: 500; opacity: 0.8; }
+.pk-m-eventzeile { display: grid; gap: 6px; padding: 8px; border-radius: 12px; border: 2px solid #ffb347; }
+.pk-m-eventzeile > span { font-size: 13px; font-weight: 800; color: #ffb347; }
+.pk-m-schalter small { font-size: 12.5px; color: var(--t-dim); line-height: 1.35; }
+.pk-m-schalter i { position: relative; width: 38px; height: 22px; flex: none; border-radius: 11px; background: var(--t-fl3); transition: background-color 120ms; }
+.pk-m-schalter i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--t-dim); transition: transform 120ms, background-color 120ms; }
+.pk-m-schalter.an i { background: var(--t-akzent); }
+.pk-m-schalter.an i::after { transform: translateX(16px); background: var(--t-auf-akzent); }
+.pk-m-blob { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: var(--t-fl); }
+.pk-m-blob > i { width: 44px; height: 44px; flex: none; border-radius: 50%; }
+.pk-m-blob > span { flex: 1; min-width: 0; display: grid; }
+.pk-m-blob b { font-size: 17px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-m-blob small { font-size: 12.5px; color: var(--t-dim); }
+.pk-m-punkt { width: 12px; height: 12px; flex: none; border-radius: 50%; }
+/* Leuchtstäbe: je Farbe ein Feld mit einem kleinen schrägen Stab */
+.pk-m-stab-bunt { background: linear-gradient(#ff3b3b, #ffe53b, #3dff6e, #3fa9ff, #ff3fa4); }
+.pk-m-krone { color: #ffc93d; flex: none; }
+/* Musikfenster: zwei Player übereinander (der lautere liegt vorn) */
+.sa-musik-deck { position: absolute; inset: 0; }
+.sa-musik-bild .sa-musik-start { z-index: 2; }
+/* Tänze-Rad: Umschalter zwischen den beiden Sätzen, über dem Rad */
+/* (die Hülle des Rads ist 0 breit — ohne feste Breite schrumpfte der Umschalter auf nichts und verlor seinen Grund) */
+.pk-tanz-satz { position: absolute; left: 0; top: -292px; transform: translateX(-50%); flex-wrap: nowrap; width: max-content; max-width: none; pointer-events: auto; }
+/* am Handy passen 16 Felder nicht in einen Kreis: zwei Spalten in einem Kasten */
+.pk-tanz-kasten { display: grid; gap: 10px; justify-items: center; padding: 12px; border-radius: 12px; background: rgb(22 17 19 / 0.94); border: 1px solid var(--sa-line-2); }
+.pk-tanz-kasten .pk-tanz-satz { position: static; transform: none; }
+/* Partykeller: Karte an der Bar, Knöpfe fürs Handy, Schleier beim Schlafen */
+.pk-bar-karte { min-width: min(92vw, 430px); }
+/* Fotobox: Zähler über dem Bild, während die vier Aufnahmen laufen; danach der Streifen */
+.pk-foto-lauf { position: absolute; inset: 0; z-index: 14; display: grid; place-content: center; justify-items: center; gap: 6px; pointer-events: none; color: #fff; text-shadow: 0 2px 10px rgb(0 0 0 / 0.7); }
+.pk-foto-lauf b { font-size: clamp(72px, 16vh, 150px); font-weight: 900; line-height: 1; }
+.pk-foto-lauf span { font-size: 15px; font-weight: 700; padding: 4px 10px; border-radius: 8px; background: rgb(22 17 19 / 0.7); }
+.pk-foto-blitz { background: rgb(255 255 255 / 0.85); }
+.pk-foto img { display: block; max-height: min(66vh, 720px); width: auto; border-radius: 6px; }
+.pk-foto-knoepfe { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+/* Kritzelwand im Klo */
+/* (.sa-stage canvas legt jedes Canvas über die ganze Bühne — hier ist es ein gewöhnliches Bild im Fenster) */
+.sa-stage .pk-kritzel canvas { position: static; inset: auto; display: block; width: min(88vw, 760px); height: auto; border-radius: 6px; touch-action: none; cursor: crosshair; }
+.pk-kritzel-stifte { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.pk-kritzel-stifte button[role="radio"] { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgb(255 255 255 / 0.25); cursor: pointer; }
+.pk-kritzel-stifte button[role="radio"].an { border-color: #fff; outline: 2px solid var(--sa-line-2); outline-offset: 2px; }
+.pk-kritzel small { color: rgb(255 255 255 / 0.7); font-size: 13px; text-align: center; max-width: 60ch; }
+.pk-hockey { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); display: flex; align-items: baseline; gap: 8px; padding: 6px 16px; font-variant-numeric: tabular-nums; }
+.pk-hockey b { font-size: 30px; font-weight: 900; line-height: 1.1; }
+.pk-hockey span { font-size: 22px; font-weight: 800; }
+.pk-hockey small { margin-left: 8px; font-size: 13px; font-weight: 600; color: var(--sa-dim); }
+/* Runde 37: mechanischer Bulle — Zeit und Gleichgewicht (Strich in der Mitte = gerade; am Rand fliegt man ab) */
+.pk-bulle { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; width: min(360px, calc(100vw - 24px)); padding: 8px 16px 10px; }
+.pk-bulle b { font-size: 28px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; }
+/* Gleichgewicht auf dem Bullen (seit Runde 38 in zwei Richtungen): Kreis, außen der rote Rand, innen ein Fadenkreuz */
+.pk-bulle-kreis { position: relative; width: 112px; height: 112px; border-radius: 50%; background: radial-gradient(circle, rgb(255 255 255 / 0.14) 0 70%, #d8312a 70% 100%); }
+.pk-bulle-kreis::before, .pk-bulle-kreis::after { content: ""; position: absolute; background: rgb(255 255 255 / 0.22); }
+.pk-bulle-kreis::before { left: 50%; top: 12%; bottom: 12%; width: 1px; }
+.pk-bulle-kreis::after { top: 50%; left: 12%; right: 12%; height: 1px; }
+.pk-bulle-kreis.rasend { background: radial-gradient(circle, rgb(255 63 158 / 0.22) 0 70%, #d8312a 70% 100%); }
+.pk-bulle-kreis i { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: var(--sa-cream); box-shadow: 0 0 0 2px #1a1a20; }
+.pk-bulle small { font-size: 13px; font-weight: 600; color: var(--sa-dim); }
+/* Hau den Lukas (Runde 45): Kraftmesser rechts, ein Rohr, in dem der Balken steigt und fällt; oben die Zahl */
+.pk-lukas { position: absolute; right: 24px; top: 50%; transform: translateY(-50%); display: grid; gap: 8px; justify-items: center; width: 132px; padding: 10px 12px 12px; }
+.pk-lukas b { font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.pk-lukas-rohr { position: relative; width: 34px; height: 240px; border-radius: 17px; background: rgb(255 255 255 / 0.1); box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.18); overflow: hidden; }
+.pk-lukas-rohr i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; border-radius: 17px; }
+.pk-lukas small { font-size: 12px; font-weight: 600; line-height: 1.3; text-align: center; color: var(--sa-dim); }
+/* Darts im Spaßraum (Runde 38): drei Felder für die Pfeile, darunter die Summe */
+.pk-spiel { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); display: grid; gap: 4px; justify-items: center; min-width: min(380px, calc(100vw - 24px)); padding: 8px 16px 10px; }
+.pk-spiel b { font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.pk-spiel small { font-size: 13px; font-weight: 600; color: var(--sa-dim); }
+.pk-spiel-pfeile { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%; }
+.pk-spiel-pfeile span { padding: 4px 6px; border-radius: 6px; text-align: center; font-size: 13px; font-weight: 700; background: rgb(255 255 255 / 0.06); color: var(--sa-dim); }
+.pk-spiel-pfeile span.an { background: rgb(25 211 197 / 0.18); color: var(--sa-cream); }
+/* Flipper (Runde 39): Punkte links neben dem Gerät (oben in der Mitte läge der Kasten über den Pilzen) */
+.pk-spiel.pk-spiel-seite { left: 16px; top: 120px; transform: none; min-width: 240px; justify-items: start; }
+@media (max-width: 700px) {
+  .pk-spiel.pk-spiel-seite { left: 50%; top: 62px; transform: translateX(-50%); justify-items: center; }
+}
+/* Flipper (Runde 39): wie weit der Abzug gespannt ist */
+.pk-flipper-kraft { width: 100%; height: 10px; border-radius: 5px; background: rgb(255 255 255 / 0.12); overflow: hidden; }
+.pk-flipper-kraft i { display: block; height: 100%; background: #ff9a1f; }
+/* Runde 22: Sprechblasen, Frage zu zweit, Armdrücken, Kater-Brille */
+.pk-blase { max-width: 260px; margin: 0 auto 5px; padding: 6px 11px; border-radius: 12px; background: var(--sa-cream); color: #16131a; font-size: 14px; font-weight: 600; line-height: 1.3; text-align: center; overflow-wrap: anywhere; pointer-events: none; }
+.sa-tag > .pk-blase { pointer-events: none; }
+/* Karaoke-Kabine: Lied-Auswahl am Bildschirm; am Handy und im Sparmodus das Video als kleines Fenster oben */
+.pk-karaoke-wahl { display: grid; gap: 10px; width: min(540px, calc(100vw - 24px)); padding: 16px 18px; }
+.pk-karaoke-wahl header { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 17px; }
+.pk-karaoke-wahl label { font-size: 13px; font-weight: 700; color: var(--sa-dim); }
+.pk-karaoke-wahl small { font-size: 12.5px; line-height: 1.4; color: var(--sa-dim); }
+.pk-karaoke-laeuft { display: grid; gap: 2px; font-size: 14.5px; overflow-wrap: anywhere; }
+.pk-karaoke-reihe { display: flex; gap: 8px; }
+.pk-karaoke-reihe input { flex: 1; min-width: 0; padding: 9px 11px; border-radius: 8px; border: 1px solid rgb(255 255 255 / 0.18); background: rgb(0 0 0 / 0.35); color: var(--sa-cream); font: inherit; font-size: 15px; }
+.pk-karaoke-reihe input:focus { outline: 2px solid var(--sa-cream); outline-offset: 1px; }
+.pk-karaoke-tipp { display: inline-flex; align-items: center; gap: 6px; }
+.pk-karaoke-bild { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); z-index: 11; display: grid; gap: 6px; width: min(340px, calc(100vw - 24px)); padding: 8px; }
+.pk-karaoke-player { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #000; }
+.pk-karaoke-player .sa-musik-deck { position: absolute; inset: 0; }
+.pk-karaoke-player iframe { width: 100%; height: 100%; border: 0; display: block; }
+/* Sprachchat: Mikrofon am Namen (grün, solange jemand spricht), eigener Stand unten links, Regler je Person im Menü */
+.pk-mikro { color: var(--sa-faint); flex: none; }
+.pk-spricht { color: #7fe0a8; flex: none; }
+/* Mikrofon unten links, solange der Sprachchat läuft (Partykeller/ui/MikroKnopf.jsx): runder Knopf, in dem der
+   eigene Pegel von unten steigt. Der Rand sagt, ob man zu hören ist. */
+.pk-mk { position: absolute; left: 14px; bottom: 58px; z-index: 11; display: flex; align-items: center; gap: 9px; }
+.pk-mk-knopf { position: relative; display: grid; place-items: center; width: 52px; height: 52px; flex: none; border-radius: 50%; overflow: hidden; background: rgb(18 14 20 / 0.92); border: 3px solid var(--sa-cream); color: var(--sa-cream); cursor: pointer; touch-action: none; transition: border-color 120ms, color 120ms; }
+.pk-mk-knopf > i { position: absolute; inset: 0; background: #2fb873; transform: scaleY(0); transform-origin: bottom; }
+.pk-mk-knopf > svg { position: relative; }
+.pk-mk-spricht .pk-mk-knopf { border-color: #54e39a; color: #fff; }
+.pk-mk-stumm .pk-mk-knopf { border-color: #e2506a; color: #ff8597; }
+.pk-mk-stumm .pk-mk-knopf > i, .pk-mk-wartet .pk-mk-knopf > i { background: rgb(255 255 255 / 0.2); }
+.pk-mk-wartet .pk-mk-knopf { border-style: dashed; border-color: var(--sa-faint); color: var(--sa-dim); }
+.pk-mk-test .pk-mk-knopf { border-color: #ffb347; color: #ffd08a; }
+.pk-mk-test .pk-mk-knopf > i { background: #c98220; }
+.pk-mk-text { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 8px; background: rgb(22 17 19 / 0.9); border: 1px solid var(--sa-line-2); font-size: 13px; font-weight: 700; color: var(--sa-dim); pointer-events: none; }
+.pk-mk-text kbd { min-width: 24px; padding: 2px 7px; border-radius: 6px; background: var(--sa-cream); color: #1a1216; font: inherit; font-weight: 800; text-align: center; }
+.pk-mk-stumm .pk-mk-text { color: #ff8597; }
+@media (max-width: 640px) {
+  .pk-mk { bottom: 66px; }
+}
+.pk-m-mikro { color: var(--t-blass); flex: none; }
+.pk-m-filter { flex-wrap: wrap; }
+
+/* Menü des Partykellers: Mischpult (alle Lautstärken als Kanäle untereinander) und der Reiter „Sprachchat“ */
+.pk-m-zeile { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pk-m-mischer { display: grid; border-radius: 12px; background: var(--t-fl); overflow: hidden; }
+.pk-m-kanal { display: grid; grid-template-columns: minmax(150px, 36%) 1fr 52px; align-items: center; gap: 12px; padding: 10px 12px; font-size: 13.5px; }
+.pk-m-kanal + .pk-m-kanal { border-top: 1px solid var(--t-linie); }
+.pk-m-kanal-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pk-m-kanal-name svg { flex: none; color: var(--t-blass); }
+.pk-m-kanal-name b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-m-kanal-name small { font-size: 12px; color: var(--t-blass); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-m-kanal output { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 13px; color: var(--t-dim); }
+.pk-m-kanal.aus .pk-m-kanal-name b, .pk-m-kanal.aus output { color: var(--t-blass); }
+.pk-m-kanal.spricht .pk-m-kanal-name b { color: #7fe0a8; }
+/* der Regler: eine Bahn, die bis zum Griff gefüllt ist (--fuell setzt die Komponente) */
+.pk-m-kanal input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; margin: 0; background: transparent; cursor: pointer; }
+.pk-m-kanal input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--t-akzent) var(--fuell, 0%), var(--t-fl3) var(--fuell, 0%)); }
+.pk-m-kanal input[type="range"]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--t-fl3); }
+.pk-m-kanal input[type="range"]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--t-akzent); }
+.pk-m-kanal input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; margin-top: -5px; border-radius: 50%; background: var(--t-text); border: 0; }
+.pk-m-kanal input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--t-text); border: 0; }
+.pk-m-kanal input[type="range"]:disabled { cursor: not-allowed; opacity: 0.45; }
+.pk-m-kanal input[type="range"]:focus-visible { outline: 2px solid var(--t-akzent); outline-offset: 2px; border-radius: 4px; }
+.pk-t-nav em.pk-m-live { padding: 1px 6px; border-radius: 99px; background: #2fb873; color: #06140c; opacity: 1; font-size: 12px; }
+.pk-t-nav > button.an em.pk-m-live { background: var(--t-auf-akzent); color: #7fe0a8; }
+/* Sterne über dem DJ, wenn ihn jemand bewertet: steigen kurz auf und verblassen */
+.pk-sterneflug { margin: 0 auto 4px; width: max-content; padding: 3px 10px; border-radius: 99px; background: rgb(22 17 19 / 0.9); border: 1px solid #ffc93d; color: #ffc93d; font-size: 18px; letter-spacing: 2px; line-height: 1.2; pointer-events: none; animation: pk-sterneflug 2.6s ease-out forwards; }
+@keyframes pk-sterneflug { 0% { transform: translateY(14px) scale(0.6); opacity: 0; } 12% { transform: translateY(0) scale(1.15); opacity: 1; } 22% { transform: translateY(-2px) scale(1); } 75% { transform: translateY(-10px); opacity: 1; } 100% { transform: translateY(-26px); opacity: 0; } }
+.pk-t-gesamt { color: #ffc93d !important; font-weight: 700; }
+/* Leute-Liste: eine Person stumm schalten */
+.pk-m-stumm { color: var(--t-blass) !important; }
+.pk-m-stumm.an { background: #e2506a; color: #fff !important; }
+/* Kritzelwand: Strichstärken */
+.pk-kritzel-dicken button[role="radio"] { display: grid; place-items: center; background: rgb(255 255 255 / 0.08); }
+.pk-kritzel-dicken button[role="radio"] > i { border-radius: 50%; }
+/* Durchsage des DJs: Zeile oben in der Mitte, solange sie läuft */
+.pk-durchsage { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); z-index: 12; display: inline-flex; align-items: center; gap: 9px; padding: 8px 14px; font-size: 14px; font-weight: 800; color: var(--sa-cream); border-color: #e9b93a; pointer-events: none; }
+.pk-durchsage svg { color: #e9b93a; flex: none; }
+.pk-durchsage.ich { border-color: #54e39a; }
+.pk-durchsage.ich svg { color: #54e39a; }
+/* Name oben im Menü als Feld; Tasten an der Musik-Frage beim Betreten */
+.pk-m-name { cursor: text; }
+.pk-m-name input { width: 15ch; min-width: 0; padding: 4px 8px; border-radius: 7px; background: transparent; border: 1px solid transparent; color: var(--t-text); font: inherit; font-weight: 700; }
+.pk-m-name:hover input { border-color: var(--t-linie2); }
+.pk-m-name input:focus { outline: none; border-color: var(--t-akzent); background: var(--t-fl); }
+.pk-m-name svg { flex: none; color: var(--t-blass); }
+.pk-musikfrage kbd { margin-left: 8px; padding: 1px 7px; border-radius: 5px; background: rgb(0 0 0 / 0.28); font: inherit; font-size: 12px; font-weight: 700; }
+/* VIP-Pass: Kennzeichen am Namen, Reiter „VIP“ im Menü, gesperrte Stücke und Effekte */
+.pk-vip { padding: 0 6px; border-radius: 99px; background: #e9b93a; color: #1c1403 !important; font-size: 12px !important; font-weight: 800; letter-spacing: 0.04em; opacity: 1 !important; }
+.pk-t-nav em.pk-m-gold { background: #e9b93a; color: #1c1403; }
+.pk-t-nav > button.an em.pk-m-gold { background: var(--t-auf-akzent); color: #e9b93a; }
+.pk-m-vip { padding: 16px; border-radius: 14px; background: var(--t-fl); border: 1px solid var(--t-linie); gap: 14px !important; }
+.pk-m-vip.an { border-color: #e9b93a; }
+.pk-m-vip-kopf { display: flex; align-items: center; gap: 14px; }
+.pk-m-vip-kopf > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.pk-m-vip-kopf b { font-size: 18px; font-weight: 800; }
+.pk-m-vip-kopf small { font-size: 13px; color: var(--t-dim); line-height: 1.4; }
+.pk-m-vip-marke { display: inline-flex; align-items: center; gap: 7px; flex: none; padding: 8px 12px; border-radius: 10px; background: #e9b93a; color: #1c1403; font-weight: 800; font-size: 14px; white-space: nowrap; }
+.pk-m-vip-liste { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pk-m-vip-liste li { display: flex; align-items: flex-start; gap: 9px; font-size: 14px; line-height: 1.4; }
+.pk-m-vip-liste svg { flex: none; margin-top: 2px; color: #e9b93a; }
+.pk-m-vipknopf { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; background: transparent; border: 1px solid #e9b93a; color: #e9b93a !important; font-size: 12.5px; font-weight: 700; }
+.pk-m-vipknopf:hover { background: rgb(233 185 58 / 0.14); }
+.pk-m-stuecke > button.pk-m-vipstueck { border-color: rgb(233 185 58 / 0.5); }
+.pk-m-stuecke > button.pk-m-vipstueck.an { border-color: #e9b93a; }
+/* Hinweis unter der Kleidung: Stücke für Kronkorken gibt es im Laden (öffnet einen neuen Tab) */
+.pk-m-laden { display: block; margin-top: 8px; font-size: 12px; color: rgb(255 255 255 / 0.7); text-decoration: underline; text-underline-offset: 2px; }
+.pk-m-laden:hover { color: #fff; }
+@media (max-width: 640px) {
+  .pk-m-vip-kopf { flex-direction: column; align-items: flex-start; }
+}
+/* Pegel des eigenen Mikrofons: Balken mit Marke, ab der man als „spricht“ gilt */
+.pk-m-pegel { position: relative; height: 12px; border-radius: 6px; background: var(--t-fl2); overflow: hidden; }
+.pk-m-pegel > i { position: absolute; inset: 0; background: #2fb873; transform: scaleX(0); transform-origin: left; }
+.pk-m-pegel > u { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--t-text); opacity: 0.55; }
+.pk-m-pegel.aus { opacity: 0.45; }
+.pk-m-pegel.zu > i { background: #7c8291; }
+.pk-m-pegel > u.pk-m-pegel-tor { width: 3px; background: #ffb347; opacity: 1; }
+.pk-m-kanal-frei { padding: 4px 0 0; }
+.pk-m-test { display: flex; align-items: center; gap: 12px; }
+.pk-m-test small { font-size: 12.5px; color: var(--t-dim); line-height: 1.4; }
+.pk-m-wahl { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 13.5px; }
+.pk-m-wahl select { flex: 1; min-width: 0; }
+/* Sprachchat-Reiter: Feineinstellungen zugeklappt (26.11.2026) */
+/* Sprachchat-Reiter (27.11.2026, Nutzer: „Abteile besser unterscheiden“): jeder Abschnitt ist ein eigener Kasten mit
+   farbiger Kante links und heller Überschrift — Mikrofon pink, die anderen türkis, Stimm-Effekt gold, Feines grau. */
+.pk-m-sprach { gap: 12px; }
+.pk-m-sprach > section:not(:first-child), .pk-m-sprach > details { padding: 12px 12px 12px 14px; border-radius: 12px; border: 1px solid var(--t-linie2); border-left: 4px solid var(--kante, var(--t-linie2)); background: rgb(255 255 255 / 0.03); }
+.pk-m-sprach > section:nth-of-type(2) { --kante: #ff3f9e; }
+.pk-m-sprach > section:nth-of-type(3) { --kante: #19d3c5; }
+.pk-m-sprach > section:nth-of-type(4) { --kante: #e9b93a; }
+.pk-m-sprach > section .pk-t-label { font-size: 13px; letter-spacing: 0.08em; color: var(--kante, var(--t-text)); }
+/* alle anderen Reiter seit Runde 53 genauso: jede Gruppe eine Karte, die Kanten reihum pink, türkis, gelb, hellblau */
+.pk-m-karten { gap: 12px; }
+.pk-m-karten > section { padding: 12px 12px 12px 14px; border-radius: 12px; border: 1px solid var(--t-linie2); border-left: 4px solid var(--kante, var(--t-linie2)); background: rgb(255 255 255 / 0.03); }
+.pk-m-karten > section:nth-of-type(4n + 1) { --kante: #ff3f9e; }
+.pk-m-karten > section:nth-of-type(4n + 2) { --kante: #19d3c5; }
+.pk-m-karten > section:nth-of-type(4n + 3) { --kante: #e9b93a; }
+.pk-m-karten > section:nth-of-type(4n + 4) { --kante: #8fd1ff; }
+.pk-m-karten > section > .pk-t-label, .pk-m-karten > section > .pk-m-zeile > .pk-t-label, .pk-m-karten > section > .pk-t-reihe > .pk-t-label { font-size: 13px; letter-spacing: 0.08em; color: var(--kante, var(--t-text)); }
+.pk-m-sprach > details.pk-m-mehr { border-top: 1px solid var(--t-linie2); padding-top: 8px; padding-bottom: 8px; }
+.pk-m-unterlabel { font-weight: 700; font-size: 13.5px; }
+.pk-m-mehr { border-top: 1px solid var(--t-linie, rgba(255, 255, 255, 0.12)); padding-top: 10px; }
+.pk-m-mehr summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; font-weight: 700; font-size: 13.5px; padding: 6px 0; }
+.pk-m-mehr summary::-webkit-details-marker { display: none; }
+.pk-m-mehr summary small { font-weight: 400; font-size: 12.5px; color: var(--t-dim); }
+.pk-m-mehr summary svg { transition: transform 0.15s; }
+.pk-m-mehr[open] summary svg { transform: rotate(90deg); }
+.pk-m-mehr summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 6px; }
+.pk-m-mehr-inhalt { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
+.pk-m-taste { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 12px; border-radius: 10px; background: var(--t-fl); }
+.pk-m-taste > span { display: grid; gap: 2px; min-width: 0; }
+.pk-m-taste b { font-weight: 700; font-size: 14px; }
+.pk-m-taste small { font-size: 12.5px; color: var(--t-dim); line-height: 1.35; }
+.pk-m-kappe { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 7px 11px; border-radius: 10px; background: var(--t-fl2); border: 1px solid var(--t-linie2); font-size: 12.5px; font-weight: 700; color: var(--t-dim) !important; }
+.pk-m-kappe:hover { background: var(--t-fl3); }
+.pk-m-kappe kbd { min-width: 30px; padding: 4px 9px; border-radius: 7px; background: var(--t-text); color: var(--t-bg); font: inherit; font-size: 14px; font-weight: 800; text-align: center; border-bottom: 3px solid rgb(0 0 0 / 0.35); }
+.pk-m-kappe.haelt kbd { background: #2fb873; transform: translateY(2px); border-bottom-width: 1px; }
+.pk-m-kappe.lernt { border-color: var(--t-akzent); color: var(--t-text) !important; }
+.pk-m-kappe.lernt kbd { background: var(--t-akzent); color: var(--t-auf-akzent); }
+@media (max-width: 640px) {
+  .pk-m-kanal { grid-template-columns: 1fr 52px; gap: 4px 10px; }
+  .pk-m-kanal-name { grid-column: 1 / -1; }
+  .pk-m-test, .pk-m-taste { flex-direction: column; align-items: stretch; }
+}
+.pk-kater .sa-name { filter: blur(1.6px); }
+/* Partykeller, farbiges Namensschild (Effekt, Runde 53): Farbe als --pk-name; Regenbogen wandert langsam durch den Namen */
+.sa-name.pk-name-farbe { border-color: var(--pk-name, #ffb03b); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pk-name, #ffb03b) 40%, transparent); }
+.sa-name.pk-name-farbe > span:not(.sa-chip) { color: var(--pk-name); }
+.sa-name.pk-name-regenbogen > span:not(.sa-chip) {
+  background: linear-gradient(90deg, #ff4d6d, #ffb03b, #f7e14b, #4be38a, #3ed3ff, #b06bff, #ff4d6d); background-size: 200% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: pk-name-regen 5s linear infinite;
+}
+@keyframes pk-name-regen { to { background-position: 200% 0; } }
+@media (prefers-reduced-motion: reduce) { .sa-name.pk-name-regenbogen > span:not(.sa-chip) { animation: none; } }
+.pk-kater .pk-blase { filter: blur(0.8px); }
+.pk-doppelt { position: absolute; left: 0; top: 0; pointer-events: none; }
+.pk-faden-zwei { display: inline-flex; align-items: center; gap: 5px; }
+.pk-faden-zwei em { font-style: normal; margin-right: 8px; }
+.pk-frage { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); z-index: 12; display: flex; align-items: center; gap: 12px; padding: 9px 16px; font-size: 15px; font-weight: 700; }
+.pk-frage small { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--sa-dim); }
+.pk-arm { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); display: grid; gap: 7px; min-width: 340px; padding: 9px 16px; text-align: center; }
+.pk-arm-kopf { display: flex; align-items: baseline; justify-content: center; gap: 12px; font-size: 16px; }
+.pk-arm-kopf b { font-weight: 800; }
+.pk-arm-kopf span { font-size: 13px; color: var(--sa-dim); }
+.pk-arm-kopf strong { font-size: 30px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.pk-arm-bahn { position: relative; height: 10px; border-radius: 5px; background: rgb(255 255 255 / 0.14); }
+.pk-arm-bahn::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; background: rgb(255 255 255 / 0.4); }
+.pk-arm-bahn i { position: absolute; top: -4px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; transition: left 0.08s linear; }
+.pk-arm small { font-size: 13px; font-weight: 600; color: var(--sa-dim); }
+.pk-sagen { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 14; display: flex; align-items: center; gap: 10px; width: min(560px, calc(100vw - 24px)); padding: 9px 12px; }
+/* Chat-Verlauf unten links, über dem Mikrofon-Knopf (27.11.2026). Nur Anzeige. */
+.pk-chat { position: absolute; left: 14px; bottom: 196px; z-index: 6; display: grid; gap: 3px; width: min(340px, calc(100vw - 28px)); pointer-events: none; }
+.pk-chat p { margin: 0; padding: 4px 9px; border-radius: 8px; background: rgb(22 17 19 / 0.82); font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.pk-chat b { margin-right: 6px; font-weight: 800; }
+.pk-sagen label { font-size: 13px; font-weight: 700; color: var(--sa-dim); }
+.pk-sagen input { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid rgb(255 255 255 / 0.18); background: rgb(0 0 0 / 0.35); color: var(--sa-cream); font: inherit; font-size: 15px; }
+.pk-sagen input:focus { outline: 2px solid var(--sa-cream); outline-offset: 1px; }
+.pk-sagen small { font-size: 12px; color: var(--sa-dim); font-variant-numeric: tabular-nums; }
+/* Musikvideo an den Leinwänden: die Player liegen in einer Ebene hinter dem Spielbild */
+/* isolation: Die Player darin tragen z-index (welches Deck vorn liegt). Ohne eigene Stapelebene galten diese Werte
+   für die ganze Bühne — das Video lag damit ÜBER dem Spielbild und war durch alle Figuren hindurch zu sehen. */
+.pk-videowand { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background: #000; isolation: isolate; }
+.pk-videowand .sa-musik-deck { inset: auto; will-change: transform; }
+.pk-videowand iframe { width: 100%; height: 100%; border: 0; display: block; }
+.sa-musik.pk-musik-klein { width: max-content; max-width: 280px; }
+/* Partykeller ohne Video im Bild: die Player liegen außerhalb (ausgeblendet hielte YouTube sie an) */
+.pk-musik-weg { position: fixed; left: -4000px; top: 0; width: 320px; height: 180px; pointer-events: none; }
+.pk-kritzel-stifte button.pk-kritzel-radierer { display: grid; place-items: center; background: #d6d9df; color: #16131a; border-radius: 6px; }
+.pk-tanz-satz .pk-tanz-kreis { margin-left: 6px; background: var(--sa-cream); color: var(--sa-ink); }
+.pk-bar-wahl { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.sa-rad-feld.pk-bar-feld { position: static; width: 128px; height: auto; display: grid; justify-items: center; gap: 3px; padding: 12px 8px; font-size: 14px; }
+.pk-bar-feld i { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgb(255 255 255 / 0.5); }
+.pk-bar-feld small { font-size: 12px; font-weight: 500; opacity: 0.75; line-height: 1.25; }
+.pk-hand { position: absolute; right: 12px; bottom: 76px; display: grid; gap: 8px; z-index: 12; }
+.pk-hand .sa-btn { min-height: 46px; min-width: 112px; justify-content: center; }
+.pk-schlaf { position: absolute; inset: 0; z-index: 11; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 24px; text-align: center; background: rgb(6 5 9 / 0.86); color: var(--sa-cream); pointer-events: none; }
+.pk-schlaf b { font-size: 22px; font-weight: 800; }
+.pk-schlaf span { max-width: 34ch; font-size: 14px; line-height: 1.45; color: var(--sa-dim); }
+.pk-tanz-gitter { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.sa-rad-feld.pk-tanz.pk-tanz-fest { position: static; width: 136px; height: 40px; font-size: 13px; }
+.pk-start { display: grid; gap: 12px; justify-items: center; width: 100%; }
+.pk-lobbys { display: grid; gap: 4px; width: 100%; max-height: 260px; overflow-y: auto; text-align: left; }
+.pk-lobbys li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--sa-line); border-radius: 8px; }
+.pk-lobbys li > div { flex: 1; min-width: 0; display: grid; }
+.pk-lobbys small { font-size: 12.5px; color: var(--sa-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-lobby-zahl { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; color: var(--sa-dim); font-variant-numeric: tabular-nums; }
+.sa-rad-mitte.pk-tanz-mitte { pointer-events: auto; cursor: pointer; color: var(--sa-text); }
+.sa-rad-mitte.pk-tanz-mitte:hover { background: var(--sa-cream); color: var(--sa-ink); }
+.sa-rad-feld.pk-tanz { width: 112px; height: 44px; font-size: 13px; border-radius: 22px; background: rgb(22 17 19 / 0.9); transition: background-color 90ms, color 90ms, scale 90ms; }
+.sa-rad-feld.pk-tanz:hover, .sa-rad-feld.pk-tanz:focus-visible { background: #ff3f9e; border-color: #ff3f9e; color: #14060d; scale: 1.08; }
+.sa-rad-feld.pk-tanz.pk-tanz-an { border-color: #ff3f9e; color: #ff8fc7; }
+.sa-rad-feld.pk-tanz.pk-tanz-an:hover { color: #14060d; }
+/* Tänze-Rad: die Mitte bleibt frei für die eigene Figur (kaum abgedunkelt), ein dünner Ring trägt die Felder */
+.sa-rad.pk-tanzrad { background: rgb(12 9 10 / 0.08); }
+.pk-tanz-ring { position: absolute; left: 0; top: 0; translate: -50% -50%; border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.16); pointer-events: none; }
+.pk-tanz-fuss { position: absolute; left: 0; top: 296px; translate: -50% 0; display: grid; justify-items: center; gap: 3px; width: max-content; padding: 9px 16px 11px; border-radius: 12px; background: rgb(22 17 19 / 0.9); border: 1px solid var(--sa-line-2); text-align: center; }
+.pk-tanz-fuss b { font-size: 17px; font-weight: 800; }
+.pk-tanz-fuss small { font-size: 12px; color: var(--sa-dim); margin-bottom: 5px; }
+/* Tanztempo neben „Aufhören“ (am Handy über den Tänzen) */
+.pk-tanz-zeile { display: flex; align-items: center; gap: 10px; }
+.pk-tanz-tempo { flex-wrap: nowrap; width: max-content; max-width: none; }
+.pk-tanz-kasten .pk-tanz-tempo { margin-top: 2px; }
+.pk-tanz-tempo button { min-width: 44px; font-variant-numeric: tabular-nums; }
+/* Trink-Hinweis: groß über der Statuszeile, solange man ein Glas hält */
+/* Hotbar unten in der Mitte (26.11.2026): ein Kasten je Taste. Was man gerade HAT (Glas, Döner, Sache), ist hell
+   umrandet; die Leuchtstäbe tragen ihre Farbe als Rand, solange man sie hält. Nur Anzeige (die Maus ist gefangen). */
+.pk-hotbar { --pk-hb-fl: rgb(22 17 19 / 0.88); position: absolute; left: 50%; bottom: 14px; translate: -50% 0; z-index: 6; display: flex; align-items: flex-start; gap: 8px; pointer-events: none; }
+.pk-hb-kasten { position: relative; display: grid; justify-items: center; align-content: center; gap: 3px; width: 68px; height: 62px; padding: 8px 2px 4px; border-radius: 11px; background: var(--pk-hb-fl); border: 2px solid var(--sa-line-2); color: var(--sa-dim); }
+.pk-hb-kasten svg { flex: none; }
+.pk-hb-kasten span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 12px; line-height: 1.1; }
+.pk-hb-kasten kbd { position: absolute; top: -7px; left: -7px; display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 6px; background: var(--sa-cream-dark); color: var(--sa-ink); font: 900 13px var(--sa-font); }
+.pk-hb-kasten em { position: absolute; top: 3px; right: 6px; font-style: normal; font-weight: 800; font-size: 12px; font-variant-numeric: tabular-nums; }
+/* man hat es in der Hand: helle Schrift, heller Rand, helle Taste */
+.pk-hb-kasten.da { border-color: var(--sa-cream); color: var(--sa-cream); }
+.pk-hb-kasten.da kbd, .pk-hb-kasten.rand kbd { background: var(--sa-cream); }
+.pk-hb-kasten.rand { color: var(--sa-cream); }
+/* läuft gerade (Durchsage): gefüllt */
+.pk-hb-kasten.an { background: var(--sa-cream); color: var(--sa-ink); }
+.pk-hb-trenner { align-self: center; width: 1px; height: 34px; margin: 0 4px; background: var(--sa-line-2); }
+/* die Statuszeile steht über der Hotbar, wenn beide da sind (z. B. im Sitzen) */
+.sa-status.pk-status-hoch { bottom: 92px; }
+@media (max-width: 760px) { .pk-hotbar { gap: 5px; } .pk-hb-kasten { width: 56px; height: 54px; } .pk-hb-kasten span { display: none; } }
+/* Umkleide im Saal: eine Leiste am rechten Rand (kein Fenster über dem Bild — man soll sich sehen) */
+.pk-tablet.pk-umkleide { position: absolute; right: 14px; top: 64px; bottom: 14px; z-index: 20; width: min(410px, calc(100% - 28px)); max-width: none; height: auto; border-width: 0; border-radius: 16px; outline: 1px solid #34343f; grid-template-rows: auto 1fr; }
+.pk-umkleide > header { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 12px 16px; border-bottom: 1px solid var(--t-linie); }
+.pk-umkleide > header b { font-size: 17px; font-weight: 800; }
+.pk-umkleide-inhalt { overflow-y: auto; padding: 14px 14px 18px; display: grid; gap: 18px; align-content: start; }
+.pk-umkleide-inhalt section { display: grid; gap: 8px; }
+.pk-m-stuecke { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pk-m-stuecke > span { flex: 0 0 100%; font-size: 12px; font-weight: 700; color: var(--t-dim); margin-top: 2px; }
+.pk-m-stuecke > button { padding: 7px 11px; border-radius: 9px; background: var(--t-fl); border: 1px solid transparent; font-weight: 700; font-size: 13px; color: var(--t-dim); }
+.pk-m-stuecke > button:hover { background: var(--t-fl2); color: var(--t-text); }
+.pk-m-stuecke > button.an { border-color: var(--t-akzent); color: var(--t-text); background: var(--t-fl2); }
+/* Umkleide seit Runde 53: Reiter je Körperstelle, Kacheln je Stück, unten der Weg zu gesperrten Stücken */
+.pk-tablet.pk-uk { width: min(470px, calc(100% - 28px)); grid-template-rows: auto auto 1fr auto; }
+.pk-uk > header { gap: 10px; }
+.pk-uk-knoepfe { display: flex; gap: 6px; }
+.pk-uk-titel { display: grid; min-width: 0; }
+.pk-uk-titel small { font-size: 12px; font-weight: 600; color: var(--t-dim); }
+.pk-uk-reiter { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 8px 10px; border-bottom: 1px solid var(--t-linie); }
+.pk-uk-reiter > button { display: grid; justify-items: center; gap: 2px; padding: 6px 2px 5px; border-radius: 9px; font-weight: 700; font-size: 12px; color: var(--t-dim); }
+.pk-uk-reiter > button:hover { background: var(--t-fl2); color: var(--t-text); }
+.pk-uk-reiter > button.an { background: var(--t-akzent); color: var(--t-auf-akzent); }
+.pk-uk-reiter > button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-uk .pk-umkleide-inhalt { gap: 12px; }
+.pk-uk .pk-umkleide-inhalt > section { padding: 10px 10px 12px 12px; border-radius: 12px; border: 1px solid var(--t-linie2); border-left: 4px solid var(--kante, var(--t-linie2)); background: rgb(255 255 255 / 0.03); }
+.pk-uk .pk-umkleide-inhalt > section:nth-of-type(4n + 1) { --kante: #ff3f9e; }
+.pk-uk .pk-umkleide-inhalt > section:nth-of-type(4n + 2) { --kante: #19d3c5; }
+.pk-uk .pk-umkleide-inhalt > section:nth-of-type(4n + 3) { --kante: #e9b93a; }
+.pk-uk .pk-umkleide-inhalt > section:nth-of-type(4n + 4) { --kante: #8fd1ff; }
+.pk-uk .pk-umkleide-inhalt > section > .pk-t-label { font-size: 12.5px; letter-spacing: 0.08em; color: var(--kante, var(--t-text)); }
+.pk-uk-kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+.pk-uk-kachel { position: relative; display: grid; align-content: center; gap: 3px; min-height: 46px; padding: 7px 26px 7px 10px; border-radius: 10px; background: var(--t-fl); border: 1px solid transparent; text-align: left; font-weight: 700; font-size: 13px; line-height: 1.2; color: var(--t-dim); }
+.pk-uk-kachel:hover { background: var(--t-fl2); color: var(--t-text); }
+.pk-uk-kachel.an { border-color: var(--t-akzent); color: var(--t-text); background: var(--t-fl2); }
+.pk-uk-kachel.zu { color: var(--t-blass); }
+.pk-uk-kachel.gewaehlt { border-color: #e9b93a; }
+.pk-uk-kachel.andenken { border-style: dashed; border-color: rgb(233 185 58 / 0.6); }
+.pk-uk-kachel.andenken.an { border-style: solid; border-color: var(--t-akzent); }
+.pk-uk-preis { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: #e9b93a; }
+.pk-uk-vip { color: #e9b93a; }
+.pk-uk-haken { position: absolute; top: 7px; right: 7px; color: var(--t-akzent); }
+.pk-uk-outfits { gap: 10px !important; }
+.pk-uk-outfit { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 10px; border-radius: 10px; background: var(--t-fl); }
+.pk-uk-outfit.zu { opacity: 0.7; }
+.pk-uk-outfit .pk-t-feld { flex: 1; min-width: 0; }
+.pk-uk-outfit-name { flex: 1; min-width: 0; display: grid; }
+.pk-uk-outfit-name b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-uk-outfit-name small { font-size: 12px; color: var(--t-dim); }
+.pk-uk-vipknopf { border-color: rgb(233 185 58 / 0.6); color: #e9b93a !important; }
+.pk-uk-kauf { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--t-linie2); background: var(--t-fl); }
+.pk-uk-kauf-was { flex: 1 1 150px; min-width: 0; display: grid; }
+.pk-uk-kauf-was b { font-size: 14px; }
+.pk-uk-kauf-was small { font-size: 12px; color: var(--t-dim); }
+.pk-uk-kauf-text { flex: 0 0 100%; font-size: 12.5px; color: var(--t-dim); }
+.pk-uk-kauf-text a { color: var(--t-text); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+/* Laden vor dem Club (Runde 53): Karten je Stück, unten dieselbe Kaufleiste wie in der Umkleide */
+.pk-tablet.pk-ladenhaus { grid-template-rows: auto 1fr auto; }
+.pk-lh-stand { display: inline-flex; align-items: center; gap: 6px; }
+.pk-lh-kk { color: #e9b93a; }
+.pk-lh-karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 8px; }
+.pk-lh-karte { display: grid; gap: 6px; align-content: start; padding: 10px 10px 10px 12px; border-radius: 12px; background: var(--t-fl); border: 1px solid var(--t-linie); border-left: 4px solid #e9b93a; }
+.pk-lh-karte.hat { border-left-color: #19d3c5; }
+.pk-lh-karte.gewaehlt { border-color: #e9b93a; }
+.pk-lh-karte > .pk-t-btn { justify-self: start; max-width: 100%; white-space: normal; }
+.pk-lh-was { display: grid; }
+.pk-lh-was small { font-size: 12px; font-weight: 700; color: var(--t-dim); text-transform: uppercase; letter-spacing: 0.06em; }
+.pk-lh-was b { font-size: 14.5px; line-height: 1.25; }
+.pk-lh-preis { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; font-weight: 800; font-size: 13px; color: #e9b93a; font-variant-numeric: tabular-nums; }
+.pk-lh-preis em { font-style: normal; font-weight: 700; color: var(--t-dim); }
+.pk-lh-preis em.pk-lh-vip { color: #e9b93a; }
+.pk-lh-hat { color: #19d3c5; }
+.pk-lh-saison { font-size: 12px; color: var(--t-dim); }
+.pk-lh-setliste { display: grid; gap: 2px; font-size: 12.5px; color: var(--t-dim); }
+.pk-lh-setliste li { display: flex; align-items: center; gap: 5px; }
+.pk-lh-setliste li.hat { color: #19d3c5; }
+.pk-lh-preis s { font-weight: 600; color: var(--t-blass); }
+/* Runde 56: Bilder der Stücke — auf der Karte, groß in der Kaufleiste, klein je Stück eines Sets */
+.pk-lh-bild { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; background: var(--t-linie); }
+.pk-uk-kauf-bild { flex: 0 0 auto; width: 148px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; background: var(--t-linie); }
+.pk-uk-probe { color: #19d3c5 !important; }
+.pk-lh-setbilder { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; }
+.pk-lh-setbilder img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; border: 2px solid transparent; background: var(--t-linie); }
+.pk-lh-setbilder img.hat { border-color: #19d3c5; }
+@media (max-width: 640px) { .pk-uk-kauf-bild { width: 96px; } .pk-lh-karten { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pk-uk-farbe { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.3); }
+/* Teleskop auf dem Dach (Runde 55): runde Blende wie durchs Okular, mit einem feinen Ring am Rand */
+.pk-teleskop { position: absolute; inset: 0; z-index: 4; pointer-events: none; background: radial-gradient(circle at 50% 50%, transparent 0, transparent 36vmin, rgb(0 0 0 / 0.55) 37vmin, rgb(0 0 0 / 0.96) 39vmin, #000 100%); }
+.pk-teleskop::after { content: ""; position: absolute; left: 50%; top: 50%; width: 74vmin; height: 74vmin; transform: translate(-50%, -50%); border-radius: 50%; box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.12), inset 0 0 40px rgb(0 0 0 / 0.6); }
+.pk-musikfrage { max-width: 440px; text-align: center; padding: 22px; gap: 12px; }
+.pk-musikfrage b { font-size: 20px; font-weight: 800; }
+.pk-musikfrage span { font-size: 14px; line-height: 1.45; }
+.pk-musikfrage small { font-size: 12.5px; color: var(--sa-dim); }
+@media (max-width: 640px) {
+  .sa-rad-feld.pk-tanz { width: 92px; height: 40px; font-size: 12px; }
+}
 /* Hinweis am Fadenkreuz: Taste und was sie tut */
 .sa-faden kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-right: 6px; padding: 0 4px; border-radius: 4px; background: var(--sa-cream); color: var(--sa-ink); font: 800 11px var(--sa-font); }
 .sa-faden small { margin-left: 8px; font-weight: 600; font-size: 11.5px; color: var(--sa-dim); }
@@ -227,3 +992,33 @@
 .sa-dialog { width: 100%; max-width: 640px; max-height: calc(100dvh - 32px); overflow-y: auto; background: var(--sa-surface); border: 1px solid var(--sa-line-2); border-radius: 8px; }
 /* Der Blob-Editor stammt aus Worldflip und bringt dessen Klassen mit; hier ohne dessen Seitenhöhe */
 .sa-wf-bruecke { min-height: 0 !important; background: transparent !important; font-size: 15px; }
+
+/* Pult: Playlist übernehmen — alle als Favoriten, wahlweise in einen Ordner */
+.pk-t-listefav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 8px; font-size: 13px; }
+.pk-t-listefav label { display: inline-flex; align-items: center; gap: 6px; }
+.pk-t-listefav .pk-t-schmalfeld { max-width: 240px; }
+
+/* VIP: eigene Aufnahme — Zeitbalken (Länge = Aufnahmedauer) */
+.pk-m-aufnahme { display: grid; gap: 6px; margin-top: 10px; }
+.pk-m-aufnahme-spur { height: 10px; border-radius: 5px; background: var(--t-fl2); border: 1px solid var(--t-linie); overflow: hidden; }
+.pk-m-aufnahme-spur > i { display: block; height: 100%; background: #ff3f9e; transform: scaleX(0); transform-origin: left center; }
+.pk-m-aufnahme > span { font-size: 13px; font-variant-numeric: tabular-nums; color: rgb(255 255 255 / 0.8); }
+
+/* Verstecken im Dunkeln (Partykeller, Runde 59): Lage der Runde oben, schwarzes Bild für den Sucher, Ergebnis, Tafel */
+.pk-vs-hud { position: absolute; top: 108px; left: 50%; transform: translateX(-50%); z-index: 12; display: grid; gap: 2px; justify-items: center; max-width: min(620px, calc(100vw - 24px)); padding: 8px 16px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--sa-cream); text-align: center; pointer-events: none; }
+.pk-vs-hud b { font-size: 13px; color: #ffd23f; }
+.pk-vs-blind { position: absolute; inset: 0; z-index: 13; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; background: #000; color: var(--sa-cream); pointer-events: none; }
+.pk-vs-blind b { font-size: 96px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; color: #ff3f9e; }
+.pk-vs-blind span { font-size: 22px; font-weight: 800; }
+.pk-vs-blind small { max-width: 460px; font-size: 14px; color: var(--sa-dim); line-height: 1.4; }
+.pk-vs-ende { position: absolute; top: 34%; left: 50%; transform: translate(-50%, -50%); z-index: 12; display: grid; gap: 6px; justify-items: center; padding: 16px 26px; border-radius: 12px; background: rgb(22 17 19 / 0.92); border: 1px solid #ffd23f; color: var(--sa-cream); text-align: center; pointer-events: none; }
+.pk-vs-ende b { font-size: 34px; font-weight: 900; color: #ffd23f; }
+.pk-vs-ende span { font-size: 18px; font-weight: 800; }
+.pk-vs-ende small { font-size: 14px; color: var(--sa-dim); }
+.pk-vs-tafel { max-width: min(92vw, 460px); }
+.pk-vs-tafel p { margin: 0; font-size: 14px; line-height: 1.45; text-align: center; color: var(--sa-cream); }
+.pk-vs-liste { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.pk-vs-liste li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgb(255 255 255 / 0.07); font-size: 13px; font-weight: 700; }
+.pk-vs-liste small { font-size: 12px; font-weight: 600; color: #19d3c5; }
+.pk-vs-knoepfe { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.sa-name small.pk-vs-gefunden { color: #3dff8a; }

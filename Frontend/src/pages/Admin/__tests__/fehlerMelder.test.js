@@ -8,8 +8,14 @@ test("Rauschen wird nicht gemeldet", () => {
   assert.equal(sollIgnorieren({ nachricht: "ResizeObserver loop completed with undelivered notifications." }), true);
   assert.equal(sollIgnorieren({ nachricht: "Script error." }), true);
   assert.equal(sollIgnorieren({ nachricht: "Failed to fetch dynamically imported module: https://x/assets/a-1.js" }), true);
+  assert.equal(sollIgnorieren({ nachricht: "Unable to preload CSS for /assets/theme-LymJ_HIq.css" }), true);
   assert.equal(sollIgnorieren({ nachricht: "TypeError: x is undefined", stapel: "at f (chrome-extension://abc/inject.js:1:2)" }), true);
   assert.equal(sollIgnorieren({ nachricht: "   " }), true);
+  // vom eingebauten Browser der Instagram-App eingeschleust (30.11.2026)
+  const iab = "at sendDataToNative (iabjs://navigation_performance_logger_android:1:11722)\n    at sendJsBlockingTimeMessage (iabjs://navigation_performance_logger_android:1:16303)";
+  assert.equal(sollIgnorieren({ nachricht: "Error: Error invoking postMessage: Java object is gone", stapel: iab }), true);
+  assert.equal(sollIgnorieren({ nachricht: "Error invoking postMessage: Java object is gone" }), true);
+  assert.equal(sollIgnorieren({ nachricht: "TypeError: x is undefined", stapel: "at f (iabjs://irgendwas:1:2)" }), true);
   assert.equal(sollIgnorieren({ nachricht: "TypeError: x is undefined", stapel: "at f (https://vnmvalentin.de/assets/a.js:1:2)" }), false);
 });
 

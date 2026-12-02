@@ -28,9 +28,9 @@ function createRoomManager({ engine, send, now = Date.now, random = Math.random 
 
   const cleanName = (n) => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 20) || 'Spieler';
   const cleanToken = (t) => (typeof t === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(t) ? t : null);
-  // Aussehen des Blobs: drei kleine Zahlen (Farbe, Hut, Gesicht). Was sie bedeuten, weiß nur der Browser (skins.js).
-  const part = (v) => (Number.isInteger(v) && v >= 0 && v < 32 ? v : 0);
-  const cleanSkin = (k) => (k && typeof k === 'object' ? { c: part(k.c), h: part(k.h), f: part(k.f) } : null);
+  // Aussehen des Blobs: sechs kleine Zahlen (Farbe, Hut, Gesicht, Muster, Outfit, Accessoire). Was sie bedeuten, weiß nur der Browser (skins.js).
+  const part = (v) => (Number.isInteger(v) && v >= 0 && v < 64 ? v : 0);
+  const cleanSkin = (k) => (k && typeof k === 'object' ? { c: part(k.c), h: part(k.h), f: part(k.f), m: part(k.m), o: part(k.o), a: part(k.a) } : null);
   // Anzahlen wie SKIN_COLORS / SKIN_HATS / SKIN_FACES in Frontend/src/pages/Worldflip/skins.js
   const botSkin = () => ({ c: Math.floor(random() * 10), h: Math.floor(random() * 26), f: Math.floor(random() * 15) });
 

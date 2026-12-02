@@ -326,7 +326,7 @@ export default function WinChallengeControl() {
                         const streakBoxes = showsStreakPips(it);
                         let tone = "border-white/10 bg-white/[0.04]";
                         if (done) tone = "border-green-500/70 bg-green-500/[0.06]";
-                        else if (it.pinned) tone = "border-violet-500/80 bg-white/[0.04]";
+                        else if (it.pinned) tone = "border-accent/80 bg-white/[0.04]";
                         // Zähler: steht bei „Zähler“ rechts neben der Art, bei einer Serie mit
                         // ungültiger Länge an der Stelle der Kästchen
                         const counter = (
@@ -377,7 +377,7 @@ export default function WinChallengeControl() {
                                 aria-pressed={!!it.pinned}
                                 className={`p-2 rounded-sm transition-colors ${
                                   it.pinned
-                                    ? "text-violet-300 bg-violet-500/15"
+                                    ? "text-accent-soft bg-accent/15"
                                     : "text-white/35 hover:text-white hover:bg-white/[0.08]"
                                 }`}
                                 title={it.pinned ? t.unpin : t.pin}
@@ -409,7 +409,7 @@ export default function WinChallengeControl() {
                                       aria-checked={on}
                                       title={m.titleKey ? t[m.titleKey] : t[m.labelKey]}
                                       onClick={() => { if (!on) patchChallenge(it.id, itemModePatch(it, m.mode)); }}
-                                      className={`h-7 px-2 flex items-center gap-1 rounded-[2px] text-[11px] font-bold transition-colors ${on ? "bg-violet-500/30 text-white" : "text-white/40 hover:text-white"}`}
+                                      className={`h-7 px-2 flex items-center gap-1 rounded-[2px] text-xs font-bold transition-colors ${on ? "bg-accent/30 text-white" : "text-white/40 hover:text-white"}`}
                                     >
                                       {/* Auf dem Handy trägt nur die gewählte Art ihren Namen */}
                                       <m.Icon size={12} strokeWidth={m.stroke} />
@@ -442,7 +442,7 @@ export default function WinChallengeControl() {
 
                               {mode === "counter" && (
                                 <label className="flex items-center h-8 bg-black/30 rounded-sm px-2">
-                                  <span className="text-[10px] uppercase text-white/35 font-bold mr-2">{t.target}</span>
+                                  <span className="text-xs uppercase text-white/35 font-bold mr-2">{t.target}</span>
                                   <input
                                     type="number"
                                     min={1}
@@ -536,7 +536,7 @@ export default function WinChallengeControl() {
                         key={c.cmd}
                         className="flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-4 py-1.5"
                       >
-                        <span className="text-xs font-semibold text-violet-300 sm:w-52 shrink-0">
+                        <span className="text-xs font-semibold text-accent-soft sm:w-52 shrink-0">
                           {c.cmd}
                         </span>
                         <span className="text-xs text-white/60">{c.desc}</span>

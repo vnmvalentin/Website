@@ -113,7 +113,7 @@ test("Zimmer: Wer kommt, steht im Zimmer (jeder an einer anderen Stelle), setzt 
   assert.equal(v.host, true);
   assert.equal(v.spiel, "vierGewinnt");
   assert.deepEqual(v.stuehle, [null, null], "niemand sitzt automatisch");
-  assert.deepEqual(v.leute[0].skin, { c: 2, h: 3, f: 1 });
+  assert.deepEqual(v.leute[0].skin, { c: 2, h: 3, f: 1, m: 0, o: 0, a: 0 });
   const o1 = v.leute[0].ort;
   assert.ok(Math.hypot(o1.x, o1.z) > 6, "steht an der Tür, nicht am Tisch");
   assert.equal(o1.r, Math.PI, "schaut ins Zimmer");
@@ -216,9 +216,9 @@ test("Zimmer: Name und Aussehen ändern, Spiel wählen nur im Wartestand, Gastge
   const { z, letzte } = aufbau();
   z.erstellen("s1", { name: "  Anna   Lena ", token: TOKEN(1) });
   assert.equal(letzte("s1").leute[0].name, "Anna Lena");
-  assert.equal(z.profil("s1", { name: "", skin: { c: 40, h: 2, f: 1.5 } }).ok, true);
+  assert.equal(z.profil("s1", { name: "", skin: { c: 99, h: 2, f: 1.5 } }).ok, true);
   const { ort, ...rest } = letzte("s1").leute[0];
-  assert.deepEqual(rest, { id: 1, name: "Gast", skin: { c: 0, h: 2, f: 0 }, connected: true, bauch: 0, schnee: 0 });
+  assert.deepEqual(rest, { id: 1, name: "Gast", skin: { c: 0, h: 2, f: 0, m: 0, o: 0, a: 0 }, connected: true, bauch: 0, schnee: 0 });
   assert.ok(ort);
   assert.equal(z.spielWaehlen("s1", { spiel: "schach" }).ok, false);
   assert.equal(z.spielWaehlen("s1", { spiel: "vierGewinnt" }).ok, true);
@@ -239,11 +239,11 @@ test("Zimmer: Laufen — Position wird begrenzt und nur an die anderen geschickt
   assert.equal(z.ort("s1", { x: 2.345, z: -99, r: -1 }).ok, true);
   const an = sent.filter((m) => m.ev === "sa:ort");
   assert.deepEqual(an.map((m) => m.id), ["s2"], "nicht an sich selbst, kein ganzer Zimmerstand");
-  assert.deepEqual(an[0].data, { id: 1, x: 2.35, z: -7.4, r: 5.28 });
+  assert.deepEqual(an[0].data, { id: 1, raum: "vierGewinnt", x: 2.35, z: -8.2, r: 5.28 });
   assert.equal(sent.some((m) => m.ev === "sa:zimmer"), false);
   assert.equal(z.ort("s1", { x: "a", z: 1, r: 0 }).ok, false);
   z.beitreten("s3", { code, name: "Cem", token: TOKEN(3) });
-  assert.deepEqual(letzte("s3").leute[0].ort, { x: 2.35, z: -7.4, r: 5.28 }, "Neue sehen, wo Anna steht");
+  assert.deepEqual(letzte("s3").leute[0].ort, { x: 2.35, z: -8.2, r: 5.28 }, "Neue sehen, wo Anna steht");
   sent.length = 0;
   assert.equal(z.geste("s1", { art: "chips" }).ok, true);
   assert.equal(z.geste("s1", { art: "chips" }).ok, false, "nicht im Dauerfeuer");
@@ -289,4 +289,22 @@ test("Zimmer: Chips machen dick (bis MAX_BAUCH, einer mehr: platzt), der Bauch b
   vor(700);
   assert.equal(z.geste("s1", { art: "hau", ziel: 2 }).ok, true);
   assert.deepEqual(sent.filter((m) => m.ev === "sa:geste").map((m) => [m.id, m.data.art, m.data.ziel]), [["s2", "hau", 2], ["s2", "hau", 2]]);
+});
+
+test("Zimmer: Spielwechsel ist ein Raumwechsel — alle stehen wieder im Eingang, niemand sitzt mehr auf dem Sofa", () => {
+  const gesendet = [];
+  const z = createZimmer({ send: (id, ev, d) => gesendet.push({ id, ev, d }) });
+  const { code } = z.erstellen("s1", { name: "Ada", token: "token-ada-0001" });
+  z.beitreten("s2", { code, name: "Bo", token: "token-bo-00001" });
+  z.ort("s1", { x: -3, z: -4, r: 1 });
+  z.ort("s2", { x: 2, z: 5, r: 2 });
+  assert.equal(z.sofa("s2", { platz: 1 }).ok, true);
+  assert.equal(z.spielWaehlen("s2", { spiel: "maedn" }).ok, false, "nur der Gastgeber führt die Runde hinüber");
+  assert.equal(z.spielWaehlen("s1", { spiel: "maedn" }).ok, true);
+  const stand = gesendet.filter((m) => m.id === "s1" && m.ev === "sa:zimmer").pop().d;
+  assert.equal(stand.spiel, "maedn");
+  assert.deepEqual(stand.sofa, [null, null, null]);
+  const orte = stand.leute.map((p) => p.ort);
+  assert.ok(orte.every((o) => o.z > 6 && o.r === Math.PI), "alle im Eingang, Blick ins Zimmer");
+  assert.notDeepEqual(orte[0], orte[1], "nicht ineinander");
 });

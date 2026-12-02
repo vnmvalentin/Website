@@ -246,7 +246,7 @@ export default function TwitchNotifTab({ selectedServer, channels, serverRoles =
                     <div className="flex flex-wrap gap-2 mt-2">
                         {VARIABLES.map(v => (
                             <button key={v} onClick={() => setMessageTemplate(prev => prev + v)}
-                                className="text-xs bg-[#0e0e1a]/85 border border-white/10 hover:border-indigo-500/40 text-indigo-400 px-2 py-1 rounded-md transition-colors">
+                                className="text-xs bg-surface/85 border border-white/10 hover:border-accent/40 text-accent-soft px-2 py-1 rounded-md transition-colors">
                                 {v}
                             </button>
                         ))}
@@ -278,7 +278,7 @@ export default function TwitchNotifTab({ selectedServer, channels, serverRoles =
                                 <div className="flex items-center gap-3 mb-1">
                                     <span className="text-white font-bold">twitch.tv/{n.twitchUsername}</span>
                                     <span className="text-white/40 text-xs">→</span>
-                                    <span className="text-indigo-400 text-sm">#{channels.find(c => c.id === n.channelId)?.name || n.channelId}</span>
+                                    <span className="text-accent-soft text-sm">#{channels.find(c => c.id === n.channelId)?.name || n.channelId}</span>
                                 </div>
                                 <p className="text-white/40 text-xs truncate">{formatMentionsForDisplay(n.messageTemplate)}</p>
                             </div>

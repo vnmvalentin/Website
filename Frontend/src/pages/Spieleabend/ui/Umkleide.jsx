@@ -1,14 +1,15 @@
-// ui/Umkleide.jsx — Anprobe vor dem Spiegel: Name, Farbe, Hut, Gesicht. Der eigene Blob im Zimmer trägt jede Änderung
+// ui/Umkleide.jsx — Anprobe vor dem Spiegel: Name, Farbe, Hut, Gesicht, Muster (Laden). Der eigene Blob im Zimmer trägt jede Änderung
 // sofort (die Kamera schaut ihn vom Spiegel aus an); „Fertig“ übernimmt, „Abbrechen“ (oder Esc) stellt zurück.
 // Die Listen kommen aus Worldflip/skins.js — derselbe Blob wie dort.
 import React, { useEffect } from "react";
 import { ChevronLeft, ChevronRight, Shuffle } from "lucide-react";
 import { Link } from "react-router-dom";
-import { LADEN_HUETE, SKIN_COLORS, SKIN_FACES, SKIN_HATS, randomSkin, waehlbareHuete } from "../../Worldflip/skins.js";
+import { LADEN_BLOB, SKIN_ACCESSOIRES, SKIN_COLORS, SKIN_FACES, SKIN_HATS, SKIN_MUSTER, SKIN_OUTFITS, randomSkin, waehlbareAccessoires, farbeErlaubt, waehlbareHuete, waehlbareMuster, waehlbareOutfits } from "../../Worldflip/skins.js";
 import { ladenSichtbar, useLadenBesitz } from "../../../utils/ladenBesitz.js";
 
 // erlaubt: wählbare Indizes (Hüte: ohne nicht gekaufte aus dem Laden); ohne Angabe alle
-function Wahl({ titel, namen, wert, onWert, erlaubt = null }) {
+// (auch in der Umkleide des Partykellers: Partykeller/ui/BlobFelder.jsx)
+export function Wahl({ titel, namen, wert, onWert, erlaubt = null }) {
   const liste = erlaubt || namen.map((_, i) => i);
   const n = liste.length;
   const pos = Math.max(0, liste.indexOf(wert));
@@ -32,7 +33,8 @@ export default function Umkleide({ entwurf, onAendern, onFertig, onAbbrechen }) 
   const { name, skin } = entwurf;
   const setze = (teil) => onAendern({ ...entwurf, skin: { ...skin, ...teil } });
   const besitz = useLadenBesitz("worldflip"); // Hüte aus dem Laden gelten hier wie in Worldflip
-  const fehlen = Object.entries(LADEN_HUETE).filter(([, id]) => !besitz.has(id)).map(([h]) => SKIN_HATS[h]);
+  const fehlt = LADEN_BLOB.some((id) => !besitz.has(id));
+  const muster = waehlbareMuster(besitz);
 
   useEffect(() => {
     const onKey = (e) => e.key === "Escape" && onAbbrechen();
@@ -52,7 +54,7 @@ export default function Umkleide({ entwurf, onAendern, onFertig, onAbbrechen }) 
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-extrabold text-lg">Umkleide</h2>
-        <button type="button" className="sa-btn sa-btn-sm sa-btn-ghost" onClick={() => onAendern({ ...entwurf, skin: randomSkin() })}>
+        <button type="button" className="sa-btn sa-btn-sm sa-btn-ghost" onClick={() => onAendern({ ...entwurf, skin: { ...skin, ...randomSkin(), m: skin.m } })}>
           <Shuffle size={14} />Zufall
         </button>
       </div>
@@ -63,18 +65,21 @@ export default function Umkleide({ entwurf, onAendern, onFertig, onAbbrechen }) 
       <div className="grid gap-1">
         <span className="sa-label">Farbe</span>
         <div className="sa-farben">
-          {SKIN_COLORS.map((c, i) => (
-            <button key={c.name} type="button" title={c.name} aria-label={c.name} aria-pressed={skin.c === i} style={{ background: c.hex }} onClick={() => setze({ c: i })} />
+          {SKIN_COLORS.map((c, i) => [c, i]).filter(([, i]) => farbeErlaubt(i, besitz)).map(([c, i]) => (
+            <button key={c.name} type="button" title={c.name} aria-label={c.name} aria-pressed={skin.c === i} style={{ background: c.css || c.hex }} onClick={() => setze({ c: i })} />
           ))}
         </div>
       </div>
       <Wahl titel="Hut" namen={SKIN_HATS} wert={skin.h} erlaubt={waehlbareHuete(besitz)} onWert={(h) => setze({ h })} />
-      {fehlen.length > 0 && ladenSichtbar() && (
+      <Wahl titel="Gesicht" namen={SKIN_FACES} wert={skin.f} onWert={(f) => setze({ f })} />
+      <Wahl titel="Outfit" namen={SKIN_OUTFITS} wert={skin.o || 0} erlaubt={waehlbareOutfits(besitz)} onWert={(o) => setze({ o })} />
+      <Wahl titel="Accessoire" namen={SKIN_ACCESSOIRES} wert={skin.a || 0} erlaubt={waehlbareAccessoires(besitz)} onWert={(a) => setze({ a })} />
+      {muster.length > 1 && <Wahl titel="Muster" namen={SKIN_MUSTER} wert={skin.m || 0} erlaubt={muster} onWert={(m) => setze({ m })} />}
+      {fehlt && ladenSichtbar() && (
         <p className="sa-card-sub" style={{ marginTop: 0 }}>
-          {fehlen.join(" und ")} gibt es im <Link to="/laden" className="underline underline-offset-2">Laden</Link>.
+          Muster, weitere Hüte, Outfits und Accessoires gibt es im <Link to="/laden#designs-worldflip" className="underline underline-offset-2">Laden</Link>.
         </p>
       )}
-      <Wahl titel="Gesicht" namen={SKIN_FACES} wert={skin.f} onWert={(f) => setze({ f })} />
       <div className="flex justify-end gap-2 pt-1">
         <button type="button" className="sa-btn sa-btn-ghost" onClick={onAbbrechen}>Abbrechen</button>
         <button type="submit" className="sa-btn">Fertig</button>

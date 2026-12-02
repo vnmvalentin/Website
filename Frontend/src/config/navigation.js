@@ -1,5 +1,6 @@
 // Zentrale Navigations-Struktur — wird von Header, Mobile-Menü und den
 // Kategorie-Seiten gemeinsam benutzt. Neue Unterseiten nur hier eintragen.
+// nurSuche: true — nicht auf der Übersicht und nicht im Handy-Menü, nur in der Suche (Strg+K).
 import {
   Gamepad2,
   Swords,
@@ -58,7 +59,7 @@ export const NAV_CATEGORIES = [
     to: "/fun",
     icon: Gamepad2,
     tagline: "Spiele & Zeitvertreib",
-    description: "Browser-Games rund um den Stream — direkt spielbar, ohne Download.",
+    description: "Browser-Spiele für dich und deine Freunde — direkt spielbar, ohne Download.",
     links: [
       {
         label: "adVentures",
@@ -89,6 +90,16 @@ export const NAV_CATEGORIES = [
         description: "Ein Zimmer mit Tisch: Freunde per Link einladen, als Blob herumlaufen und 4 gewinnt, Mensch ärgere dich nicht oder Zeichen-Hochstapler spielen.",
       },
       {
+        // seit 22.11.2026: großer Saal mit Tanzfläche und DJ-Pult (pages/Partykeller)
+        label: "Partykeller",
+        to: "/partykeller",
+        id: "partykeller",
+        thumb: icon("connect4"),
+        previews: [preview("partykeller")],
+        icon: Disc,
+        description: "Ein Saal mit Tanzfläche, Bar und DJ-Pult: bis zu 16 Leute per Link einladen, YouTube-Videos für alle starten, Licht und Nebel einstellen.",
+      },
+      {
         // Die Sperre ist gefallen: Grund war nicht der Spielcode, sondern der alte Host, der
         // die VM bis 245 ms einfror. Auf der neuen Maschine misst loopProbe.js 1,2 ms typisch
         // und null Blockaden > 40 ms. `locked`/`lockedNote` bleiben in Layout/CategoryPage
@@ -100,6 +111,16 @@ export const NAV_CATEGORIES = [
         previews: [preview("blobby"), preview("blobby-2")],
         icon: Volleyball,
         description: "Strandvolleyball im Browser — 1v1 oder 2v2, mit Powerups. Link teilen und spielen.",
+      },
+      {
+        // Seit dem 18.11.2026 ein eigenes Spiel (vorher das Spielfeld „Ego 3D“ in Blobby Volley)
+        label: "Blobby 3D",
+        to: "/blobby-3d",
+        id: "blobby-3d",
+        thumb: icon("blobby"),
+        previews: [preview("blobby-3d"), preview("blobby-3d-2")],
+        icon: Volleyball,
+        description: "Volleyball in 3D mit Blick von hinter deinem Blob: mit der Maus zielen, per Klick schlagen — mit deinem eigenen Blob. 1v1 oder 2v2 per Link.",
       },
       {
         label: "Seed Runners",
@@ -176,12 +197,12 @@ export const NAV_CATEGORIES = [
         description: "Aktuelle Verlosungen — mitmachen lohnt sich.",
       },
       {
-        label: "Tanzfigur",
+        label: "Dein Blob",
         to: "/tanzfigur",
         id: "tanzfigur",
         previews: [preview("tanzfigur"), preview("tanzfigur-2")],
         icon: PersonStanding,
-        description: "Bau dir deine Figur — sie tanzt beim Stream-Start auf der Tanzfläche mit.",
+        description: "Zieh deinen Blob an — er tanzt beim Stream-Start auf der Tanzfläche mit.",
       },
     ],
   },
@@ -190,7 +211,8 @@ export const NAV_CATEGORIES = [
     label: "Clash Royale",
     // Tür der Startseite: der König ist sofort als Clash Royale erkennbar (die Krone trägt der Eintrag Mini Games)
     thumb: crKingImg,
-    to: "/clash",
+    // Übersicht im Aufbau der anderen Bereiche (seit 20.11.2026); /clash bleibt die Stats-Seite
+    to: "/clash-menue",
     icon: Crown,
     tagline: "Challenges & Formate",
     description: "Alle Clash-Royale-Formate vom Stream an einem Ort.",
@@ -215,6 +237,7 @@ export const NAV_CATEGORIES = [
         label: "Ranglisten & Decks",
         to: "/clash/ranglisten",
         id: "cr-rankings",
+        nurSuche: true,
         thumb: crTrophyImg,
         icon: Crown,
         description: "Die besten Spieler und Clans und die Decks, die sie spielen.",
@@ -255,11 +278,23 @@ export const NAV_CATEGORIES = [
         icon: TrendingUp,
         description: "Chat-Quiz als OBS-Overlay: dein Chat errät Karten mit !tipp.",
       },
+      // Alle Kartenrätsel als eine Kachel (Nutzerwunsch 20.11.2026): führt auf die eigene Seite /clash/daily
+      // (pages/ClashRoyale/clash/DailyGamesPage.jsx) mit Tagesrunde und allen Rätseln. Die einzelnen Rätsel darunter stehen
+      // nur noch in der Suche (nurSuche).
+      {
+        label: "Daily Games",
+        to: "/clash/daily",
+        id: "cr-daily",
+        thumb: crScrollImg,
+        icon: HelpCircle,
+        description: "Jeden Tag neue Kartenrätsel: Karten-Wordle, Kartenraten, Wer bin ich?, Stats-Duell, Zoom-, Pixel- und Farb-Raten.",
+      },
       // Kartenrätsel (pages/ClashRoyale/clash/) — allein spielbar, mit Tageskarte
       {
         label: "Karten-Wordle",
         to: "/clash/wordle",
         id: "cr-wordle",
+        nurSuche: true,
         thumb: crScrollImg,
         icon: HelpCircle,
         description: "Rate die Karte des Tages — jede Eigenschaft zeigt, wie nah du dran bist.",
@@ -268,6 +303,7 @@ export const NAV_CATEGORIES = [
         label: "Kartenraten",
         to: "/clash/kartenraten",
         id: "cr-kartenraten",
+        nurSuche: true,
         thumb: crQuestionImg,
         icon: HelpCircle,
         description: "24 Karten, ein Hinweis pro Runde — klapp aus, was es nicht sein kann.",
@@ -276,6 +312,7 @@ export const NAV_CATEGORIES = [
         label: "Wer bin ich?",
         to: "/clash/wer-bin-ich",
         id: "cr-wer-bin-ich",
+        nurSuche: true,
         thumb: crKingImg,
         icon: HelpCircle,
         description: "Das Klappbrett-Spiel zu zweit mit Clash-Royale-Karten.",
@@ -284,6 +321,7 @@ export const NAV_CATEGORIES = [
         label: "Stats-Duell",
         to: "/clash/stats-duell",
         id: "cr-stats-duell",
+        nurSuche: true,
         thumb: crSwordImg,
         icon: TrendingUp,
         description: "Höher oder tiefer mit echten Kampfwerten: Leben, Schaden, Tempo, Reichweite.",
@@ -292,6 +330,7 @@ export const NAV_CATEGORIES = [
         label: "Zoom-Raten",
         to: "/clash/zoom",
         id: "cr-zoom",
+        nurSuche: true,
         thumb: crSearchImg,
         icon: HelpCircle,
         description: "Erkennst du die Karte an einem winzigen, stark vergrößerten Ausschnitt?",
@@ -300,6 +339,7 @@ export const NAV_CATEGORIES = [
         label: "Pixel-Raten",
         to: "/clash/pixel",
         id: "cr-pixel",
+        nurSuche: true,
         thumb: crEyeImg,
         icon: HelpCircle,
         description: "Die Karte ist extrem verpixelt — alle zwei Versuche wird sie schärfer.",
@@ -308,6 +348,7 @@ export const NAV_CATEGORIES = [
         label: "Farb-Raten",
         to: "/clash/farbe",
         id: "cr-farbe",
+        nurSuche: true,
         thumb: crPotionImg,
         icon: HelpCircle,
         description: "Der Karte fehlt eine Farbe — misch sie mit drei Reglern aus dem Gedächtnis nach.",

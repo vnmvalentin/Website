@@ -68,8 +68,9 @@ function Ecke({ value, onChange }) {
 
 /**
  * @param align  "right" (Standard) oder "left": an welcher Kante des Knopfs das Feld aufklappt
+ * @param knopfKlasse  Aussehen des Knopfs; in der Kopfzeile der Website (Hauptmenü) deren Knopf-Stil
  */
-export default function FxSettingsButton({ align = "right" }) {
+export default function FxSettingsButton({ align = "right", knopfKlasse = "sr-btn sr-btn-sm sr-btn-ghost" }) {
   const fx = useSyncExternalStore(subscribeFx, getFx, getFx);
   const [open, setOpen] = useState(false);
   const boxRef = useRef(null);
@@ -93,7 +94,8 @@ export default function FxSettingsButton({ align = "right" }) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="sr-btn sr-btn-sm sr-btn-ghost"
+        aria-label="Einstellungen"
+        className={knopfKlasse}
       >
         <Settings size={14} />
         <span className="hidden lg:inline">Einstellungen</span>

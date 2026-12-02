@@ -57,7 +57,7 @@ export default function EinladungHinweis() {
         </div>
         {stand !== "ok" && (
           <button type="button" onClick={oeffneAnmeldung}
-            className="shrink-0 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold px-3 py-2">{t.anmelden}</button>
+            className="shrink-0 rounded-lg bg-accent hover:bg-accent-hover text-on-accent text-xs font-semibold px-3 py-2">{t.anmelden}</button>
         )}
         <button type="button" onClick={() => setZu(true)} aria-label={t.ausblenden} className="shrink-0 p-1 rounded-md text-white/55 hover:text-white hover:bg-white/5"><X size={16} /></button>
       </div>

@@ -267,7 +267,8 @@ export default function SnakeRoyale({ gameState, players, myPlayerId, onPickCard
               einfach kleiner, statt sich zu verziehen. */}
           <div
             ref={gridRef}
-            className="grid gap-0.5 sm:gap-1"
+            // cr-deal-grid: in der sparsamen Fassung fliegt das Raster als ein Stück herein (index.css)
+            className={`grid gap-0.5 sm:gap-1 ${dealing ? 'cr-deal-grid' : ''}`}
             style={{
               gridTemplateColumns: `repeat(${gridCols}, minmax(0, 1fr))`,
               // Kacheln im echten Kartenformat (285×420, siehe cardCrop.js) statt quadratisch —

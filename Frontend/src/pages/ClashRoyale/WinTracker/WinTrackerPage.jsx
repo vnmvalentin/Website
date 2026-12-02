@@ -26,6 +26,7 @@ import Toggle from '../ui/Toggle';
 import Slider from '../ui/Slider';
 import Modal from '../ui/Modal';
 import ChunkyButton from '../ui/ChunkyButton';
+import HubSections from '../clash/HubSections';
 import ArcadeTitle from '../ui/ArcadeTitle';
 import { SegmentedControl } from '../ui/SettingRow';
 import {
@@ -36,7 +37,7 @@ import LanguageSelect from '../components/LanguageSelect';
 import * as api from './winTrackerApi';
 import { dictForWt, wt, challengeLabel } from './wtI18n';
 import checkIcon from '../../../assets/clashRoyale/ui/check.webp';
-import { ROYALE_PANELS, OVERLAY_TEMPLATES } from './overlayTheme';
+import { ROYALE_PANELS } from './overlayTheme';
 import { OVERLAY_DIM_LIMITS } from './overlayFit';
 import { STREAMER_ID } from '../constants';
 
@@ -1079,20 +1080,7 @@ export default function WinTrackerPage() {
       .then(d => {
         setAccounts(d.accounts);
         setOverlayKey(d.overlayKey);
-        // Aus der Overlay-Galerie (/tools?…): ?vorlage=<id> einmal übernehmen, speichern und aus der Adresse nehmen
-        const params = new URLSearchParams(window.location.search);
-        const template = OVERLAY_TEMPLATES.find((x) => x.id === params.get('vorlage'));
-        if (template) {
-          const next = { ...d.settings, ...template.settings };
-          setSettings(next);
-          setTab('settings');
-          api.saveSettings(next).catch(() => { /* Sync korrigiert es beim nächsten Laden */ });
-          params.delete('vorlage');
-          const rest = params.toString();
-          window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : ''));
-        } else {
-          setSettings(d.settings);
-        }
+        setSettings(d.settings);
         setApiConfigured(d.apiConfigured);
       })
       .catch((e) => { setAccounts([]); if (actingAs) flashError(e.message); });
@@ -1222,7 +1210,7 @@ export default function WinTrackerPage() {
       <div className="min-h-full flex flex-col">
         {/* ── Obere Zeile wie im Hub: zurück zur Website | Sprache + Einstellungen ──────── */}
         <div className="shrink-0 flex items-center gap-2 px-3 md:px-6 pt-3 md:pt-5 relative z-20">
-          <Link to="/clash?reiter=streamer" className={`${chipClass} px-3.5`} title={t.backToWebsite}>
+          <Link to="/" className={`${chipClass} px-3.5`} title={t.backToWebsite}>
             <ArrowLeftToLine size={16} />
             <span className="hidden sm:inline">{t.backToWebsite}</span>
           </Link>
@@ -1322,6 +1310,9 @@ export default function WinTrackerPage() {
 
             </>
           )}
+
+          {/* Leiste zu den anderen Clash-Royale-Seiten: nur in der Account-Ansicht (und vor dem Login), nicht im Editor */}
+          {(!user || tab === 'accounts') && <HubSections current="win-tracker" lang={lang} className="mt-6" />}
         </div>
       </div>
 

@@ -7,7 +7,11 @@
 // unskalierten Pixeln, siehe measure().
 import React, { useEffect, useRef, useState } from "react";
 import { OverlayFrame, OverlayRow } from "./overlayParts";
+import ZielKarte from "./ZielKarte";
+import { useFontLink } from "../../components/shell/useFontLink";
+import { fontHref } from "../StreamTool/streamToolConfig.js";
 import {
+  isCountdown,
   itemIconUrl,
   overallProgress,
   resolveOverlayStyle,
@@ -38,6 +42,8 @@ export default function OverlayView({ doc, timerMs, timeRef }) {
 
   // Alle Rückfallwerte, Deckkräfte und Layout-Regeln stecken in resolveOverlayStyle
   const st = resolveOverlayStyle(doc?.style);
+  // Abo-Extra „eigene Schrift“: Schriftdatei laden (Inter hat die Seite ohnehin)
+  useFontLink(fontHref(st.font));
   const { layout, counterStyle, doneToBottom, itemFontSize } = st;
   const rowGap = st.metrics.gap;
 
@@ -237,7 +243,7 @@ export default function OverlayView({ doc, timerMs, timeRef }) {
     return () => clearInterval(iv);
   }, [pagingEnabled, scrollingEnabled, pagingIntervalSec]);
 
-  return (
+  const rahmen = (
     <OverlayFrame
       st={st}
       title={doc?.title || "WinChallenge"}
@@ -277,5 +283,16 @@ export default function OverlayView({ doc, timerMs, timeRef }) {
         visibleOthers.map((it) => <OverlayRow key={it.id} it={it} st={st} iconSlot={iconSlot} />)
       )}
     </OverlayFrame>
+  );
+
+  // Abo-Extra „Zielfeier“: sind alle Challenges erledigt, hängt unter dem Overlay die Karte „Alle geschafft!“.
+  // Nur dann gibt es die Hülle außen herum — laufende Overlays ohne das Extra bleiben Punkt für Punkt, wie sie sind.
+  const geschafft = st.finish === "card" && progress.total > 0 && progress.done === progress.total;
+  if (!geschafft) return rahmen;
+  return (
+    <div style={{ display: "inline-flex", flexDirection: "column" }}>
+      {rahmen}
+      <ZielKarte st={st} zeitMs={showTimer && !isCountdown(doc?.timer) ? timerMs : null} lang={doc?.language} />
+    </div>
   );
 }

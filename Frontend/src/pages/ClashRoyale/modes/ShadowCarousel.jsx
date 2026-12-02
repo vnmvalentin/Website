@@ -7,7 +7,7 @@ import telescopeIcon from '../../../assets/clashRoyale/ui/equip_icons_thrower_te
 import ModeShell from './ModeShell';
 import ChunkyButton from '../ui/ChunkyButton';
 import { CARD_CROP } from './cardCrop';
-import { GameHeader, ProgressHairline, GameSurface, GameFooter, PlayerPanel, DeckGrid, ViewToggle } from './GameChrome';
+import { GameHeader, ProgressHairline, GameSurface, GameFooter, PlayerPanel, DeckGrid } from './GameChrome';
 import { useCrPrefs } from '../ui/crPrefs';
 import { avatarUrl } from '../components/avatars';
 import { RARITY_COLOR } from '../data/cards';
@@ -564,7 +564,6 @@ export default function ShadowCarousel({ carouselState, myPlayerId, onFlip, onPi
                 <span className="text-sm font-semibold text-white/60 tabular-nums">{flipsLeft}/{flipLimit}</span>
               </span>
             )}
-            <ViewToggle available={!webglFailed} label={t.viewMode} />
           </>}
           timerRemaining={!finished && phase === 'picking' ? timerRemaining : undefined}
           timerUrgent={timerUrgent}

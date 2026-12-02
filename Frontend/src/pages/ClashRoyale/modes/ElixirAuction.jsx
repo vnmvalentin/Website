@@ -19,7 +19,7 @@ import CardFace from '../ui/CardFace';
 import { CrCheck, CrStar, CrTv } from '../ui/CrIcons';
 import ModeShell from './ModeShell';
 import MotherWitchVisit from './MotherWitchVisit';
-import { GameHeader, ProgressHairline, GameFooter, PlayerPanel, ViewToggle } from './GameChrome';
+import { GameHeader, ProgressHairline, GameFooter, PlayerPanel } from './GameChrome';
 import { useCrPrefs } from '../ui/crPrefs';
 import ElixirBar, { ElixirAmount } from '../ui/ElixirBar';
 import { PIG_IMG, MOTHER_WITCH_IMG } from '../data/motherWitchAssets';
@@ -265,13 +265,12 @@ export default function ElixirAuction(props) {
   const [witchAnsweredFor, setWitchAnsweredFor] = useState(null);
   const respondToWitch = (accepted) => { setWitchAnsweredFor(motherWitchVisit); onMotherWitchRespond?.(accepted); };
   const [webglFailed, setWebglFailed] = useState(false);
-  // 3D nur, wenn gewünscht (Einstellung / Umschalter in der Kopfzeile) UND WebGL läuft
+  // 3D nur, wenn in den Einstellungen eingeschaltet UND WebGL läuft
   const { prefs } = useCrPrefs();
   const show3d = prefs.scene3d && !webglFailed;
-  // Bewegung in der 2D-Auflösung: immer, außer man hat Animationen selbst abgeschaltet. Ohne
-  // Hardwarebeschleunigung sind sie nur automatisch aus (autoLowGfx) — die Auflösung läuft dort trotzdem
-  // bewegt, sie besteht aus wenigen kleinen Elementen. Der ABLAUF (was wann erscheint) gilt in jedem Fall.
-  const revealMotion = prefs.animations || !!prefs.autoLowGfx;
+  // Bewegung in der 2D-Auflösung: immer, außer man hat Animationen selbst abgeschaltet.
+  // Der ABLAUF (was wann erscheint) gilt in jedem Fall.
+  const revealMotion = prefs.animations;
 
   // Zeitplan der Auflösung ab ihrem Beginn (bei vertauschten Karten inklusive der Enttarnungszeit): steuert,
   // wann gewonnene Karten in der Seitenleiste und die Bonuskarten erscheinen — vorher verrieten sie das Ergebnis.
@@ -491,7 +490,6 @@ export default function ElixirAuction(props) {
           timerRemaining={!v.isReveal ? v.timerRemaining : undefined}
           timerUrgent={v.timerUrgent}
           right={<>
-            <ViewToggle available={!webglFailed} label={t.viewMode} />
             {v.isReveal && <span className="text-fuchsia-300 text-sm font-semibold">{t.nextIn(v.revealCountdown)}</span>}
           </>}
         />

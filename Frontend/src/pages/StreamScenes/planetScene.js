@@ -1,6 +1,6 @@
 // planetScene.js — „Be Right Back“ als Mini-Planet (three.js), OBS-Quelle /overlay/brb.
 //
-// Der Streamer (seine Figur aus dem Figurbaukasten) läuft auf einer kleinen Kugel eine endlose
+// Der Streamer (sein Blob mit dem Aussehen aus dem Partykeller) läuft auf einer kleinen Kugel eine endlose
 // Straße entlang; die Kamera folgt von hinten, die Straße verschwindet vorn über der Wölbung.
 // Links und rechts liegen Grundstücke: wer im Chat schreibt, bekommt eines — am liebsten eines,
 // das gerade im Bild liegt (das Haus wächst dann aus dem Boden), sonst eines hinter dem Horizont.
@@ -21,15 +21,15 @@ import {
   R, ROAD_HALF, WALK_OUT, WALK_H, SLOTS_PER_SIDE, SLOT_ANGLE, PLOT_LAT, GATE_X,
   surfacePose, bandGeometry, curbGeometry, paintMaterial, buildPlot, nameSignTexture, freeSignTexture, skyTextTexture, cloudBankPoints, SKY_TEXT_ASPECT,
 } from './planetWorld';
-import { loadPeopleKit, buildPersonFigure, personSeed, COSTUMES, PERSON_WALK_MPS } from './peopleFigure';
-import { createBeatClock, requestLook, cachedLook, forgetLook } from './sceneLink';
+import { loadBlobBasics, buildBlobFigure, blobSeed, BLOB_WALK_MPS } from './blobFigure';
+import { createBeatClock, requestBlob, cachedBlob } from './sceneLink';
 import { requestChatAvatar } from './chatAvatars';
 import { buildLabel, fillBubble } from './partyDancers';
 import { createPlanetRace, RACE_CMD } from './planetRace';
 
 const TAU = Math.PI * 2;
 const WALK_RATE = 1.2;                         // Gehtempo des Streamers (Clip-Geschwindigkeit)
-const WALK_MPS = PERSON_WALK_MPS * WALK_RATE;
+const WALK_MPS = BLOB_WALK_MPS * WALK_RATE;
 const ACTIVE_MS = 8 * 60e3;                    // so lange steht ein Chatter nach seiner Nachricht draußen
 const BUBBLE_MS = 9000;
 const PENDING_MS = 4 * 60e3;                   // Nachricht wartet höchstens so lange auf ihr Grundstück
@@ -339,7 +339,7 @@ export function createPlanetScene(canvas, overlay, { onFatal, store = true } = {
       if (slot.lights) { slot.inner.remove(slot.lights); slot.lights.dispose(); slot.lights = null; }
     }
     const owner = slot.owner;
-    const b = buildPlot({ seed: owner ? personSeed(owner.userId) : 7919 * (slot.i + 1), tc: slot.tc, owned: !!owner, paintMat, glassMat: slot.glassMat, lamp: slot.i % 2 === 0 });
+    const b = buildPlot({ seed: owner ? blobSeed(owner.userId) : 7919 * (slot.i + 1), tc: slot.tc, owned: !!owner, paintMat, glassMat: slot.glassMat, lamp: slot.i % 2 === 0 });
     for (const m of Object.values(b.meshes)) if (m) slot.inner.add(m);
     // Schild
     let signMat = freeSignMat;
@@ -475,13 +475,16 @@ export function createPlanetScene(canvas, overlay, { onFatal, store = true } = {
     applySlotTheme(o.slot);
   };
 
+  /** Thema für Zufalls-Blobs: an Halloween verkleidet (wer sein Aussehen am Konto hat, kommt wie er ist). */
+  const blobThema = () => (cfg.theme === 'halloween' ? 'halloween' : null);
   const makeFigure = (o) => {
     if (!kit || o.fig) return;
-    const look = cachedLook(o.userId);
-    const fig = buildPersonFigure(kit, { seed: personSeed(o.userId), look, pool: cfg.theme === 'halloween' && !look ? COSTUMES : null });
+    // Blob wie in „Stream Starting“: Aussehen aus dem Partykeller-Stand am Konto, sonst ein fester Zufalls-Blob
+    const look = cachedBlob(o.userId, o.login);
+    const fig = buildBlobFigure({ seed: blobSeed(o.userId), look, thema: blobThema() });
     o.fig = fig;
     o.figLook = !!look;
-    requestLook(o.userId, (lk) => { if (lk && o.fig === fig) { fig.setOutfit(lk); o.figLook = true; } });
+    requestBlob(o.userId, (lk) => { if (lk && o.fig === fig) { fig.setOutfit(lk); o.figLook = true; } }, o.login);
     const door = o.slot.built?.door;
     const walkOut = o.slot.visible && door;
     fig.group.position.set(walkOut ? door.x : GATE_X, 0, 0);
@@ -522,7 +525,7 @@ export function createPlanetScene(canvas, overlay, { onFatal, store = true } = {
   const buildMe = () => {
     if (!kit || !channel) return;
     if (me) { meGroup.remove(me.fig.group); me.fig.dispose(); me.label.el.remove(); }
-    const fig = buildPersonFigure(kit, { seed: personSeed(channel), look: cachedLook(null, channel) });
+    const fig = buildBlobFigure({ seed: blobSeed(channel), look: cachedBlob('streamer'), chef: true });
     fig.group.rotation.y = Math.PI;
     fig.play('walk', { fade: 0, timeScale: WALK_RATE });
     meGroup.add(fig.group);
@@ -531,9 +534,8 @@ export function createPlanetScene(canvas, overlay, { onFatal, store = true } = {
     overlay.append(label.el);
     me = { fig, label, bubbleUntil: 0, anim: 'walk' };
     if (import.meta.env.DEV) window.__brb = { me, owners, slots, kit, race };     // Prüfskripte
-    const ch = channel;
-    requestLook(null, (lk) => { if (lk && me?.fig === fig) fig.setOutfit(lk); }, ch);
-    requestChatAvatar({ login: ch }, (img) => { if (img && label.avatar) { label.avatar.src = img.src; label.avatar.hidden = false; } });
+    requestBlob('streamer', (lk) => { if (lk && me?.fig === fig) fig.setOutfit(lk); });
+    requestChatAvatar({ login: channel }, (img) => { if (img && label.avatar) { label.avatar.src = img.src; label.avatar.hidden = false; } });
   };
 
   // ── Himmelsschrift: klare Tafel-Schrift auf einer Wolkenbank (die Bank formt sich beim Moduswechsel um) ──
@@ -884,9 +886,9 @@ export function createPlanetScene(canvas, overlay, { onFatal, store = true } = {
   const race = createPlanetRace({
     planet, overlay, placeLabel,
     makeFigure: (userId, login) => {
-      const look = cachedLook(userId, login);
-      const fig = buildPersonFigure(kit, { seed: personSeed(userId), look, pool: cfg.theme === 'halloween' && !look ? COSTUMES : null });
-      requestLook(userId, (lk) => { if (lk) fig.setOutfit(lk); }, login);
+      const look = cachedBlob(userId, login);
+      const fig = buildBlobFigure({ seed: blobSeed(userId), look, thema: blobThema() });
+      requestBlob(userId, (lk) => { if (lk) fig.setOutfit(lk); }, login);
       return fig;
     },
   });
@@ -1136,7 +1138,7 @@ export function createPlanetScene(canvas, overlay, { onFatal, store = true } = {
       f.group.visible = true;
       if (o.walk) {
         const w = o.walk;
-        w.t += dt * PERSON_WALK_MPS / Math.max(0.1, Math.abs(w.to - w.from));
+        w.t += dt * BLOB_WALK_MPS / Math.max(0.1, Math.abs(w.to - w.from));
         f.group.position.x = lerp(w.from, w.to, clamp01(w.t));
         f.group.rotation.y = o.yaw;
         if (w.t >= 1) {
@@ -1200,7 +1202,9 @@ export function createPlanetScene(canvas, overlay, { onFatal, store = true } = {
 
   // ── Start ──
   const ready = (async () => {
-    kit = await loadPeopleKit();
+    // (laden die Bewegungen nicht, stehen die Blobs still, statt zu fehlen)
+    await loadBlobBasics();
+    kit = true;
     await assets.ready();
     await new Promise((r) => setTimeout(r, 0));
     if (disposed) return;
@@ -1212,7 +1216,7 @@ export function createPlanetScene(canvas, overlay, { onFatal, store = true } = {
     stage.start(tick);
   })();
 
-  // Figuren bekommen echte Schatten, sobald ihr Modell da ist (peopleFigure schaltet sie aus)
+  // Figuren bekommen echte Schatten, sobald ihr Modell da ist (kleine Teile der Blobs werfen keine)
   const shadowTimer = setInterval(() => {
     const figs = [me?.fig, ...[...owners.values()].map((o) => o.fig)].filter(Boolean);
     for (const f of figs) f.group.traverse((m) => { if (m.isMesh) m.castShadow = true; });
@@ -1272,24 +1276,6 @@ export function createPlanetScene(canvas, overlay, { onFatal, store = true } = {
       if (o?.label) { o.label.bubble.classList.remove('is-on'); o.bubbleUntil = 0; }
       if (o) o.pending = null;
       race.clearUser(userId);
-    },
-    /**
-     * Jemand hat im Figurbaukasten neu gespeichert ({ id, login } aus createControlLink → onLooks):
-     * Streamer, Chatter am Gartentor und Läufer bauen sofort um. Gelöschte Figur → wieder die Standardfigur.
-     */
-    refreshLook({ id, login }) {
-      const lg = String(login || '').toLowerCase();
-      forgetLook(id, lg);
-      if (me && lg && lg === channel) {
-        const fig = me.fig;
-        requestLook(null, (lk) => { if (me?.fig === fig) fig.setOutfit(lk); }, channel);
-      }
-      const o = owners.get(String(id));
-      if (o?.fig) {
-        const fig = o.fig;
-        requestLook(o.userId, (lk) => { if (o.fig === fig) { fig.setOutfit(lk); o.figLook = !!lk; } }, o.login);
-      }
-      race.refreshLook(String(id), lg);
     },
     /** Einmaliger Befehl vom Steuerpult. */
     command(type) {

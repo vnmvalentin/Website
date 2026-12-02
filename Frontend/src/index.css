@@ -15,6 +15,9 @@
   --color-accent: #7c3aed;          /* Primärknopf, aktive Reiter, Fokusrahmen */
   --color-accent-hover: #8b5cf6;
   --color-accent-soft: #c4b5fd;     /* Links, Symbole auf dunklem Grund */
+  --color-on-accent: #ffffff;       /* Schrift auf einer Akzentfläche — in .site dunkel, weil der Akzent dort hell ist */
+  --color-accent-2: #e565e9;        /* Zweitfarbe der Website (Pink aus dem Logo): Hervorhebungen, nie Knöpfe */
+  --color-on-accent-2: #1f0621;
   --color-surface: #0e0e1a;         /* Karten, Felder, Kästen ohne Durchsicht */
   --color-surface-raised: #14141f;  /* Dialoge, Ausklappmenüs */
   --color-line: rgb(255 255 255 / 0.1);
@@ -25,6 +28,68 @@
   --color-discord: #5865f2;
   --color-discord-hover: #4752c4;
 }
+
+/* ===================================================================
+   WEBSITE-LOOK (seit 20.11.2026): Farben aus dem Logo (Türkis + Pink auf Nachtblau), Gabarito + DM Sans
+   ===================================================================
+   Gilt nur innerhalb von .site — die Klasse sitzt auf dem Wurzel-Element von components/Layout.jsx, auf dem Rahmen
+   der Streamer-Werkzeuge (toolShell/ToolShell.jsx) und auf den
+   Fenstern, die sich an <body> hängen (ui/Dialog.jsx, PremiumDialog.jsx), solange eine Layout-Seite offen ist.
+   Die Bausteine (bg-accent, bg-surface, font-display …) lesen diese Variablen, deshalb reicht es, sie hier
+   umzustellen. Spiel-Hüllen und OBS-Overlays stehen außerhalb und behalten ihre Werte von oben.
+   Auf Türkis steht dunkle Schrift: text-on-accent statt text-white neben bg-accent. Türkis (accent) ist die Farbe für
+   Knöpfe und Aktives, Pink (accent-2) nur für Hervorhebungen im Text — wie im Logo oben Türkis, unten Pink.
+   Werte aus public/logos/logo.png gemessen (Neonkern Türkis #5cdbe0, Pink #e565e9). */
+.site {
+  --site-bg: #0e1119;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Gabarito", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --color-accent: #5cdbe0;
+  --color-accent-hover: #86e8ec;
+  --color-accent-soft: #8deef1;
+  --color-on-accent: #0a1b1d;
+  --color-surface: #161a25;
+  --color-surface-raised: #1d2230;
+  --color-line: rgb(232 240 255 / 0.12);
+  font-family: var(--font-sans);
+}
+.site .panel,
+.site .panel-strong {
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.site ::selection { background: rgb(92 219 224 / 0.35); color: #fff; }
+
+/* Banner der Übersichten (ui/Page.jsx PageBanner): links deckend für den Text, nach rechts gibt der Schleier das Bild frei */
+.seitenbanner-schleier { background: linear-gradient(90deg, var(--site-bg) 0%, color-mix(in srgb, var(--site-bg) 86%, transparent) 40%, color-mix(in srgb, var(--site-bg) 20%, transparent) 78%); }
+@media (max-width: 767px) { .seitenbanner-schleier { background: color-mix(in srgb, var(--site-bg) 82%, transparent); } }
+
+/* Farbige Karten (TileCard color=…): Fläche in der Farbe der Unterseite, dunkle Schrift */
+.tile3d.tile3d--farbe { background: var(--kachel); border-color: transparent; }
+.tile3d.tile3d--farbe:hover { border-color: rgb(255 255 255 / 0.7); }
+.tile3d--farbe .tile3d-media { border-bottom: 0; }
+.tile3d--farbe .tile3d-media img { transition-duration: 0.35s; }
+.tile3d--farbe .tile3d-title { color: #14110a; font-weight: 800; font-size: 1.15rem; line-height: 1.12; }
+.tile3d--farbe.tile3d--lg .tile3d-title { font-size: 1.4rem; }
+.tile3d--farbe .tile3d-text { color: rgb(20 17 10 / 0.78); font-weight: 500; }
+.tile3d--farbe .tile3d-kicker { color: rgb(20 17 10 / 0.62); }
+.tile3d--farbe .tile3d-arrow, .tile3d--farbe:hover .tile3d-arrow { color: #14110a; }
+/* Striche der Diashow beim Überfahren (TileCard hoverShow) */
+.tile3d-punkte { position: absolute; left: 10px; bottom: 9px; display: flex; gap: 4px; opacity: 0; transition: opacity 0.2s; }
+.tile3d-punkte.is-on { opacity: 1; }
+.tile3d-punkte i { width: 16px; height: 3px; border-radius: 2px; background: rgb(255 255 255 / 0.4); }
+.tile3d-punkte i.is-on { background: #fff; }
+.site .tile3d:focus-visible { outline-color: var(--color-accent); }
+.site .tile3d-media--icon { color: var(--color-accent-soft); }
+.site .tile3d-kicker { color: var(--color-accent-soft); }
+.site .tile3d--farbe .tile3d-kicker { color: rgb(20 17 10 / 0.62); }
+
+/* Startseite: zwei Bilder im Kopf — hinten der Stream, vorn wechselnde Spielbilder (pages/Website/Home.jsx) */
+.heldbild img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.6s ease; }
+.heldbild img.is-on { opacity: 1; }
 
 /* Tailwind v4 setzt Buttons bewusst auf `cursor: default` (in v3 war das noch der
    Browser-Standard `pointer`). Ergebnis: Schaltflächen fühlen sich beim Überfahren
@@ -37,169 +102,39 @@ button:not(:disabled),
 }
 
 /* ===================================================================
-   GLOBAL BACKGROUND (Aurora — blau/lila, leicht belebt)
+   HINTERGRUND (components/AppBackground.jsx): ruhige Fläche in der Grundfarbe der Website
    =================================================================== */
 .app-bg {
   position: fixed;
   inset: 0;
   z-index: -10;
-  background: #07070f;
-  overflow: hidden;
+  background: var(--site-bg, #07070f);
   pointer-events: none;
-}
-
-/* Kein `filter: blur()` mehr: ein Blur zwingt den Compositor, für das Element eine
-   eigene Render-Surface anzulegen und sie neu zu rastern, sobald sich die Rasterskala
-   ändert — und genau das tat das frühere scale() in den Keyframes, Frame für Frame,
-   auf jeder Seite. Der weiche Rand kommt jetzt aus dem Verlauf selbst (mehrere Stopps),
-   das kostet in der Kompositionsphase nichts. translateZ(0) hebt das Orb auf eine
-   eigene Ebene, die nur noch verschoben wird.
-
-   Auch kein border-radius mehr: Die runde Form kommt aus dem Verlauf (`closest-side`
-   endet mit Deckkraft 0 exakt an der Boxkante). Ein border-radius würde das Quadrat
-   hart beschneiden, und weil der Verlauf dort noch Farbe hätte, sähe man den Schnitt —
-   früher hat der Blur ihn nur verdeckt. */
-.app-bg__orb {
-  position: absolute;
-  will-change: transform;
-  transform: translateZ(0);
-  /* Seit 12.11.2026 halb so kräftig: hinter den ruhigeren Seiten standen die Farbflächen als Flecken im Inhalt.
-     Eine Zahl für alle vier — die Verläufe darunter bleiben, wie sie sind. */
-  opacity: 0.5;
-}
-
-.app-bg__orb--1 {
-  width: 55vw;
-  height: 55vw;
-  min-width: 480px;
-  min-height: 480px;
-  top: -18%;
-  left: -12%;
-  background: radial-gradient(circle closest-side at 50% 50%,
-    rgba(79, 70, 229, 0.34) 0%,
-    rgba(79, 70, 229, 0.279) 20%,
-    rgba(79, 70, 229, 0.17) 40%,
-    rgba(79, 70, 229, 0.082) 60%,
-    rgba(79, 70, 229, 0.027) 80%,
-    rgba(79, 70, 229, 0) 100%);
-  animation: orbDrift1 46s ease-in-out infinite alternate;
-}
-
-.app-bg__orb--2 {
-  width: 48vw;
-  height: 48vw;
-  min-width: 420px;
-  min-height: 420px;
-  bottom: -22%;
-  right: -10%;
-  background: radial-gradient(circle closest-side at 50% 50%,
-    rgba(124, 58, 237, 0.264) 0%,
-    rgba(124, 58, 237, 0.216) 20%,
-    rgba(124, 58, 237, 0.132) 40%,
-    rgba(124, 58, 237, 0.063) 60%,
-    rgba(124, 58, 237, 0.021) 80%,
-    rgba(124, 58, 237, 0) 100%);
-  animation: orbDrift2 58s ease-in-out infinite alternate;
-}
-
-.app-bg__orb--3 {
-  width: 36vw;
-  height: 36vw;
-  min-width: 340px;
-  min-height: 340px;
-  top: 30%;
-  left: 42%;
-  background: radial-gradient(circle closest-side at 50% 50%,
-    rgba(37, 99, 235, 0.204) 0%,
-    rgba(37, 99, 235, 0.167) 20%,
-    rgba(37, 99, 235, 0.102) 40%,
-    rgba(37, 99, 235, 0.049) 60%,
-    rgba(37, 99, 235, 0.016) 80%,
-    rgba(37, 99, 235, 0) 100%);
-  animation: orbDrift3 70s ease-in-out infinite alternate;
-}
-
-.app-bg__orb--4 {
-  width: 26vw;
-  height: 26vw;
-  min-width: 260px;
-  min-height: 260px;
-  top: 8%;
-  right: 12%;
-  background: radial-gradient(circle closest-side at 50% 50%,
-    rgba(168, 85, 247, 0.162) 0%,
-    rgba(168, 85, 247, 0.133) 20%,
-    rgba(168, 85, 247, 0.081) 40%,
-    rgba(168, 85, 247, 0.039) 60%,
-    rgba(168, 85, 247, 0.013) 80%,
-    rgba(168, 85, 247, 0) 100%);
-  animation: orbDrift2 38s ease-in-out infinite alternate-reverse;
-}
-
-/* Vignette + feines Sterne-Rauschen, damit die Fläche nicht leer wirkt */
-.app-bg__vignette {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse at 50% 0%, transparent 55%, rgba(4, 4, 10, 0.55) 100%),
-    radial-gradient(ellipse at 50% 100%, transparent 60%, rgba(4, 4, 10, 0.5) 100%);
-}
-
-.app-bg__stars {
-  position: absolute;
-  inset: 0;
-  background-image:
-    radial-gradient(1px 1px at 12% 28%, rgba(255, 255, 255, 0.35), transparent),
-    radial-gradient(1px 1px at 34% 62%, rgba(255, 255, 255, 0.22), transparent),
-    radial-gradient(1.5px 1.5px at 56% 18%, rgba(255, 255, 255, 0.3), transparent),
-    radial-gradient(1px 1px at 71% 74%, rgba(255, 255, 255, 0.2), transparent),
-    radial-gradient(1px 1px at 88% 41%, rgba(255, 255, 255, 0.28), transparent),
-    radial-gradient(1.5px 1.5px at 22% 85%, rgba(255, 255, 255, 0.18), transparent),
-    radial-gradient(1px 1px at 44% 44%, rgba(255, 255, 255, 0.15), transparent),
-    radial-gradient(1px 1px at 92% 88%, rgba(255, 255, 255, 0.2), transparent);
-  opacity: 0.5;
-}
-
-/* Bewusst nur Translation, kein scale(): eine reine Verschiebung kann der Compositor
-   ohne Neu-Rasterung erledigen. Sobald scale() dazukommt, ändert sich die Rasterskala
-   der Ebene und alles darin muss pro Frame neu gezeichnet werden. */
-@keyframes orbDrift1 {
-  0% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(8vw, 6vh, 0); }
-  100% { transform: translate3d(2vw, 12vh, 0); }
-}
-
-@keyframes orbDrift2 {
-  0% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(-7vw, -8vh, 0); }
-  100% { transform: translate3d(-2vw, -14vh, 0); }
-}
-
-@keyframes orbDrift3 {
-  0% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(-10vw, 8vh, 0); }
-  100% { transform: translate3d(6vw, -6vh, 0); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-bg__orb { animation: none; }
 }
 
 /* Ohne Hardwarebeschleunigung (utils/lowGfx.js setzt data-low-gfx): Der Prozessor müsste jede Animation,
    jeden Übergang und jeden Weichzeichner selbst malen. Animationen springen sofort ans Ende (statt
    animation: none — so bleiben Endzustände und animationend-Ereignisse erhalten), Hintergrund steht still. */
-html[data-low-gfx] *,
-html[data-low-gfx] *::before,
-html[data-low-gfx] *::after {
+html[data-low-gfx]:not([data-cr-anim="lite"]) *,
+html[data-low-gfx]:not([data-cr-anim="lite"]) *::before,
+html[data-low-gfx]:not([data-cr-anim="lite"]) *::after {
   animation-duration: 0.01ms !important;
   animation-delay: 0s !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
   transition-delay: 0s !important;
+}
+/* Ausnahme oben: In den Clash-Royale-Minigames laufen Animationen auch ohne Grafikkarte, in der sparsamen Fassung
+   (data-cr-anim="lite", Block „Animationen SPARSAM“ weiter unten). Weichzeichner bleiben in jedem Fall weg. */
+html[data-low-gfx] *,
+html[data-low-gfx] *::before,
+html[data-low-gfx] *::after,
+html[data-cr-anim="lite"] *,
+html[data-cr-anim="lite"] *::before,
+html[data-cr-anim="lite"] *::after {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
-html[data-low-gfx] .app-bg__orb { animation: none !important; will-change: auto; }
 
 /* ===================================================================
    BARRIEREFREIHEIT (utils/barrierefrei.js, Einstellungen auf /barrierefreiheit)
@@ -247,7 +182,6 @@ html[data-bewegung="reduziert"] *::after {
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
-html[data-bewegung="reduziert"] .app-bg__orb { animation: none !important; }
 
 /* „Farben nicht allein": Links im Fließtext zusätzlich unterstrichen */
 html[data-farbhilfe] :is(main, footer) :is(p, li, dd, td) a[href] {
@@ -1342,20 +1276,17 @@ summary::-webkit-details-marker { display: none; }
    Alles nur transform/opacity (GPU), alles in der "Animationen aus"-Liste weiter unten.
    Endwerte wie bei crRise: kein transform bleibt hängen (fill backwards, Ende = none). */
 
-/* Hub-Hintergrund (hub/HubStage.jsx): dieselbe Rautenkachel wie .cr-arcade-bg wandert
-   langsam schräg, darüber dieselben Lichtschichten. Die Kachelfläche ist eine Kachel größer
-   als das Fenster und rutscht genau eine Kachel weit — dann springt sie unsichtbar zurück.
+/* Hub-Hintergrund (hub/HubStage.jsx): dieselbe Rautenkachel wie .cr-arcade-bg, darüber
+   dieselben Lichtschichten. Steht seit 20.11.2026 still (Nutzerwunsch) — vorher wanderte
+   das Muster langsam schräg.
    (Früher: aufsteigende Karten + Elixiertropfen unter dem Namen .cr-stage — der Name
    kollidierte mit den Turnier-Bühnen, die .cr-stage ebenfalls tragen.) */
 .cr-hub-bg { position: absolute; left: 0; right: 0; top: 0; height: 100dvh; overflow: hidden; pointer-events: none; }
 .cr-hub-bg__tile {
-  position: absolute; top: -140px; left: -140px; right: 0; bottom: 0;
+  position: absolute; inset: 0;
   background: #154c82 url("./assets/clashRoyale/bg/diamond-tile.svg") repeat;
   background-size: 140px 140px;
-  animation: crTileDrift 14s linear infinite;
-  will-change: transform;
 }
-@keyframes crTileDrift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(140px, 140px, 0); } }
 .cr-hub-bg__light {
   position: absolute; inset: 0;
   background-image:
@@ -1693,8 +1624,7 @@ html[data-cr-anim="off"] .cr-card--selectable:hover,
 html[data-cr-anim="off"] .cr-card-hover:hover,
 html[data-cr-anim="off"] .cr-mode-card:hover,
 html[data-cr-anim="off"] .cr-arcade-card--hoverable:hover { transform: none; }
-/* Juice (Okt. 2026): Hub-Muster steht still, alles andere ohne Bewegung */
-html[data-cr-anim="off"] .cr-hub-bg__tile { animation: none; }
+/* Juice (Okt. 2026): alles ohne Bewegung */
 html[data-cr-anim="off"] .cr-hub-crown,
 html[data-cr-anim="off"] .cr-pop-letter,
 html[data-cr-anim="off"] .cr-fade-in-late,
@@ -1730,6 +1660,44 @@ html[data-cr-anim="off"] .cr-mw-bubble,
 html[data-cr-anim="off"] .cr-mw-flash { display: none; }
 html[data-cr-anim="off"] .cr-shine::after { display: none; }
 html[data-cr-anim="off"] .cr-tilt { transform: none; }
+
+/* Animationen SPARSAM — ohne Grafikkarte oder auf schwachen Handys (ui/crPrefs.js sparAnimationen, CrShell setzt
+   data-cr-anim="lite"). Alles, was einmal kurz abläuft und nur Lage oder Deckkraft ändert, bleibt. Weg fällt, was
+   den Prozessor dauernd beschäftigt. Gemessen am 22.11.2026 (Software-Rendering, Prozessor 4× gebremst, Handy-Format):
+   Snake ließ 100 Karten gleichzeitig einfliegen und 100 Ringe endlos pulsieren → 40 Bilder/s, 16 Hänger über 100 ms. */
+/* 1. Dauerschleifen: Ruhezustand statt Endlosbewegung */
+html[data-cr-anim="lite"] .cr-snake-option::after,
+html[data-cr-anim="lite"] .cr-game-card--turn,
+html[data-cr-anim="lite"] .cr-maze3d-torchglow { animation: none; }
+html[data-cr-anim="lite"] .cr-shine::after,
+html[data-cr-anim="lite"] .cr-mw-fog,
+html[data-cr-anim="lite"] .cr-mw-bubble { display: none; }
+html[data-cr-anim="lite"] .cr-hub-crown { animation: crCrownLand 0.75s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
+html[data-cr-anim="lite"] .cr-mw-witch { animation: crWitchRise 0.85s cubic-bezier(0.2, 0.9, 0.3, 1.15) 0.1s backwards; }
+html[data-cr-anim="lite"] .cr-timer--critical { animation: crTimerPulse 0.5s ease-in-out infinite; }
+/* 2. Massen-Einflüge: nur die ersten zwölf bewegen sich, der Rest steht sofort da */
+html[data-cr-anim="lite"] .cr-stagger > *:nth-child(n+13),
+html[data-cr-anim="lite"] .cr-deal > *:nth-child(n+13),
+html[data-cr-anim="lite"] .cr-deal-grid > .cr-deal-card { animation: none; }
+/* Große Raster (Snake: 100 Karten) kommen als EIN Stück herein statt Karte für Karte */
+html[data-cr-anim="lite"] .cr-deal-grid { animation: crRise 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+/* 3. Filter in Bewegungen: dieselbe Bewegung ohne Farbfilter (jedes Bild müsste neu gefiltert werden) */
+html[data-cr-anim="lite"] .cr-bingo-sweep { animation-name: crBingoSweepLite; }
+@keyframes crBingoSweepLite {
+  0%, 100% { transform: none; }
+  20% { transform: scale(1.12); border-color: #fde68a; }
+  45% { transform: scale(0.97); }
+}
+/* 4. Spielstart: der bildschirmfüllende Schleier steht sofort da und verschwindet in einem Schritt — ein Verblassen
+      über die ganze Fläche hieße, jedes Bild den ganzen Bildschirm neu zu malen. Der Schriftzug bewegt sich weiter. */
+html[data-cr-anim="lite"] .cr-splash-bg { animation-name: crSplashBgLite; animation-timing-function: linear; }
+@keyframes crSplashBgLite { 0%, 85% { opacity: 1; } 86%, 100% { opacity: 0; } }
+html[data-cr-anim="lite"] .cr-mw-unmask { animation-name: crUnmaskLite; }
+@keyframes crUnmaskLite {
+  0% { transform: rotateY(0deg); }
+  50% { transform: rotateY(90deg); }
+  100% { transform: none; }
+}
 
 /* ===================================================================
    SCROLLBARS (wird seitenweit als .custom-scrollbar benutzt)
@@ -1771,19 +1739,17 @@ html {
     animation: scroll-credits 100s linear forwards;
 }
 
-/* ── TileCard (components/TileCard.jsx): Vorschau-Karte mit 3D-Neigung ────────────────────────────────
-   Neigung über --rx/--ry (setzt die Komponente aus der Zeigerposition), Bild-Parallaxe über --px/--py, Textleiste
-   mit translateZ davor. Einblenden beim Erscheinen mit fill-mode backwards: danach gilt wieder die Neigung. Kein
-   Leuchten, kein Vergrößern der Karte (Design-Vorgabe) — nur Tiefe.
+/* ── TileCard (components/TileCard.jsx): Vorschau-Karte ───────────────────────────────────────────────
+   Flach, ohne Neigung unter dem Zeiger (seit 21.11.2026 entfernt; die Klassen heißen noch tile3d). Beim Überfahren
+   ändern sich nur Rand und Pfeil. Kein Leuchten, kein Vergrößern der Karte (Design-Vorgabe).
    Seit 12.11.2026 flach: dünner Rand, kein harter Sockel mehr unter der Karte (wirkte auf Startseite und
    Übersichten klobig), ruhiges Aufsteigen statt Aufklappen aus der Tiefe. */
 .tile3d {
   position: relative; display: flex; flex-direction: column; text-align: left; width: 100%;
   background: var(--color-surface); border: 1px solid var(--color-line); border-radius: 10px;
-  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transform-style: preserve-3d; transition: transform 0.35s cubic-bezier(.2,.8,.2,1), border-color 0.2s;
+  transition: border-color 0.2s;
 }
-.tile3d:hover { transition: transform 0.08s linear, border-color 0.2s; border-color: rgba(255, 255, 255, 0.24); }
+.tile3d:hover { border-color: rgba(255, 255, 255, 0.24); }
 .tile3d:focus-visible { outline: 2px solid #a78bfa; outline-offset: 3px; }
 .tile3d-media {
   position: relative; overflow: hidden; border-radius: 9px 9px 0 0; aspect-ratio: 16 / 10; background: #0a0a0f;
@@ -1793,16 +1759,17 @@ html {
 .tile3d-media img {
   /* max-width: none — sonst deckelt die Grundregel für Bilder (max-width: 100%) die 104 % und rechts bleibt ein Streifen frei */
   position: absolute; inset: -2%; width: 104%; max-width: none; height: 104%; object-fit: cover; object-position: center top;
-  opacity: 0; transition: opacity 0.7s ease, transform 0.35s cubic-bezier(.2,.8,.2,1);
-  transform: translate3d(var(--px, 0px), var(--py, 0px), 0);
+  opacity: 0; transition: opacity 0.7s ease;
 }
 .tile3d-media img.is-on { opacity: 1; }
 /* Overlay-Ausschnitte ganz zeigen, mit Luft zum Rand */
 .tile3d-media img.fit-contain { inset: 7%; width: 86%; height: 86%; object-fit: contain; object-position: center; }
+/* Titelbild ganz über die volle Breite, Streifen nur oben und unten (config/titelbilder.js STREIFEN) */
+.tile3d-media img.fit-streifen { inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center; }
 /* Live-Vorschau (z. B. pages/StreamerTools/ToolPreviews.jsx): deckt die Bilder ab, sobald sie geladen ist */
 .tile3d-live { position: absolute; inset: 0; background: #0a0a0f; pointer-events: none; }
 .tile3d-media--icon { display: flex; align-items: center; justify-content: center; color: #c4b5fd; aspect-ratio: 16 / 7; }
-.tile3d-body { padding: 16px 18px 18px; transform: translateZ(26px); }
+.tile3d-body { padding: 16px 18px 18px; }
 .tile3d-kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(196, 181, 253, 0.8); margin-bottom: 4px; }
 .tile3d-title { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; line-height: 1.25; color: #fff; }
 .tile3d--lg .tile3d-title { font-size: 1.35rem; }
@@ -1813,14 +1780,14 @@ html {
 .tile3d--sm { flex-direction: row; align-items: center; }
 .tile3d--sm .tile3d-media { width: 92px; flex: none; aspect-ratio: 16 / 10; border-radius: 9px 0 0 9px; border-bottom: 0; border-right: 1px solid rgba(255, 255, 255, 0.08); }
 .tile3d--sm .tile3d-media--icon { aspect-ratio: 16 / 10; }
-.tile3d--sm .tile3d-body { padding: 10px 12px; flex: 1; min-width: 0; transform: translateZ(14px); }
+.tile3d--sm .tile3d-body { padding: 10px 12px; flex: 1; min-width: 0; }
 .tile3d--sm .tile3d-title { font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @keyframes tile3d-in {
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: translateY(0); }
 }
 .tile3d-in { animation: tile3d-in 0.5s cubic-bezier(.2,.8,.2,1) backwards; }
-/* Bewegung reduzieren: kein Einblenden beim Laden; die Neigung unter dem Zeiger bleibt (selbst ausgelöst) */
+/* Bewegung reduzieren: kein Einblenden beim Laden */
 @media (prefers-reduced-motion: reduce) {
   .tile3d-in { animation: none; }
 }

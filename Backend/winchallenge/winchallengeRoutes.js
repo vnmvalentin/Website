@@ -8,6 +8,7 @@ const {
 } = require("./winchallengeStore");
 const { searchGames, sanitizeItems } = require("./winchallengeGames");
 const timerMath = require("./timerMath");
+const premiumExtras = require("./premiumExtras");
 
 // ===== DB (RAM-Cache + Speichern in SQLite via winchallengeStore) =====
 // Wichtig: Ein Node-Prozess (nicht PM2 cluster ohne gemeinsame DB).
@@ -341,6 +342,9 @@ function normalizeStyle(style) {
     8,
     Math.min(48, parseInt(style?.timerFontSize ?? s.itemFontSize, 10))
   );
+  // Abo-Extras (eigene Schrift, Zielfeier): hier nur geprüft und gespeichert — ob die OBS-Quelle sie bekommt,
+  // entscheidet GET /overlay/:overlayKey (premiumExtras.js)
+  Object.assign(s, premiumExtras.normalizeExtras(style));
   return s;
 }
 
@@ -437,6 +441,8 @@ function ensureDocShape(input = {}) {
     title: typeof doc.title === "string" ? doc.title : "Win-Challenge",
     // Spielcover je Challenge: nur geprüfte Twitch-Adressen (siehe winchallengeGames.js)
     items: sanitizeItems(doc.items),
+    // Abo-Extra: gesicherte Challenge-Listen (premiumExtras.js)
+    templates: premiumExtras.normalizeTemplates(doc.templates, sanitizeItems),
     style,
     timer,
     pager,
@@ -531,6 +537,16 @@ function runInactivityCleanup() {
 
   for (const [uid, doc] of Object.entries(db)) {
     if (!doc || typeof doc !== "object") continue;
+
+    // Abo-Extra „bleibt gespeichert“: Konten mit Abo werden nie wegen Inaktivität gelöscht; eine Vormerkung aus der
+    // Zeit davor fällt weg. Endet das Abo, zählt die Frist ab der letzten Aktivität wie bei allen.
+    if (premiumExtras.hatAbo(uid)) {
+      if (doc.pendingDeleteAt) {
+        doc.pendingDeleteAt = 0;
+        try { saveDoc(uid, doc); } catch (e) { console.error("[winchallenge] cleanup abo failed:", e.message); }
+      }
+      continue;
+    }
 
     const due = Number(doc.pendingDeleteAt) || 0;
     if (due) {
@@ -681,7 +697,9 @@ function createWinchallengeRouter({ requireAuth } = {}) {
     // Der OBS-Link ist halböffentlich (Stream, weitergegebene Szenen). Der Control-Key gibt
     // Schreibzugriff und darf hier NIE mitkommen; Rechte und Chat-Befehle braucht die
     // Anzeige ebenso wenig.
-    const { controlKey: _ck, controlPermissions: _cp, chatCommands: _cc, ...doc } = ensureDocShape(db[userId]);
+    const { controlKey: _ck, controlPermissions: _cp, chatCommands: _cc, templates: _tpl, ...doc } = ensureDocShape(db[userId]);
+    // Abo-Extras nur mit Abo in den Stream (im Editor bleiben sie eingestellt und in der Vorschau sichtbar)
+    if (!premiumExtras.hatAbo(userId)) doc.style = premiumExtras.stripPremium(doc.style);
     res.json(doc);
   });
 
@@ -705,7 +723,8 @@ function createWinchallengeRouter({ requireAuth } = {}) {
     }
 
     touchActivity(userId);
-    const doc = ensureDocShape(db[userId]);
+    // Die Vorlagen gehören nur in den eigenen Editor, nicht in die Mod-Ansicht
+    const { templates: _tpl, ...doc } = ensureDocShape(db[userId]);
     res.json(doc);
   });
 
@@ -1033,7 +1052,8 @@ function createWinchallengeRouter({ requireAuth } = {}) {
       const incoming = req.body || {};
 
       if (String(req.query.reset || "") === "1") {
-        const doc = ensureDocShape({ userId: twitchId });
+        // Zurücksetzen leert das Overlay, nicht die gesicherten Vorlagen
+        const doc = ensureDocShape({ userId: twitchId, templates: existing.templates });
         setUserDoc(twitchId, doc);
         await saveDb(db);
         try {
@@ -1048,6 +1068,8 @@ function createWinchallengeRouter({ requireAuth } = {}) {
         userId: existing.userId || twitchId,
         hostName: req.user?.display_name || req.twitchLogin || existing.hostName || "Unknown",
         items: Array.isArray(incoming.items) ? incoming.items : existing.items,
+        // Vorlagen (Abo-Extra): neue nur mit Abo, löschen geht immer
+        templates: premiumExtras.mergeTemplates(existing.templates, incoming.templates, premiumExtras.hatAbo(twitchId)),
         style: {
           ...(existing.style || {}),
           ...(incoming.style || {}),

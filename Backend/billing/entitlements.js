@@ -38,4 +38,26 @@ function premiumStatus(twitchId, now = Date.now()) {
 
 const isPremium = (twitchId, now) => premiumStatus(twitchId, now).active;
 
-module.exports = { premiumStatus, isPremium, GRACE_MS };
+/**
+ * VIP-Pass des Partykellers (seit 26.11.2026): ein eigenes Abo neben dem Premium-Abo — das eine schaltet das andere
+ * nicht frei. Dieselben drei Wege: Betreiber, Freischaltung von Hand (plan_grants), laufendes Abo (plan_subs).
+ * @returns dieselbe Form wie premiumStatus
+ */
+function vipStatus(twitchId, now = Date.now()) {
+  const id = String(twitchId || "");
+  const none = { active: false, source: null, until: 0, cancelAtPeriodEnd: false, status: null };
+  if (!id) return none;
+  if (ownerId() && id === ownerId()) return { ...none, active: true, source: "owner" };
+
+  const grant = store.planGrantOf(id, "vip");
+  if (grant && (!grant.until || grant.until > now)) return { ...none, active: true, source: "grant", until: grant.until || 0 };
+
+  const sub = store.planSubOf(id, "vip");
+  if (!sub) return none;
+  const until = Number(sub.current_period_end) || 0;
+  const active = LIVE_STATUS.has(sub.status) && until + GRACE_MS > now;
+  return { active, source: active ? "subscription" : null, until, cancelAtPeriodEnd: !!sub.cancel_at_period_end, status: sub.status };
+}
+const isVip = (twitchId, now) => vipStatus(twitchId, now).active;
+
+module.exports = { premiumStatus, isPremium, vipStatus, isVip, GRACE_MS };

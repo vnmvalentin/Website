@@ -12,7 +12,6 @@ import { ProgressHairline, PlayerPanel, DeckGrid } from './GameChrome';
 import { avatarUrl } from '../components/avatars';
 import { useMazeStepper } from './maze/useMazeStepper';
 import { useCrPrefs } from '../ui/crPrefs';
-import { isLowGfx } from '../../../utils/lowGfx';
 
 // Ego-Perspektive (three.js) — erst geladen, wenn sie gebraucht wird
 const Maze3D = lazy(() => import('./maze/Maze3D'));
@@ -753,10 +752,10 @@ export default function DarkMaze({ mazeState, myPlayerId, onMove, onPickup, onDr
   const myDraft = state.drafts?.[myPlayerId] || null;
   const frozen = !!myDraft;
   // Zuschauer sehen das ganze Labyrinth von oben — Ego-Perspektive nur für Mitspieler
-  // Spieler sehen nur noch die 3D-Ansicht. Die Draufsicht bleibt für Zuschauer (sie folgen
-  // keinem Spieler) und als Ersatz, wenn das Gerät kein WebGL kann — oder ohne Hardwarebeschleunigung,
-  // solange die 3D-Ansicht aus ist (utils/lowGfx.js; sonst gilt das Labyrinth weiter nur in 3D).
-  const show3d = !amSpectator && !webglFailed && !(isLowGfx() && !prefs.scene3d);
+  // Seit 22.11.2026 ist die Draufsicht der Standard (wie in allen Modi: 2D zuerst). Die Ego-Perspektive gibt es
+  // für Mitspieler, die 3D in den Einstellungen eingeschaltet haben; Zuschauer sehen immer die Draufsicht
+  // (sie folgen keinem Spieler), ebenso Geräte ohne WebGL.
+  const show3d = !amSpectator && !webglFailed && prefs.scene3d;
 
   const countdownUntilClient = state.countdownUntil ? state.countdownUntil + clientOffset : null;
   const inCountdown = !!(countdownUntilClient && countdownUntilClient > now);

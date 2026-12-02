@@ -2,20 +2,22 @@
 // Die vier Laden-Fenster (Samen, Werkzeug, Eier, Deko). Reine Anzeige: Bestand, Preise
 // und Kauf-Aktionen kommen aus GameContainer.jsx, gebucht wird dort bzw. auf dem Server.
 // Preisrechnungen hier müssen zu handleBuyTool & Co. passen.
-import React from "react";
+import React, { useState } from "react";
 import {
     GoldTag, TimerTag,
 } from "../gardenUi";
 import { formatGold } from "../gardenTokens";
-import { DEKO_KATEGORIEN, dekoNachKategorie } from "../deko";
+import { DEKO_KATEGORIEN, DEKO_PAKETE, dekoNachKategorie, dekoNachPaket } from "../deko";
+import { ladenSichtbar, useLadenBesitz } from "../../../../utils/ladenBesitz";
 import {
-    giesskanneMinuten, KISTE_MAX, VITRINE_MAX, EGG_SHOP_CATALOGUE, getToolImage, getPickaxePrice,
-    STEINFELDER_GESAMT, normalizeToolInventory, BACKPACK_MAX_LEVEL, BUY_ALL_WERKZEUGE,
+    giesskanneMinuten, KISTE_MAX, ALTAR_MAX, EGG_SHOP_CATALOGUE, getToolImage, getPickaxePrice,
+    STEINFELDER_GESAMT, normalizeToolInventory, BACKPACK_MAX_LEVEL, BUY_ALL_WERKZEUGE, RAUSCHTRANK_MAX,
     getBackpackUpgradePrice, normalizePlotUnlockedCells, withVisuals, SeedFacts,
 } from "../../engine/gameConstants";
 import { ARCHETYPE_LABELS, getPlantArchetypeKey } from "../../engine/PlantSystem";
 import { istSaisonSorte, SAISON_ERLOES } from "../../engine/Tageszeit";
 import { versionedAsset } from "../../engine/assetVersion";
+import { AQUARIUM_MAX } from "../fische";
 import { StandFenster, StandReiter, Regal, WarenKachel, WarenBild, KaufKnopf, Marke } from "./Marktstand";
 
 // Ab welcher Seltenheit ein Samen im Laden oben im eigenen Abschnitt steht.
@@ -27,6 +29,13 @@ const SELTENE_STUFEN = new Set(["EPIC", "LEGENDARY", "MYTHIC"]);
  * Gold zeigten beide Reiter dasselbe. Jetzt stehen diese Samen blass im eigenen Regal
  * unten im Angebot (ladenWert.js entscheidet weiter, was sich lohnt).
  */
+/** Preis des nächsten Altars — Spiegel von altarPreis in Backend core/werkzeug.js (2 Mio · 2,5^n, zwei Stellen). */
+function altarPreis(gekauft) {
+    const roh = 2000000 * Math.pow(2.5, Math.max(0, Math.floor(Number(gekauft) || 0)));
+    const stelle = Math.pow(10, Math.max(0, Math.floor(Math.log10(roh)) - 1));
+    return Math.round(roh / stelle) * stelle;
+}
+
 function SamenKachel({ seed, stock, gold, rucksackVoll, xpJeSorte, onBuy, onBuyAll, blass }) {
     const visual = withVisuals(seed);
     const inactive = !seed.active && seed.active !== undefined;
@@ -130,7 +139,7 @@ export function SamenLaden({
 
 export function WerkzeugLaden({
     onClose, countdown, gold, toolShopRotation, toolInventory, skillWirkung, skillStufe,
-    plotUnlockedCells, toolShopStock, onBuy, onBuyAll,
+    plotUnlockedCells, toolShopStock, onBuy, onBuyAll, werkzeugPreise = {},
 }) {
     return (
         <StandFenster
@@ -162,7 +171,12 @@ export function WerkzeugLaden({
                         ? rucksackPreisMitRabatt(toolInv.backpackLevel || 0)
                         : tool.id === "pickaxe"
                         ? hackenPreis(toolInv.pickaxesBought || 0)
-                        : tool.price;
+                        // Altar: steigt mit jedem Kauf — hier mitgerechnet, damit nach dem Kauf sofort der nächste Preis dasteht
+                        : tool.id === "altar"
+                        ? altarPreis(toolInv.altare || 0)
+                        // Preis dieses Spielers vom Server (Gießkanne, Köder, Rauschtrank wachsen
+                        // mit dem Acker); der Grundpreis der Rotation nur, bis der da ist.
+                        : (werkzeugPreise[tool.id] ?? tool.price);
                     // Kiste und Vitrine stehen einmal auf dem Grundstück —
                     // danach gilt derselbe „schon vorhanden"-Zustand wie bei
                     // der Schaufel, sonst bliebe der Kauf-Knopf aktiv.
@@ -175,9 +189,10 @@ export function WerkzeugLaden({
                         && (toolInv.pickaxeUses || 0) >= offeneSteine;
                     const isPermanentOwned = (tool.id === "shovel" && toolInv.hasShovel)
                         || (tool.id === "chest" && toolInv.hasChest)
-                        || (tool.id === "vitrine" && toolInv.hasVitrine)
+                        || (tool.id === "anbau" && toolInv.hasAnbau)
                         || (tool.id === "angel" && toolInv.hasAngel)
                         || (tool.id === "profiangel" && toolInv.hasProfiAngel)
+                        || (tool.id === "aquarium" && toolInv.hasAquarium)
                         // Voll ausgebauter Rucksack: der Knopf blieb aktiv und
                         // hat weiter Gold gekostet, ohne Plätze zu geben.
                         || (tool.id === "backpack_upgrade" && (toolInv.backpackLevel || 0) >= BACKPACK_MAX_LEVEL)
@@ -188,7 +203,12 @@ export function WerkzeugLaden({
                     const singleStock = hasRotationStock ? (toolShopStock[tool.id] ?? 0) : null;
                     // Profi-Angel nur mit einfacher Angel (wie werkzeug.js „braucht“)
                     const fehltAngel = tool.id === "profiangel" && !toolInv.hasAngel;
-                    const canBuy = gold >= price && !isPermanentOwned && !fehltAngel && (!hasRotationStock || (singleStock ?? 0) > 0);
+                    // Rauschtrank: mehr als RAUSCHTRANK_MAX trägt man nicht (wie werkzeug.js)
+                    const trankVoll = tool.id === "rauschtrank" && (toolInv.rauschTraenke || 0) >= RAUSCHTRANK_MAX;
+                    // Altäre stehen im Anbau und sind auf ALTAR_MAX begrenzt (wie werkzeug.js)
+                    const fehltAnbau = tool.id === "altar" && !toolInv.hasAnbau;
+                    const altarVoll = tool.id === "altar" && (toolInv.altare || 0) >= ALTAR_MAX;
+                    const canBuy = gold >= price && !isPermanentOwned && !fehltAngel && !trankVoll && !fehltAnbau && !altarVoll && (!hasRotationStock || (singleStock ?? 0) > 0);
                     const description = {
                         pickaxe: offeneSteine === 0
                             ? "Dein Grundstück ist komplett freigelegt."
@@ -202,12 +222,21 @@ export function WerkzeugLaden({
                             : `Stufe ${toolInv.backpackLevel || 0} von ${BACKPACK_MAX_LEVEL} · +10 Plätze pro Upgrade`,
                         watering_can: `Einmalig · verkürzt das Wachstum um ${giesskanneMinuten(skillStufe("giesskanne"))} Minuten · wirkt auf alle Fruchtstände`,
                         chest: `Dauerhaft · ${KISTE_MAX} Plätze für Ernte, ohne Rucksack zu belegen`,
-                        vitrine: `Dauerhaft · ${VITRINE_MAX} Schauplätze, für alle in der Welt sichtbar`,
+                        anbau: "Dauerhaft · macht dein Haus nach rechts breiter: ein Schauraum für bis zu zehn Altäre",
+                        altar: !toolInv.hasAnbau
+                            ? "Braucht zuerst den Haus-Anbau"
+                            : altarVoll
+                                ? `Alle ${ALTAR_MAX} Altäre stehen`
+                                : `Schauplatz für ein Erntestück, in echter Größe und Farbe · du hast ${toolInv.altare || 0} von ${ALTAR_MAX}`,
                         angel: "Dauerhaft · damit angelst du am Steg des Dorfteichs",
                         profiangel: toolInv.hasAngel ? "Dauerhaft · mehr Zeit, um die Ringe zu treffen" : "Braucht zuerst eine einfache Angel",
+                        aquarium: `Dauerhaft · ein eigenes Zimmer links am Haus: das Becken füllt die ganze Wand, ${AQUARIUM_MAX} deiner Fische schwimmen darin`,
                         koeder_wurm: `10 Stück · einfacher Köder, ohne Köder beißt nichts · du hast ${toolInv.koederWurm || 0}`,
                         koeder_teig: `10 Stück · seltene Fische öfter, beißt schneller · du hast ${toolInv.koederTeig || 0}`,
                         koeder_leucht: `5 Stück · epische und legendäre Fische öfter, beißt am schnellsten · du hast ${toolInv.koederLeucht || 0}`,
+                        // Kurz halten: die Kachel zeigt zwei Zeilen. Dass er nicht sinkt und wo man
+                        // trinkt, steht am Knopf an der Leiste, der mit dem ersten Trank erscheint.
+                        rauschtrank: `Ernte-Rausch füllt sich 10 Min. lang 3× so schnell · du hast ${toolInv.rauschTraenke || 0} von ${RAUSCHTRANK_MAX}`,
                     }[tool.id] || "";
                     return (
                         <WarenKachel
@@ -231,7 +260,7 @@ export function WerkzeugLaden({
                                         </KaufKnopf>
                                     )}
                                     <KaufKnopf onClick={() => onBuy(tool)} disabled={!canBuy}>
-                                        {hackenGedeckt ? "Gedeckt" : isPermanentOwned ? "Im Besitz" : fehltAngel ? "Erst Angel" : gold < price ? "Zu teuer" : "Kaufen"}
+                                        {hackenGedeckt ? "Gedeckt" : isPermanentOwned ? "Im Besitz" : fehltAngel ? "Erst Angel" : trankVoll ? "Voll" : gold < price ? "Zu teuer" : "Kaufen"}
                                     </KaufKnopf>
                                 </>
                             }
@@ -290,8 +319,18 @@ export function EierLaden({ onClose, countdown, gold, eggShopStock, onBuy }) {
 }
 
 export function DekoLaden({ onClose, gold, dekoKategorie, setDekoKategorie, onBuy }) {
-        const kategorie = DEKO_KATEGORIEN.find((k) => k.id === dekoKategorie) || DEKO_KATEGORIEN[0];
-        const sichtbar = dekoNachKategorie(kategorie.id);
+        // Themen-Pakete aus dem Laden der Website: ein gekauftes Paket schaltet seine Stücke hier frei — gekauft werden
+        // sie dann wie jede Deko für Gold, so oft man will. Der Reiter fehlt, wenn man kein Paket hat und der Laden
+        // für Besucher noch nicht sichtbar ist.
+        const besitz = useLadenBesitz("garden");
+        const [paketId, setPaketId] = useState(() => (DEKO_PAKETE.find((p) => besitz.has(p.laden)) || DEKO_PAKETE[0]).id);
+        const zeigePakete = ladenSichtbar() || DEKO_PAKETE.some((p) => besitz.has(p.laden));
+        const reiter = DEKO_KATEGORIEN.filter((k) => k.id !== "pakete" || zeigePakete);
+        const kategorie = reiter.find((k) => k.id === dekoKategorie) || reiter[0];
+        const istPakete = kategorie.id === "pakete";
+        const paket = DEKO_PAKETE.find((p) => p.id === paketId) || DEKO_PAKETE[0];
+        const frei = !istPakete || besitz.has(paket.laden);
+        const sichtbar = istPakete ? dekoNachPaket(paket.id) : dekoNachKategorie(kategorie.id);
         return (
         <StandFenster
             titel="Deko-Shop"
@@ -306,13 +345,25 @@ export function DekoLaden({ onClose, gold, dekoKategorie, setDekoKategorie, onBu
                 <StandReiter
                     aktiv={kategorie.id}
                     onWaehlen={setDekoKategorie}
-                    reiter={DEKO_KATEGORIEN.map((k) => ({ key: k.id, label: k.name }))}
+                    reiter={reiter.map((k) => ({ key: k.id, label: k.name }))}
                 />
             }
         >
-            <Regal titel={kategorie.name}>
+            {istPakete && (
+                <div className="mb-2">
+                    <StandReiter aktiv={paket.id} onWaehlen={setPaketId} reiter={DEKO_PAKETE.map((p) => ({ key: p.id, label: besitz.has(p.laden) ? p.name : `${p.name} 🔒` }))} />
+                    {!frei && (
+                        <p className="mt-2 text-sm text-[#f3e3c3]">
+                            Das Paket „{paket.name}“ gibt es im{" "}
+                            <a href="/laden#designs-garden" target="_blank" rel="noreferrer" className="underline underline-offset-2">Laden der Website</a>.
+                            Danach kaufst du seine Stücke hier für Gold, so oft du willst.
+                        </p>
+                    )}
+                </div>
+            )}
+            <Regal titel={istPakete ? paket.name : kategorie.name}>
                 {sichtbar.map((deco) => {
-                    const canBuy = gold >= deco.price;
+                    const canBuy = frei && gold >= deco.price;
                     return (
                         <WarenKachel
                             key={deco.id}
@@ -337,7 +388,7 @@ export function DekoLaden({ onClose, gold, dekoKategorie, setDekoKategorie, onBu
                                         </KaufKnopf>
                                     )}
                                     <KaufKnopf onClick={(e) => { e.currentTarget.blur(); onBuy(deco); }} disabled={!canBuy}>
-                                        {canBuy ? "Kaufen" : "Zu teuer"}
+                                        {canBuy ? "Kaufen" : frei ? "Zu teuer" : "Im Laden"}
                                     </KaufKnopf>
                                 </>
                             }

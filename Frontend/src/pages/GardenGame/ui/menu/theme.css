@@ -105,8 +105,9 @@
  * Pixel-Schrift, eckige Kanten, harte Pixelschatten, kein Weichzeichner.
  * Abschalten: Klasse gf-pixel in GardenShell.jsx entfernen.
  */
+/* Die Kopfzeile der Website über dem Titelbildschirm (components/SiteKopf.jsx, Klasse .site) bleibt im Website-Look */
 .gf-pixel,
-.gf-pixel * {
+.gf-pixel *:not(.site, .site *) {
   font-family: var(--gf-font) !important;
   border-radius: 0 !important;
 }
@@ -119,14 +120,10 @@
   letter-spacing: 0.01em;
 }
 /* Weiche Schatten werden zu harten Stufen — wie ein Sprite, das auf dem Boden steht */
-.gf-pixel .shadow,
-.gf-pixel .shadow-md,
-.gf-pixel .shadow-lg,
-.gf-pixel .shadow-xl,
-.gf-pixel .shadow-2xl {
+.gf-pixel :is(.shadow, .shadow-md, .shadow-lg, .shadow-xl, .shadow-2xl):not(.site *) {
   box-shadow: 4px 4px 0 0 rgb(0 0 0 / 0.45) !important;
 }
-.gf-pixel [class*="backdrop-blur"] {
+.gf-pixel [class*="backdrop-blur"]:not(.site *) {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }

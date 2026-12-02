@@ -20,6 +20,7 @@ import VisitenkarteEditor from "./VisitenkarteEditor.jsx";
 import MitteilungenEinstellungen from "./MitteilungenEinstellungen.jsx";
 import EinladenEinstellungen from "./EinladenEinstellungen.jsx";
 import LadenProfil from "./LadenProfil.jsx";
+import KronkorkenProfil from "./KronkorkenProfil.jsx";
 import BarrierefreiEinstellungen from "../../components/BarrierefreiEinstellungen.jsx";
 import { BARRIEREFREI_TEXTE } from "../../components/barrierefreiTexte.js";
 import {
@@ -31,6 +32,7 @@ import {
 } from "lucide-react";
 
 import { STREAMER_ID } from "../../config/owner";
+import { bestaetige } from "../../utils/rueckfrage.js";
 
 const zahl = (n) => Number(n || 0).toLocaleString("de-DE");
 
@@ -122,7 +124,7 @@ function AnmeldewegeSection({ konto, t, onTwitch, onCode }) {
   const wege = (konto.twitch ? 1 : 0) + (konto.discord ? 1 : 0) + (konto.hatCode ? 1 : 0);
 
   const trennen = async (art) => {
-    if (art === "twitch" && !window.confirm(t.twitchTrennenHinweis)) return;
+    if (art === "twitch" && !(await bestaetige({ text: t.twitchTrennenHinweis, gefaehrlich: true }))) return;
     setBusy(art);
     setFehler("");
     try {
@@ -368,6 +370,8 @@ export default function Profile() {
             {hatFortschritt
               ? <FortschrittSection konto={konto} t={t} lang={lang} />
               : <Card as="p" className="text-sm text-white/55">{t.uebersichtLeer}</Card>}
+            {/* Kronkorken (Währung der Website): Stand und letzte Buchungen, ausgeben im Laden */}
+            {konto && <KronkorkenProfil lang={lang === "en" ? "en" : "de"} konto={konto} />}
             <nav aria-label={t.kurzTitel}>
               <h2 className="text-xs font-bold uppercase tracking-wider text-white/55 mb-2">{t.kurzTitel}</h2>
               <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">

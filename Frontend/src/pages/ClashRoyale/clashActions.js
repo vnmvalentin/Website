@@ -147,6 +147,11 @@ export function createClashActions(emitToLobby, setMyBid) {
     pyramidPick: (row, col) => emitToLobby('clash:pyramid:pick', { row, col }),
     pyramidChatVoteEnd: () => emitToLobby('clash:pyramid:chatVoteEnd'),
 
+    // ── Speeddraft ──────────────────────────────────────────────────────────
+    setSpeedCardCount: (count) => emitToLobby('clash:setSpeedCardCount', { count }),
+    setSpeedTime: (seconds) => emitToLobby('clash:setSpeedTime', { seconds }),
+    speedPick: (cellIndex) => emitToLobby('clash:speed:pick', { cellIndex }),
+
     // ── Lobby-Turnier ────────────────────────────────────────────────────────
     ltourSetEnabled: (enabled) => emitToLobby('clash:ltour:setEnabled', { enabled }),
     ltourSetSettings: (settings) => emitToLobby('clash:ltour:setSettings', { settings }),

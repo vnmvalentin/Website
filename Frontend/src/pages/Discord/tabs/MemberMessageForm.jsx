@@ -51,7 +51,7 @@ export default function MemberMessageForm({
                         <EmojiTextField ref={field} id={`${kind}-message`} value={message} onChange={setMessage} rows={4}
                             emojis={serverEmojis} channels={channels} />
                         <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
-                            <span className="text-[11px] text-white/40 mr-1">{t.member.insert}</span>
+                            <span className="text-xs text-white/40 mr-1">{t.member.insert}</span>
                             {variables.map(([token, hint]) => (
                                 <button key={token} type="button" onMouseDown={e => e.preventDefault()} onClick={() => field.current?.insert(token)} title={hint} className="dc-chip">
                                     {token}
@@ -94,7 +94,7 @@ export default function MemberMessageForm({
                     <span className="dc-label">{t.common.preview}</span>
                     <DiscordPreview kind={kind} style={style} text={message} serverName={serverName} botName={botName}
                         botLanguage={botLanguage} imageUrl={imageUrl(imageLayout)} imageRatio={ratio} />
-                    <p className="text-[11.5px] text-white/35 mt-2">
+                    <p className="text-xs text-white/35 mt-2">
                         {/* Das Beispiel **fett** zeigt die Sternchen bewusst als Text */}
                         {t.member.previewNote}
                     </p>

@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { ITEMS, RARITY } from "../data/items.js";
 import { EQUIPMENT } from "../data/equipment.js";
-import { WEAPONS, TALENTS } from "../data/weapons.js";
+import { WEAPONS, TALENTS, PACTS } from "../data/weapons.js";
 import { PIXEL_ICONS, PALETTE } from "./pixelIcons.js";
 
 // Ein Pfad pro Farbe statt 144 Rechtecken — einmal pro Symbol gebaut
@@ -77,12 +77,13 @@ export function ItemIcon({ id, size = 34, dim = false, title }) {
 // Waffen und Talente aus dem Stufenaufstieg; Rahmen in der Farbe der Waffe/des Talents
 // Evolutionen zeigen das Symbol ihrer Grundwaffe in Goldrahmen mit Stern
 export function UpgradeIcon({ kind, id, size = 34, dim = false }) {
-  const def = kind === "talent" ? TALENTS[id] : WEAPONS[id];
+  // Pakte teilen sich ein Siegel; der Rahmen trägt die Farbe des Pakts
+  const def = kind === "pact" ? PACTS[id] : kind === "talent" ? TALENTS[id] : WEAPONS[id];
   if (!def) return null;
   const evo = !!def.evolvedFrom;
   return (
     <span className="av-item-icon" style={{ width: size, height: size, "--rar": evo ? "#f5cf4a" : def.color, opacity: dim ? 0.35 : 1 }}>
-      <PixelIcon id={def.evolvedFrom || id} size={Math.round(size * 0.78)} />
+      <PixelIcon id={kind === "pact" ? "pakt" : def.evolvedFrom || id} size={Math.round(size * 0.78)} />
       {evo && (
         <svg viewBox="0 0 5 5" width={Math.round(size * 0.36)} height={Math.round(size * 0.36)} shapeRendering="crispEdges" className="absolute -top-[4px] -right-[4px]" aria-hidden="true">
           <path fill="#0a090d" d="M1 0h3v1h1v3h-1v1h-3v-1h-1v-3h1z" />

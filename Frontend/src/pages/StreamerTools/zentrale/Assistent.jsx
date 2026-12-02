@@ -82,12 +82,12 @@ export default function Assistent({ t, user, status, tools, tool, onPick, onClos
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {tools.map((x) => (
               <button key={x.key} type="button" onClick={() => onPick(x.key)} data-pick={x.key}
-                className="text-left flex items-start gap-3 rounded-lg border border-line bg-[#0b0b11] hover:border-accent/45 transition-colors p-4">
+                className="text-left flex items-start gap-3 rounded-lg border border-line bg-[var(--site-bg)] hover:border-accent/45 transition-colors p-4">
                 <x.icon size={18} className="text-accent-soft shrink-0 mt-0.5" aria-hidden="true" />
                 <span className="min-w-0">
                   <span className="flex items-center gap-2 flex-wrap">
                     <span className="font-semibold text-white">{t.tools[x.key]}</span>
-                    {x.cr && <span className="text-[10.5px] font-bold uppercase tracking-wider text-white/40">{w.crTag}</span>}
+                    {x.cr && <span className="text-xs font-bold uppercase tracking-wider text-white/40">{w.crTag}</span>}
                   </span>
                   <span className="block text-sm text-white/50 mt-0.5">{t.toolHints[x.key]}</span>
                 </span>
@@ -119,7 +119,7 @@ export default function Assistent({ t, user, status, tools, tool, onPick, onClos
               ) : (
                 <div className="flex gap-2">
                   <input readOnly value={link.url} onFocus={(e) => e.target.select()} aria-label={w.linkLabel} data-overlay-link
-                    className="min-w-0 flex-1 bg-[#0b0b11] border border-line rounded-md px-3 h-10 text-sm text-white/80 font-mono" />
+                    className="min-w-0 flex-1 bg-[var(--site-bg)] border border-line rounded-md px-3 h-10 text-sm text-white/80 font-mono" />
                   <Button icon={copied ? Check : Copy} onClick={copy}>{copied ? t.actions.copied : t.actions.copy}</Button>
                 </div>
               )}
@@ -148,7 +148,7 @@ export default function Assistent({ t, user, status, tools, tool, onPick, onClos
             )}
           </div>
 
-          <div className="min-w-0 rounded-lg border border-line bg-[#0b0b11] p-4 flex flex-col gap-3" data-obs-check={connected ? "ok" : "waiting"}>
+          <div className="min-w-0 rounded-lg border border-line bg-[var(--site-bg)] p-4 flex flex-col gap-3" data-obs-check={connected ? "ok" : "waiting"}>
             {connected ? (
               <p className="flex items-center gap-2 text-green-300 font-semibold" role="status">
                 <CircleCheck size={18} />{meta.key === "winTracker" ? w.connectedData : w.connected}

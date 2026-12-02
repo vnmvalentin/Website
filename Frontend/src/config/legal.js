@@ -18,6 +18,8 @@ export const LEGAL = {
   street: "Europaring 90",
   zipCity: "53757 Sankt Augustin",
   country: "Deutschland",
+  // Land in der englischen Fassung der Rechtsseiten
+  countryEn: "Germany",
   // Kontakt
   email: "vnmvalbusiness@gmail.com",
   // Telefon — optional; leer = erscheint nirgends
@@ -28,21 +30,31 @@ export const LEGAL = {
   kleinunternehmer: false,
   // Hosting: Name und Sitz des Anbieters, bei dem der Server steht (für die Datenschutzerklärung)
   hoster: "Contabo GmbH, München (Deutschland)",
+  // Dieselbe Angabe für die englische Fassung
+  hosterEn: "Contabo GmbH, Munich (Germany)",
   // Wie viele Tage der Webserver Zugriffsprotokolle (mit IP-Adresse) aufbewahrt. null = noch nicht angegeben.
   // 14 = nginx-logrotate auf dem Server: daily, rotate 13, maxage 14, ifempty (eingestellt 16.11.2026)
   logRetentionDays: 14,
   // Stand der Texte
-  stand: "16. November 2026",
+  stand: "1. Dezember 2026",
+  // Derselbe Stand in der englischen Fassung (pages/Legal/*: jede Seite hat eine deutsche und eine englische Fassung;
+  // die englische ist eine Übersetzung, verbindlich bleibt die deutsche). Bei einer Änderung beide Daten nachziehen.
+  standEn: "1 December 2026",
 };
 
 // Die Rechtsseiten — für den Fuß der Website und die Querverweise zwischen den Seiten
 export const LEGAL_LINKS = [
-  { to: "/impressum", label: "Impressum" },
-  { to: "/datenschutz", label: "Datenschutz" },
-  { to: "/agb", label: "AGB" },
-  { to: "/widerruf", label: "Widerrufsrecht" },
-  { to: "/abo", label: "Abo kündigen" },
+  { to: "/impressum", label: "Impressum", labelEn: "Legal notice" },
+  { to: "/datenschutz", label: "Datenschutz", labelEn: "Privacy" },
+  { to: "/agb", label: "AGB", labelEn: "Terms" },
+  { to: "/widerruf", label: "Widerrufsrecht", labelEn: "Right of withdrawal" },
+  { to: "/abo", label: "Abo kündigen", labelEn: "Cancel subscription" },
 ];
+
+/** Sprachen, in denen es die Rechtsseiten und ihre Verweise gibt. */
+export const LEGAL_LANGS = ["de", "en"];
+/** Beschriftung eines Verweises aus LEGAL_LINKS in der Sprache der Seite. */
+export const legalLabel = (link, lang) => (lang === "en" && link.labelEn ? link.labelEn : link.label);
 
 /** Welche Pflichtangaben noch fehlen (leere Liste = vollständig) */
 export function legalMissing() {

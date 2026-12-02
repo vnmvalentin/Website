@@ -2,10 +2,14 @@
 // Items oder Stufe ändern (recalcStats); kurzzeitige Buffs (Overdrive, Hyperfeuer …) rechnen die Getter unten drauf.
 
 import { ITEMS } from "../data/items.js";
-import { TALENTS, BOONS } from "../data/weapons.js";
+import { TALENTS, BOONS, PACTS } from "../data/weapons.js";
 
 // Stufenkurve im Lauf: anfangs alle ~15–30 s eine Wahl (die eigentliche Belohnung fürs Aufsteigen), später seltener
-export const xpToNext = (level) => Math.round(20 + 12 * Math.pow(level - 1, 1.7));
+// Ab Stufe LATE_FROM wird jede weitere Stufe zusätzlich teurer (+6 % je Stufe darüber): Rückmeldung vom 20.11.2026 —
+// im dritten Zyklus war alles ausgebaut und es blieben 30 Segen in Folge. Bis Stufe 40 (ein normaler erster Sieg)
+// ändert sich nichts.
+const LATE_FROM = 40;
+export const xpToNext = (level) => Math.round((20 + 12 * Math.pow(level - 1, 1.7)) * (1 + Math.max(0, level - LATE_FROM) * 0.06));
 
 // Was jede Stufe nebenbei gibt. Bewusst klein: die Kraft kommt aus den Waffen und Talenten, die man wählt
 // (vorher +20 % Schaden und +30 % Leben pro Stufe — damit lief jeder Lauf nach 10 Minuten von allein)
@@ -19,7 +23,7 @@ function addStats(sum, s) {
   }
 }
 
-function sumStats(items, talents, boons) {
+function sumStats(items, talents, boons, pacts) {
   const sum = {};
   for (const [id, n] of Object.entries(items)) {
     const def = ITEMS[id];
@@ -34,31 +38,35 @@ function sumStats(items, talents, boons) {
   for (const [id, n] of Object.entries(boons || {})) {
     if (BOONS[id] && n > 0) addStats(sum, BOONS[id].stats(n));
   }
+  for (const id of Object.keys(pacts || {})) {
+    if (PACTS[id]) addStats(sum, PACTS[id].stats());
+  }
   return sum;
 }
 
 export function recalcStats(player, kit) {
-  const s = sumStats(player.items, player.talents, player.boons);
+  const s = sumStats(player.items, player.talents, player.boons, player.pacts);
   const L = player.level;
   const g = (k, d = 0) => s[k] ?? d;
   const soul = (player.soulStacks || 0) * 0.01;
 
-  const maxHp = Math.round((kit.hp * (1 + LEVEL_HP * (L - 1)) + g("maxHp")) * (1 + g("maxHpPct")));
+  // Pakte dürfen abziehen — Leben, Tempo, Fläche, Gold und Erfahrung fallen aber nie unter einen Rest
+  const maxHp = Math.round((kit.hp * (1 + LEVEL_HP * (L - 1)) + g("maxHp")) * Math.max(0.2, 1 + g("maxHpPct")));
   const stats = {
     maxHp,
-    damage: kit.damage * (1 + LEVEL_DAMAGE * (L - 1)) * (1 + g("damagePct") + soul),
-    regen: 0.8 + 0.1 * (L - 1) + g("regen"),
+    damage: kit.damage * (1 + LEVEL_DAMAGE * (L - 1)) * Math.max(0.2, 1 + g("damagePct") + soul),
+    regen: (0.8 + 0.1 * (L - 1) + g("regen")) * g("regenMult", 1),
     armor: kit.armor + g("armor"),
     critChance: Math.min(1, kit.crit + g("critChance")),
-    critMult: 2,
+    critMult: 2 + g("critMultAdd"),
     attackSpeed: 1 + g("attackSpeedPct"),
-    moveSpeed: kit.speed * (1 + g("moveSpeedPct")),
+    moveSpeed: kit.speed * Math.max(0.4, 1 + g("moveSpeedPct")),
     projectiles: g("projectiles"),
     pierce: g("pierce"),
     range: 1 + g("rangePct"),
     cdMult: g("cdMult", 1),
     lifeOnHit: g("lifeOnHit"),
-    gold: 1 + g("goldPct"),
+    gold: Math.max(0.2, 1 + g("goldPct")),
     pickupRadius: 120 * (1 + g("pickupPct")),
     dodge: 1 - 1 / (1 + 0.12 * g("dodgeStacks")),
     utilityCharges: g("utilityCharges"),
@@ -68,9 +76,9 @@ export function recalcStats(player, kit) {
     shieldMax: Math.round(maxHp * g("shieldPct")),
     // Waffen: Abklingzeit (Stoppuhr & Co. wirken mit), Fläche, zusätzliche Geschosse/Ziele
     weaponCd: g("cdMult", 1) * g("weaponCdMult", 1),
-    area: 1 + g("areaPct"),
+    area: Math.max(0.4, 1 + g("areaPct")),
     weaponCount: g("weaponCount"),
-    xpGain: 1 + g("xpPct"),
+    xpGain: Math.max(0.2, 1 + g("xpPct")),
   };
 
   // Lebenspunkte prozentual mitziehen, wenn das Maximum steigt (sonst wäre eine Lebensbeere bei vollem Leben "leer")

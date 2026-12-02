@@ -7,40 +7,38 @@
 // Wer später dazukommt, blendet weich ein. Namensschilder (HTML) gibt es nur, solange die
 // Kamera durch den Saal geht — am Platz würden sie über der Leinwand stören.
 //
-// Figuren: Comic-Figuren mit Sitz-Clips (peopleFigure.js, Profilbild im Namensschild); per
-// figures: 'robots' oder als Ersatz das Roboter-Mannequin (mocapFigure.js), zuletzt die errechnete
-// Figur (chatterFigure.js). Bis das feststeht, werden Namen gesammelt.
+// Figuren: die Blobs mit Skelett (blobFigure.js) wie in „Stream Starting“ — Aussehen aus dem Partykeller (am Konto,
+// gesucht über Twitch-ID oder Namen), sonst ein fester Zufalls-Blob; das Profilbild steht im Namensschild. Bis die
+// Bewegungen geladen sind, werden Namen gesammelt.
 import * as THREE from 'three';
-import { buildFigure, applyPose, sitPose, neutralPose, figureState } from './chatterFigure';
-import { loadFigureKit, buildMocapFigure, SIT_BACK, SIT_HIP_Y } from './mocapFigure';
 import { requestChatAvatar } from './chatAvatars';
-import { requestLook, cachedLook } from './sceneLink';
-import { loadPeopleKit, buildPersonFigure, personSeed, PERSON_SIT_HIP_Y, PERSON_SIT_BACK, PERSON_SEATED_TOP, FESTIVE_HATS } from './peopleFigure';
-
-/** Hüftgelenk über der Sitzfläche (Polster-Oberkante 0,525) und leicht vor der Lehne. */
-const HIP_ON_SEAT = 0.62;
+import { requestBlob, cachedBlob } from './sceneLink';
+import { loadBlobBasics, buildBlobFigure } from './blobFigure';
+/** Wie weit vor der Lehne die Figur sitzt. */
 const HIP_SEAT_Z = 0.08;
-/** Kopf-Oberkante einer sitzenden Comic-Figur über dem Boden der Reihe. */
-export const PERSON_SEATED_HEAD_TOP = HIP_ON_SEAT - PERSON_SIT_HIP_Y + PERSON_SEATED_TOP;
 
-/** Sitzende Comic-Figur (gleiche Schnittstelle wie unten). */
-function personSitter(kit, opts, seed) {
-  // Selbst gebaute Figur (Figurbaukasten) — per ID oder, im Abspann, per Login
-  const known = cachedLook(opts.userId, opts.name);
-  const pSeed = personSeed(opts.userId || opts.name);
-  // Weihnachten: ohne eigene Figur mit Mütze oder Geweih
-  const fig = buildPersonFigure(kit, {
-    seed: pSeed, popcorn: opts.popcorn, envMap: opts.envMap, look: known,
-    festive: opts.festive ? FESTIVE_HATS[(pSeed >>> 3) % FESTIVE_HATS.length] : null,
-  });
-  if (!known) requestLook(opts.userId, (lk) => { if (lk) fig.setOutfit(lk); }, opts.name);
+// ── Blobs (seit 2.12.2026 der Normalfall, wie in „Stream Starting“) ──
+/** Maßstab der Blobs im Kino: kleiner als auf der Tanzfläche (0,7) — ihr Kopf ist groß und stünde sonst vor der Leinwand. */
+export const BLOB_KINO_S = 0.55;
+/** Polster-Oberkante des Sessels über dem Boden der Reihe. */
+const POLSTER = 0.525;
+/** So viel tiefer als im Stehen sitzt der Halter des Blobs je Maßstab-Einheit (Partykeller: Sofa 0,55 m → 0,22 m bei 1,25). */
+const BLOB_SITZ_TIEF = 0.264;
+/** Kopf-Oberkante eines sitzenden Blobs samt Hut über dem Boden der Reihe (Scheitel 2,21 − 0,2 im Sitzen, +0,3 Hut). */
+export const BLOB_SEATED_HEAD_TOP = POLSTER + (2.31 - BLOB_SITZ_TIEF) * BLOB_KINO_S;
+
+/** Sitzender Blob (gleiche Schnittstelle wie unten). Aussehen: Partykeller-Stand am Konto, sonst fester Zufalls-Blob. */
+function blobSitter(opts, seed) {
+  const known = cachedBlob(opts.userId, opts.name);
+  const fig = buildBlobFigure({ seed, look: known, thema: opts.festive ? 'christmas' : null, scale: BLOB_KINO_S, popcorn: opts.popcorn });
+  if (!known) requestBlob(opts.userId, (blob) => { if (blob) fig.setOutfit(blob); }, opts.name);
   fig.group.rotation.y = Math.PI;
-  fig.play(seed % 10 < 3 ? 'sitTalk' : 'sit', { fade: 0, offset: Math.random(), timeScale: 0.85 + Math.random() * 0.3 });
+  fig.play('sit', { fade: 0 });
   const look = { cur: 0, from: 0, to: 0, at: -10, next: Math.random() * 4 };
   return {
     fig,
     avatarInLabel: true,
-    place(seat) { fig.group.position.set(seat.x, seat.y + HIP_ON_SEAT - PERSON_SIT_HIP_Y, seat.z + HIP_SEAT_Z - PERSON_SIT_BACK); },
+    place(seat) { fig.group.position.set(seat.x, seat.y + POLSTER - BLOB_SITZ_TIEF * BLOB_KINO_S, seat.z + HIP_SEAT_Z); },
     update(t, dt) {
       if (t > look.next) {
         look.from = look.cur;
@@ -54,44 +52,6 @@ function personSitter(kit, opts, seed) {
       fig.update(dt);
     },
     headTop: () => fig.headTop(),
-  };
-}
-
-/** Sitzende Mocap-Figur mit gleicher Schnittstelle wie die Posen-Figur unten. */
-function mocapSitter(kit, opts) {
-  const fig = buildMocapFigure(kit, opts);
-  fig.group.rotation.y = Math.PI;
-  fig.play(Math.random() < 0.3 ? 'sitTalk' : 'sit', { fade: 0, offset: Math.random(), timeScale: 0.85 + Math.random() * 0.3 });
-  const look = { cur: 0, from: 0, to: 0, at: -10, next: Math.random() * 4 };
-  return {
-    fig,
-    place(seat) { fig.group.position.set(seat.x, seat.y + HIP_ON_SEAT - SIT_HIP_Y, seat.z + HIP_SEAT_Z - SIT_BACK); },
-    update(t, dt) {
-      // ab und zu umschauen
-      if (t > look.next) {
-        look.from = look.cur;
-        look.to = (Math.random() - 0.5) * (Math.random() < 0.3 ? 1.1 : 0.4);
-        look.at = t;
-        look.next = t + 3 + Math.random() * 7;
-      }
-      const k = Math.min(1, Math.max(0, (t - look.at) / 0.8));
-      look.cur = look.from + (look.to - look.from) * k * k * (3 - 2 * k);
-      fig.setLook(look.cur);
-      fig.update(dt);
-    },
-    headTop: () => fig.headTop(),
-  };
-}
-
-function poseSitter(opts, seed) {
-  const fig = buildFigure(opts);
-  const state = figureState(seed, opts.popcorn);
-  const pose = neutralPose();
-  return {
-    fig,
-    place(seat) { fig.group.position.set(seat.x, seat.y, seat.z); },
-    update(t) { sitPose(t, state, pose); applyPose(fig, pose, Math.PI); },
-    headTop: () => fig.hatTop + pose.hipY,
   };
 }
 
@@ -108,29 +68,28 @@ function hash(str) {
  * @param {THREE.Scene} scene
  * @param {HTMLElement|null} overlay  Ebene für die Namensschilder
  * @param {{ x: number, y: number, z: number }[]} seats  freigegebene Sitzplätze (Boden der Reihe, Sitzmitte)
- * @param {{ skip?: string[], envMap?: THREE.Texture|null, figures?: 'people'|'robots' }} opts
- *   skip: Namen, die nie Platz nehmen (Kanal selbst, Bots); figures: Comic-Figuren (Standard) oder Roboter
+ * @param {{ skip?: string[], festive?: boolean }} opts
+ *   skip: Namen, die nie Platz nehmen (Kanal selbst, Bots); festive: Zufalls-Blobs tragen eine Weihnachtsmütze
  */
-export function createAudience(scene, overlay, seats, { skip = [], envMap = null, figures = 'people', festive = false } = {}) {
+export function createAudience(scene, overlay, seats, { skip = [], festive = false } = {}) {
   const people = new Map();              // name (klein) → Person
   const free = seats.map((s, i) => i);
   const skipSet = new Set(skip.map((s) => s.toLowerCase()));
   const tmp = new THREE.Vector3();
   let clock = 0;
   let lastT = 0;
-  // Figurart steht erst nach dem Laden fest: bis dahin Namen sammeln
-  let kit;                               // undefined = lädt noch, null = Ersatzfigur
-  let peopleKit = null;                  // Comic-Figuren geladen
+  // Bis die Bewegungen der Blobs geladen sind, Namen sammeln
+  let bereit = false;
   let disposed = false;
   const queued = [];
-  // Profilbilder, die noch unterwegs sind (für settled(): erst zeigen, wenn die Köpfe stimmen)
+  // Profilbilder, die noch unterwegs sind (für settled())
   let avatarsWaiting = 0;
   let onAvatarsDone = null;
   const kitReady = (async () => {
-    peopleKit = figures === 'people' ? await loadPeopleKit() : null;
-    const k = peopleKit ? null : await loadFigureKit();
+    // (laden die Bewegungen nicht, sitzen die Blobs eben nicht — sie stehen dann still am Platz, statt zu fehlen)
+    await loadBlobBasics();
     if (disposed) return;
-    kit = peopleKit || k;
+    bereit = true;
     for (const [p, instant] of queued.splice(0)) add(p, instant);
   })();
 
@@ -146,7 +105,7 @@ export function createAudience(scene, overlay, seats, { skip = [], envMap = null
   const add = ({ name, color, userId = null }, instant) => {
     const key = String(name || '').toLowerCase();
     if (!key || skipSet.has(key) || people.has(key)) return;
-    if (kit === undefined) {
+    if (!bereit) {
       if (!queued.some(([q]) => String(q.name).toLowerCase() === key)) queued.push([{ name, color, userId }, instant]);
       return;
     }
@@ -155,8 +114,7 @@ export function createAudience(scene, overlay, seats, { skip = [], envMap = null
     const seat = seats[seatIdx];
     const seed = hash(key);
     const popcorn = seed % 100 < 35;
-    const opts = { name, userId, color: color || FALLBACK_COLORS[seed % FALLBACK_COLORS.length], popcorn, envMap, festive };
-    const body = peopleKit ? personSitter(peopleKit, opts, seed) : kit ? mocapSitter(kit, opts) : poseSitter(opts, seed);
+    const body = blobSitter({ name, userId, popcorn, festive }, seed);
     const { fig } = body;
     let avatarImg = null;
     body.place(seat);

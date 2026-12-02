@@ -17,6 +17,7 @@ const ImageGuess = lazy(() => import("./clash/ImageGuess"));
 const CardWordle = lazy(() => import("./clash/CardWordle"));
 const ColorGuess = lazy(() => import("./clash/ColorGuess"));
 const HeutePage = lazy(() => import("./clash/HeutePage"));
+const DailyGamesPage = lazy(() => import("./clash/DailyGamesPage"));
 const ViewerGamesPage = lazy(() => import("./clash/ViewerGamesPage"));
 const NuzlockePage = lazy(() => import("./Nuzlocke/NuzlockePage"));
 // Stats-Seiten (scout/): Spieler, Clans, Ranglisten, Decks, Karten, Vergleich — Daten über /api/clash/scout
@@ -59,6 +60,8 @@ export const clashRoyaleRoutes = (
       <Route path="farbe" element={<ColorGuess />} />
       {/* Tagesrunde aller fünf Ratespiele mit Serie und Bestenliste (clash/dailyRound.js, Backend clashRoyale/daily/) */}
       <Route path="heute" element={<HeutePage />} />
+      {/* Daily Games: alle Kartenrätsel auf einer Seite (vorher der Reiter „Kartenspiele“ der Stats-Seite) */}
+      <Route path="daily" element={<DailyGamesPage />} />
       <Route path="viewer-games" element={<ViewerGamesPage />} />
       {/* Die Stats-Startseite lag bis Nov. 2026 hier — alte Links führen auf die Hauptseite */}
       <Route path="spieler" element={<ToClashMain />} />

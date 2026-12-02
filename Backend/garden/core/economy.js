@@ -34,6 +34,7 @@ const { wirkung, gibXp, skillStand } = require("./skills");
 const { sonderform } = require("../world/ereignisse");
 const { unitAusText, istSaisonSorte, SAISON_ERLOES } = require("./tageszeit");
 const { kreuzungBeiErnte } = require("./kreuzung");
+const { rucksackFrei } = require("./rucksack");
 
 const SPECIAL_BOOST = { golden: 2.0, rainbow: 5.0 };
 const GOLD_MAX = 9_000_000_000_000_000;
@@ -402,9 +403,8 @@ function harvestCell(state, key, now = Date.now(), { einlagern = true } = {}) {
     // Der Platz zählt nur, wenn das Stück auch im Rucksack landet. `einlagern: false`
     // ist der Weg für Aufrufer, die den Wert nur berechnen wollen.
     if (einlagern) {
-        const maxSlots = Math.max(1, Number(state.inventoryMaxSlots) || 50);
-        const belegt = (state.inventory?.length || 0) + (state.harvestedItems?.length || 0);
-        if (belegt >= maxSlots) return { ok: false, status: 400, error: "Rucksack voll." };
+        // Fische zählen mit (core/rucksack.js)
+        if (rucksackFrei(state) <= 0) return { ok: false, status: 400, error: "Rucksack voll." };
     }
 
     let norm; let special; let effekte; let basis;
@@ -548,9 +548,7 @@ function harvestCell(state, key, now = Date.now(), { einlagern = true } = {}) {
 
     if (einlagern) {
         const lager = Array.isArray(state.harvestedItems) ? state.harvestedItems : [];
-        const maxSlots = Math.max(1, Number(state.inventoryMaxSlots) || 50);
-        const belegt = (state.inventory?.length || 0) + lager.length;
-        const stuecke = zweites && belegt + 2 <= maxSlots ? [item, zweites] : [item];
+        const stuecke = zweites && rucksackFrei(state) >= 2 ? [item, zweites] : [item];
         if (stuecke.length === 1) zweites = null;
         state.harvestedItems = [...stuecke, ...lager];
     }
@@ -712,7 +710,10 @@ function harvestManyCells(state, keys, now = Date.now(), { einlagern = true } = 
 // Wetter-Effekt eines Stücks dürfen sich beim Ein- und Auslagern nicht ändern,
 // sonst hätte man über den Umweg „rein, raus" einen Werteditor.
 const KISTE_MAX = 100;
-const VITRINE_MAX = 12;
+// Die Vitrine (12 Plätze) ist seit 22.11.2026 durch Schauplätze ersetzt: ein Stück je gekauftem
+// Altar (core/werkzeug.js). Der Speicher heißt weiter `vitrineItems`, die Ablage weiter "vitrine" —
+// Routen, Browser und Momentaufnahme für Besucher bleiben damit unverändert.
+const VITRINE_MAX = 10;
 
 /**
  * Woher ein eingelagertes Stück stammt und wohin es zurückgehört.
@@ -736,8 +737,18 @@ const KISTE_KATEGORIEN = Object.keys(KISTE_QUELLEN);
 
 const ABLAGEN = {
     chest: { feld: "chestItems", max: KISTE_MAX, name: "Kiste", kategorien: KISTE_KATEGORIEN },
-    vitrine: { feld: "vitrineItems", max: VITRINE_MAX, name: "Vitrine", kategorien: ["ernte"] },
+    vitrine: { feld: "vitrineItems", max: VITRINE_MAX, name: "Schauplätze", kategorien: ["ernte"], jeAltar: true },
 };
+
+/** Wie viel in eine Ablage passt — bei den Schauplätzen so viel, wie Altäre gekauft sind. */
+function ablageMax(state, ablage) {
+    if (!ablage.jeAltar) return ablage.max;
+    const { werkzeugVon } = require("./werkzeug"); // lazy wie überall zwischen economy und werkzeug
+    return Math.min(ablage.max, werkzeugVon(state).altare);
+}
+const vollText = (state, ablage) => (ablage.jeAltar
+    ? (ablageMax(state, ablage) === 0 ? "Du hast noch keinen Altar — die gibt es im Werkzeugladen." : `Alle ${ablageMax(state, ablage)} Altäre sind belegt.`)
+    : `${ablage.name} ist voll (${ablage.max}).`);
 
 function ablageListe(state, feld) {
     return Array.isArray(state[feld]) ? state[feld] : [];
@@ -765,12 +776,8 @@ function kategorieVon(item) {
     return KISTE_QUELLEN[k] ? k : "ernte";
 }
 
-/** Freie Rucksackplätze — Samen und Ernte teilen sich die Plätze. */
-function freieRucksackplaetze(state) {
-    const maxSlots = Math.max(1, Number(state.inventoryMaxSlots) || 50);
-    const belegt = (state.inventory?.length || 0) + (state.harvestedItems?.length || 0);
-    return maxSlots - belegt;
-}
+/** Freie Rucksackplätze — Samen, Ernte und Fische teilen sich die Plätze (core/rucksack.js). */
+const freieRucksackplaetze = rucksackFrei;
 
 /** Ein Stück aus seiner Herkunftsliste in die Ablage schieben. Ohne Prüfungen. */
 function schiebeHinein(state, ablage, kategorie, idx) {
@@ -805,8 +812,8 @@ function ablageEinlagern(state, art, itemId) {
         const liste = ablageListe(state, KISTE_QUELLEN[kategorie].feld);
         const idx = liste.findIndex((i) => i && stueckId(i) === gesucht);
         if (idx === -1) continue;
-        if (ablageListe(state, ablage.feld).length >= ablage.max) {
-            return { ok: false, status: 400, error: `${ablage.name} ist voll (${ablage.max}).` };
+        if (ablageListe(state, ablage.feld).length >= ablageMax(state, ablage)) {
+            return { ok: false, status: 400, error: vollText(state, ablage) };
         }
         return { ok: true, item: schiebeHinein(state, ablage, kategorie, idx) };
     }
@@ -819,7 +826,7 @@ function ablageAuslagern(state, art, itemId) {
     if (!ablage) return { ok: false, status: 400, error: "Unbekannte Ablage." };
     const inhalt = ablageListe(state, ablage.feld);
     const idx = inhalt.findIndex((i) => i && stueckId(i) === String(itemId));
-    if (idx === -1) return { ok: false, status: 400, error: `Das liegt nicht in deiner ${ablage.name}.` };
+    if (idx === -1) return { ok: false, status: 400, error: ablage.jeAltar ? "Das liegt auf keinem deiner Altäre." : `Das liegt nicht in deiner ${ablage.name}.` };
     if (KISTE_QUELLEN[kategorieVon(inhalt[idx])].slotKosten && freieRucksackplaetze(state) <= 0) {
         return { ok: false, status: 400, error: "Rucksack voll — mach erst Platz." };
     }
@@ -834,8 +841,8 @@ function ablageAuslagern(state, art, itemId) {
 function ablageAllesEin(state, art) {
     const ablage = ABLAGEN[art];
     if (!ablage) return { ok: false, status: 400, error: "Unbekannte Ablage." };
-    let frei = ablage.max - ablageListe(state, ablage.feld).length;
-    if (frei <= 0) return { ok: false, status: 400, error: `${ablage.name} ist voll (${ablage.max}).` };
+    let frei = ablageMax(state, ablage) - ablageListe(state, ablage.feld).length;
+    if (frei <= 0) return { ok: false, status: 400, error: vollText(state, ablage) };
 
     let bewegt = 0;
     for (const kategorie of ablage.kategorien) {
@@ -848,7 +855,7 @@ function ablageAllesEin(state, art) {
         }
     }
     if (bewegt === 0) return { ok: false, status: 400, error: "Du hast nichts dabei." };
-    return { ok: true, bewegt, rest: ablageListe(state, ablage.feld).length >= ablage.max };
+    return { ok: true, bewegt, rest: ablageListe(state, ablage.feld).length >= ablageMax(state, ablage) };
 }
 
 /**
@@ -859,7 +866,7 @@ function ablageAllesAus(state, art) {
     const ablage = ABLAGEN[art];
     if (!ablage) return { ok: false, status: 400, error: "Unbekannte Ablage." };
     if (ablageListe(state, ablage.feld).length === 0) {
-        return { ok: false, status: 400, error: `Deine ${ablage.name} ist leer.` };
+        return { ok: false, status: 400, error: ablage.jeAltar ? "Auf deinen Altären liegt nichts." : `Deine ${ablage.name} ist leer.` };
     }
 
     let bewegt = 0;

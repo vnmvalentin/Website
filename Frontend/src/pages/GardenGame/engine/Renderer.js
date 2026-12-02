@@ -1,6 +1,7 @@
 // engine/Renderer.js
 import { MAP_CONFIG, TILE_SIZE, STEIN_REIHEN, istSteinfeldWegRow, getSignLayout, getDirtCellWorldPos, BODEN, weltHash, weltRauschen } from './MapConfig';
 import { versionedAsset } from './assetVersion';
+import { ladeBild } from './bildLaden';
 import {
     getGrowthProgressForRender,
     isPlantReadyForRender,
@@ -119,6 +120,13 @@ export const MAILBOX_RESKIN_BILD = {
     magepunk: "/garden-assets/world/mailbox_variants/magepunk.png",
     nature: "/garden-assets/world/mailbox_variants/nature.png",
     rusty: "/garden-assets/world/mailbox_variants/rusty.png",
+    // Aus den Deko-Paketen im Laden der Website (21.11.2026, tools/paketGebaeude.cjs)
+    paket_spuk: "/garden-assets/world/mailbox_variants/paket_spuk.png",
+    paket_feen: "/garden-assets/world/mailbox_variants/paket_feen.png",
+    paket_lava: "/garden-assets/world/mailbox_variants/paket_lava.png",
+    paket_schrott: "/garden-assets/world/mailbox_variants/paket_schrott.png",
+    paket_tiefsee: "/garden-assets/world/mailbox_variants/paket_tiefsee.png",
+    paket_galaxie: "/garden-assets/world/mailbox_variants/paket_galaxie.png",
 };
 
 const RARITY_COLORS = {
@@ -513,7 +521,9 @@ export default class Renderer {
         // Leinwandgröße gebracht, damit sie tagsüber keinen Speicher belegt.
         this._nachtLayer = null;
         this._nachtLayerCtx = null;
-        this._loadAtlas();
+        // Kein _loadAtlas() beim Start: Einen Atlas (garden-assets/atlas/) gibt es nicht und kein Werkzeug baut ihn.
+        // Die Abfrage lief bei jedem Betreten ins Leere (404 in der Konsole). Alle Bilder kommen einzeln über
+        // _imageCache. Wer einen Atlas baut, ruft _loadAtlas() hier wieder auf.
     }
 
     draw(state, player) {
@@ -557,6 +567,7 @@ export default class Renderer {
         this._tuer = state.tuer || null;
         this._figurAussehen = state.playerAppearance || null;
         this._tierhutJeSlot = state.tierhutJeSlot || null;
+        this._tierthemaJeSlot = state.tierthemaJeSlot || null;
         // Auf welchem Grundstück das Editor-Raster liegt (slot.id, nicht der Index)
         // — null heisst: Editor aus.
         this._editorSlotId = Number.isInteger(state.editorSlotId) ? state.editorSlotId : null;
@@ -745,6 +756,7 @@ export default class Renderer {
         this._tuer = state.tuer || null;
         this._figurAussehen = state.playerAppearance || null;
         this._tierhutJeSlot = state.tierhutJeSlot || null;
+        this._tierthemaJeSlot = state.tierthemaJeSlot || null;
         this._editorSlotId = null;
         this._zoom = state.zoom || 1;
         this._weather = weather;
@@ -889,7 +901,12 @@ export default class Renderer {
                         durchsicht(e, T * 0.9, hoehe);
                         this._drawPlant(e.plant, e.cellX, e.cellY, e.slotId, e.cacheKey);
                         const t = treffer[nTreffer] || (treffer[nTreffer] = { sx: 0, sy: 0, halb: 0, hoch: 0, wx: 0, wy: 0 });
-                        t.sx = p.sx; t.sy = p.sy; t.halb = p.s * T * 0.45; t.hoch = p.s * (hoehe + 8);
+                        // Trefferfläche so hoch, wie die Pflanze GERADE gezeichnet ist — nicht so hoch,
+                        // wie ihre Art ausgewachsen wird. Sonst zeigte ein Setzling seine Infokarte
+                        // schon, wenn man auf ein leeres Feld ein bis drei Reihen dahinter zeigte.
+                        const profil = ARCHETYPE_PROFILES[getPlantArchetypeKey(e.plant.seedId)] || ARCHETYPE_PROFILES.leafy;
+                        const sichtbar = this._plantVisualHeight(e.plant, profil, this._frameNow);
+                        t.sx = p.sx; t.sy = p.sy; t.halb = p.s * T * 0.45; t.hoch = p.s * (sichtbar + 4);
                         t.wx = e.cellX + T / 2; t.wy = e.cellY + T / 2;
                         nTreffer++;
                     }
@@ -2999,6 +3016,31 @@ export default class Renderer {
         return this._imageCache.get(versionedAsset(rawSrc))?.status || null;
     }
 
+    /**
+     * Laufbilder eines Tieres in einem Thema aus dem Laden: /garden-assets/animals/<name>/<thema>-1.png und -2.png
+     * (tools/tierThemen.cjs). null, solange sie laden oder wenn es das Tier in dem Thema nicht gibt.
+     */
+    _resolveThemaFrames(baseImage, thema) {
+        const m = /\/animals\/([^/.]+)\.(?:png|jpg|jpeg)$/i.exec(baseImage || "");
+        if (!m || !/^[a-z]+$/.test(thema)) return null;
+        const key = m[1] + ":" + thema;
+        const gemerkt = this._petFrameCache.get(key);
+        if (gemerkt !== undefined) return gemerkt;
+        const f1 = "/garden-assets/animals/" + m[1] + "/" + thema + "-1.png";
+        const f2 = "/garden-assets/animals/" + m[1] + "/" + thema + "-2.png";
+        const s1 = this._bildStatus(f1);
+        if (!s1) {
+            this._getImage(f1);
+            this._getImage(f2);
+            return null;
+        }
+        const s2 = this._bildStatus(f2);
+        if (s1 === "loading" || !s2 || s2 === "loading") return null;
+        const frames = s1 === "ready" ? [f1, s2 === "ready" ? f2 : f1] : null;
+        this._petFrameCache.set(key, frames);
+        return frames;
+    }
+
     _resolvePetFrames(baseImage) {
         const m = /\/animals\/([^/.]+)\.(?:png|jpg|jpeg)$/i.exec(baseImage || "");
         if (!m) return null;
@@ -3064,7 +3106,9 @@ export default class Renderer {
                 : takt ? 1 + sprung * 0.06 : 1;
 
         // Laufbilder wechseln nur in Bewegung; im Stand bleibt Bild 1 stehen.
-        const frames = this._resolvePetFrames(pet.image);
+        // Tier-Thema des Besitzers (Laden): eigene Bilder je Tierart; solange sie laden oder fehlen, das normale Tier
+        const thema = this._tierthemaJeSlot?.[pet.slotIndex];
+        const frames = (thema && this._resolveThemaFrames(pet.image, thema)) || this._resolvePetFrames(pet.image);
         const src = frames
             ? (moving ? frames[Math.floor(this.frame / 9) % 2] : frames[0])
             : pet.image;
@@ -4083,10 +4127,12 @@ export default class Renderer {
         const src = versionedAsset(rawSrc);
         const cached = this._imageCache.get(src);
         if (cached) return cached.status === "ready" ? cached.img : null;
-        const img = new Image();
-        const entry = { status: "loading", img };
+        const entry = { status: "loading", img: null };
         this._imageCache.set(src, entry);
-        img.onload = () => {
+        // Mit Nachholen: ein vom Server abgewiesenes Bild (429 beim Massenstart) blieb
+        // sonst bis zum Neuladen der Seite leer. "error" kommt erst, wenn es endgültig fehlt.
+        const beiFehler = () => { entry.status = "error"; };
+        const beiGeladen = () => {
             entry.status = "ready";
             this._slotStaticCache.clear();
             for (const [k, v] of this._weltCache) if (!v.fertig) this._weltCache.delete(k);
@@ -4097,8 +4143,7 @@ export default class Renderer {
             // Bildes ja nicht ändert (siehe _getBodenLayer).
             this._bodenLayerCache.clear();
         };
-        img.onerror = () => { entry.status = "error"; };
-        img.src = src;
+        entry.img = ladeBild(src, { onload: beiGeladen, onerror: beiFehler });
         return null;
     }
 

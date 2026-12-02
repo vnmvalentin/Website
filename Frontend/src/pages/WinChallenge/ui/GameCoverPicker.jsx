@@ -139,8 +139,8 @@ export default function GameCoverPicker({ icon, onChange, t, controlKey, size = 
         } ${
           currentUrl && !thumbBroken
             ? "ring-1 ring-white/10 hover:ring-white/40"
-            : `border border-dashed hover:border-violet-400 hover:text-violet-300 ${
-                open ? "border-violet-400 text-violet-300" : "border-white/25 text-white/40"
+            : `border border-dashed hover:border-accent hover:text-accent-soft ${
+                open ? "border-accent text-accent-soft" : "border-white/25 text-white/40"
               }`
         }`}
       >
@@ -163,7 +163,7 @@ export default function GameCoverPicker({ icon, onChange, t, controlKey, size = 
           role="dialog"
           aria-label={t.coverPick}
           style={{ position: "fixed", width: POPOVER_W, ...pos }}
-          className="z-50 flex flex-col bg-[#1c1c27] rounded-md shadow-xl shadow-black/50 text-white overflow-hidden"
+          className="z-50 flex flex-col bg-surface-raised rounded-md shadow-xl shadow-black/50 text-white overflow-hidden"
         >
           <div className="relative shrink-0 p-2">
             <Search size={15} className="absolute left-[18px] top-1/2 -translate-y-1/2 text-white/35 pointer-events-none" />
@@ -180,7 +180,7 @@ export default function GameCoverPicker({ icon, onChange, t, controlKey, size = 
               }}
               placeholder={t.coverSearch}
               maxLength={50}
-              className="w-full bg-white/[0.06] hover:bg-white/[0.09] focus:bg-white/[0.09] rounded-sm pl-8 pr-3 py-2 text-sm text-white placeholder-white/25 outline-none ring-1 ring-transparent focus:ring-violet-500 transition-colors"
+              className="w-full bg-white/[0.06] hover:bg-white/[0.09] focus:bg-white/[0.09] rounded-sm pl-8 pr-3 py-2 text-sm text-white placeholder-white/25 outline-none ring-1 ring-transparent focus:ring-accent transition-colors"
             />
           </div>
 
@@ -191,7 +191,7 @@ export default function GameCoverPicker({ icon, onChange, t, controlKey, size = 
                 type="button"
                 onClick={() => pick(g)}
                 className={`w-full flex items-center gap-3 px-3 py-1.5 text-left transition-colors hover:bg-white/[0.08] focus:bg-white/[0.08] outline-none ${
-                  g.url === currentUrl ? "bg-violet-500/15" : ""
+                  g.url === currentUrl ? "bg-accent/15" : ""
                 }`}
               >
                 <img src={g.url} alt="" loading="lazy" className="shrink-0 w-[27px] h-9 object-cover rounded-[2px] bg-white/[0.06]" />

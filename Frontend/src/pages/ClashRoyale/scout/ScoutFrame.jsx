@@ -1,7 +1,7 @@
 // ScoutFrame.jsx — Rahmen aller Stats-Seiten unter /clash: Rautenhintergrund wie der Hub, oben der Weg zurück,
 // Sprache und Einstellungen, darunter die Bereiche (Spieler, Ranglisten, Meta Decks, Crown Series, Karten, Vergleich)
 // und die Suche. Auf breiten Bildschirmen stehen Favoriten und zuletzt Angesehenes in den Rändern jeder Seite.
-// Am Fuß führen Links zu den übrigen Clash-Royale-Seiten (Minigames, Kartenspiele, Streamer-Werkzeuge).
+// Am Fuß führt die Leiste „Mehr Clash Royale“ (clash/HubSections.jsx) zu den übrigen Clash-Royale-Seiten.
 // Läuft in der CR-Hülle (ui/CrShell.jsx).
 import React, { useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -15,6 +15,7 @@ import StatsBackdrop, { StaticBackdrop } from './StatsBackdrop';
 import { CrBattle, CrCards, CrCrown, CrKingBlue, CrSettings, CrSwap, CrTrophy } from '../ui/CrIcons';
 import crownSeriesImg from '../../../assets/clashRoyale/modes/CR_CrownSeriesIcon.webp';
 import ScoutSearch from './ScoutSearch';
+import HubSections from '../clash/HubSections';
 import { SavedPanel } from './parts';
 import { useScoutText } from './scoutI18n';
 import './scout.css';
@@ -120,12 +121,8 @@ export default function ScoutFrame({ seo, noSearch = false, wide = false, childr
         </main>
 
         <footer className="w-full max-w-6xl mx-auto px-3 md:px-6 pb-8">
-          {!isMain && <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm">
-            <span className="cr-eyebrow">{t.moreTitle}</span>
-            <Link to={`/clash-royale${q}`} className="crs-link text-white/80">{t.moreMinigames}</Link>
-            <Link to={`/clash?reiter=kartenspiele${lang === 'en' ? '&lang=en' : ''}`} className="crs-link text-white/80">{t.moreCardGames}</Link>
-            <Link to={`/clash?reiter=streamer${lang === 'en' ? '&lang=en' : ''}`} className="crs-link text-white/80">{t.moreStreamer}</Link>
-          </div>}
+          {/* Die Startseite trägt die Leiste selbst, direkt unter den Stats-Kacheln */}
+          {!isMain && <HubSections current="stats" lang={lang} />}
           <p className="text-white/35 text-[11px] text-center max-w-lg mx-auto leading-relaxed mt-5">
             {t.notAffiliated}{' '}
             <a href="https://supercell.com/en/fan-content-policy/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white/60">{t.fanPolicy}</a>.

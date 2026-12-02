@@ -48,7 +48,10 @@ import ErgebnisTeilen from "../../components/ErgebnisTeilen.jsx";
 import { blobbyErgebnis } from "./ergebnis.js";
 import { zaehleBlobbyPartie } from "./kontoStand.js";
 import { eigeneZier } from "./zier.js";
+import { eigenerLook, eigenesDesign, gezeigt } from "./designs.js";
+import { eigenerBlob } from "./beach/eigenerBlob.js";
 import BlobbySettings from "./BlobbySettings";
+import { useBlobbyShell, spielVonFeld } from "./ui/shellContext.js";
 import BeachGame from "./beach/BeachGame";
 import { DEFAULT_SETTINGS, normalizeSettings, POWERUP_LABELS, settingsSummary } from "./settings";
 import { BLOBBY_SOCKET_OPTS } from "./net";
@@ -199,6 +202,7 @@ function BlobbyGame({ socket, mySlot, status, players, settings, slots, mirror, 
   const rafCountRef = useRef(0);   // nur für die ?net=1-Diagnose
   const namesRef = useRef({});
   const ziersRef = useRef({}); // Accessoires aus dem Laden je Platz (zier.js)
+  const lookRef = useRef({ stoffe: {}, ball: 0, platz: 0 }); // Stoff je Platz, dazu Ball und Platz des Bilds (designs.js)
   const slotsRef = useRef(slots);
   // Laufende Nummer der Eingabe. Der Server schickt sie im Schnappschuss zurück; gebraucht
   // wird sie dort nur noch, um überholte Pakete zu verwerfen — der Client gleicht nichts
@@ -303,6 +307,11 @@ function BlobbyGame({ socket, mySlot, status, players, settings, slots, mirror, 
   slotsRef.current = slots;
   namesRef.current = Object.fromEntries(slots.map((s) => [s, players?.[s]?.name || ""]));
   ziersRef.current = Object.fromEntries(slots.map((s) => [s, players?.[s]?.zier || 0]));
+  lookRef.current = {
+    stoffe: Object.fromEntries(slots.map((s) => [s, players?.[s]?.stoff || 0])),
+    ball: gezeigt("ball", eigenesDesign("ball"), players, slots),
+    platz: gezeigt("platz", eigenesDesign("platz"), players, slots),
+  };
 
   // Nur Änderungen gehen raus — gehaltene Tasten kosten kein Netz. Die laufende Nummer
   // dient dem Server nur dazu, überholte Pakete zu verwerfen.
@@ -653,13 +662,13 @@ function BlobbyGame({ socket, mySlot, status, players, settings, slots, mirror, 
 
       const r3d = r3dRef.current;
       if (r3d) {
-        r3d.render(w, { names: namesRef.current, ziers: ziersRef.current, slots: active, mySlot, mirror, dt });
+        r3d.render(w, { names: namesRef.current, ziers: ziersRef.current, ...lookRef.current, slots: active, mySlot, mirror, dt });
         return;
       }
       const scale = canvas.width / worldW;
       if (mirror) ctx.setTransform(-scale, 0, 0, scale, canvas.width, 0);
       else ctx.setTransform(scale, 0, 0, scale, 0, 0);
-      drawScene(ctx, w, { names: namesRef.current, ziers: ziersRef.current, slots: active, dpr, mirror });
+      drawScene(ctx, w, { names: namesRef.current, ziers: ziersRef.current, ...lookRef.current, slots: active, dpr, mirror });
     };
     raf = requestAnimationFrame(frame);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
@@ -845,6 +854,8 @@ export default function BlobbyRoom() {
   const { code: rawCode } = useParams();
   const code = String(rawCode || "").toUpperCase();
   const navigate = useNavigate();
+  // Blobby Volley oder Blobby 3D: Adresse und Name kommen von der Hülle
+  const { basis, titel, setzeSpiel } = useBlobbyShell();
 
   const socketRef = useRef(null);
   const nameUsedRef = useRef("");
@@ -918,7 +929,7 @@ export default function BlobbyRoom() {
     setError("");
     try {
       localStorage.setItem("blobby_last_name", nameUsedRef.current);
-      localStorage.setItem("blobby_session", JSON.stringify({ code, name: nameUsedRef.current }));
+      localStorage.setItem("blobby_session", JSON.stringify({ code, name: nameUsedRef.current, drei: basis === "/blobby-3d" }));
     } catch { /* ignore */ }
     setPhase("in-game");
   }, [code]);
@@ -940,7 +951,7 @@ export default function BlobbyRoom() {
         nameUsedRef.current = saved.name;
         setName(saved.name);
         setPhase((p) => (p === "in-game" ? p : "joining"));
-        s.emit("bv:join", { code, name: saved.name, zier: eigeneZier() }, handleJoinAck);
+        s.emit("bv:join", { code, name: saved.name, zier: eigeneZier(), look: eigenerLook(), skin: eigenerBlob() }, handleJoinAck);
       } else {
         setPhase((p) => (p === "in-game" ? p : "name-entry"));
       }
@@ -976,20 +987,20 @@ export default function BlobbyRoom() {
     setError("");
     nameUsedRef.current = trimmed;
     setPhase("joining");
-    socketRef.current?.emit("bv:join", { code, name: trimmed, zier: eigeneZier() }, handleJoinAck);
+    socketRef.current?.emit("bv:join", { code, name: trimmed, zier: eigeneZier(), look: eigenerLook(), skin: eigenerBlob() }, handleJoinAck);
   };
 
   const claimSlot = () => {
     const trimmed = nameUsedRef.current || name.trim();
     if (!trimmed) return;
-    socketRef.current?.emit("bv:join", { code, name: trimmed, zier: eigeneZier() }, handleJoinAck);
+    socketRef.current?.emit("bv:join", { code, name: trimmed, zier: eigeneZier(), look: eigenerLook(), skin: eigenerBlob() }, handleJoinAck);
   };
 
   const leaveGame = () => {
     socketRef.current?.emit("bv:leave");
     socketRef.current?.disconnect();
     try { localStorage.removeItem("blobby_session"); } catch { /* ignore */ }
-    navigate("/blobby");
+    navigate(basis);
   };
 
   const requestRematch = () => socketRef.current?.emit("bv:rematch");
@@ -997,7 +1008,7 @@ export default function BlobbyRoom() {
   const swapTeam = () => socketRef.current?.emit("bv:swap");
 
   const copyLink = async () => {
-    const url = `${window.location.origin}/blobby/${code}`;
+    const url = `${window.location.origin}${basis}/${code}`;
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
@@ -1006,6 +1017,17 @@ export default function BlobbyRoom() {
   };
 
   const settings = useMemo(() => normalizeSettings(game?.settings || DEFAULT_SETTINGS), [game?.settings]);
+
+  // Der Link gehört zum anderen Spiel (z. B. ein alter /blobby-Link auf eine 3D-Partie): Hülle und Adresse umstellen.
+  // Ohne Seitenwechsel — der würde den Raum neu aufbauen und die Verbindung zur Partie trennen.
+  const spielFeld = game?.settings?.field;
+  useEffect(() => {
+    if (!spielFeld) return;
+    const soll = spielVonFeld(spielFeld);
+    if (soll.basis === basis) return;
+    setzeSpiel(soll);
+    window.history.replaceState(window.history.state, "", `${soll.basis}/${code}`);
+  }, [spielFeld, basis, code, setzeSpiel]);
   const slots = useMemo(
     () => (game?.slots?.length ? game.slots : settings.mode === "2v2" ? [1, 2, 3, 4] : [1, 2]),
     [game?.slots, settings.mode]
@@ -1039,7 +1061,7 @@ export default function BlobbyRoom() {
   if (phase === "loading" || phase === "joining") {
     return (
       <div className="w-full max-w-md mx-auto px-4 py-20 text-center">
-        <SEO title="Blobby Volley" description="Tritt einer Blobby-Volley-Partie bei." path={`/blobby/${code}`} />
+        <SEO title={titel} description={`Tritt einer Partie ${titel} bei.`} path={`${basis}/${code}`} />
         <Loader2 size={26} className="animate-spin bv-sea mx-auto mb-3" />
         <p className="bv-dim text-sm">{phase === "joining" ? "Trete bei …" : "Verbinde …"}</p>
       </div>
@@ -1049,11 +1071,11 @@ export default function BlobbyRoom() {
   if (phase === "not-found") {
     return (
       <div className="w-full max-w-md mx-auto px-4 py-16">
-        <SEO title="Blobby Volley" description="Diese Blobby-Volley-Partie wurde nicht gefunden." path={`/blobby/${code}`} />
+        <SEO title={titel} description="Diese Partie wurde nicht gefunden." path={`${basis}/${code}`} />
         <div className="bv-card p-6 text-center">
           <h1 className="bv-display text-[28px] mb-2">Spiel nicht gefunden</h1>
           <p className="text-sm bv-dim mb-5">Dieser Link ist abgelaufen oder die Partie wurde beendet.</p>
-          <button type="button" onClick={() => navigate("/blobby")} className="bv-btn">
+          <button type="button" onClick={() => navigate(basis)} className="bv-btn">
             Zum Hauptmenü
           </button>
         </div>
@@ -1064,7 +1086,7 @@ export default function BlobbyRoom() {
   if (phase === "name-entry") {
     return (
       <div className="w-full max-w-md mx-auto px-4 py-16">
-        <SEO title="Blobby Volley · Einladung" description="Tritt einer Blobby-Volley-Partie bei." path={`/blobby/${code}`} />
+        <SEO title={`${titel} · Einladung`} description={`Tritt einer Partie ${titel} bei.`} path={`${basis}/${code}`} />
         <div className="bv-card p-6 text-center">
           <span className="bv-menu-icon mx-auto mb-4"><Volleyball size={22} /></span>
           <h1 className="bv-display text-[30px] mb-1">Du bist eingeladen</h1>
@@ -1119,12 +1141,12 @@ export default function BlobbyRoom() {
   } else if (hud.phase === "serve") {
     banner = "Aufschlag …";
   } else if (hud.phase === "point") {
-    banner = hud.reason === "touches" ? `Mehr als ${settings.maxTouches} Berührungen!` : "Punkt!";
+    banner = hud.reason === "touches" ? `Mehr als ${settings.maxTouches} Berührungen!` : hud.reason === "out" ? "Aus!" : "Punkt!";
   }
 
   return (
     <div className="w-full max-w-6xl mx-auto px-3 md:px-4 py-4 md:py-6">
-      <SEO title={`Blobby Volley · ${code}`} description="Live-Partie Blobby Volley." path={`/blobby/${code}`} />
+      <SEO title={`${titel} · ${code}`} description={`Live-Partie ${titel}.`} path={`${basis}/${code}`} />
 
       {toast && <div className="bv-toast bv-card" role="status">{toast}</div>}
 
@@ -1157,7 +1179,8 @@ export default function BlobbyRoom() {
           )}
           <button type="button" onClick={copyLink} className="bv-btn bv-btn-sm bv-btn-ghost">
             {copied ? <Check size={15} className="bv-sea" /> : <Copy size={15} />}
-            {copied ? "Kopiert" : "Link kopieren"}
+            {/* Text im eigenen span: Übersetzt der Browser die Seite, bleibt der Knopf so richtig (utils/uebersetzungSchutz.js) */}
+            <span>{copied ? "Kopiert" : "Link kopieren"}</span>
           </button>
           <button type="button" onClick={leaveGame} className="bv-btn bv-btn-sm bv-btn-ghost">
             <LogOut size={15} />
@@ -1328,7 +1351,7 @@ export default function BlobbyRoom() {
                 <p className="text-sm bv-dim mb-3">Schick den Link an deine Leute:</p>
                 <div className="flex items-center gap-2">
                   <code className="bv-input flex-1 !py-2 text-xs sm:text-sm truncate text-left font-sans">
-                    {window.location.origin}/blobby/{code}
+                    {window.location.origin}{basis}/{code}
                   </code>
                   <button type="button" onClick={copyLink} className="bv-btn shrink-0 !px-3.5" aria-label="Link kopieren">
                     {copied ? <Check size={16} /> : <Copy size={16} />}

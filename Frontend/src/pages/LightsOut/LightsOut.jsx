@@ -8,7 +8,9 @@ import { SYMBOLS, STROKE_ONLY, SYMBOL_NAMES } from './symbols';
 import { useCoop, loadName } from './useCoop';
 import './theme.css';
 import { useFontLink } from '../../components/shell/useFontLink';
-import BackToSite from '../../components/shell/BackToSite';
+import SiteKopf from "../../components/SiteKopf.jsx";
+import { HUELLE_TEXTE } from "../../components/huelleTexte.js";
+import { useLanguage } from "../../i18n/language.js";
 import ErgebnisTeilen from '../../components/ErgebnisTeilen';
 import { lightsOutErgebnis } from './ergebnis';
 import { meldeAenderung } from '../../utils/spielstand';
@@ -20,6 +22,8 @@ const PREFS_KEY = 'lo:prefs';
 const BEST_KEY = 'lo:best-run';
 const PROGRESS_KEY = 'lo:progress';
 const NOTES_KEY = 'lo:notes';
+// Den Anfang zu Hause schon einmal durchgespielt? Dann lässt er sich überspringen.
+const PROLOG_KEY = 'lo:prolog';
 const clampLevel = (n) => Math.max(0, Math.min(LEVELS.length - 1, Math.floor(Number(n) || 0)));
 
 function readJson(key, fallback) {
@@ -147,7 +151,7 @@ function Controls() {
       <dt>C</dt><dd>Schleichen — fast lautlos (halten)</dd>
       <dt>F</dt><dd>Taschenlampe an/aus — ohne Licht gewöhnen sich die Augen</dd>
       <dt>E</dt><dd>Aufheben, lesen, verstecken, benutzen (halten: drehen, einsetzen)</dd>
-      <dt>0 – 9</dt><dd>Code am Zahlenschloss eingeben</dd>
+      <dt>E / Klick</dt><dd>Zahlenschloss: Pfeil oder Riegel unter dem Fadenkreuz drücken (Mausrad dreht das Rad)</dd>
       <dt>Esc</dt><dd>Pause</dd>
     </dl>
   );
@@ -219,7 +223,9 @@ function Jumpscare({ soft, phase }) {
  */
 function NoteSheet({ note }) {
   const sheet = (
-    <div className={`lo-note-sheet${note.paused ? ' is-reading' : ''}`} role="note">
+    <div className={`lo-note-sheet${note.paused ? ' is-reading' : ''}${note.art ? ` is-${note.art}` : ''}`} role="note">
+      {/* Fotos und der Prospekt zeigen ihr Bild; je Art sieht das Blatt anders aus (theme.css) */}
+      {note.bild && <img className="lo-note-bild" src={note.bild} alt="" />}
       <b>{note.title}</b>
       <p>{note.text}</p>
       <small>{note.paused && <span className="lo-note-state">Spiel pausiert</span>}<span><kbd>E</kbd> weglegen</span></small>
@@ -268,19 +274,6 @@ function Hud({ hud }) {
           </div>
         )}
       </div>
-      {hud.code?.active && (
-        <div className="lo-code">
-          <div className="lo-code-row">
-            {hud.code.order.map((id, i) => (
-              <div key={id} className="lo-code-cell">
-                <SymbolIcon id={id} />
-                <b>{hud.code.entered[i] ?? '·'}</b>
-              </div>
-            ))}
-          </div>
-          <small>Ziffern tippen · Rücktaste löscht</small>
-        </div>
-      )}
       {hud.message && <div className="lo-message" key={hud.message}>{hud.message}</div>}
       {!hud.hidden && <div className="lo-cross" />}
       {hud.prompt && (
@@ -289,17 +282,22 @@ function Hud({ hud }) {
           {hud.hold > 0 && <span className="lo-hold"><span style={{ width: `${hud.hold * 100}%` }} /></span>}
         </div>
       )}
-      <div className="lo-meters">
-        <div className={`lo-meter${hud.battery < 20 ? ' is-low' : ''}`}>
-          <span>Licht {hud.light ? '' : '(aus)'}</span>
-          <div><i style={{ width: `${hud.battery}%` }} /></div>
-        </div>
-        <div className={`lo-meter${hud.exhausted ? ' is-low' : ''}`}>
-          <span>Ausdauer{hud.sneaking ? ' · schleichst' : ''}</span>
-          <div><i style={{ width: `${hud.stamina}%` }} /></div>
-        </div>
-      </div>
-      <div className="lo-time">{mmss(hud.time)}</div>
+      {/* Zu Hause (hud.plain) gibt es weder Akku noch Ausdauer noch Zeit */}
+      {!hud.plain && (
+        <>
+          <div className="lo-meters">
+            <div className={`lo-meter${hud.battery < 20 ? ' is-low' : ''}`}>
+              <span>Licht {hud.light ? '' : '(aus)'}</span>
+              <div><i style={{ width: `${hud.battery}%` }} /></div>
+            </div>
+            <div className={`lo-meter${hud.exhausted ? ' is-low' : ''}`}>
+              <span>Ausdauer{hud.sneaking ? ' · schleichst' : ''}</span>
+              <div><i style={{ width: `${hud.stamina}%` }} /></div>
+            </div>
+          </div>
+          <div className="lo-time">{mmss(hud.time)}</div>
+        </>
+      )}
       {hud.team && (
         <ul className="lo-team">
           {hud.team.map((m, i) => (
@@ -401,6 +399,8 @@ export default function LightsOut() {
   // Bis wohin man schon gekommen ist — im Menü lässt sich dort weitermachen
   const [reached, setReached] = useState(() => clampLevel(readJson(PROGRESS_KEY, { level: 0 }).level));
   const [screen, setScreen] = useState('menu'); // menu | game | end | nogl
+  // Sprache der Website-Kopfzeile im Hauptmenü
+  const { lang: siteLang } = useLanguage({ supported: HUELLE_TEXTE.langs });
   const [loading, setLoading] = useState(false);
   const [fading, setFading] = useState(false);
   // Art der Blende: '' = weich (0,8 s), 'hard' = harter Schnitt (Aufprall im Vorspann), 'slow' = langsames
@@ -418,6 +418,7 @@ export default function LightsOut() {
   const [gpu] = useState(detectGpu);
   const [worldReady, setWorldReady] = useState(false);
   const [pending, setPending] = useState(null);
+  const [prologSeen, setPrologSeen] = useState(() => !!readJson(PROLOG_KEY, { seen: false }).seen);
   // Koop: Start-Nutzlast der laufenden Koop-Runde (Ebene, Seed) bzw. null
   const [coopRun, setCoopRun] = useState(null);
   const coopRunRef = useRef(null);
@@ -465,7 +466,8 @@ export default function LightsOut() {
   /**
    * Startet eine Ebene. total = Zeit der bisher geschafften Ebenen in diesem Durchgang,
    * full = Durchgang hat bei Ebene 1 begonnen (nur dann zählt die Gesamtzeit als Bestzeit).
-   * how.autoplay = direkter Übergang aus der vorigen Ebene, how.intro = Anfahrt im Auto.
+   * how.autoplay = direkter Übergang aus der vorigen Ebene, how.intro = Anfahrt im Auto,
+   * how.prolog = der Anfang zu Hause (prolog.js) — danach geht es von selbst mit der Anfahrt weiter.
    */
   const start = useCallback(async (level, total = 0, full = level === 0, how = {}) => {
     setResult(null);
@@ -474,11 +476,12 @@ export default function LightsOut() {
     setHud(null);
     // Neue Ebene beginnt pausiert — außer beim direkten Übergang (vorher blieb "läuft" vom letzten Spiel stehen)
     if (!how.autoplay) setPaused(true);
-    setRun({ level, total, full, intro: !!how.intro });
+    setRun({ level, total, full, intro: !!how.intro, prolog: !!how.prolog });
     setLoading(true);
     let mod;
+    let pro = null;
     try {
-      mod = await import('./game');
+      [mod, pro] = await Promise.all([import('./game'), how.prolog ? import('./prolog') : null]);
     } catch {
       setLoading(false);
       setScreen('nogl');
@@ -487,7 +490,7 @@ export default function LightsOut() {
     setLoading(false);
     // Erzeugt wird das Spiel im Effekt unten, sobald die Bühne wirklich im DOM steht
     // (ein requestAnimationFrame kam auf langsamen Rechnern vor dem Rendern dran — dann startete nichts)
-    setPending({ mod, level, total, full, ...how });
+    setPending({ mod, pro, level, total, full, ...how });
     setScreen('game');
   }, []);
   const startRef = useRef(start);
@@ -519,12 +522,12 @@ export default function LightsOut() {
     const stage = stageRef.current;
     if (!stage) return;
     setPending(null);
-    const { mod, level, total, full, autoplay, intro, net, seed } = pending;
+    const { mod, pro, level, total, full, autoplay, intro, net, seed, prolog } = pending;
     if (!hostRef.current) hostRef.current = mod.createHost(stage);
     if (!hostRef.current) { setScreen('nogl'); return; }
     stopGame();
     const seedParam = Number(new URLSearchParams(window.location.search).get('seed')) || undefined;
-    const game = mod.createGame(hostRef.current, { ...prefsRef.current, quality: prefsRef.current.gfx, level, seed: seed ?? seedParam, autoplay, intro, net }, {
+    const callbacks = {
       onHud: setHud,
       onPause: setPaused,
       onFade: (on, mode) => { setFadeMode(mode || ''); setFading(on); },
@@ -542,6 +545,15 @@ export default function LightsOut() {
       onEnd: (r) => {
         setScare(null);
         setNote(null);
+        if (r.prolog) {
+          // Zu Hause fertig: ohne Zwischenbildschirm ins Auto (das Bild ist schon abgeblendet)
+          writeJson(PROLOG_KEY, { seen: true });
+          setPrologSeen(true);
+          setFadeMode('');
+          setFading(true);
+          setTimeout(() => start(0, 0, true, { intro: true, autoplay: true }), 900);
+          return;
+        }
         if (net) {
           // Koop: Weiter bzw. Neustart bestimmt der Host (alle laden auf sein Startsignal hin)
           const c = coopRef.current;
@@ -592,7 +604,12 @@ export default function LightsOut() {
         }
         setScreen('end');
       },
-    });
+    };
+    const gameOpts = { ...prefsRef.current, quality: prefsRef.current.gfx };
+    // Die Anfahrt beginnt im Auto (skipTv): Was früher die Fernsehmeldung erzählt hat, erlebt man jetzt zu Hause
+    const game = prolog && pro
+      ? pro.createProlog(hostRef.current, gameOpts, callbacks)
+      : mod.createGame(hostRef.current, { ...gameOpts, level, seed: seed ?? seedParam, autoplay, intro, skipTv: !!intro, net }, callbacks);
     gameRef.current = game;
     if (import.meta.env.DEV) window.__lo = game;
     // „Los“ erst, wenn alles geladen und vorgewärmt ist; beim Ebenenwechsel bleibt es bis dahin schwarz
@@ -600,7 +617,8 @@ export default function LightsOut() {
     game.whenReady().then(() => {
       if (gameRef.current !== game) return;
       setWorldReady(true);
-      if (autoplay) setFading(false);
+      // (in die Anfahrt blendet das Spiel selbst auf, sobald der Wagen rollt)
+      if (autoplay && !intro) setFading(false);
     });
     setDialog(null);
   }, [pending, screen, start, stopGame]);
@@ -627,10 +645,12 @@ export default function LightsOut() {
       )}
       {screen === 'game' && !cinematic && <div className="lo-vignette" style={{ '--fear': paused ? 0 : (hud?.fear || 0) }} />}
       {screen === 'game' && <div className="lo-grain" aria-hidden="true" />}
-      {screen === 'game' && !paused && !scare && !cinematic && <Hud hud={hud} />}
+      {screen === 'game' && !paused && !scare && !cinematic && !hud?.peephole && <Hud hud={hud} />}
+      {/* Blick durch den Türspion: nur ein runder Ausschnitt bleibt frei */}
+      {screen === 'game' && !paused && hud?.peephole && <div className="lo-peephole" aria-hidden="true" />}
       {screen === 'game' && !paused && cinematic && <p className="lo-skip"><kbd>Leertaste</kbd> überspringen</p>}
-      {/* Anruf während der Anfahrt: Untertitel (Jonas ist nur verrauscht zu hören, Lena spricht man selbst) */}
-      {screen === 'game' && !paused && cinematic && hud.line && (
+      {/* Untertitel: der Anruf während der Anfahrt und das Band zu Hause (Jonas ist nur verrauscht zu hören, Lena spricht man selbst) */}
+      {screen === 'game' && !paused && !note && hud?.line && (
         <p className={`lo-subtitle${hud.line.who === 'Jonas' ? ' is-call' : ''}`} key={hud.line.text}>
           {hud.line.who && <b>{hud.line.who}</b>}
           {hud.line.text}
@@ -643,12 +663,14 @@ export default function LightsOut() {
       {screen === 'game' && paused && !scare && !loading && (
         <div className="lo-overlay">
           <div className="lo-panel">
-            <p className="lo-kicker">Ebene {run.level + 1} von {LEVELS.length}{coopRun ? ' · Koop' : ''}</p>
-            <h2>{hud && !cinematic ? 'Pause' : run.intro ? 'Lights Out' : current.title}</h2>
-            {/* Neues Spiel: der Vorspann erzählt, worum es geht — hier nichts vorwegnehmen */}
+            <p className="lo-kicker">{run.prolog ? 'Zu Hause' : `Ebene ${run.level + 1} von ${LEVELS.length}`}{coopRun ? ' · Koop' : ''}</p>
+            <h2>{hud && !cinematic ? 'Pause' : run.intro || run.prolog ? 'Lights Out' : current.title}</h2>
+            {/* Neues Spiel: der Anfang erzählt, worum es geht — hier nichts vorwegnehmen */}
             {!(hud && !cinematic) && (
               <p className="lo-lead">
-                {run.intro ? 'Es beginnt mit einem Vorspann von etwa einer Minute. Die Leertaste überspringt ihn.' : current.intro}
+                {run.prolog
+                  ? 'Es beginnt bei dir zu Hause. Jonas hat dir ein Paket geschickt — sieh es dir in Ruhe an.'
+                  : run.intro ? 'Es geht mit der Fahrt nach Erlengrund los, etwa eine Minute. Die Leertaste überspringt sie.' : current.intro}
               </p>
             )}
             {coopRun && <p className="lo-lead is-warn">Koop: Die Welt läuft weiter, während du hier stehst.</p>}
@@ -658,6 +680,9 @@ export default function LightsOut() {
               <button type="button" className="lo-btn is-primary" disabled={!hud && !worldReady} onClick={resume}>
                 {hud ? 'Weiter' : worldReady ? 'Los' : 'Lädt …'}
               </button>
+              {run.prolog && prologSeen && (
+                <button type="button" className="lo-btn" onClick={() => start(0, 0, true, { intro: true })}>Anfang überspringen</button>
+              )}
               <button type="button" className="lo-btn" onClick={toMenu}>{coopRun ? 'Raum verlassen' : 'Hauptmenü'}</button>
             </div>
             <p className="lo-note">Kopfhörer empfohlen — Geräusche verraten, wo etwas ist.</p>
@@ -666,24 +691,26 @@ export default function LightsOut() {
       )}
 
       {screen === 'menu' && (
-        <div className="lo-menu">
+        // Kopfzeile der Website über dem Menü (seit 20.11.2026; vorher „Website“ oben links), der Inhalt rückt darunter
+        <div className="lo-menu" style={{ paddingTop: 73 }}>
           <div className="lo-menu-light" aria-hidden="true" />
-          <BackToSite className="lo-back" iconSize={17} alwaysLabel />
+          <div className="absolute inset-x-0 top-0 z-20"><SiteKopf lang={siteLang} anmeldung="konto" navAb="lg" kompakt /></div>
           <div className="lo-menu-inner is-center">
             <Bulb />
             <h1 className="lo-title">Lights Out</h1>
-            <p className="lo-tagline">Dein Bruder ist seit drei Tagen verschwunden. Sein Auto steht am Tor des Sanatoriums Erlengrund — geschlossen seit 1987.</p>
+            <p className="lo-tagline">Dein Bruder ist ins Sanatorium Erlengrund gegangen, um etwas zu vergessen. Vierzig Tage ohne Licht, hieß es dort. Geschlossen seit 1987.</p>
             {touchOnly ? (
               <p className="lo-warn">Dieses Spiel braucht Maus und Tastatur. Öffne es am Computer.</p>
             ) : (
               <div className="lo-menu-list">
-                <button type="button" className="lo-btn is-primary is-big" onClick={() => start(0, 0, true, { intro: true })}>Neues Spiel</button>
+                <button type="button" className="lo-btn is-primary is-big" onClick={() => start(0, 0, true, { prolog: true })}>Neues Spiel</button>
                 {reached > 0 && (
                   <button type="button" className="lo-btn is-big" onClick={() => start(reached, 0, false)}>
                     Weiter: Ebene {reached + 1} · {LEVELS[reached].title}
                   </button>
                 )}
-                <button type="button" className="lo-btn is-big" onClick={() => { coop.setError(''); setDialog('coop'); }}>Koop · 2–4 Spieler</button>
+                {/* Koop ist vorerst aus dem Menü: Die Geschichte wird für einen Spieler umgebaut (Raum, Warteraum und
+                    Abgleich bleiben im Code, bis entschieden ist, ob er zurückkommt) */}
                 <div className="lo-menu-row">
                   <button type="button" className="lo-btn" onClick={() => setDialog('settings')}>Einstellungen</button>
                   <button type="button" className="lo-btn" onClick={() => setDialog('controls')}>Steuerung</button>
@@ -758,7 +785,7 @@ export default function LightsOut() {
             </p>
             <div className="lo-actions">
               <button type="button" className="lo-btn is-primary"
-                onClick={() => (finished ? start(0, 0, true, { intro: true }) : start(result.level, run.total, run.full))}>
+                onClick={() => (finished ? start(0, 0, true, { prolog: true }) : start(result.level, run.total, run.full))}>
                 {finished ? 'Neues Spiel' : 'Nochmal'}
               </button>
               {finished && (

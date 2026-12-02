@@ -133,7 +133,7 @@ test('Routen: abonnieren, Stand, Themen ändern, abbestellen, Probe; kaputte Abo
   try {
     const s = await call('GET', '/schluessel');
     assert.equal(s.body.publicKey, 'OEFFENTLICH');
-    assert.deepEqual(s.body.themen.map((t) => t.id), ['live', 'updates', 'antworten', 'einladungen', 'mitspielen', 'giveaways']);
+    assert.deepEqual(s.body.themen.map((t) => t.id), ['live', 'updates', 'antworten', 'einladungen', 'mitspielen', 'giveaways', 'geschenke']);
     assert.equal(s.body.themen.find((t) => t.id === 'antworten').persoenlich, true);
 
     assert.equal((await call('PUT', '/abo', { abo: abo(1, 'evil.example'), themen: ['live'] })).status, 400);

@@ -84,12 +84,14 @@ function useSubathonSim() {
 
 const TWITCH_ORDER = ["poll", "alert-follow", "goal", "subathon", "prediction", "alert-bits", "stats"];
 
-function TwitchLive({ lang }) {
+function TwitchLive({ lang, zeige }) {
   // Standardtexte (Ziel-Überschriften, Alert-Texte) in der Sprache der Seite
   const m = useMemo(() => effectiveModules(withLanguage(defaultConfig(), lang)), [lang]);
   const sim = useDemoSim(true, 2, lang);
   const subathon = useSubathonSim();
-  const shown = TWITCH_ORDER[useBeat(TWITCH_SWITCH_MS) % TWITCH_ORDER.length];
+  const beat = useBeat(TWITCH_SWITCH_MS);
+  // ?vorschau=<modul> auf der Produktseite hält ein Overlay fest (scripts/vorschaubilder.cjs fotografiert so jedes einzeln)
+  const shown = TWITCH_ORDER.includes(zeige) ? zeige : TWITCH_ORDER[beat % TWITCH_ORDER.length];
   const t = OVERLAY_TEXTS.dict(lang);
 
   let el = null;
@@ -120,14 +122,15 @@ const LIVE = { "win-tracker": WinTrackerLive, "win-challenge": WinChallengeLive,
  * @param {object} props
  * @param {string} props.id    Produkt (PRODUCT_IDS)
  * @param {string} props.lang  'de' | 'en'
+ * @param {string} [props.zeige]  nur Twitch-Overlays: dieses Modul festhalten statt durchzuwechseln (poll, prediction, goal, stats …)
  */
-export default function ProductPreview({ id, lang }) {
+export default function ProductPreview({ id, lang, zeige }) {
   const Live = LIVE[id];
   if (!Live) return null;
   // inert: reine Vorführung — nichts darin soll Klick oder Fokus bekommen
   return (
     <div className="absolute inset-0" inert aria-hidden="true">
-      <FitBox inset="inset-[6%]"><Live lang={lang} /></FitBox>
+      <FitBox inset="inset-[6%]"><Live lang={lang} zeige={zeige} /></FitBox>
     </div>
   );
 }

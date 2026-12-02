@@ -9,11 +9,14 @@ const SPIELE = [
   { id: "seed-runners", name: "Seed Runners", praefixe: ["/seed-runners"] },
   { id: "sacrifice-and-sigils", name: "Sacrifice & Sigils", praefixe: ["/sacrifice-and-sigils"] },
   { id: "blobby", name: "Blobby Volley", praefixe: ["/blobby"] },
+  // eigenes Spiel seit dem 18.11.2026; Räume und Partien zählt weiter der gemeinsame Server unter „blobby“
+  { id: "blobby-3d", name: "Blobby 3D", praefixe: ["/blobby-3d"] },
   { id: "flick-soccer", name: "Flick Soccer", praefixe: ["/flick-soccer"] },
   { id: "worldflip", name: "Worldflip", praefixe: ["/worldflip"] },
   { id: "lights-out", name: "Lights Out", praefixe: ["/lights-out"] },
   // Spieleabend ersetzt Connect 4 (17.11.2026); alte /connect4-Links leiten dorthin weiter und zählen mit
   { id: "spieleabend", name: "Spieleabend", praefixe: ["/spieleabend", "/connect4"] },
+  { id: "partykeller", name: "Partykeller", praefixe: ["/partykeller"] },
   // Der Minigame-Hub selbst; Turniere und Win Tracker unter /clash-royale/… sind keine Spiele
   { id: "cr-minigames", name: "CR-Minigames", exakt: ["/clash-royale"] },
   { id: "cr-wer-bin-ich", name: "Wer bin ich?", praefixe: ["/clash/wer-bin-ich"] },

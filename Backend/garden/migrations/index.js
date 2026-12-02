@@ -48,6 +48,7 @@ const { runSamenKennungMigration, MARKE: SAMEN_MARKE } = require("./samenKennung
 const { runTierKennungMigration, MARKE: TIER_KENNUNG_MARKE } = require("./tierKennung");
 const { runWeltkarteMigration, MARKE: WELTKARTE_MARKE } = require("./weltkarte");
 const { runZaunfeldMigration, MARKE: ZAUNFELD_MARKE } = require("./zaunfeld");
+const { runSchauplatzMigration, MARKE: SCHAUPLATZ_MARKE } = require("./schauplaetze");
 
 /**
  * Alle Marken, die ein durchmigrierter Spielstand trägt.
@@ -60,7 +61,7 @@ const { runZaunfeldMigration, MARKE: ZAUNFELD_MARKE } = require("./zaunfeld");
  */
 const ALLE_MARKEN = [
     PLOT_MARKE, PLOT_MARKE_WEGE, DEKO_MARKE, XP_MARKE, MARKE_KURVE, MARKE_KORREKTUR, SKILL_MARKE,
-    TIERPLATZ_MARKE, SAMEN_MARKE, TIER_KENNUNG_MARKE, WELTKARTE_MARKE, ZAUNFELD_MARKE,
+    TIERPLATZ_MARKE, SAMEN_MARKE, TIER_KENNUNG_MARKE, WELTKARTE_MARKE, ZAUNFELD_MARKE, SCHAUPLATZ_MARKE,
 ];
 
 function alleErledigt(farmStates) {
@@ -150,6 +151,16 @@ function runGardenMigrations(farmStates, { scheduleFarmsSave } = {}) {
         name: "Zaunfeld entfernt",
         text: zaunfeld.staende > 0
             ? `${zaunfeld.stuecke} Stücke / ${zaunfeld.staende} Spieler / ${zaunfeld.erstattet.toLocaleString("de-DE")} Gold erstattet`
+            : "keine Änderungen",
+    });
+
+    // Hängt an nichts: Vitrine → Anbau mit Altären (22.11.2026). Vor den XP-Schritten, damit ein Abbruch danach
+    // niemanden ohne seine Schaustücke zurücklässt.
+    const schauplaetze = runSchauplatzMigration(farmStates, { scheduleFarmsSave });
+    zeilen.push({
+        name: "Vitrine → Schauplätze",
+        text: schauplaetze.staende > 0
+            ? `${schauplaetze.altaere} Altäre / ${schauplaetze.staende} Spieler / ${schauplaetze.zurueck} Stücke zurück in den Rucksack`
             : "keine Änderungen",
     });
 

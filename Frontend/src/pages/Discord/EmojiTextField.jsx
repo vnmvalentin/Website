@@ -294,7 +294,7 @@ const EmojiTextField = forwardRef(function EmojiTextField(
                             </button>
                         ))}
                     </div>
-                    <p className="px-1 pt-2 text-[11px] text-white/40"><Rich text={t.emoji.tip} className="font-bold text-white/60" /></p>
+                    <p className="px-1 pt-2 text-xs text-white/40"><Rich text={t.emoji.tip} className="font-bold text-white/60" /></p>
                 </div>
             )}
         </div>

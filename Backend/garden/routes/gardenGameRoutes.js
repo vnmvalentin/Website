@@ -669,13 +669,18 @@ const TOOL_SHOP_ITEMS = [
     { id: "watering_can", name: "Gießkanne", emoji: "🪣", price: 5000, type: "single", stock: 10 },
     // Beide stehen dauerhaft auf dem Grundstück, deshalb "permanent" mit Bestand 1.
     { id: "chest", name: "Vorratskiste", emoji: "📦", price: 750000, type: "permanent", stock: 1 },
-    { id: "vitrine", name: "Vitrine", emoji: "🏆", price: 5000000, type: "permanent", stock: 1 },
+    // Die Vitrine ist seit 22.11.2026 durch Anbau + Altäre ersetzt (core/werkzeug.js, migrations/schauplaetze.js).
+    { id: "anbau", name: "Haus-Anbau", emoji: "", price: 20000000, type: "permanent", stock: 1 },
+    { id: "altar", name: "Altar", emoji: "", price: 2000000, type: "uses", uses: 1 },
     // Angeln (06.11.) — Preise und Wirkung in core/werkzeug.js bzw. core/angeln.js
     { id: "angel", name: "Angel", emoji: "", price: 750000, type: "permanent", stock: 1 },
     { id: "profiangel", name: "Profi-Angel", emoji: "", price: 250000000, type: "permanent", stock: 1 },
+    { id: "aquarium", name: "Fischzimmer mit Aquarium", emoji: "", price: 25000000, type: "permanent", stock: 1 },
     { id: "koeder_wurm", name: "Würmer (10)", emoji: "", price: 500, type: "uses", uses: 10 },
     { id: "koeder_teig", name: "Teigkugeln (10)", emoji: "", price: 150000, type: "uses", uses: 10 },
     { id: "koeder_leucht", name: "Leuchtköder (5)", emoji: "", price: 3000000, type: "uses", uses: 5 },
+    // Rauschtrank (21.11.) — Preis und Wirkung in core/werkzeug.js bzw. core/rausch.js
+    { id: "rauschtrank", name: "Rauschtrank", emoji: "", price: 25000, type: "uses", uses: 1 },
 ];
 
 /**
@@ -1793,6 +1798,9 @@ module.exports = function ({ requireAuth, ladenBesitzt = null }) {
         if (Array.isArray(existing.stoerer)) compact.stoerer = existing.stoerer;
         // Angeln (core/angeln.js): Fischeimer, Fischbuch, laufender Wurf, satte Tiere
         if (Array.isArray(existing.fische)) compact.fische = existing.fische;
+        if (Array.isArray(existing.aquarium)) compact.aquarium = existing.aquarium;
+        // Einrichtung des Hauses (core/haus.js): geht nur über die Aktion hausStellen
+        if (existing.hausLayout && typeof existing.hausLayout === "object") compact.hausLayout = existing.hausLayout;
         if (existing.fischbuch && typeof existing.fischbuch === "object") compact.fischbuch = existing.fischbuch;
         if (existing.angeln && typeof existing.angeln === "object") compact.angeln = existing.angeln;
         if (existing.tierFutter && typeof existing.tierFutter === "object") compact.tierFutter = existing.tierFutter;
@@ -2040,7 +2048,10 @@ module.exports = function ({ requireAuth, ladenBesitzt = null }) {
             ergebnis = reskins.reskinAusruesten(state, req.body?.kategorie, req.body?.id);
         } else if (aktion === "stoererFangen") {
             // Käfer/Unkraut wegklicken (core/stoerer.js) — der Browser nennt nur die id.
-            ergebnis = stoerer.fangen(state, req.body?.id, gutschreiben);
+            ergebnis = stoerer.fangen(state, req.body?.id);
+        } else if (aktion === "rauschTrank") {
+            // Rauschtrank trinken (core/rausch.js) — nimmt einen aus dem Werkzeugkasten.
+            ergebnis = rausch.trinken(state);
         } else if (aktion === "angelnWerfen") {
             // Angeln am Dorfteich (core/angeln.js) — Fisch wird erst beim Ziehen gewürfelt
             ergebnis = angeln.werfen(state, { koeder: req.body?.koeder || null });
@@ -2053,6 +2064,16 @@ module.exports = function ({ requireAuth, ladenBesitzt = null }) {
             ergebnis = angeln.verkaufen(state, req.body?.ids === "alle" ? "alle" : req.body?.ids, gutschreiben);
         } else if (aktion === "tierFuettern") {
             ergebnis = angeln.fuettern(state, req.body?.petId, req.body?.fischId);
+        } else if (aktion === "aquariumRein") {
+            // Aquarium im Haus (core/angeln.js): Fisch aus dem Rucksack ins Becken und zurück
+            ergebnis = angeln.aquariumRein(state, req.body?.fischId);
+        } else if (aktion === "aquariumRaus") {
+            ergebnis = angeln.aquariumRaus(state, req.body?.fischId);
+        } else if (aktion === "hausStellen") {
+            // Möbel im Haus umstellen oder wegräumen (core/haus.js)
+            ergebnis = require("../core/haus").stellen(state, req.body?.id, { x: req.body?.x, y: req.body?.y, weg: req.body?.weg === true, standard: req.body?.standard === true });
+        } else if (aktion === "hausZurueck") {
+            ergebnis = require("../core/haus").zuruecksetzen(state);
         } else {
             return res.status(400).json({ error: "Unbekannte Aktion." });
         }
@@ -2140,12 +2161,14 @@ module.exports = function ({ requireAuth, ladenBesitzt = null }) {
             zuchtbuch: state.zuchtbuch || {},
             // Angeln (core/angeln.js): Fischeimer, Fischbuch, satte Tiere
             fische: state.fische ?? [],
+            aquarium: state.aquarium ?? [],
+            hausLayout: state.hausLayout ?? {},
             fischbuch: state.fischbuch ?? {},
             tierFutter: angeln.tierFutterAnzeige(state),
             ...(wettbewerbRekord ? { wettbewerbRekord } : {}),
             ...(saisonAbschluss ? { saisonAbschluss } : {}),
-            // Ergebnis eines Fangs (Gold, Ort) für die Rückmeldung im Browser.
-            ...(aktion === "stoererFangen" ? { gefangen: { gold: ergebnis.gold, art: ergebnis.art, key: ergebnis.key } } : {}),
+            // Ergebnis eines Fangs (Erfahrung, Ort) für die Rückmeldung im Browser.
+            ...(aktion === "stoererFangen" ? { gefangen: { xp: ergebnis.fangXp, aufgestiegen: ergebnis.aufgestiegen, art: ergebnis.art, key: ergebnis.key } } : {}),
             harvestedItems: state.harvestedItems ?? [],
             plotPlants: state.plotPlants ?? {},
             chestItems: state.chestItems ?? [],
@@ -2187,7 +2210,7 @@ module.exports = function ({ requireAuth, ladenBesitzt = null }) {
                 error: `Zu viele Sendungen. In etwa ${minuten} Minute${minuten === 1 ? "" : "n"} geht es weiter — schick mehrere Sachen in einer Sendung.`,
             });
         }
-        const { toLogin, gold, message, seedInstanceId, seedInstanceIds, itemId, itemIds, petId, petIds } = req.body || {};
+        const { toLogin, gold, message, seedInstanceId, seedInstanceIds, itemId, itemIds, petId, petIds, fischIds } = req.body || {};
         const result = sendMail(farmStates, {
             fromTwitchId: userId,
             fromLogin: req.twitchLogin,
@@ -2200,6 +2223,7 @@ module.exports = function ({ requireAuth, ladenBesitzt = null }) {
             itemIds,
             petId,
             petIds,
+            fischIds,
         });
         if (!result.ok) return res.status(result.status || 400).json({ error: result.error });
 
@@ -2222,6 +2246,7 @@ module.exports = function ({ requireAuth, ladenBesitzt = null }) {
             inventory: senderState?.inventory ?? [],
             harvestedItems: senderState?.harvestedItems ?? [],
             petInventory: senderState?.petInventory ?? [],
+            fische: senderState?.fische ?? [],
         });
     });
 
@@ -2247,6 +2272,7 @@ module.exports = function ({ requireAuth, ladenBesitzt = null }) {
             inventory: state?.inventory ?? [],
             harvestedItems: state?.harvestedItems ?? [],
             petInventory: state?.petInventory ?? [],
+            fische: state?.fische ?? [],
         });
     });
 

@@ -15,14 +15,15 @@ import { useWcShell } from "./ui/shellContext";
 import { buildWinChallengeJsonLd } from "./jsonLd";
 import OverlayView from "./OverlayView";
 import { STYLE_PRESETS } from "./stylePresets";
-import { getVorlage, markVorlageUsed as countVorlageUse, userVorlageId } from "../StreamerTools/vorlagen/vorlagenApi";
 import GameCoverPicker from "./ui/GameCoverPicker";
 import TimerPanel from "./ui/TimerPanel";
+import WcExtras from "./ui/WcExtras";
+import WcVorlagen from "./ui/WcVorlagen";
+import { getBillingStatus } from "../../utils/billingApi";
 import StreakBoxes from "./ui/StreakBoxes";
 import { SettingRow, Switch, RangeSlider, Segmented } from "./ui/editorKit";
 import { panelTone, GOLD, LABEL, INPUT, BTN_PRIMARY, BTN_QUIET } from "./ui/editorStyles";
 import { useMediaQuery } from "./ui/useMediaQuery";
-import { ToolHeader } from "../../components/toolShell/ToolParts";
 import {
   COUNTER_STYLES,
   HEADER_PROGRESS_MODES,
@@ -72,6 +73,7 @@ import {
   Hash,
   Flame,
 } from "lucide-react";
+import { bestaetige } from "../../utils/rueckfrage.js";
 
 // --- HELPER FUNCTIONS ---
 
@@ -342,11 +344,11 @@ const ColorPicker = ({ label, value, onChange }) => (
         className="absolute -top-4 -left-4 w-[200%] h-20 cursor-pointer p-0 border-0"
       />
     </span>
-    <span className="text-[11px] text-white/55">{label}</span>
+    <span className="text-xs text-white/55">{label}</span>
   </label>
 );
 
-// Farbvorlagen: stylePresets.js (auch von der Overlay-Galerie auf /tools genutzt)
+// Farbvorlagen: stylePresets.js
 
 /**
  * Eine Farbvorlage als winziges Overlay: Kopf mit Akzentblock, zwei Zeilen. Klein
@@ -371,7 +373,7 @@ const StyleSketch = ({ kind }) => {
     return (
       <div className="w-full flex flex-col gap-1">
         <div className="flex items-stretch gap-1 h-3">
-          <span className="w-4 bg-violet-500 rounded-[1px]" />
+          <span className="w-4 bg-accent rounded-[1px]" />
           <span className="flex-1 bg-white/45 rounded-[1px]" />
         </div>
         <div className="h-5 bg-white/15 rounded-[1px]" />
@@ -381,7 +383,7 @@ const StyleSketch = ({ kind }) => {
   if (kind === "bar") {
     return (
       <div className="w-full flex items-stretch gap-px h-3">
-        <span className="w-3 bg-violet-500 rounded-l-[1px]" />
+        <span className="w-3 bg-accent rounded-l-[1px]" />
         <span className="w-5 bg-white/45" />
         <span className="flex-1 bg-white/15" />
         <span className="flex-1 bg-white/15" />
@@ -420,7 +422,7 @@ const SecretLink = ({ value, shown, onToggleShown, copied, onCopy, onRegenerate,
 // Eingeschaltetes (angepinnt) trägt die Akzentfarbe.
 const ROW_ACTION = "h-8 px-2 flex items-center gap-1.5 rounded-sm text-xs font-bold transition-colors";
 const ROW_ACTION_OFF = "text-white/45 hover:text-white hover:bg-white/[0.08]";
-const ROW_ACTION_ON = "text-violet-300 bg-violet-500/15 hover:bg-violet-500/25";
+const ROW_ACTION_ON = "text-accent-soft bg-accent/15 hover:bg-accent-hover/25";
 
 // Art einer Challenge: abhaken, Zähler oder Serie (B2B, B3B …) — siehe itemMode in overlayUtils.js
 const ITEM_MODES = [
@@ -446,6 +448,14 @@ export default function WinChallenge() {
   const langSearch = lang === "en" ? "?lang=en" : "";
   const [doc, setDoc] = useState(null);
   const [loading, setLoading] = useState(true);
+  // Hat das angemeldete Konto das Abo? Nur für den Hinweis im Unterreiter „Abo-Extras“ — ob die Extras in den Stream
+  // kommen, entscheidet der Server.
+  const [premium, setPremium] = useState(false);
+  const angemeldet = Boolean(user);
+  useEffect(() => {
+    if (!angemeldet) { setPremium(false); return; }
+    getBillingStatus().then((s) => setPremium(Boolean(s?.premium?.active))).catch(() => setPremium(false));
+  }, [angemeldet]);
   const dragIdRef = useRef(null);
   const saveTimeoutRef = useRef(null);
   const saveSeqRef = useRef(0);
@@ -608,39 +618,8 @@ export default function WinChallenge() {
     saveTimeoutRef.current = setTimeout(() => saveToServer(next, seq), 350);
   };
 
-  // Aus der Overlay-Galerie (/tools): ?vorlage=<id> nach dem ersten Laden einmal übernehmen, speichern und aus der
-  // Adresse nehmen — andere Parameter (?lang=) bleiben stehen
-  const vorlageDoneRef = useRef(false);
-  useEffect(() => {
-    if (!doc || vorlageDoneRef.current) return;
-    vorlageDoneRef.current = true;
-    const params = new URLSearchParams(window.location.search);
-    const dropParam = () => {
-      params.delete("vorlage");
-      const rest = params.toString();
-      window.history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : ""));
-    };
-    const preset = STYLE_PRESETS.find((p) => p.id === params.get("vorlage"));
-    if (preset) {
-      save({ ...doc, style: normalizeStyle({ ...doc.style, ...preset.style }) }, { flush: true });
-      dropParam();
-      return;
-    }
-    // Community-Vorlage (?vorlage=u:<id>, StreamerTools/vorlagen): holen, übernehmen, als Übernahme zählen
-    const userId = userVorlageId(params.get("vorlage"));
-    if (!userId) return;
-    dropParam();
-    getVorlage(userId)
-      .then((v) => {
-        if (!v || v.tool !== "winChallenge") return;
-        save({ ...doc, style: normalizeStyle({ ...doc.style, ...v.style }) }, { flush: true });
-        countVorlageUse(userId).catch(() => {});
-      })
-      .catch(() => {});
-  }, [doc]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const doFullReset = async () => {
-    if (!user || !window.confirm(t.resetConfirm)) return;
+    if (!user || !(await bestaetige({ text: t.resetConfirm, gefaehrlich: true }))) return;
     try {
       const res = await fetch(`/api/winchallenge/${user.id}?reset=1`, { method: "PUT", credentials: "include" });
       const fresh = await res.json();
@@ -932,7 +911,8 @@ export default function WinChallenge() {
 
         <WinChallengeSeoContent lang={lang}>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <button onClick={() => login()} className="bg-violet-600 hover:bg-violet-500 text-white font-bold px-6 py-3.5 rounded-sm transition-colors">
+            {/* Twitch-Lila wie der Anmelde-Knopf der Twitch-Overlays: beide melden mit Twitch an */}
+            <button onClick={() => login()} className="bg-twitch hover:bg-twitch-hover text-white font-bold px-6 py-3.5 rounded-md transition-colors">
               {t.loginCta}
             </button>
             <p className="text-white/40 text-sm">{t.loginHint}</p>
@@ -960,20 +940,6 @@ export default function WinChallenge() {
         // war oben in der Leiste zu klein. Unter 1280px (WIDE_QUERY) rücken Bereiche und Timer
         // als schmale Leiste über die Bearbeitungsfläche (TimerPanel compact).
         <div className="flex-1 min-h-0 w-full max-w-[1760px] mx-auto flex flex-col xl:flex-row gap-2 lg:gap-3 p-2 lg:p-4">
-
-          {/* OBS-Link: in der Kopfleiste der Hülle, von jedem Bereich aus erreichbar */}
-          <ToolHeader>
-            <button
-              type="button"
-              onClick={() => handleCopy(overlayUrl, "overlay")}
-              aria-label={t.copySource}
-              title={t.copySource}
-              className="ml-auto h-8 px-2.5 xl:px-3 shrink-0 whitespace-nowrap inline-flex items-center gap-2 rounded-md bg-accent hover:bg-accent-hover text-white text-[12px] font-bold transition-colors"
-            >
-              {overlayCopied ? <Check size={14} /> : <Copy size={14} />}
-              <span className="hidden xl:inline">{overlayCopied ? t.copied : t.copySource}</span>
-            </button>
-          </ToolHeader>
 
           {/* SEITENLEISTE: Bereiche und Timer. Breit: eine Spalte links, alles offen sichtbar.
               Schmal: Bereiche als Reiter, daneben (Handy: darunter) der Timer in einer Zeile. */}
@@ -1017,6 +983,17 @@ export default function WinChallenge() {
             <div {...areaProps("timer")} className={`${panelTone(activeArea === "timer")} shrink-0 ${wide ? "p-4" : "p-1.5"}`}>
               <TimerPanel timer={doc.timer} now={localNow} t={t} compact={!wide} actions={timerActions} />
             </div>
+
+            {/* OBS-Link: unter dem Timer, von jedem Bereich aus erreichbar (stand bis 20.11.2026 in der Kopfzeile) */}
+            <button
+              type="button"
+              onClick={() => handleCopy(overlayUrl, "overlay")}
+              title={t.copySource}
+              className="shrink-0 h-10 px-3 whitespace-nowrap inline-flex items-center justify-center gap-2 rounded-md bg-accent hover:bg-accent-hover text-on-accent text-[13px] font-bold transition-colors"
+            >
+              {overlayCopied ? <Check size={15} /> : <Copy size={15} />}
+              <span>{overlayCopied ? t.copied : t.copySource}</span>
+            </button>
           </div>
 
           {/* KÖRPER */}
@@ -1037,7 +1014,7 @@ export default function WinChallenge() {
                       <div className="relative">
                         <input
                           id="wc-title"
-                          className="w-full pl-3 pr-10 py-2 bg-white/[0.06] hover:bg-white/[0.09] focus:bg-white/[0.09] rounded-sm text-xl font-bold tracking-tight text-white placeholder-white/25 outline-none ring-1 ring-transparent focus:ring-violet-500 transition-colors"
+                          className="w-full pl-3 pr-10 py-2 bg-white/[0.06] hover:bg-white/[0.09] focus:bg-white/[0.09] rounded-sm text-xl font-bold tracking-tight text-white placeholder-white/25 outline-none ring-1 ring-transparent focus:ring-accent transition-colors"
                           value={doc.title || ""}
                           onChange={(e) => save({ ...doc, title: e.target.value })}
                           placeholder="WinChallenge"
@@ -1051,6 +1028,8 @@ export default function WinChallenge() {
                           <Plus size={16} /> {t.addShort}
                         </button>
                       </div>
+                      {/* Abo-Extra: Challenge-Listen sichern und laden (ui/WcVorlagen.jsx) */}
+                      <WcVorlagen t={t} doc={doc} save={save} premium={premium} />
                       {/* Ein Segment je Challenge, erledigte in Gold — der Stand auf einen Blick */}
                       {progress.total > 0 && (
                         <div className="flex gap-1 mt-3" aria-hidden="true">
@@ -1083,9 +1062,9 @@ export default function WinChallenge() {
                         const dropBefore = dropTarget?.id === it.id && dropTarget.before;
                         const dropAfter = dropTarget?.id === it.id && !dropTarget.before;
                         let tone = "border-white/10 bg-white/[0.04] hover:bg-white/[0.06] focus-within:bg-white/[0.06]";
-                        if (isDragging) tone = "border-violet-500 bg-violet-500/10 opacity-40";
+                        if (isDragging) tone = "border-accent bg-accent/10 opacity-40";
                         else if (done) tone = "border-green-500/70 bg-green-500/[0.06] hover:bg-green-500/[0.09] focus-within:bg-green-500/[0.09]";
-                        else if (it.pinned) tone = "border-violet-500/80 bg-white/[0.04] hover:bg-white/[0.06] focus-within:bg-white/[0.06]";
+                        else if (it.pinned) tone = "border-accent/80 bg-white/[0.04] hover:bg-white/[0.06] focus-within:bg-white/[0.06]";
                         // Zähler mit Ziel hinter dem Schrägstrich. Steht bei „Zähler“ rechts neben der
                         // Art, bei einer Serie mit ungültiger Länge an der Stelle der Kästchen.
                         const counter = (
@@ -1108,8 +1087,8 @@ export default function WinChallenge() {
                         return (
                           <div key={it.id} onDragOver={onDragOver(it.id)} onDrop={onDrop(it.id)} className="relative">
                             {/* Einfügemarke: zeigt vor dem Loslassen, wo die Challenge landet */}
-                            <div className={`absolute -top-1 left-0 right-0 h-0.5 z-10 transition-opacity ${dropBefore ? "bg-violet-500 opacity-100" : "opacity-0"}`} />
-                            <div className={`absolute -bottom-1 left-0 right-0 h-0.5 z-10 transition-opacity ${dropAfter ? "bg-violet-500 opacity-100" : "opacity-0"}`} />
+                            <div className={`absolute -top-1 left-0 right-0 h-0.5 z-10 transition-opacity ${dropBefore ? "bg-accent opacity-100" : "opacity-0"}`} />
+                            <div className={`absolute -bottom-1 left-0 right-0 h-0.5 z-10 transition-opacity ${dropAfter ? "bg-accent opacity-100" : "opacity-0"}`} />
 
                             <div className={`flex items-start gap-2.5 sm:gap-3 rounded-sm border-l-[3px] pl-1 pr-3 py-3 transition-colors ${tone}`}>
                               <div
@@ -1128,7 +1107,7 @@ export default function WinChallenge() {
                                   requestAnimationFrame(() => grip.focus());
                                 }}
                                 title={t.dragToSort}
-                                className={`shrink-0 self-stretch flex items-center p-1 rounded-sm outline-none focus-visible:ring-1 focus-visible:ring-violet-500 transition-colors ${isDragging ? "cursor-grabbing text-violet-400" : "cursor-grab text-white/25 hover:text-white/70 hover:bg-white/5"}`}
+                                className={`shrink-0 self-stretch flex items-center p-1 rounded-sm outline-none focus-visible:ring-1 focus-visible:ring-accent transition-colors ${isDragging ? "cursor-grabbing text-accent-soft" : "cursor-grab text-white/25 hover:text-white/70 hover:bg-white/5"}`}
                               >
                                 <GripVertical size={18} />
                               </div>
@@ -1191,7 +1170,7 @@ export default function WinChallenge() {
                                           aria-checked={on}
                                           title={m.titleKey ? t[m.titleKey] : t[m.labelKey]}
                                           onClick={() => { if (!on) updateItem(it.id, itemModePatch(it, m.mode)); }}
-                                          className={`h-7 px-2 flex items-center gap-1.5 rounded-[2px] text-xs font-bold transition-colors ${on ? "bg-violet-500/30 text-white" : "text-white/45 hover:text-white"}`}
+                                          className={`h-7 px-2 flex items-center gap-1.5 rounded-[2px] text-xs font-bold transition-colors ${on ? "bg-accent/30 text-white" : "text-white/45 hover:text-white"}`}
                                         >
                                           {/* Auf dem Handy trägt nur die gewählte Art ihren Namen — sonst
                                               passt der Stand nicht mehr in die Zeile */}
@@ -1291,6 +1270,7 @@ export default function WinChallenge() {
                   { value: "display", label: t.secDisplay },
                   { value: "opacity", label: t.secOpacity },
                   { value: "animation", label: t.secAnimation },
+                  { value: "extras", label: t.paneExtras },
                 ];
                 const pane = panes.some((p) => p.value === designPane) ? designPane : "look";
                 return (
@@ -1314,7 +1294,7 @@ export default function WinChallenge() {
                                     key={id}
                                     onClick={() => save(switchLayout(doc, id))}
                                     aria-pressed={active}
-                                    className={`rounded-sm p-2.5 text-left ring-1 transition-colors ${active ? "ring-violet-500 bg-violet-500/10" : "ring-transparent bg-white/[0.04] hover:bg-white/[0.08]"}`}
+                                    className={`rounded-sm p-2.5 text-left ring-1 transition-colors ${active ? "ring-accent bg-accent/10" : "ring-transparent bg-white/[0.04] hover:bg-white/[0.08]"}`}
                                   >
                                     <div className="h-10 flex items-center mb-2"><StyleSketch kind={id} /></div>
                                     <span className={`text-xs font-bold ${active ? "text-white" : "text-white/60"}`}>{t.styles[id]}</span>
@@ -1336,10 +1316,10 @@ export default function WinChallenge() {
                                     key={p.id}
                                     onClick={() => setStyle(p.style)}
                                     aria-pressed={active}
-                                    className={`rounded-sm p-1.5 text-left ring-1 transition-colors ${active ? "ring-violet-500 bg-violet-500/10" : "ring-transparent hover:bg-white/[0.08]"}`}
+                                    className={`rounded-sm p-1.5 text-left ring-1 transition-colors ${active ? "ring-accent bg-accent/10" : "ring-transparent hover:bg-white/[0.08]"}`}
                                   >
                                     <PresetSwatch style={p.style} />
-                                    <span className={`block mt-1.5 text-[11px] font-semibold truncate ${active ? "text-white" : "text-white/55"}`}>{t.presets[p.id] || p.label}</span>
+                                    <span className={`block mt-1.5 text-xs font-semibold truncate ${active ? "text-white" : "text-white/55"}`}>{t.presets[p.id] || p.label}</span>
                                   </button>
                                 );
                               })}
@@ -1378,6 +1358,9 @@ export default function WinChallenge() {
                       )}
 
                       {/* Anzeige */}
+                      {/* Abo-Extras: eigene Schrift und Zielfeier (ui/WcExtras.jsx) */}
+                      {pane === "extras" && <WcExtras t={t} style={doc.style || {}} setStyle={setStyle} premium={premium} />}
+
                       {pane === "display" && (
                         <div>
                           {layout === "list" && (
@@ -1572,7 +1555,7 @@ export default function WinChallenge() {
                       <div>
                         {chatCommandDocs(lang).map((c) => (
                           <div key={c.cmd} className="flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-4 py-1.5">
-                            <span className="text-xs font-semibold text-violet-300 sm:w-52 shrink-0">{c.cmd}</span>
+                            <span className="text-xs font-semibold text-accent-soft sm:w-52 shrink-0">{c.cmd}</span>
                             <span className="text-xs text-white/60">{c.desc}</span>
                           </div>
                         ))}
@@ -1631,13 +1614,20 @@ export default function WinChallenge() {
                     ))}
                   </div>
 
-                  {/* 14-day inactivity notice */}
-                  <div className="flex items-start gap-3 bg-amber-500/10 rounded-sm px-3.5 py-3">
-                    <Clock size={16} className="text-amber-400 shrink-0 mt-0.5" />
-                    <p className="text-sm text-amber-200/80">
-                      {t.inactivityBefore}<strong className="text-amber-200">{t.inactivityBold}</strong>{t.inactivityAfter}
-                    </p>
-                  </div>
+                  {/* Inaktivität: ohne Abo wird das Overlay nach 14 Tagen zurückgesetzt, mit Abo bleibt es (Abo-Extra) */}
+                  {premium ? (
+                    <div className="flex items-start gap-3 bg-emerald-500/10 rounded-sm px-3.5 py-3">
+                      <Check size={16} className="text-emerald-400 shrink-0 mt-0.5" />
+                      <p className="text-sm text-emerald-100/85">{t.inactivityAbo}</p>
+                    </div>
+                  ) : (
+                    <div className="flex items-start gap-3 bg-amber-500/10 rounded-sm px-3.5 py-3">
+                      <Clock size={16} className="text-amber-400 shrink-0 mt-0.5" />
+                      <p className="text-sm text-amber-200/80">
+                        {t.inactivityBefore}<strong className="text-amber-200">{t.inactivityBold}</strong>{t.inactivityAfter}
+                      </p>
+                    </div>
+                  )}
 
                   {/* Reset Zone (GANZ UNTEN) */}
                   <div className="flex justify-between items-center gap-4 bg-red-500/[0.07] rounded-sm px-3.5 py-3">
@@ -1658,7 +1648,7 @@ export default function WinChallenge() {
               <div className="flex items-center justify-between px-4 py-2.5 shrink-0">
                 <div className="flex items-baseline gap-2">
                   <h3 className={LABEL}>{t.preview}</h3>
-                  <span className="text-[11px] text-white/30 tabular-nums">
+                  <span className="text-xs text-white/30 tabular-nums">
                     {Math.round(previewNaturalW)}px{previewFitPercent != null && previewFitPercent < 100 ? ` · ${previewFitPercent}%` : ""}
                   </span>
                 </div>
@@ -1671,7 +1661,7 @@ export default function WinChallenge() {
                       aria-pressed={previewBg === bg}
                       title={`${t.background}: ${t.stageBg[bg]}`}
                       aria-label={`${t.background}: ${t.stageBg[bg]}`}
-                      className={`w-5 h-5 rounded-[3px] ring-1 transition-colors ${previewBg === bg ? "ring-violet-500" : "ring-white/20 hover:ring-white/50"}`}
+                      className={`w-5 h-5 rounded-[3px] ring-1 transition-colors ${previewBg === bg ? "ring-accent" : "ring-white/20 hover:ring-white/50"}`}
                       style={bg === "checker" ? { background: "repeating-conic-gradient(#3a3a46 0% 25%, #17171f 0% 50%) 50% / 10px 10px" } : STAGE_BACKGROUNDS[bg]}
                     />
                   ))}
@@ -1694,9 +1684,9 @@ export default function WinChallenge() {
                 aria-pressed={mobileView === v.id}
                 className={`relative flex items-center justify-center gap-2 py-3 text-sm font-bold transition-colors ${mobileView === v.id ? "text-white" : "text-white/40 hover:text-white"}`}
               >
-                <v.icon size={16} className={mobileView === v.id ? "text-violet-400" : "opacity-50"} />
+                <v.icon size={16} className={mobileView === v.id ? "text-accent-soft" : "opacity-50"} />
                 {v.label}
-                {mobileView === v.id && <span className="absolute top-0 left-3 right-3 h-0.5 bg-violet-500" />}
+                {mobileView === v.id && <span className="absolute top-0 left-3 right-3 h-0.5 bg-accent" />}
               </button>
             ))}
           </div>

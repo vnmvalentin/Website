@@ -20,7 +20,10 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Maximize, Volume2, VolumeX } from "lucide-react";
 import { createBeachLink } from "./link";
 import { createSfx } from "./sfx";
-import { teamOf, slotsFor, startYaw, inReach, TICK_MS, TICK_HZ, POWERUP_TYPES, DASH_COOLDOWN } from "./sim";
+import { eigenerLook, gezeigt } from "../designs.js";
+import { teamOf, slotsFor, startYaw, inReach, TICK_MS, TICK_HZ, POWERUP_TYPES, DASH_COOLDOWN, TUNE, TUNE_GRENZEN, NET_TOP } from "./sim";
+import { THIRD_CROSS, readZoom, stepZoom } from "./blick.js";
+import { TEAM_COLOR } from "../render";
 
 const KEY_MAP = {
   w: "fwd", arrowup: "fwd",
@@ -37,10 +40,33 @@ const IS_COARSE_POINTER = typeof window !== "undefined" && typeof window.matchMe
 const MOUSE_RAD_PER_PX = 0.0022;
 const PITCH_LIMIT = 1.45;
 const SENS_KEY = "blobby_ego_sens";
-const VIEW_KEY = "blobby_ego_view";   // "ego" = aus den Augen, sonst von hinten
+// Blick beim Start: Schlagrichtung so, dass die Kamera waagrecht übers Netz schaut (renderBeach THIRD_TILT)
+const START_PITCH = 0.24;
 const SEND_MS = 33;          // Blick und Tasten höchstens so oft schicken …
 const REPEAT_MS = 120;       // … und spätestens so oft wiederholen (die Leitung darf verlieren)
 const PRACTICE_MATCH = -1;   // Kennung der Übungspartie im Schnappschuss
+// Sandbox (nur Übung): Stellwerte aus sim.js TUNE — [Name im Code, Beschriftung, Schrittweite]
+const TUNE_KEY = "blobby3d_sandbox2";   // 2: neue Vorgaben seit dem 20.11.2026, alte gespeicherte Werte gelten nicht mehr
+const TUNE_FELDER = [
+  ["hit", "Schlag", 0.5], ["spike", "Schmetterball", 0.5], ["serve", "Aufschlag", 0.5], ["set", "Zuspiel", 0.5],
+  ["schweben", "Schweben", 0.02], ["dash", "Hecht-Tempo", 1], ["dashFrames", "Hecht-Dauer", 1], ["pause", "Schlagpause", 1], ["lauf", "Lauftempo", 0.2],
+];
+function readTune() {
+  try {
+    const roh = JSON.parse(localStorage.getItem(TUNE_KEY) || "null");
+    const aus = { ...TUNE };
+    for (const k of Object.keys(TUNE)) {
+      const v = Number(roh?.[k]);
+      if (Number.isFinite(v) && v >= TUNE_GRENZEN[k][0] && v <= TUNE_GRENZEN[k][1]) aus[k] = v;
+    }
+    return aus;
+  } catch {
+    return { ...TUNE };
+  }
+}
+// Ein einzelnes Mausereignis mit so vielen Pixeln ist kein Handgriff, sondern ein Aussetzer des Browsers bei gefangener
+// Maus (kommt vor, wenn viele Tasten gleichzeitig gehen) — es würde die Kamera in eine andere Richtung reißen.
+const MAUS_SPRUNG = 220;
 
 function readSens() {
   try {
@@ -51,13 +77,6 @@ function readSens() {
   }
 }
 
-function readThird() {
-  try {
-    return localStorage.getItem(VIEW_KEY) !== "ego";
-  } catch {
-    return true;
-  }
-}
 
 const round3 = (n) => Math.round(n * 1000) / 1000;
 const num = (v, lo, hi) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0);
@@ -74,6 +93,7 @@ function lerpSnap(a, b, u) {
       s: pb[4] || 1,
       yaw: pb[6] || 0,
       pitch: pb[7] || 0,
+      sw: pb[8] || 0,   // laufender Schlag (1 Schlag, 2 Zuspiel) — die Figur bewegt dazu die Hände
     };
   }
   const src = u > 0.5 ? b : a;
@@ -84,7 +104,8 @@ function lerpSnap(a, b, u) {
     vx: b.b[3], vy: b.b[4], vz: b.b[5],
   };
   const pu = src.pu ? { x: src.pu[0], y: src.pu[1], z: src.pu[2], type: POWERUP_TYPES[src.pu[3]] || "speed" } : null;
-  return { blobs, ball, netTop: src.nt, powerup: pu };
+  // sv = Platz des Aufschlägers (bis geschlagen), hv = er hält den Ball noch
+  return { blobs, ball, netTop: src.nt, powerup: pu, ev: src.ev || null, sv: src.sv || 0, hv: !!src.hv };
 }
 
 const Key = ({ children }) => <span className="bv-kbd">{children}</span>;
@@ -111,6 +132,12 @@ export default function BeachGame({ socket, game, mySlot, onHud, practice = fals
   const arrowRef = useRef(null);
   const dashRef = useRef(null);
   const scoreRef = useRef(null);
+  const scoreOtherRef = useRef(null);
+  const hintRef = useRef(null);
+  // Letzter Punkt: { id, team, grund } — steht kurz groß oben im Bild
+  const [punkt, setPunkt] = useState(null);
+  const punktTimer = useRef(0);
+  useEffect(() => () => clearTimeout(punktTimer.current), []);
   const r3dRef = useRef(null);
   const linkRef = useRef(null);
   const workerRef = useRef(null);
@@ -119,9 +146,12 @@ export default function BeachGame({ socket, game, mySlot, onHud, practice = fals
   const playRef = useRef({ f: 0, live: false });
   const netRef = useRef({ lastAt: 0, gap: TICK_MS, jit: 2 });
   const keysRef = useRef({});
-  const lookRef = useRef({ yaw: startYaw(mySlot || 1), pitch: 0 });
+  const lookRef = useRef({ yaw: startYaw(mySlot || 1), pitch: START_PITCH });
+  // Phase des zuletzt gezeigten Stands — um den Beginn einer neuen Angabe zu erkennen
+  const letztePhaseRef = useRef(null);
   const clickRef = useRef({ hc: 0, hk: 1, dc: 0 });
   const sensRef = useRef(readSens());
+  const zoomRef = useRef(readZoom());   // Abstand der Kamera (Mausrad)
   const seqRef = useRef(0);
   const seenSeqRef = useRef({});          // Host: letzte Eingabenummer je Platz
   const sentRef = useRef({ key: "", at: 0 });
@@ -138,6 +168,9 @@ export default function BeachGame({ socket, game, mySlot, onHud, practice = fals
   mySlotRef.current = mySlot;
   const slotsRef = useRef(slots);
   slotsRef.current = slots;
+  // Eigene Wahl von Ball und Platz aus dem Laden (designs.js) — einmal gelesen, nicht in jedem Bild
+  const eigenRef = useRef(null);
+  if (!eigenRef.current) eigenRef.current = eigenerLook();
   const practisingRef = useRef(practising);
   practisingRef.current = practising;
   const activeRef = useRef(active);
@@ -152,9 +185,23 @@ export default function BeachGame({ socket, game, mySlot, onHud, practice = fals
   const [full, setFull] = useState(false);
   const [muted, setMuted] = useState(false);
   const [sens, setSens] = useState(sensRef.current);
-  const [third, setThird] = useState(readThird);
-  const thirdRef = useRef(third);
-  thirdRef.current = third;
+  const [vol, setVol] = useState(1);
+  const [tune, setTune] = useState(readTune);
+  const tuneRef = useRef(tune);
+  tuneRef.current = tune;
+  const [sandboxAuf, setSandboxAuf] = useState(false);
+  const mausRef = useRef({ mittel: 0, frisch: true });   // Schnitt der letzten Mausbewegungen (gegen Sprünge)
+  // Schlussbild: Siegerteam der echten Partie oder der Übung; „Weiter“ schließt es (bis zur nächsten Partie)
+  const [endeZu, setEndeZu] = useState(false);
+  useEffect(() => { setEndeZu(false); }, [matchId, status]);
+  const endeTeam = practising ? practiceOver : (status === "finished" && !endeZu ? (game?.winner || 0) : 0);
+  const endeRef = useRef(0);
+  endeRef.current = endeTeam;
+  const endeStand = practising ? (bufRef.current[bufRef.current.length - 1]?.sc || [0, 0]) : [game?.score?.[1] ?? 0, game?.score?.[2] ?? 0];
+  // Großes Bild: solange gespielt wird (und im Schlussbild) füllt das Spiel das ganze Browserfenster
+  const gross = !!mySlot && !IS_COARSE_POINTER && (active || endeTeam > 0);
+  // Gespielt wird immer von hinten (Nutzer 18.11.2026: die Ansicht aus den Augen ist abgeschafft)
+  const thirdRef = useRef(true);
 
   // Übung endet von selbst, sobald die echte Partie startet oder man nicht mehr Host ist
   useEffect(() => {
@@ -163,13 +210,14 @@ export default function BeachGame({ socket, game, mySlot, onHud, practice = fals
 
   // Neuer Platz (Seitenwechsel): Blick wieder übers Netz
   useEffect(() => {
-    lookRef.current = { yaw: startYaw(mySlot || 1), pitch: 0 };
+    lookRef.current = { yaw: startYaw(mySlot || 1), pitch: START_PITCH };
   }, [mySlot]);
 
   useEffect(() => {
     const sfx = createSfx();
     sfxRef.current = sfx;
     setMuted(sfx.muted);
+    setVol(sfx.muted ? 0 : sfx.volume);
     return () => { sfx.close(); sfxRef.current = null; };
   }, []);
 
@@ -212,10 +260,16 @@ export default function BeachGame({ socket, game, mySlot, onHud, practice = fals
     }
     const scoreKey = `${snap.sc[0]}:${snap.sc[1]}`;
     if (scoreKey !== scoreSeenRef.current) {
-      if (scoreSeenRef.current && my) {
+      if (scoreSeenRef.current) {
         const [a, b] = scoreSeenRef.current.split(":").map(Number);
         const scorer = snap.sc[0] > a ? 1 : snap.sc[1] > b ? 2 : 0;
-        if (scorer) sfxRef.current?.point(scorer === teamOf(my));
+        if (scorer) sfxRef.current?.point(my ? scorer === teamOf(my) : null, snap.pr);
+        if (scorer) {
+          // Wer hat den Punkt geholt? Groß im Bild, bis kurz vor dem nächsten Aufschlag
+          setPunkt({ id: `${snap.sc[0]}:${snap.sc[1]}`, team: scorer, grund: snap.pr });
+          clearTimeout(punktTimer.current);
+          punktTimer.current = setTimeout(() => setPunkt(null), 1900);
+        }
       }
       scoreSeenRef.current = scoreKey;
     }
@@ -329,6 +383,7 @@ export default function BeachGame({ socket, game, mySlot, onHud, practice = fals
       maxTouches: g?.settings?.maxTouches || 0,
       powerups: !!g?.settings?.powerups,
       bots: solo ? slotsFor(g?.settings?.mode).filter((s) => s !== me) : [],
+      tune: solo ? tuneRef.current : null,   // Sandbox gilt nur in der Übung
     });
     return () => {
       worker.terminate();
@@ -400,22 +455,27 @@ export default function BeachGame({ socket, game, mySlot, onHud, practice = fals
     if (!sfx) return;
     sfx.setMuted(!sfx.muted);
     setMuted(sfx.muted);
-  }, []);
-
-  const toggleView = useCallback(() => {
-    const next = !thirdRef.current;
-    thirdRef.current = next;
-    setThird(next);
-    try { localStorage.setItem(VIEW_KEY, next ? "third" : "ego"); } catch { /* privates Fenster */ }
+    if (!sfx.muted && sfx.volume === 0) sfx.setVolume(1);
+    setVol(sfx.muted ? 0 : sfx.volume);
   }, []);
 
   const lockMouse = useCallback(() => {
     const c = canvasRef.current;
     if (!c || !activeRef.current) return;
+    mausRef.current.frisch = true;
     try {
-      const p = c.requestPointerLock?.();
-      if (p && typeof p.catch === "function") p.catch(() => { /* zu schnell nach Esc — nächster Klick klappt */ });
+      // Rohe Mausdaten ohne Beschleunigung des Systems, wo der Browser das kann — sonst die gewöhnliche Sperre
+      let p = null;
+      try { p = c.requestPointerLock?.({ unadjustedMovement: true }); } catch { p = c.requestPointerLock?.(); }
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {
+          try { const q = c.requestPointerLock?.(); if (q && typeof q.catch === "function") q.catch(() => { /* zu schnell nach Esc — nächster Klick klappt */ }); } catch { /* nicht unterstützt */ }
+        });
+      }
     } catch { /* nicht unterstützt */ }
+    // Beim Spielen gleich das ganze Bild (Esc gibt Maus und Vollbild zusammen wieder frei)
+    const w = wrapRef.current;
+    if (w && !document.fullscreenElement) w.requestFullscreen?.().catch(() => { /* verweigert: dann füllt es das Fenster */ });
   }, []);
 
   useEffect(() => {
@@ -429,7 +489,6 @@ export default function BeachGame({ socket, game, mySlot, onHud, practice = fals
       const key = e.key.toLowerCase();
       if (e.repeat && (key === "e" || key === "shift" || key === "f" || key === "m" || key === "v")) return;
       if (key === "e") { zuenden(); return; }
-      if (key === "v") { toggleView(); return; }
       if (key === "f") { toggleFull(); return; }
       if (key === "m") { toggleMute(); return; }
       if (key === "shift") {
@@ -459,6 +518,12 @@ export default function BeachGame({ socket, game, mySlot, onHud, practice = fals
     };
     const onMove = (e) => {
       if (document.pointerLockElement !== canvasRef.current) return;
+      // Aussetzer verwerfen: das erste Ereignis nach dem Fangen und einzelne Riesensprünge weit über dem Schnitt
+      const m = mausRef.current;
+      const weite = Math.hypot(e.movementX, e.movementY);
+      if (m.frisch) { m.frisch = false; m.mittel = 0; if (weite > 40) return; }
+      if (weite > MAUS_SPRUNG && weite > m.mittel * 6 + 60) return;
+      m.mittel += (weite - m.mittel) * 0.2;
       const look = lookRef.current;
       const k = MOUSE_RAD_PER_PX * sensRef.current;
       let yaw = look.yaw + e.movementX * k;
@@ -485,7 +550,14 @@ export default function BeachGame({ socket, game, mySlot, onHud, practice = fals
     window.addEventListener("blur", release);
     document.addEventListener("pointerlockchange", onLock);
     document.addEventListener("mousemove", onMove);
+    // Mausrad: Kamera näher heran oder weiter weg — nur, solange die Maus im Spiel gefangen ist (sonst scrollt die Seite)
+    const onWheel = (e) => {
+      if (document.pointerLockElement !== canvasRef.current || !e.deltaY) return;
+      e.preventDefault();
+      zoomRef.current = stepZoom(zoomRef.current, e.deltaY);
+    };
     document.addEventListener("mousedown", onMouseDown);
+    document.addEventListener("wheel", onWheel, { passive: false });
     document.addEventListener("fullscreenchange", onFull);
     return () => {
       clearInterval(timer);
@@ -495,14 +567,15 @@ export default function BeachGame({ socket, game, mySlot, onHud, practice = fals
       document.removeEventListener("pointerlockchange", onLock);
       document.removeEventListener("mousemove", onMove);
       document.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("wheel", onWheel);
       document.removeEventListener("fullscreenchange", onFull);
     };
-  }, [mySlot, sendInput, zuenden, toggleFull, toggleMute, toggleView]);
+  }, [mySlot, sendInput, zuenden, toggleFull, toggleMute]);
 
-  // Partie vorbei oder Übung beendet: Maus wieder freigeben
+  // Partie vorbei, Übung beendet oder Schlussbild: Maus wieder freigeben (die Knöpfe des Schlussbilds brauchen sie)
   useEffect(() => {
-    if (!active && document.pointerLockElement === canvasRef.current) document.exitPointerLock?.();
-  }, [active]);
+    if ((!active || endeTeam > 0) && document.pointerLockElement === canvasRef.current) document.exitPointerLock?.();
+  }, [active, endeTeam]);
 
   // ── Darstellung ───────────────────────────────────────────────────────────
   useEffect(() => {
@@ -521,7 +594,7 @@ export default function BeachGame({ socket, game, mySlot, onHud, practice = fals
           const wrap = wrapRef.current;
           if (!wrap) return;
           const w = wrap.clientWidth || 0;
-          const fs = document.fullscreenElement === wrap;
+          const fs = document.fullscreenElement === wrap || wrap.dataset.gross === "1";
           const h = fs ? wrap.clientHeight : Math.round((w * 9) / 16);
           if (w > 0 && h > 0) instance.setSize(w, h, window.devicePixelRatio || 1);
         };
@@ -537,7 +610,25 @@ export default function BeachGame({ socket, game, mySlot, onHud, practice = fals
           last = now;
           if (dt > 250) dt = 250;
           const buf = bufRef.current;
-          if (!buf.length) return;
+          if (!buf.length) {
+            // Schlussbild ohne Spielstand (Seite nach dem Ende neu geladen, später dazugekommen): die Figuren stehen trotzdem da
+            if (!endeRef.current) return;
+            const g0 = gameRef.current;
+            const da = slotsRef.current;
+            const leer = { blobs: {}, ball: { x: 0, y: -300, z: 0, vx: 0, vy: 0, vz: 0 }, netTop: NET_TOP, powerup: null, ev: null, sv: 0, hv: false, rally: false };
+            const namen = {};
+            const aussehen = {};
+            for (const s of da) {
+              leer.blobs[s] = { x: teamOf(s) === 1 ? -300 : 300, y: 44.5, z: 0, s: 1, yaw: 0, pitch: 0, sw: 0 };
+              namen[s] = g0?.players?.[s]?.name || "";
+              aussehen[s] = g0?.players?.[s]?.skin || null;
+            }
+            instance.render(leer, {
+              slots: da, names: namen, skins: aussehen, ev: null, mySlot: null, look: null, dt, ende: endeRef.current,
+              ball: gezeigt("ball", eigenRef.current.ball, g0?.players, da), platz: gezeigt("platz", eigenRef.current.platz, g0?.players, da),
+            });
+            return;
+          }
           const play = playRef.current;
           const latest = buf[buf.length - 1];
 
@@ -560,8 +651,17 @@ export default function BeachGame({ socket, game, mySlot, onHud, practice = fals
           const span = b.f - a.f || 1;
           const u = Math.max(0, Math.min(1, (play.f - a.f) / span));
           const st = lerpSnap(a, b, u);
-          const rally = (u > 0.5 ? b : a).ph === "rally";
+          const phase = (u > 0.5 ? b : a).ph;
+          const rally = phase === "rally";
           st.rally = rally;
+          // Neue Angabe: Blick wieder übers Netz (Wunsch 22.11.2026). Wer sich im Ballwechsel umgedreht hatte, stand
+          // sonst mit dem Rücken zum Netz an der Grundlinie und musste sich erst zurückdrehen. Gilt für alle auf dem
+          // Feld, nicht nur für den Aufschläger; der Wechsel in die Phase „serve“ ist der Moment, in dem die Sim alle
+          // auf ihre Plätze stellt (sim.js resetForServe).
+          if (phase === "serve" && letztePhaseRef.current !== "serve" && mySlotRef.current) {
+            lookRef.current = { yaw: startYaw(mySlotRef.current), pitch: START_PITCH };
+          }
+          letztePhaseRef.current = phase;
 
           const g = gameRef.current;
           const solo = practisingRef.current;
@@ -569,22 +669,34 @@ export default function BeachGame({ socket, game, mySlot, onHud, practice = fals
           const shown = slotsRef.current;
           const names = {};
           for (const s of shown) names[s] = g?.players?.[s]?.name || (solo ? "Bot" : "");
-          const ziers = {};
-          for (const s of shown) ziers[s] = g?.players?.[s]?.zier || 0;
-          const ego = !!my && activeRef.current;
+          // Aussehen der Figuren: der Worldflip-Blob jedes Spielers (der Server reicht ihn durch)
+          const skins = {};
+          for (const s of shown) skins[s] = g?.players?.[s]?.skin || null;
+          const ego = !!my && activeRef.current && !endeRef.current;
+          // Darf ich den Ball jetzt spielen? Beim eigenen Aufschlag immer (der Klick wirft ihn hoch)
+          const ich = ego ? st.blobs[my] : null;
+          const amAufschlag = ego && st.hv && st.sv === my;
+          const reachNow = !!ich && rally && (amAufschlag || (!st.hv && inReach(st.ball, ich)));
           const punch = punchRef.current;
           punchRef.current = false;
           const ballView = instance.render(st, {
-            slots: shown, names, ziers, mySlot: ego ? my : null,
-            look: ego ? lookRef.current : null, punch, third: thirdRef.current, dt,
+            slots: shown, names, skins, ev: st.ev, mySlot: ego ? my : null,
+            ball: gezeigt("ball", eigenRef.current.ball, g?.players, shown),
+            platz: gezeigt("platz", eigenRef.current.platz, g?.players, shown),
+            look: ego ? lookRef.current : null, punch, third: thirdRef.current, reach: reachNow, zoom: zoomRef.current, dt,
+            ende: endeRef.current,
           });
 
           // Anzeigen direkt am DOM — kein React-Render pro Bild
-          const me = ego ? st.blobs[my] : null;
           if (crossRef.current) {
-            const reach = !!me && rally && inReach(st.ball, me);
-            crossRef.current.dataset.reach = reach ? "1" : "0";
+            crossRef.current.dataset.reach = reachNow ? "1" : "0";
             crossRef.current.style.display = ego ? "" : "none";
+          }
+          if (hintRef.current) {
+            // Ein Wort unter dem Fadenkreuz, solange der eigene Aufschlag läuft
+            const text = !ego || !rally || st.sv !== my ? "" : st.hv ? "Klick: Ball hochwerfen" : reachNow ? "Jetzt schlagen!" : "";
+            if (hintRef.current.textContent !== text) hintRef.current.textContent = text;
+            hintRef.current.style.display = text ? "" : "none";
           }
           if (arrowRef.current) {
             const show = ego && rally && ballView.off;
@@ -603,10 +715,10 @@ export default function BeachGame({ socket, game, mySlot, onHud, practice = fals
           }
           if (scoreRef.current) {
             const myTeam = my ? teamOf(my) : 1;
-            const own = latest.sc[myTeam - 1];
-            const other = latest.sc[myTeam === 1 ? 1 : 0];
-            const text = `${own} : ${other}`;
-            if (scoreRef.current.textContent !== text) scoreRef.current.textContent = text;
+            const own = String(latest.sc[myTeam - 1]);
+            const other = String(latest.sc[myTeam === 1 ? 1 : 0]);
+            if (scoreRef.current.textContent !== own) scoreRef.current.textContent = own;
+            if (scoreOtherRef.current && scoreOtherRef.current.textContent !== other) scoreOtherRef.current.textContent = other;
           }
         };
         raf = requestAnimationFrame(frame);
@@ -621,6 +733,25 @@ export default function BeachGame({ socket, game, mySlot, onHud, practice = fals
       instance?.dispose();
     };
   }, [mode]);
+
+  const changeVol = (e) => {
+    const v = Number(e.target.value);
+    const sfx = sfxRef.current;
+    if (sfx) {
+      sfx.setVolume(v);
+      sfx.setMuted(v === 0);
+      setMuted(sfx.muted);
+      if (v > 0) sfx.swing();   // gleich hören, wie laut es ist
+    }
+    setVol(v);
+  };
+  const sendeTune = (werte) => {
+    setTune(werte);
+    try { localStorage.setItem(TUNE_KEY, JSON.stringify(werte)); } catch { /* privates Fenster */ }
+    if (practisingRef.current) workerRef.current?.postMessage({ t: "tune", tune: werte });
+  };
+  const changeTune = (k, v) => sendeTune({ ...tuneRef.current, [k]: Number(v) });
+  const resetTune = () => sendeTune({ ...TUNE });
 
   const changeSens = (e) => {
     const v = Number(e.target.value);
@@ -641,19 +772,25 @@ export default function BeachGame({ socket, game, mySlot, onHud, practice = fals
 
   const showMenu = active && !locked && !failed && !IS_COARSE_POINTER;
   const myTeam = mySlot ? teamOf(mySlot) : 0;
+  // Anzeigetafel: die eigene Seite steht links (Zuschauer: Team 1)
+  const linksTeam = myTeam || 1;
+  const rechtsTeam = linksTeam === 1 ? 2 : 1;
+  const teamName = (team) => slotsFor(mode).filter((s) => teamOf(s) === team)
+    .map((s) => game?.players?.[s]?.name || (practising ? "Bot" : "")).filter(Boolean).join(" & ") || `Team ${team}`;
+  const GRUND = { out: "Ball im Aus", touches: "zu viele Berührungen", ground: "Ball im Sand" };
 
   return (
-    <div ref={wrapRef} className="w-full relative bg-black select-none">
+    <div ref={wrapRef} data-gross={gross ? "1" : "0"} className={gross ? "fixed inset-0 z-[80] bg-black select-none" : "w-full relative bg-black select-none"}>
       <canvas
         ref={canvasRef}
         className="block w-full bv-field"
-        style={full ? { height: "100%", touchAction: "none" } : { aspectRatio: "16 / 9", touchAction: "none" }}
+        style={full || gross ? { height: "100%", touchAction: "none" } : { aspectRatio: "16 / 9", touchAction: "none" }}
         onClick={lockMouse}
         onContextMenu={(e) => e.preventDefault()}
       />
 
       {/* Fadenkreuz: wird kräftig, sobald der Ball in Schlagreichweite ist */}
-      <div ref={crossRef} className="bv-ego-cross" data-reach="0" style={{ display: "none" }} />
+      <div ref={crossRef} className="bv-ego-cross" data-reach="0" style={{ display: "none", top: `${50 - THIRD_CROSS}%` }} />
 
       {/* Pfeil am Bildrand zum Ball, wenn er außerhalb des Blickfelds fliegt */}
       <div ref={arrowRef} className="bv-ego-arrow" style={{ display: "none" }}>
@@ -667,10 +804,25 @@ export default function BeachGame({ socket, game, mySlot, onHud, practice = fals
         <div ref={dashRef} />
       </div>
 
-      {/* Eigener Spielstand im Bild — im Vollbild und beim Üben gibt es sonst keinen */}
-      {active && (full || practising) && (
-        <div className="absolute top-3 right-3 px-3 py-1 rounded-md bg-[var(--bv-paper)] border-2 border-[var(--bv-ink)] pointer-events-none">
-          <span ref={scoreRef} className="bv-display text-[20px] text-[var(--bv-ink)] tabular-nums">0 : 0</span>
+      {/* Hinweis unter dem Fadenkreuz (Aufschlag) */}
+      <div ref={hintRef} className="bv-ego-hint" style={{ display: "none", top: `calc(${50 - THIRD_CROSS}% + 26px)` }} />
+
+      {/* Punktestand oben mittig, die eigene Seite links; darunter kurz, wer den letzten Punkt geholt hat */}
+      {active && !endeTeam && (
+        <div className="absolute top-2 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 pointer-events-none max-w-[92%]">
+          <div className="bv-ego-board">
+            <span className="bv-ego-team" style={{ "--team": TEAM_COLOR[linksTeam] }}>{teamName(linksTeam)}</span>
+            <span ref={scoreRef} className="bv-ego-score" data-punkt={punkt?.team === linksTeam ? "1" : "0"}>0</span>
+            <span className="bv-ego-colon">:</span>
+            <span ref={scoreOtherRef} className="bv-ego-score" data-punkt={punkt?.team === rechtsTeam ? "1" : "0"}>0</span>
+            <span className="bv-ego-team bv-ego-team-r" style={{ "--team": TEAM_COLOR[rechtsTeam] }}>{teamName(rechtsTeam)}</span>
+          </div>
+          {punkt && (
+            <div key={punkt.id} className="bv-ego-punkt" style={{ "--team": TEAM_COLOR[punkt.team] }} role="status">
+              <b>{myTeam && punkt.team === myTeam ? (slotsFor(mode).length > 2 ? "Punkt für euch!" : "Punkt für dich!") : `Punkt für ${teamName(punkt.team)}!`}</b>
+              <span>{GRUND[punkt.grund] || ""}</span>
+            </div>
+          )}
         </div>
       )}
 
@@ -680,7 +832,7 @@ export default function BeachGame({ socket, game, mySlot, onHud, practice = fals
         </div>
       )}
 
-      {active && (
+      {active && !endeTeam && (
         <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-1.5">
           <button type="button" onClick={toggleMute} className="bv-ego-tool" title={muted ? "Ton an (M)" : "Ton aus (M)"} aria-label={muted ? "Ton an" : "Ton aus"}>
             {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
@@ -691,41 +843,75 @@ export default function BeachGame({ socket, game, mySlot, onHud, practice = fals
         </div>
       )}
 
-      {/* Maus nicht gefangen: Menü mit Steuerung. Die Partie läuft dahinter weiter. */}
-      {showMenu && (
-        <div className="absolute inset-0 flex items-center justify-center p-4 bg-[rgb(8_16_28_/_0.55)]">
-          <div className="bv-card w-full max-w-[440px] p-5 text-[var(--bv-ink)]">
-            {practising && practiceOver ? (
-              <h3 className="bv-display text-[24px] mb-3">{practiceOver === myTeam ? "Gewonnen!" : "Der Bot hat gewonnen"}</h3>
-            ) : (
-              <h3 className="bv-display text-[24px] mb-3">{practising ? "Übung gegen den Bot" : "Ego-Volleyball"}</h3>
-            )}
-            <ul className="space-y-2 text-[14px] mb-4">
-              <li className="flex flex-wrap items-center gap-1.5"><Key>Maus</Key> umsehen — der Ball fliegt dorthin, wo du hinschaust</li>
-              <li className="flex flex-wrap items-center gap-1.5"><Key>Linksklick</Key> schlagen — im Sprung vor der Angriffslinie wird daraus ein Schmetterball</li>
-              <li className="flex flex-wrap items-center gap-1.5"><Key>Rechtsklick</Key> hoch zuspielen</li>
-              <li className="flex flex-wrap items-center gap-1.5"><Key>W</Key><Key>A</Key><Key>S</Key><Key>D</Key> laufen · <Key>Leertaste</Key> springen · <Key>Shift</Key> Hechtsprung</li>
-              <li className="bv-dim">Nur Schläge zählen: Ohne Klick fliegt der Ball durch dich hindurch. Der Ring im Sand liegt genau unter dem Ball.</li>
-            </ul>
-            <label className="flex items-center gap-3 text-[13px] font-semibold mb-4">
-              <span className="shrink-0">Maus-Tempo</span>
-              <input type="range" min="0.3" max="2.5" step="0.1" value={sens} onChange={changeSens} className="grow" style={{ accentColor: "var(--bv-sea)" }} />
-              <span className="tabular-nums w-8 text-right">{sens.toFixed(1)}</span>
+      {/* Maus nicht gefangen: Menü. Nur die Tasten und die beiden Regler; die Partie läuft dahinter weiter. */}
+      {showMenu && !endeTeam && (
+        <div className="absolute inset-0 flex items-center justify-center p-4 bg-[rgb(8_16_28_/_0.55)] overflow-y-auto">
+          <div className="bv-card w-full max-w-[460px] p-5 text-[var(--bv-ink)] my-auto">
+            <h3 className="bv-display text-[24px] mb-3">{practising ? "Übung gegen den Bot" : "Pause"}</h3>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[14px] mb-4 items-center">
+              <dt><Key>Maus</Key></dt><dd>umsehen und zielen</dd>
+              <dt><Key>Linksklick</Key></dt><dd>schlagen, im Sprung schmettern</dd>
+              <dt><Key>Rechtsklick</Key></dt><dd>nach oben zuspielen</dd>
+              <dt className="flex gap-1"><Key>W</Key><Key>A</Key><Key>S</Key><Key>D</Key></dt><dd>laufen</dd>
+              <dt><Key>Leertaste</Key></dt><dd>springen</dd>
+              <dt><Key>Shift</Key></dt><dd>Hechtsprung</dd>
+              <dt><Key>Mausrad</Key></dt><dd>Kamera näher oder weiter weg</dd>
+              <dt><Key>Esc</Key></dt><dd>dieses Menü</dd>
+            </dl>
+            <label className="flex items-center gap-3 text-[13px] font-semibold mb-2">
+              <span className="shrink-0 w-16">Ton</span>
+              <input id="b3-ton" type="range" min="0" max="1" step="0.05" value={vol} onChange={changeVol} className="grow" style={{ accentColor: "var(--bv-sea)" }} />
+              <span className="tabular-nums w-10 text-right">{Math.round(vol * 100)} %</span>
             </label>
+            <label className="flex items-center gap-3 text-[13px] font-semibold mb-4">
+              <span className="shrink-0 w-16">Maus</span>
+              <input id="b3-maus" type="range" min="0.3" max="2.5" step="0.1" value={sens} onChange={changeSens} className="grow" style={{ accentColor: "var(--bv-sea)" }} />
+              <span className="tabular-nums w-10 text-right">{sens.toFixed(1)}</span>
+            </label>
+            {practising && (
+              <details className="mb-4 text-[13px]" open={sandboxAuf} onToggle={(e) => setSandboxAuf(e.currentTarget.open)}>
+                <summary className="font-semibold cursor-pointer">Sandbox: Schlagkraft ausprobieren</summary>
+                <div className="mt-2 space-y-1.5">
+                  {TUNE_FELDER.map(([k, name, schritt]) => (
+                    <label key={k} className="flex items-center gap-3">
+                      <span className="shrink-0 w-28">{name}</span>
+                      <input id={`b3-tune-${k}`} type="range" min={TUNE_GRENZEN[k][0]} max={TUNE_GRENZEN[k][1]} step={schritt} value={tune[k]} onChange={(e) => changeTune(k, e.target.value)} className="grow" style={{ accentColor: "var(--bv-coral)" }} />
+                      <span className="tabular-nums w-10 text-right" style={tune[k] !== TUNE[k] ? { fontWeight: 700 } : undefined}>{tune[k]}</span>
+                    </label>
+                  ))}
+                  <p className="bv-dim text-xs select-text">Gilt nur in der Übung. Werte: {TUNE_FELDER.map(([k]) => `${k} ${tune[k]}`).join(" · ")}</p>
+                  <button type="button" className="bv-btn bv-btn-ghost" onClick={resetTune}>Zurücksetzen</button>
+                </div>
+              </details>
+            )}
             <div className="flex flex-wrap gap-2">
-              {practising && practiceOver ? (
-                <button type="button" className="bv-btn" onClick={() => { setPracticeRun((n) => n + 1); lockMouse(); }}>Nochmal</button>
-              ) : (
-                <button type="button" className="bv-btn" onClick={lockMouse}>Spielen</button>
-              )}
-              <button type="button" className="bv-btn bv-btn-ghost" onClick={toggleView}>
-                Ansicht: {third ? "von hinten" : "aus den Augen"}
-              </button>
+              <button type="button" className="bv-btn" onClick={lockMouse}><span>Spielen</span></button>
               {practising && (
-                <button type="button" className="bv-btn bv-btn-ghost" onClick={() => onPractice?.(false)}>Übung beenden</button>
+                <button type="button" className="bv-btn bv-btn-ghost" onClick={() => onPractice?.(false)}><span>Übung beenden</span></button>
               )}
             </div>
-            <p className="text-xs bv-faint mt-3">Esc gibt die Maus wieder frei · V Ansicht wechseln · F Vollbild · M Ton</p>
+          </div>
+        </div>
+      )}
+
+      {/* Schlussbild: die Blobs stehen vorn im Sand (renderBeach „ende“), Sieger tanzen, Verlierer sitzen traurig da */}
+      {endeTeam > 0 && !failed && (
+        <div className="absolute inset-0 flex flex-col items-center justify-between p-6 pointer-events-none">
+          <div className="bv-card px-6 py-4 text-center text-[var(--bv-ink)] pointer-events-auto">
+            <p className="bv-display text-[32px] leading-tight">
+              {myTeam ? (endeTeam === myTeam ? (slotsFor(mode).length > 2 ? "Ihr habt gewonnen!" : "Du hast gewonnen!") : `${teamName(endeTeam)} hat gewonnen`) : `${teamName(endeTeam)} hat gewonnen`}
+            </p>
+            <p className="bv-display text-[24px] bv-coral bv-num">{endeStand[linksTeam - 1]} : {endeStand[rechtsTeam - 1]}</p>
+          </div>
+          <div className="flex flex-wrap gap-2 pointer-events-auto">
+            {practising ? (
+              <>
+                <button type="button" className="bv-btn" onClick={() => { setPracticeOver(0); setPracticeRun((n) => n + 1); lockMouse(); }}><span>Nochmal</span></button>
+                <button type="button" className="bv-btn bv-btn-ghost" onClick={() => onPractice?.(false)}><span>Übung beenden</span></button>
+              </>
+            ) : (
+              <button type="button" className="bv-btn" onClick={() => { setEndeZu(true); if (document.fullscreenElement) document.exitFullscreen?.(); }}><span>Weiter</span></button>
+            )}
           </div>
         </div>
       )}

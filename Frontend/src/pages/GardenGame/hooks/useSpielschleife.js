@@ -80,6 +80,7 @@ export default function useSpielschleife({
         const remoteBuf = [];       // wiederverwendete Liste der Mitspieler
         const fremdeTiere = [];     // Tiere von fremden Grundstücken (aus den Snapshots)
         const tierhutJeSlot = {};   // slotIndex -> Tierhut aus dem Gold-Shop (engine/huete.js)
+        const tierthemaJeSlot = {}; // slotIndex -> Tier-Thema aus dem Laden (Lava, Eis …; core/reskins.js tierthema)
         const fremdeDeko = [];      // Deko von fremden Grundstücken
         // Gebäude der anderen — alle sichtbar, aber nur die Vitrine ist anlaufbar
         // (siehe FREMDE_GEBAEUDE). Der Puffer verhindert eine Neuanlage pro Bild.
@@ -536,6 +537,7 @@ export default function useSpielschleife({
                         // Kopf (Feedback 01.09.) — siehe _drawSign in Renderer.js.
                         buf.nameplateReskin = snapshot.reskins?.nameplate || null;
                         tierhutJeSlot[i] = snapshot.reskins?.tierhut || null;
+                        tierthemaJeSlot[i] = snapshot.reskins?.tierthema || null;
                         slotsBuf[i] = buf;
                         // Tiere und Deko der anderen einsammeln — der Renderer bekommt
                         // sie als eine Liste und sortiert sie ueber `slotIndex` selbst
@@ -633,6 +635,8 @@ export default function useSpielschleife({
             drawState.tierHut = meineReskinsRef.current.tierhut || null;
             tierhutJeSlot[mySlotRef.current] = drawState.tierHut;
             drawState.tierhutJeSlot = tierhutJeSlot;
+            tierthemaJeSlot[mySlotRef.current] = meineReskinsRef.current.tierthema || null;
+            drawState.tierthemaJeSlot = tierthemaJeSlot;
             drawState.remotePlayers = remotes;
             drawState.eigeneSterne = eigeneSterneRef?.current || 0;
             // Raster nur über dem EIGENEN Grundstück; slot.id ist der Index + 1.

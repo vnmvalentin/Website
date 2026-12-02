@@ -21,7 +21,8 @@ const SIZES = [150, 300, 600, 1000];
 const MIX = [["futter", 0.78], ["kaempfer", 0.14], ["spezial", 0.05], ["brocken", 0.03]];
 // Klassische Welten (Zyklus 1) und die neuen ab Zyklus 2 (geladen in Zyklus 2, dort stehen sie im Wechsel)
 const WORLDS = [
-  ...BIOMES.filter((b) => !b.final).map((b, i) => ({ biome: b, index: i, loop: 0, name: b.name })),
+  // (mit dem Finale: nur so lässt sich Thunderwing in der Aufstellung ansehen)
+  ...BIOMES.map((b, i) => ({ biome: b, index: i, loop: 0, name: b.name })),
   ...NEUE_WELTEN.map((b) => ({ biome: b, index: BIOMES_NEU.indexOf(b), loop: 1, name: `${b.name} (ab Zyklus 2)` })),
 ];
 const KEYS = { KeyW: "up", ArrowUp: "up", KeyS: "down", ArrowDown: "down", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right", Space: "utility", ShiftLeft: "utility", KeyR: "special" };
@@ -30,6 +31,7 @@ function pickType(g) {
   const pool = enemyPoolFor(g.biome, 0);
   let roll = Math.random(), tier = "futter";
   for (const [t, share] of MIX) { roll -= share; if (roll <= 0) { tier = t; break; } }
+  if (!pool.length) return null; // Finale: kein eigener Vorrat, die Probe stellt dort keine Horde
   let list = pool.filter(([id]) => (ENEMIES[id].tier || "kaempfer") === tier);
   if (!list.length) list = pool.filter(([id]) => ENEMIES[id].tier === "futter");
   let pick = Math.random() * list.reduce((n, [, w]) => n + w, 0);
@@ -82,7 +84,9 @@ function feedHorde(g, size) {
   for (let i = 0; i < 14 && alive < size; i++, alive++) {
     const a = Math.random() * Math.PI * 2, d = 560 + Math.random() * 420;
     const x = Math.min(g.world.w - 80, Math.max(80, p.x + Math.cos(a) * d * 1.25)), y = Math.min(g.world.h - 80, Math.max(80, p.y + Math.sin(a) * d * 0.85));
-    spawnEnemy(g, pickType(g), x, y, {});
+    const type = pickType(g);
+    if (!type) return;
+    spawnEnemy(g, type, x, y, {});
   }
 }
 

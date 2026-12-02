@@ -6,7 +6,7 @@ import Slider from './Slider';
 import { CrSettings, CrMegaphone, CrCheck, CrStar, CrEye } from './CrIcons';
 import Toggle from './Toggle';
 import { useLanguage } from '../useLanguage';
-import { BACKGROUNDS, DEFAULT_BACKGROUND, useCrPrefs } from './crPrefs';
+import { BACKGROUNDS, DEFAULT_BACKGROUND, sparAnimationen, useCrPrefs } from './crPrefs';
 import { playSound, setSoundVolume } from './sound';
 
 const L = {
@@ -17,8 +17,8 @@ const L = {
     noBgChoice: 'Noch nichts gewählt: Die Stats-Seiten zeigen „The Heist“, die Minigames das Karo.',
     sound: 'Lautstärke', mute: 'Stumm', test: 'Testen',
     animations: 'Animationen', animationsNote: 'Übergänge, aufploppende Karten und die Einblendung beim Spielstart.',
-    scene3d: '3D-Ansicht', scene3dNote: 'Elixier Auktion, Pyramidendraft, Angel Royale und Blindes Karussell in 3D. Aus = klassische 2D-Ansicht. Lässt sich auch im Spiel umschalten.',
-    lowGfx: 'Dein Browser läuft ohne Hardwarebeschleunigung — deshalb sind Animationen und 3D automatisch aus. Du kannst sie hier wieder einschalten.',
+    scene3d: '3D-Ansicht', scene3dNote: 'Elixier Auktion, Pyramidendraft, Angel Royale, Blindes Karussell und Dunkles Labyrinth in 3D. Standard ist die 2D-Ansicht, in der man schneller pickt.',
+    lite: 'Dein Gerät rechnet die Grafik ohne Grafikkarte. Animationen laufen deshalb in einer sparsamen Fassung: ohne Dauerschleifen, mit weniger Funken.',
   },
   en: {
     title: 'Settings', background: 'Background', defaultBg: 'Default (diamonds)',
@@ -27,8 +27,8 @@ const L = {
     noBgChoice: 'Nothing chosen yet: the stats pages show “The Heist”, the minigames the diamonds.',
     sound: 'Volume', mute: 'Muted', test: 'Test',
     animations: 'Animations', animationsNote: 'Transitions, popping cards and the game-start splash.',
-    scene3d: '3D view', scene3dNote: 'Elixir Auction, Pyramid Draft, Angel Royale and Shadow Carousel in 3D. Off = classic 2D view. Can also be switched in-game.',
-    lowGfx: 'Your browser runs without hardware acceleration, so animations and 3D were switched off automatically. You can turn them back on here.',
+    scene3d: '3D view', scene3dNote: 'Elixir Auction, Pyramid Draft, Angel Royale, Shadow Carousel and Dark Maze in 3D. The default is the 2D view, which is quicker to pick in.',
+    lite: 'Your device renders graphics without a graphics card, so animations run in a lighter version: no endless loops, fewer sparks.',
   },
   es: {
     title: 'Ajustes', background: 'Fondo', defaultBg: 'Estándar (rombos)',
@@ -37,8 +37,8 @@ const L = {
     noBgChoice: 'Aún no has elegido: las páginas de estadísticas muestran “The Heist”, los minijuegos los rombos.',
     sound: 'Volumen', mute: 'Silencio', test: 'Probar',
     animations: 'Animaciones', animationsNote: 'Transiciones, cartas que aparecen y la pantalla de inicio de partida.',
-    scene3d: 'Vista 3D', scene3dNote: 'Elixir Auction, Draft de Pirámide, Pesca Royale y Carrusel de Sombras en 3D. Desactivado = vista 2D clásica. También se puede cambiar en la partida.',
-    lowGfx: 'Tu navegador funciona sin aceleración por hardware, por eso las animaciones y el 3D se desactivaron automáticamente. Puedes volver a activarlos aquí.',
+    scene3d: 'Vista 3D', scene3dNote: 'Elixir Auction, Draft de Pirámide, Pesca Royale, Carrusel de Sombras y Laberinto Oscuro en 3D. Por defecto se usa la vista 2D, en la que se elige más rápido.',
+    lite: 'Tu dispositivo dibuja los gráficos sin tarjeta gráfica, por eso las animaciones usan una versión ligera: sin bucles continuos y con menos chispas.',
   },
 };
 
@@ -118,8 +118,8 @@ export default function CrSettingsModal({ onClose }) {
           </div>
         </div>
 
-        {prefs.autoLowGfx && (
-          <p className="text-amber-200/90 text-xs leading-relaxed border-[3px] border-[var(--cr-panel-edge)] rounded-xl px-3 py-2 bg-black/30">{t.lowGfx}</p>
+        {prefs.animations && sparAnimationen() && (
+          <p className="text-amber-200/90 text-xs leading-relaxed border-[3px] border-[var(--cr-panel-edge)] rounded-xl px-3 py-2 bg-black/30">{t.lite}</p>
         )}
 
         <div className="cr-section">

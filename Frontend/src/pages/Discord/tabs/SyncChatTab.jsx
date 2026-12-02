@@ -62,17 +62,17 @@ export default function SyncChatTab({ selectedServer, channels }) {
             </div>
 
             {taverne ? (
-                <div className="dc-card max-w-lg border-indigo-500/20 p-6 space-y-4">
+                <div className="dc-card max-w-lg border-accent/20 p-6 space-y-4">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-md bg-indigo-500/10 flex items-center justify-center shrink-0">
-                            <Globe size={20} className="text-indigo-400" />
+                        <div className="w-10 h-10 rounded-md bg-accent/10 flex items-center justify-center shrink-0">
+                            <Globe size={20} className="text-accent-soft" />
                         </div>
                         <div>
                             <div className="text-white font-semibold flex items-center gap-2">
                                 <Hash size={14} className="text-white/50" />
                                 {channelName(taverne.channelId)}
                             </div>
-                            <div className="text-xs text-indigo-400 mt-0.5">{t.syncChat.active}</div>
+                            <div className="text-xs text-accent-soft mt-0.5">{t.syncChat.active}</div>
                         </div>
                         <button onClick={handleRemove} title={t.common.remove} aria-label={t.common.remove}
                             className="ml-auto text-red-400 hover:text-red-300 hover:bg-red-500/10 p-2 rounded-md transition-colors">

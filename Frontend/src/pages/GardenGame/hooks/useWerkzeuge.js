@@ -135,23 +135,31 @@ export default function useWerkzeuge({
         // gestrichen, sondern 90 %: weniger Käufe heisst auch ein kleinerer
         // Exponent. Der Skill gibt jetzt feste Zusatzladungen beim KAUF
         // (siehe handleBuyTool), der Abbau verbraucht wieder schlicht eine.
-        // Erst die Ladung abbuchen — beim SERVER. Klappt das nicht, wird auch kein
-        // Stein freigelegt: sonst hätte man ein Feld gewonnen, ohne dafür zu zahlen.
-        if (!(await verbraucheWerkzeug("pickaxeUses"))) return;
-        // v2 (Punkt 13): Spitzhacken-Schwung — siehe spawnToolSchwung in
-        // engine/Renderer.js. Rein optisch, deshalb hier und nicht vor der
-        // Server-Prüfung: ein abgelehnter Abbau soll nicht so aussehen, als hätte
-        // er geklappt.
-        engineRef.current?.renderer?.spawnToolSchwung("pickaxe");
-        setPlotUnlockedCells(prev => {
-            const next = normalizePlotUnlockedCells([...prev, key]);
+        // 21.11.2026 („Spitzhacken bauen delayed ab"): Schwung und freies Feld kamen erst
+        // NACH der Antwort des Servers — bei jedem Stein eine spürbare Pause. Jetzt
+        // verschwindet der Stein sofort; die Ladung bucht der Server im Hintergrund ab.
+        // Lehnt er ab (keine Ladung mehr, Verbindung weg), liegt der Stein wieder da —
+        // ein Feld ohne Bezahlung gibt es weiterhin nicht, denn gespeichert wird erst
+        // nach der Zusage (der Server lässt ohnehin nur bezahlte Felder zu, siehe
+        // steinfelderErlaubt in garden/core/werkzeug.js).
+        const setzeFelder = (aendern) => setPlotUnlockedCells((prev) => {
+            const next = normalizePlotUnlockedCells(aendern(prev));
             setPlotExpansions(Math.min(MAX_PLOT_EXPANSIONS, Math.ceil(next.length / BASE_DIRT_COLS)));
             return next;
         });
-        const uebrig = Math.max(0, (toolInventory.pickaxeUses || 0) - 1);
+        engineRef.current?.renderer?.spawnToolSchwung("pickaxe");
+        setzeFelder((prev) => [...prev, key]);
+        // Sofort herunterzählen, damit ein schneller zweiter Klick mit dem richtigen
+        // Stand rechnet; die Antwort des Servers setzt danach den echten Wert.
+        const uebrig = setzeWerkzeug((w) => ({ ...w, pickaxeUses: Math.max(0, (w.pickaxeUses || 0) - 1) })).pickaxeUses;
+        if (!(await verbraucheWerkzeug("pickaxeUses"))) {
+            setzeFelder((prev) => prev.filter((k) => k !== key));
+            setzeWerkzeug((w) => ({ ...w, pickaxeUses: (w.pickaxeUses || 0) + 1 }));
+            return;
+        }
         notify(`Stein abgebaut. Noch ${uebrig} Spitzhacken-Nutzungen übrig.`);
         debouncedSave();
-    }, [notify, plotUnlockedCells, toolInventory.pickaxeUses, debouncedSave, verbraucheWerkzeug]);
+    }, [notify, plotUnlockedCells, toolInventory.pickaxeUses, debouncedSave, verbraucheWerkzeug, setzeWerkzeug]);
 
     const handleWaterPlant = useCallback(async (cellX, cellY) => {
         const key = `${cellX}_${cellY}`;
@@ -314,7 +322,14 @@ export default function useWerkzeuge({
             notify("Quelle gewählt. Jetzt auf Zielfeld klicken.");
             return;
         }
-        if (movingPlantSource === targetKey) return;
+        // Klick aufs alte Feld (18.11.): Pflanze kommt zurück an ihren Platz — verklickt bei
+        // der Quelle. Kostet keinen Topf; vorher tat der Klick nichts und die Pflanze blieb
+        // in der Hand.
+        if (movingPlantSource === targetKey) {
+            setMovingPlantSource(null);
+            notify("Pflanze zurückgesetzt.");
+            return;
+        }
         if (plotPlants[targetKey]) {
             notify("Zielfeld ist bereits belegt.", "error");
             return;

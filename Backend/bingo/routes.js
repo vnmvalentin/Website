@@ -173,6 +173,22 @@ function getMember(session, req) {
   return session.participants?.[id] || null;
 }
 
+// Wie viele eigene Bingos ein Konto anlegen darf: eines, mit dem Abo fünf (Backend/billing/entitlements.js).
+// Spät geladen, damit die Abo-Datenbank nicht an jedem Prüfstand hängt; ohne sie gilt die kleine Grenze.
+const BINGO_LIMIT = { frei: 1, abo: 5 };
+function hatAbo(twitchId) {
+  try {
+    return require("../billing/entitlements").isPremium(String(twitchId));
+  } catch {
+    return false;
+  }
+}
+const bingoLimit = (twitchId) => (hatAbo(twitchId) ? BINGO_LIMIT.abo : BINGO_LIMIT.frei);
+function hostedCount(sessions, twitchId) {
+  const id = String(twitchId);
+  return Object.values(sessions).filter((s) => String(s?.host?.twitchId) === id).length;
+}
+
 module.exports = function createBingoRouter({ requireAuth }) {
   const router = express.Router();
 
@@ -313,7 +329,8 @@ module.exports = function createBingoRouter({ requireAuth }) {
   // Auth: list my bingo sessions
   router.get("/my", requireAuth, (req, res) => {
     const list = listSessionsOf(req.twitchId);
-    res.json({ sessions: list });
+    // limit/hosted/premium: wie viele eigene Bingos erlaubt und schon angelegt sind (die Seite sperrt danach den Knopf)
+    res.json({ sessions: list, limit: bingoLimit(req.twitchId), hosted: hostedCount(loadSessions(), req.twitchId), premium: hatAbo(req.twitchId) });
   });
 
   // Auth: Create session (NEU: Limit Check)
@@ -321,13 +338,11 @@ module.exports = function createBingoRouter({ requireAuth }) {
     const sessions = loadSessions();
     const hostId = String(req.twitchId);
 
-    // LIMIT CHECK: Max 3 sessions as Host
-    let hostedCount = 0;
-    for (const s of Object.values(sessions)) {
-        if (String(s.host?.twitchId) === hostId) hostedCount++;
-    }
-    if (hostedCount >= 3) {
-        return res.status(400).json({ error: "Limit erreicht (Max 3). Bitte alte Sessions löschen.", code: "limit_reached" });
+    // Grenze eigener Bingos (18.11.2026): eines, mit Abo fünf — vorher drei für alle. Wer schon mehr hat, behält sie,
+    // kann aber erst wieder ein neues anlegen, wenn er unter seiner Grenze liegt.
+    const limit = bingoLimit(hostId);
+    if (hostedCount(sessions, hostId) >= limit) {
+        return res.status(400).json({ error: `Limit erreicht (höchstens ${limit}). Bitte alte Sessions löschen.`, code: "limit_reached", limit });
     }
 
     const body = req.body || {};

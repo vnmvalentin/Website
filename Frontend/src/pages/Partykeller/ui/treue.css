@@ -1,0 +1,25 @@
+/* ui/treue.css — VIP-Stufen nach Monaten (Runde 60): das Abzeichen (ui/VipAbzeichen.jsx), die Stufenleiter im Reiter
+   „VIP“ und die Kachel „ab Monat N“ in der Umkleide. */
+.pk-abz { display: inline-block; flex: none; vertical-align: -3px; overflow: visible; }
+.pk-abz-blass { opacity: 0.32; filter: grayscale(0.85); }
+
+/* am Namensschild: Abzeichen und „VIP“ in einem Feld; das Abzeichen steht links auf dunklem Grund, damit auch Gold
+   und Silber vor dem goldenen Feld zu erkennen sind */
+.pk-vip.pk-vip-stufe { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px 0 2px; }
+.pk-vip.pk-vip-stufe .pk-abz { background: #1c1403; border-radius: 99px; padding: 1px; box-sizing: content-box; vertical-align: 0; }
+
+/* Reiter „VIP“: eigene Stufe und Leiter */
+.pk-treue { display: grid; gap: 10px; padding: 12px; border: 1px solid rgba(233, 185, 58, 0.35); border-radius: 12px; background: rgba(233, 185, 58, 0.07); }
+.pk-treue-kopf { display: flex; align-items: center; gap: 12px; }
+.pk-treue-kopf b { display: block; font-size: 15px; }
+.pk-treue-kopf small { display: block; font-size: 13px; opacity: 0.8; }
+.pk-treue-leiter { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; list-style: none; margin: 0; padding: 0; }
+.pk-treue-leiter li { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border-radius: 8px; font-size: 12px; text-align: center; line-height: 1.2; }
+.pk-treue-leiter li.da { background: rgba(255, 255, 255, 0.07); }
+.pk-treue-leiter li.jetzt { outline: 2px solid #e9b93a; outline-offset: -2px; }
+.pk-treue-leiter li span { opacity: 0.8; }
+.pk-treue-stuecke { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.pk-treue-stuecke li { display: flex; justify-content: space-between; gap: 10px; }
+.pk-treue-stuecke li.fehlt { opacity: 0.6; }
+@media (max-width: 560px) { .pk-treue-leiter { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.pk-treue-name { display: inline-flex; align-items: center; gap: 6px; }

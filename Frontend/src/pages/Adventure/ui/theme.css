@@ -87,12 +87,9 @@
 .av-btn-lg { padding: 14px 24px 17px; font-size: 21px; }
 .av-btn-sm { padding: 5px 11px 8px; font-size: 14px; gap: 6px; }
 
-/* ── Kopfleiste ──────────────────────────────────────────────────────────── */
-.av-topbar { position: relative; z-index: 40; background: var(--av-stone); border-bottom: 4px solid var(--av-edge); padding-top: env(safe-area-inset-top, 0px); }
-.av-logo { font-family: var(--av-font-display); font-weight: 700; font-size: 22px; color: var(--av-ink); white-space: nowrap; line-height: 1; }
-.av-logo b { color: var(--av-torch); font-weight: 700; }
+/* (Die eigene Kopfleiste ist seit 20.11.2026 die Kopfzeile der Website, ui/Shell.jsx) */
 
-/* ── Lautstärke (ui/VolumeControl.jsx): Kopfleiste und im Spiel unter der Uhr ── */
+/* ── Lautstärke (ui/VolumeControl.jsx): im Spiel unter der Uhr ── */
 .av-volume { display: inline-flex; align-items: center; gap: 8px; }
 .av-volume-btn {
   display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: none;

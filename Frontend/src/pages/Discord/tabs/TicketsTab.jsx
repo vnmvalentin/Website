@@ -13,7 +13,7 @@ function Accordion({ title, subtitle, children, defaultOpen = false }) {
     return (
         <div className="border border-white/5 rounded-md overflow-hidden">
             <button onClick={() => setOpen(o => !o)} aria-expanded={open}
-                className="w-full flex items-center justify-between px-5 py-4 bg-[#0e0e1a]/85 hover:bg-white/5 transition-colors text-left">
+                className="w-full flex items-center justify-between px-5 py-4 bg-surface/85 hover:bg-white/5 transition-colors text-left">
                 <div>
                     <p className="text-white font-semibold text-sm">{title}</p>
                     {subtitle && <p className="text-white/40 text-xs mt-0.5">{subtitle}</p>}
@@ -203,7 +203,7 @@ export default function TicketsTab({ selectedServer, channels, serverRoles }) {
                                     <button key={r.id} onClick={() => toggleHandlerRole(r.id)} aria-pressed={handlerRoleIds.includes(r.id)}
                                         className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors border ${
                                             handlerRoleIds.includes(r.id)
-                                                ? 'border-indigo-500/60 bg-indigo-500/10 text-indigo-300'
+                                                ? 'border-accent/60 bg-accent/10 text-accent-soft'
                                                 : 'border-white/10 bg-white/5 text-white/50 hover:border-white/20'
                                         }`}>
                                         <span className="w-2 h-2 rounded-full shrink-0" style={{ background: r.color || '#ffffff' }} />
@@ -256,15 +256,15 @@ export default function TicketsTab({ selectedServer, channels, serverRoles }) {
                                     </div>
                                     <div className="flex items-center gap-5">
                                         <label className="flex items-center gap-2 cursor-pointer">
-                                            <input type="checkbox" checked={f.required} onChange={e => updateField(i, 'required', e.target.checked)} className="rounded accent-indigo-500" />
+                                            <input type="checkbox" checked={f.required} onChange={e => updateField(i, 'required', e.target.checked)} className="rounded accent-accent" />
                                             <span className="text-white/60 text-sm">{tt.required}</span>
                                         </label>
                                         <div className="flex items-center gap-2">
                                             <span className="text-white/40 text-xs">{tt.type}</span>
                                             <button onClick={() => updateField(i, 'style', 1)} aria-pressed={f.style === 1}
-                                                className={`text-xs px-2.5 py-1 rounded-md transition-colors ${f.style === 1 ? 'bg-indigo-600 text-white font-bold' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}>{tt.short}</button>
+                                                className={`text-xs px-2.5 py-1 rounded-md transition-colors ${f.style === 1 ? 'bg-accent text-on-accent font-bold' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}>{tt.short}</button>
                                             <button onClick={() => updateField(i, 'style', 2)} aria-pressed={f.style === 2}
-                                                className={`text-xs px-2.5 py-1 rounded-md transition-colors ${f.style === 2 ? 'bg-indigo-600 text-white font-bold' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}>{tt.paragraph}</button>
+                                                className={`text-xs px-2.5 py-1 rounded-md transition-colors ${f.style === 2 ? 'bg-accent text-on-accent font-bold' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}>{tt.paragraph}</button>
                                         </div>
                                     </div>
                                 </div>
@@ -296,7 +296,7 @@ export default function TicketsTab({ selectedServer, channels, serverRoles }) {
                     <div className="flex gap-2">
                         {[7, 14, 30].map(d => (
                             <button key={d} onClick={() => setHistoryDays(d)} aria-pressed={historyDays === d}
-                                className={`text-xs px-3 py-1.5 rounded-md font-medium transition-colors ${historyDays === d ? 'bg-indigo-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}>
+                                className={`text-xs px-3 py-1.5 rounded-md font-medium transition-colors ${historyDays === d ? 'bg-accent text-on-accent' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}>
                                 {t.common.days(d)}
                             </button>
                         ))}

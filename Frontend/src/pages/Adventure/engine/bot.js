@@ -9,6 +9,8 @@ import { collectEnemies } from "./grid.js";
 import { GEAR_REACH } from "./worldMechanics.js";
 
 const nearby = [];
+// Pakte, die der Bot nimmt: nur solche, deren Preis ihn nicht umbringt
+const BOT_PACTS = ["raserei", "riesenwuchs", "scharfrichter", "gelehrter", "kettenreaktion", "zeitdieb", "koloss"];
 
 // Stufenaufstieg: Evolution vor Waffe verbessern vor neuer Waffe, Talente im Verhältnis dazu (ungefähr so, wie man
 // es als Mensch auch macht)
@@ -19,7 +21,7 @@ export function botChoose(g) {
   // sechste Waffe nimmt der Bot nur, wenn sonst nichts Brauchbares im Angebot ist.
   const sum = (o) => Object.values(o).reduce((n, v) => n + v, 0);
   const owned = Object.keys(p.weapons).length, lagging = sum(p.talents) * 2 < sum(p.weapons);
-  const score = (c) => (c.kind === "evolution" ? 5 : c.kind === "weapon" ? (p.weapons[c.id] ? 3 : owned < 4 ? 2 : 0.5) : c.kind === "talent" ? (lagging ? 3.5 : 1) : 0);
+  const score = (c) => (c.kind === "evolution" ? 5 : c.kind === "weapon" ? (p.weapons[c.id] ? 3 : owned < 4 ? 2 : 0.5) : c.kind === "talent" ? (lagging ? 3.5 : 1) : c.kind === "pact" ? (BOT_PACTS.includes(c.id) ? 0.4 : -1) : 0);
   const list = g.levelUp.choices;
   let best = 0;
   for (let i = 1; i < list.length; i++) if (score(list[i]) > score(list[best])) best = i;

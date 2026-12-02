@@ -7,7 +7,7 @@ import FarmKulisse from "./FarmKulisse";
 // Nur Dinge, die im Spiel wirklich so funktionieren (Tasten: siehe Einstellungen → Tastenkürzel).
 const TIPPS = [
   "Halte Shift und zieh die Maus über reife Pflanzen, um viele auf einmal zu ernten.",
-  "Mit Shift + 1, 2 und 3 springst du zum Markt, zum Shop-Areal und zurück auf deine Farm.",
+  "Mit Shift + 1, 2, 3 und 4 springst du zum Markt, zum Shop-Areal, zurück auf deine Farm und auf den Angelsteg.",
   "Mit E oder der Leertaste öffnest du den Stand, vor dem du gerade stehst.",
   "Je mehr verschiedene Sorten auf deinem Acker wachsen, desto mehr bringt jede Ernte — bis zu +32 %.",
   "Saisonsorten bringen beim Ernten 50 % mehr. Welche gerade dran sind, zeigt die Jahreszeit oben rechts.",

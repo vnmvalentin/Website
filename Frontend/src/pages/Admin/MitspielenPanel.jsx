@@ -102,7 +102,7 @@ export default function MitspielenPanel() {
               </label>
             )}
             <button type="submit" disabled={busy || !form.url.trim()}
-              className="inline-flex items-center gap-1.5 h-10 rounded-lg bg-accent hover:bg-accent-hover disabled:bg-white/5 disabled:text-white/30 text-white text-sm font-semibold px-4">
+              className="inline-flex items-center gap-1.5 h-10 rounded-lg bg-accent hover:bg-accent-hover disabled:bg-white/5 disabled:text-white/30 text-on-accent text-sm font-semibold px-4">
               <Play size={14} /> {raum ? "Raum aktualisieren" : "Raum öffnen"}
             </button>
             {raum && (
@@ -131,7 +131,7 @@ export default function MitspielenPanel() {
               <button type="button" onClick={laden} className="p-2 rounded-lg text-white/45 hover:text-white hover:bg-white/5" title="Neu laden"><RefreshCw size={14} /></button>
               <button type="button" disabled={busy || !d.wartende.length}
                 onClick={() => tu(() => senden("aufrufen", "POST", { anzahl: raum.rundeGroesse }), (x) => `Aufgerufen: ${x.aufgerufen.map((a) => a.name).join(", ") || "niemand"}`)}
-                className="inline-flex items-center gap-1.5 h-9 rounded-lg bg-accent hover:bg-accent-hover disabled:bg-white/5 disabled:text-white/30 text-white text-xs font-semibold px-3">
+                className="inline-flex items-center gap-1.5 h-9 rounded-lg bg-accent hover:bg-accent-hover disabled:bg-white/5 disabled:text-white/30 text-on-accent text-xs font-semibold px-3">
                 <Megaphone size={14} /> Nächste {raum.rundeGroesse} aufrufen
               </button>
             </div>

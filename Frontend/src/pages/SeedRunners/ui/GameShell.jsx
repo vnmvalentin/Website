@@ -15,6 +15,9 @@ import { ShellContext, biomeOfDay } from "./shellContext.js";
 import "./theme.css";
 import { useFontLink } from "../../../components/shell/useFontLink";
 import BackToSite from "../../../components/shell/BackToSite";
+import SiteKopf, { KopfKnopf, KOPF_KNOPF_KLASSE } from "../../../components/SiteKopf.jsx";
+import { HUELLE_TEXTE } from "../../../components/huelleTexte.js";
+import { useLanguage } from "../../../i18n/language.js";
 import { seedRunnersKonto } from "../konto.js";
 
 const FONT_HREF = "https://fonts.googleapis.com/css2?family=Bungee&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap";
@@ -41,6 +44,10 @@ function zurueckZiel(pathname) {
 export default function GameShell() {
   const { pathname } = useLocation();
   const zurueck = zurueckZiel(pathname);
+  // Im Hauptmenü (kein Zurück-Ziel) die Kopfzeile der Website, sonst die eigene Leiste mit den Bereichen
+  const imMenue = !zurueck;
+  // Sprache der Website-Kopfzeile im Hauptmenü
+  const { lang: siteLang } = useLanguage({ supported: HUELLE_TEXTE.langs });
   const [pageBiome, setPageBiome] = useState(null);
   const [controlsOpen, setControlsOpen] = useState(false);
   const biome = pageBiome || biomeOfDay();
@@ -57,6 +64,15 @@ export default function GameShell() {
   return (
     <ShellContext.Provider value={ctx}>
       <div className="sr-game flex flex-col" data-biom={biome}>
+        {imMenue ? (
+          <SiteKopf lang={siteLang} anmeldung="konto" navAb="lg" kompakt className="sticky top-0" extra={(
+            <>
+              <KopfKnopf onClick={openControls} icon={Gamepad2} label="Steuerung" title="Steuerung und Tastenbelegung" />
+              {/* Anmelden steht rechts in der Kopfzeile (dasselbe Twitch-Konto wie AccountButton im Spiel) */}
+              <FxSettingsButton knopfKlasse={KOPF_KNOPF_KLASSE} />
+            </>
+          )} />
+        ) : (
         <header className="sr-topbar">
           <div className="max-w-[1480px] mx-auto px-4 h-14 flex items-center gap-3 lg:gap-6">
             {zurueck && (
@@ -82,10 +98,11 @@ export default function GameShell() {
               </button>
               <FxSettingsButton />
               <AccountButton />
-              <BackToSite className="sr-btn sr-btn-sm sr-btn-ghost" iconSize={15} />
+              <BackToSite mitHerz className="sr-btn sr-btn-sm sr-btn-ghost" iconSize={15} />
             </div>
           </div>
         </header>
+        )}
         <main className="flex-1 relative">
           <Outlet />
         </main>

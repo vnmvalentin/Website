@@ -9,7 +9,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Outlet } from "react-router-dom";
 import CrSettingsModal from "./CrSettingsModal";
-import { CrPrefsContext, DEFAULT_BACKGROUND, GFX_PREF_KEYS, backgroundUrl, loadPrefs, savePrefs } from "./crPrefs";
+import { CrPrefsContext, DEFAULT_BACKGROUND, backgroundUrl, loadPrefs, savePrefs, sparAnimationen } from "./crPrefs";
 import { playSound, setSoundVolume } from "./sound";
 import { rememberPick } from "./flyToDeck";
 import { useFontLink } from "../../../components/shell/useFontLink";
@@ -34,8 +34,10 @@ export default function CrShell() {
   // Beim Verlassen der Minigames wieder entfernen — der Rest der Website kennt die Einstellung nicht.
   useEffect(() => {
     const root = document.documentElement;
-    if (prefs.animations) delete root.dataset.crAnim;
-    else root.dataset.crAnim = "off";
+    // "lite" = sparsame Fassung ohne Grafikkarte / auf schwachen Handys (crPrefs.js sparAnimationen)
+    if (!prefs.animations) root.dataset.crAnim = "off";
+    else if (sparAnimationen()) root.dataset.crAnim = "lite";
+    else delete root.dataset.crAnim;
     return () => { delete root.dataset.crAnim; };
   }, [prefs.animations]);
 
@@ -58,11 +60,8 @@ export default function CrShell() {
       // Selbst gewählt (crPrefs.js): Hintergrund gilt dann überall, der Wechsel-Schalter zählt erst ab jetzt
       if (key === "background") next.bgChoice = true;
       if (key === "statsBgRotate") next.statsBgChoice = true;
-      // Selbst umgeschaltet, während die Grafik-Sparwahl galt: ab jetzt zählt die eigene Wahl (crPrefs.js)
-      if (prev.autoLowGfx && GFX_PREF_KEYS.includes(key)) {
-        next.autoLowGfx = false;
-        next.gfxChoice = true;
-      }
+      // 3D gilt nur, wenn der Schalter selbst umgelegt wurde (crPrefs.js)
+      if (key === "scene3d") next.scene3dChoice = true;
       savePrefs(next);
       return next;
     });

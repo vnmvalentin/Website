@@ -17,7 +17,17 @@ const AUSGESCHLOSSEN = /(^\/winchallengeoverlay\/)|(\/overlay\/)|(^\/winchalleng
 
 const imBrowser = () => typeof window !== "undefined" && typeof navigator !== "undefined";
 export const unterstuetzt = () => imBrowser() && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-export const istIos = () => imBrowser() && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+// Mit try: Browser-Erweiterungen, die die Browser-Kennung fälschen, ersetzen den Getter von navigator.userAgent —
+// eine davon wirft dabei selbst („opts is not defined“, 2.12.2026). Ohne Abfangen blieb die ganze Seite weiß,
+// weil starteApp() vor dem ersten Rendern läuft.
+export const istIos = () => {
+  if (!imBrowser()) return false;
+  try {
+    return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  } catch {
+    return false;
+  }
+};
 export const istInstalliert = () => imBrowser() && (window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true);
 
 // ── Service Worker ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -45,9 +55,11 @@ function meldeInstallation() {
   installHoerer.forEach((fn) => fn());
 }
 
-/** Einmal beim Start (main.jsx). Ohne OBS, Overlays und Admin. */
+/** Einmal beim Start (main.jsx). Nicht in OBS; ohne Service Worker auf Overlays, Admin und dem Login-Rücksprung. */
 export function starteApp() {
-  if (!imBrowser() || window.obsstudio || AUSGESCHLOSSEN.test(window.location.pathname)) return;
+  if (!imBrowser() || window.obsstudio) return;
+  // Das Installations-Angebot immer merken: nach dem Twitch-Login startet die Seite auf /auth/twitch und wechselt von
+  // dort nur innerhalb der Seite ins Profil — ohne diesen Hörer gäbe es dort für die ganze Sitzung keinen Knopf
   window.addEventListener("beforeinstallprompt", (e) => {
     // Kein Einblendbalken des Browsers — angeboten wird im Profil und im Handy-Menü
     e.preventDefault();
@@ -59,6 +71,8 @@ export function starteApp() {
     meldeInstallation();
   });
   meldeInstallation();
+  // Der Service Worker kommt dann später, sobald Profil oder Glocke Mitteilungen brauchen (aktuellesAbo)
+  if (AUSGESCHLOSSEN.test(window.location.pathname)) return;
   const los = () => { registriereServiceWorker(); };
   if (document.readyState === "complete") los();
   else window.addEventListener("load", los, { once: true });

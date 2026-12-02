@@ -9,9 +9,17 @@ const FLIGHT_MS = 1500;
 const STAND_Y = GROUND_Y - BLOBBY_HALF_H;
 const HIT_Y = STAND_Y - BLOBBY_UPPER_SPHERE - BLOBBY_UPPER_RADIUS - BALL_RADIUS - 30;
 
-export default function MenuBeach({ className = "", focus = 0.5 }) {
+// wahl: das eigene Aussehen aus dem Laden ({ zier, stoff, ball, platz }) — der linke Blob trägt es, Ball und Platz gelten
+// fürs ganze Bild. So sieht man im Menü sofort, was man gewählt hat.
+export default function MenuBeach({ className = "", focus = 0.5, wahl = null }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
+  const wahlRef = useRef(wahl);
+  wahlRef.current = wahl;
+  // Bei reduzierter Bewegung steht das Bild still und wird sonst nur bei einer Größenänderung neu gemalt —
+  // eine neue Wahl muss es trotzdem sofort zeigen.
+  const drawRef = useRef(null);
+  useEffect(() => { drawRef.current?.(performance.now()); }, [wahl]);
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -67,9 +75,14 @@ export default function MenuBeach({ className = "", focus = 0.5 }) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.setTransform(scale * dpr, 0, 0, scale * dpr, offsetX * dpr, 0);
-      drawScene(ctx, world, { names: {}, slots: [1, 2], dpr: dpr * scale, mirror: false });
+      const w = wahlRef.current;
+      drawScene(ctx, world, {
+        names: {}, slots: [1, 2], dpr: dpr * scale, mirror: false,
+        ziers: { 1: w?.zier || 0 }, stoffe: { 1: w?.stoff || 0 }, ball: w?.ball || 0, platz: w?.platz || 0,
+      });
     };
 
+    drawRef.current = draw;
     const resize = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const r = wrap.getBoundingClientRect();
@@ -87,7 +100,7 @@ export default function MenuBeach({ className = "", focus = 0.5 }) {
       raf = requestAnimationFrame(loop);
     };
     if (!reduced) raf = requestAnimationFrame(loop);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); drawRef.current = null; };
   }, [focus]);
 
   return (

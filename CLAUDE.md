@@ -42,6 +42,21 @@ Before writing code:
 - Nutzersprache wie in `Frontend/src/utils/newData.js`: was man sieht oder kann, keine Dateinamen, Technik-Begriffe oder interne Werkzeuge. Rein interne Änderungen (Tests, Prüfstände, Refactoring) nicht eintragen.
 - `deploy.sh` (frontend/beides) macht daraus automatisch eine neue Version auf /updates + Discord #updates und leert die Datei (`Backend/statusWatch/tools/releaseUpdates.mjs`, Vorschau mit `--pruefen`). `newData.js` dafür nicht mehr von Hand erweitern.
 
+## 4c. Arbeit an Spielen
+- Vor jeder Arbeit an einem Spiel (3D, Mehrspieler, neue Spiele, Räume, Klänge) `docs/ARBEITSWEISE-SPIELE.md` lesen und danach vorgehen: Reihenfolge der Arbeit, Prüfstand, Fallen, Prüfliste vor dem Abschluss.
+- Wer dabei etwas Neues lernt (eine Falle, ein besserer Ablauf), ergänzt es dort.
+
+## 4d. Look der Website (seit 20.11.2026)
+Gilt für alle Seiten im Website-Layout, die Streamer-Werkzeuge und die Kopfzeile in Spielmenüs — nicht für OBS-Overlays und Spiel-Hüllen. Ziel: Die Seite soll aussehen, als hätte jemand entschieden, nicht wie der Standard eines KI-Werkzeugs.
+- **Farben nur über Tokens** (`index.css`, Block „WEBSITE-LOOK“, Klasse `.site`): Türkis `accent` für Knöpfe und Aktives, Pink `accent-2` nur für Hervorhebungen im Text, Flächen `surface` / `surface-raised` / `--site-bg`, Linien `line`. Kein Violett, keine festen Farbwerte außer Markenfarben (Twitch, Discord …) und der dunklen Schrift auf farbigen Karten.
+- **Auf `bg-accent` steht `text-on-accent`**, nie `text-white`.
+- **Schrift**: Gabarito (`font-display`) für Überschriften, DM Sans für Text. Nichts unter 12 px (`text-xs`).
+- **Keine Browser-Fenster**: `bestaetige()` und `melde()` aus `utils/rueckfrage.js` statt `confirm` / `alert` / `prompt`.
+- **Kopfzeile**: nur die Punkte aus `components/KopfNav.jsx`. Knöpfe eines Werkzeugs stehen auf seiner Seite, dort wo sie wirken, nie in der Kopfzeile. Spielmenüs bekommen `components/SiteKopf.jsx`, das Spiel selbst seine eigene Leiste.
+- **Übersichten** (Spiele, Für Streamer, Community, Clash Royale): `PageBanner` + farbige `TileCard`. Neue Unterseite → Farbe in `config/uebersichtLook.js`, Titelbild als `assets/titelbilder/<id>.webp`.
+- **Keine Deko-Muster**: kein Verlaufstext, keine Leucht-Schatten (einzige Ausnahme: die beiden Abo-Kästen im Laden, Premium und VIP-Pass), keine Farbwolken, keine Zier-Symbole ohne Bedeutung, keine Füllsätze. Texte in der Ich-Form des Betreibers und mit konkreten Angaben.
+- Die Prüfung `Frontend/src/pages/Website/__tests__/look.test.js` (läuft mit `npm test`) wacht über die Punkte 1, 2, 4 und 5. Schlägt sie an, den Code anpassen, nicht die Prüfung.
+
 ## 5. Communication & Output
 - **Be Concise:** Skip unnecessary pleasantries and generic intros/outros. Focus on technical clarity.
 - **Explain 'Why':** When introducing a non-obvious change or fix, explain briefly *why* you chose this approach.

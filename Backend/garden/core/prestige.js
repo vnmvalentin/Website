@@ -6,7 +6,7 @@
 // (siehe KOSMETIK, Anzeige im Browser: ui/prestige.js).
 //
 // Zurückgesetzt wird alles, was den Ertrag treibt: Gold, Level, Fähigkeiten,
-// Felder, Rucksack, Acker, Samen, Ernte, Kiste und Vitrine (sonst startet man
+// Felder, Rucksack, Acker, Samen, Ernte und Kiste — Haus-Anbau und Altäre bleiben seit 22.11.2026 (sonst startet man
 // gleich wieder mit den stärksten Pflanzen), Werkzeug, Brutkasten-Stufe.
 // Es bleibt, was man gesammelt hat: Logbuch, Zuchtbuch, Tiere, Eier, Deko,
 // Kleiderschrank und Gold-Shop, Wettbewerbs-Siege, Post, Lebenszeit-Gold.
@@ -87,7 +87,7 @@ function neueSaat(state, now = Date.now()) {
     if (st.level < st.levelNoetig) return { ok: false, status: 400, error: `Erst ab Level ${st.levelNoetig}.` };
     if (st.verdient < st.schwelle) return { ok: false, status: 400, error: "Du hast seit dem letzten Neustart noch nicht genug Gold verdient." };
 
-    const { STANDARD } = require("./werkzeug");
+    const { STANDARD, werkzeugVon } = require("./werkzeug");
     const sterne = st.sterne + 1;
 
     // Ertrag zurück auf null
@@ -101,8 +101,13 @@ function neueSaat(state, now = Date.now()) {
     state.inventory = [];
     state.harvestedItems = [];
     state.chestItems = [];
-    state.vitrineItems = [];
-    state.toolInventory = { ...STANDARD };
+    // Haus-Anbau, Altäre und die Stücke darauf bleiben (Entscheidung des Betreibers, 22.11.2026): das Haus ist
+    // Einrichtung, kein Ertrag. Ebenso bleibt, wie das Haus eingerichtet ist (hausLayout, core/haus.js).
+    // Seit das Aquarium ein eigenes Zimmer ist (Fischzimmer, 22.11.2026), bleibt es wie der Anbau stehen.
+    const { hasAnbau, altare, hasAquarium } = werkzeugVon(state);
+    state.toolInventory = { ...STANDARD, hasAnbau, altare, hasAquarium };
+    // Auf den Altären bleibt liegen, was dort lag — aber nie mehr Stücke, als Altäre stehen
+    state.vitrineItems = (Array.isArray(state.vitrineItems) ? state.vitrineItems : []).slice(0, hasAnbau ? altare : 0);
     state.inventoryMaxSlots = 50;
     state.ernteRausch = null;
     state.stoerer = [];

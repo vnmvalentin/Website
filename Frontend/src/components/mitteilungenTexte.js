@@ -23,11 +23,6 @@ export const MITTEILUNGEN_TEXTE = defineMessages({
     an: "an",
     aus: "aus",
     // Glocke am Stream der Startseite
-    glockeAn: "Live-Hinweis an",
-    glockeAus: "Bei Live benachrichtigen",
-    glockeAnTitel: "Du bekommst eine Mitteilung, sobald der Stream startet. Zum Ausschalten klicken.",
-    glockeAusTitel: "Eine Mitteilung bekommen, sobald der Stream startet",
-    glockeGesperrt: "Mitteilungen sind im Browser blockiert",
   },
   en: {
     titel: "App & notifications",
@@ -48,10 +43,5 @@ export const MITTEILUNGEN_TEXTE = defineMessages({
     testGesendet: "Sent — it should show up in a moment.",
     an: "on",
     aus: "off",
-    glockeAn: "Live alert on",
-    glockeAus: "Notify me when live",
-    glockeAnTitel: "You'll get a notification as soon as the stream starts. Click to turn off.",
-    glockeAusTitel: "Get a notification as soon as the stream starts",
-    glockeGesperrt: "Notifications are blocked in your browser",
   },
 });

@@ -1,25 +1,15 @@
 // ui/VolumeControl.jsx — Ton an/aus und Lautstärke, sichtbar in der Kopfleiste (Menüs) und im Spiel oben rechts unter der
 // Uhr. Schreibt in ui/settings.js (volume); „Ton aus“ merkt sich die Lautstärke davor in volumeBefore, „Ton an“ holt sie
 // zurück. Das Pausenmenü zeigt denselben Wert (alle lesen über subscribeSettings).
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { Volume2, VolumeX } from "lucide-react";
-import { getSettings, updateSettings, subscribeSettings } from "./settings.js";
+import { updateSettings } from "./settings.js";
 import { playSound } from "./sound.js";
-
-// Lautstärke für „Ton an“, wenn vorher nichts gemerkt wurde
-const FALLBACK_VOLUME = 0.35;
+import { useTonSchalter } from "./useTonSchalter.js";
 
 // buttonOnly: nur der Knopf Ton an/aus (Handy-Leiste im Spiel; der Regler steht dort im Pausenmenü)
 export default function VolumeControl({ compact = false, rangeOnSmall = true, buttonOnly = false, className = "" }) {
-  const [s, setS] = useState(getSettings);
-  useEffect(() => subscribeSettings(setS), []);
-  const pct = Math.round((s.volume || 0) * 100);
-  const silent = pct === 0;
-
-  const toggle = () => {
-    if (silent) updateSettings({ volume: s.volumeBefore > 0 ? s.volumeBefore : FALLBACK_VOLUME });
-    else updateSettings({ volume: 0, volumeBefore: s.volume });
-  };
+  const { pct, silent, toggle } = useTonSchalter();
   // Nach dem Klicken den Fokus abgeben: Solange ein Regler ihn hat, kommen WASD nicht beim Spiel an (render/runner.js
   // überspringt Tasten in Eingabefeldern), und Leertaste würde den Knopf erneut auslösen.
   const release = (e) => e.currentTarget.blur();

@@ -68,7 +68,7 @@ function Eintrag({ e, onNeu }) {
           className="w-full rounded-lg bg-black/30 border border-line text-sm text-white placeholder:text-white/30 px-3 py-2 focus:border-accent focus:outline-none resize-y" />
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={antworten} disabled={busy || text.trim().length < 2}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:bg-white/5 disabled:text-white/30 text-white text-xs font-semibold px-3 py-2">
+            className="inline-flex items-center gap-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:bg-white/5 disabled:text-white/30 text-on-accent text-xs font-semibold px-3 py-2">
             <Send size={13} /> {e.antwort ? "Noch einmal antworten" : "Antworten"}
           </button>
           {e.status !== "erledigt" ? (

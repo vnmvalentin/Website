@@ -6,6 +6,7 @@
 //     sa:beitreten    { code, name, token, skin }   Beitreten oder Wiederverbinden (Token = eigene Figur); voll → zuschauen
 //     sa:profil       { name?, skin? }              Name oder Aussehen ändern
 //     sa:spiel        { spiel }                     Gastgeber: Spiel wählen (nicht während einer Partie)
+//     sa:raum         { raum }                      in einen anderen Raum gehen (jeder für sich; „flur“ oder die ID eines Spiels)
 //     sa:platz        { platz | null }              Stuhl nehmen oder aufstehen (nicht während einer Partie)
 //     sa:leer         { platz, leer }               Gastgeber: leeren Stuhl leer lassen statt Bot (Spiele ab 2, z. B. MÄDN)
 //     sa:botStufe     { stufe }                     Gastgeber: leicht | mittel | schwer
@@ -64,6 +65,7 @@ const ACTIONS = {
   "sa:beitreten": "beitreten",
   "sa:profil": "profil",
   "sa:spiel": "spielWaehlen",
+  "sa:raum": "raum",
   "sa:platz": "platz",
   "sa:leer": "leerLassen",
   "sa:botStufe": "botStufe",

@@ -13,7 +13,7 @@ export function blobbyErgebnis({ score, team, settings, koenigSerie = 0 }) {
   const ich = Number(score?.[team]) || 0;
   const gegen = Number(score?.[team === 1 ? 2 : 1]) || 0;
   const modus = s.mode === "2v2" ? "2 gegen 2" : "1 gegen 1";
-  const feld = s.field === "beach" ? "Ego 3D" : "Klassisch";
+  const feld = s.field === "beach" ? "Blobby 3D" : "Klassisch";
 
   let marke = null;
   if (s.koenig && koenigSerie > 1) marke = `${koenigSerie}× König in Folge`;

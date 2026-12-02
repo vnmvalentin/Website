@@ -239,7 +239,7 @@ export default function VisitenkarteEditor({ lang, kontoId }) {
                     <li key={k} className="flex items-center gap-2 px-3 py-1.5">
                       <span className="w-5 text-xs text-white/50 tabular-nums">{i + 1}</span>
                       <span className={`flex-1 min-w-0 truncate text-sm ${aus ? "text-white/50 line-through" : "text-white/85"}`}>{name}</span>
-                      {aus && <span className="text-[11px] text-white/50">{t.versteckt}</span>}
+                      {aus && <span className="text-xs text-white/50">{t.versteckt}</span>}
                       <Button variant="ghost" size="sm" icon={aus ? EyeOff : Eye} aria-label={aus ? t.zeigen(name) : t.verstecken(name)}
                         title={aus ? t.zeigen(name) : t.verstecken(name)} disabled={busy !== ""}
                         onClick={() => reihenfolgeSpeichern(keys, aus ? e.versteckt.filter((x) => x !== k) : [...e.versteckt, k])} />

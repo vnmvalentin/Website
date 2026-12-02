@@ -2,7 +2,7 @@
 // Schreine, Ausrüstung am Boden und der Teleporter. Das nächste Objekt in Reichweite liefert den Hinweis fürs HUD.
 
 import { chestPrice } from "./difficulty.js";
-import { rollItem, rollEquipment, spawnItem, spawnEquipment, equip } from "./loot.js";
+import { rollItem, rollEquipment, spawnItem, spawnEquipment, equip, giveItem } from "./loot.js";
 import { healPlayer } from "./combat.js";
 import { spawnEnemy, findSpawnPoint, pickElite } from "./enemies.js";
 import { activateTeleporter, leaveStage } from "./stage.js";
@@ -127,12 +127,14 @@ function activateObject(g, o) {
   switch (o.type) {
     case "chest":
       o.used = true;
-      spawnItem(g, o.x, o.y, rollItem(g, { common: 79, uncommon: 20, legendary: 1 }));
+      // Seit 20.11.2026 landet das Item direkt beim Spieler statt am Boden (Rückmeldung: der Umweg nervt). Nur die
+      // Ausrüstungstruhe legt weiter ab — dort entscheidet man, ob man tauscht.
+      giveItem(g, rollItem(g, { common: 79, uncommon: 20, legendary: 1 }));
       burst(g, o.x, o.y, "#f5cf4a", 14, 200);
       break;
     case "bigChest":
       o.used = true;
-      spawnItem(g, o.x, o.y, rollItem(g, { uncommon: 80, legendary: 20 }));
+      giveItem(g, rollItem(g, { uncommon: 80, legendary: 20 }));
       burst(g, o.x, o.y, "#86d05f", 18, 240);
       break;
     case "equipChest":
@@ -143,7 +145,7 @@ function activateObject(g, o) {
     case "luckShrine":
       o.uses++;
       if (g.rng.chance(0.45)) {
-        spawnItem(g, o.x, o.y, rollItem(g, { common: 70, uncommon: 28, legendary: 2 }));
+        giveItem(g, rollItem(g, { common: 70, uncommon: 28, legendary: 2 }));
         o.wins = (o.wins || 0) + 1;
         if (o.wins >= 2) o.used = true;
         ring(g, o.x, o.y, 90, "#86d05f", 0.4);
@@ -188,7 +190,7 @@ function activateObject(g, o) {
       p.hurtFlash = 0.3;
       floatText(g, p.x, p.y - 40, `-${Math.round(p.stats.maxHp * SACRIFICE_PCT)}`, "#ff5a4a", { size: 18 });
       burst(g, o.x, o.y, "#8a1f1f", 22, 260);
-      spawnItem(g, o.x, o.y, rollItem(g, { legendary: 100 }));
+      giveItem(g, rollItem(g, { legendary: 100 }));
       break;
     case "curseShrine":
       o.used = true;
@@ -206,7 +208,7 @@ function activateObject(g, o) {
       if (p.items[id] <= 0) { delete p.items[id]; p.itemOrder = p.itemOrder.filter((x) => x !== id); }
       recalcStats(p, g.kit);
       floatText(g, o.x, o.y - 70, `${ITEMS[id].name} eingetauscht`, "#e8e2d4", { size: 14, jitter: false, life: 1.4 });
-      spawnItem(g, o.x, o.y, rollItem(g, { [next]: 100 }));
+      giveItem(g, rollItem(g, { [next]: 100 }));
       if (o.uses >= 2) o.used = true;
       break;
     }

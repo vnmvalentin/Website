@@ -6,7 +6,7 @@ import { RARITY_COLOR, cardImageUrl } from '../data/cards';
 import ModeShell from './ModeShell';
 import { drawCardFrame } from './cardCrop';
 import { useServerClock } from '../ui/serverClock';
-import { GameHeader, ProgressHairline, GameSurface, PlayerPanel, DeckGrid, ViewToggle } from './GameChrome';
+import { GameHeader, ProgressHairline, GameSurface, PlayerPanel, DeckGrid } from './GameChrome';
 import { useCrPrefs } from '../ui/crPrefs';
 import { avatarUrl } from '../components/avatars';
 import { flyInto } from '../ui/flyToDeck';
@@ -679,7 +679,7 @@ function AngelGame({ fishState, myPlayerId, onCatch, denied, autoCatch, lang = '
   useEffect(() => { deniedRef.current = denied; }, [denied]);
 
   const now = useNow(100);
-  // 3D nur, wenn gewünscht (Einstellung / Umschalter in der Kopfzeile) UND WebGL läuft
+  // 3D nur, wenn in den Einstellungen eingeschaltet UND WebGL läuft
   const { prefs } = useCrPrefs();
   const [webglFailed, setWebglFailed] = useState(false);
   const show3d = prefs.scene3d && !webglFailed;
@@ -792,7 +792,6 @@ function AngelGame({ fishState, myPlayerId, onCatch, denied, autoCatch, lang = '
             )
           }
           meta={t.decksDone(doneCount, activePlayers.length)}
-          right={<ViewToggle available={!webglFailed} label={t.viewMode} />}
         />
         <ProgressHairline
           pct={amSpectator ? 0 : (myDeck.length / state.deckSize) * 100}

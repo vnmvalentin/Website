@@ -21,6 +21,15 @@ const RESKIN_KATALOG = {
         { id: "celestial", name: "Himmelskristall-Schrein", price: 50_000_000, image: `${BASIS}/shed_variants/celestial.png` },
         { id: "observatory", name: "Druidenhütte", price: 75_000_000, image: `${BASIS}/shed_variants/observatory.png` },
         { id: "void_weaver", name: "Leerenweber-Schrein", price: 100_000_000, image: `${BASIS}/shed_variants/void_weaver.png` },
+        // Aus den Deko-Paketen im Laden der Website (21.11.2026, gelieferte Bilder, Frontend tools/paketGebaeude.cjs):
+        // kein Goldpreis — frei, solange das Konto das Paket `laden` besitzt (gleicheLadenAb), auch für alle, die es
+        // schon vorher gekauft haben. IDs nie umbenennen. Spiegel: Frontend ui/reskins.js, Türmaße engine/hausTuer.js.
+        { id: "paket_spuk", name: "Hexenhaus", price: null, laden: "gf-deko-spuk", image: `${BASIS}/shed_variants/paket_spuk.png` },
+        { id: "paket_feen", name: "Pilzhütte", price: null, laden: "gf-deko-feen", image: `${BASIS}/shed_variants/paket_feen.png` },
+        { id: "paket_lava", name: "Gluthütte", price: null, laden: "gf-deko-lava", image: `${BASIS}/shed_variants/paket_lava.png` },
+        { id: "paket_schrott", name: "Schrottbunker", price: null, laden: "gf-deko-schrott", image: `${BASIS}/shed_variants/paket_schrott.png` },
+        { id: "paket_tiefsee", name: "Riffhütte", price: null, laden: "gf-deko-tiefsee", image: `${BASIS}/shed_variants/paket_tiefsee.png` },
+        { id: "paket_galaxie", name: "Nebelhütte", price: null, laden: "gf-deko-galaxie", image: `${BASIS}/shed_variants/paket_galaxie.png` },
     ],
     mailbox: [
         { id: "dark", name: "Schattenpost", price: 1_500_000, image: `${BASIS}/mailbox_variants/dark.png` },
@@ -30,6 +39,13 @@ const RESKIN_KATALOG = {
         { id: "future", name: "Zukunftspost", price: 25_000_000, image: `${BASIS}/mailbox_variants/future.png` },
         { id: "magepunk", name: "Magepunk-Postfach", price: 35_000_000, image: `${BASIS}/mailbox_variants/magepunk.png` },
         { id: "nature", name: "Waldpostkasten", price: 50_000_000, image: `${BASIS}/mailbox_variants/nature.png` },
+        // Aus den Deko-Paketen (21.11.2026) — wie die Schuppen oben. Spiegel: Frontend engine/Renderer.js MAILBOX_RESKIN_BILD.
+        { id: "paket_spuk", name: "Spuk-Briefkasten", price: null, laden: "gf-deko-spuk", image: `${BASIS}/mailbox_variants/paket_spuk.png` },
+        { id: "paket_feen", name: "Feen-Briefkasten", price: null, laden: "gf-deko-feen", image: `${BASIS}/mailbox_variants/paket_feen.png` },
+        { id: "paket_lava", name: "Glut-Briefkasten", price: null, laden: "gf-deko-lava", image: `${BASIS}/mailbox_variants/paket_lava.png` },
+        { id: "paket_schrott", name: "Schrott-Briefkasten", price: null, laden: "gf-deko-schrott", image: `${BASIS}/mailbox_variants/paket_schrott.png` },
+        { id: "paket_tiefsee", name: "Riff-Briefkasten", price: null, laden: "gf-deko-tiefsee", image: `${BASIS}/mailbox_variants/paket_tiefsee.png` },
+        { id: "paket_galaxie", name: "Sternen-Briefkasten", price: null, laden: "gf-deko-galaxie", image: `${BASIS}/mailbox_variants/paket_galaxie.png` },
     ],
     // Kein Bildwechsel — eine reine Farb-/Rahmen-Variante des Namensschilds über
     // dem Spieler, deshalb ohne `image`, dafür mit `farbe`.
@@ -49,6 +65,48 @@ const RESKIN_KATALOG = {
         { id: "erdbeermuetze", name: "Erdbeermütze", price: null, laden: "gf-hut-erdbeere" },
         { id: "imkerhut", name: "Imkerhut", price: null, laden: "gf-hut-imker" },
     ],
+    // Fellmuster der eigenen Katze aus dem Laden der Website (18.11.2026): kein Goldpreis, kein Reiter im Gold-Shop —
+    // gewählt wird in der Umkleide (core/wardrobe.js FELLMUSTER, dieselben IDs). Hier stehen sie, damit gleicheLadenAb
+    // sie wie die Laden-Hüte freischaltet und nach einer Erstattung wegnimmt; „anlegen“ gibt es für sie nicht.
+    fell: [
+        { id: "siam", name: "Siam", price: null, laden: "gf-fell-siam" },
+        { id: "schneetiger", name: "Schneetiger", price: null, laden: "gf-fell-schneetiger" },
+        { id: "kuh", name: "Kuhflecken", price: null, laden: "gf-fell-kuh" },
+        { id: "galaxie", name: "Galaxie", price: null, laden: "gf-fell-galaxie" },
+        { id: "panda", name: "Panda", price: null, laden: "gf-fell-panda" },
+        { id: "fuchs", name: "Fuchs", price: null, laden: "gf-fell-fuchs" },
+        { id: "rauch", name: "Rauch", price: null, laden: "gf-fell-rauch" },
+        { id: "biene", name: "Biene", price: null, laden: "gf-fell-biene" },
+    ],
+    // Besondere Katzen-Kostüme aus dem Laden der Website (18.11.2026, gelieferte Bilder): wie „fell“ nur hier, damit
+    // gleicheLadenAb sie freischaltet; gewählt wird in der Umkleide (core/wardrobe.js LADEN_KOSTUEME, dieselben IDs).
+    kostuem: [
+        { id: "drachenritter", name: "Drachenritter", price: null, laden: "gf-kostuem-drachenritter" },
+        { id: "waldlaeufer", name: "Waldläufer", price: null, laden: "gf-kostuem-waldlaeufer" },
+        { id: "frostsoldat", name: "Frostsoldat", price: null, laden: "gf-kostuem-frostsoldat" },
+        { id: "geisterpirat", name: "Geisterpirat", price: null, laden: "gf-kostuem-geisterpirat" },
+        { id: "kapitaen", name: "Kapitän", price: null, laden: "gf-kostuem-kapitaen" },
+        { id: "pharao", name: "Pharao", price: null, laden: "gf-kostuem-pharao" },
+        { id: "samurai", name: "Neon-Samurai", price: null, laden: "gf-kostuem-samurai" },
+        { id: "tiefsee", name: "Tiefseewächter", price: null, laden: "gf-kostuem-tiefsee" },
+        { id: "cyborg", name: "Cyborg", price: null, laden: "gf-kostuem-cyborg" },
+        { id: "schattenninja", name: "Schattenninja", price: null, laden: "gf-kostuem-schattenninja" },
+        { id: "sternenmagier", name: "Sternenmagier", price: null, laden: "gf-kostuem-sternenmagier" },
+        { id: "hoellenritter", name: "Höllenritter", price: null, laden: "gf-kostuem-hoellenritter" },
+        { id: "wikinger", name: "Wikinger", price: null, laden: "gf-kostuem-wikinger" },
+        { id: "tueftler", name: "Tüftler", price: null, laden: "gf-kostuem-tueftler" },
+        { id: "nekromant", name: "Nekromant", price: null, laden: "gf-kostuem-nekromant" },
+        { id: "paladin", name: "Paladin", price: null, laden: "gf-kostuem-paladin" },
+    ],
+    // Tier-Themen aus dem Laden der Website (18.11.2026): EIN Thema für alle eigenen Tiere, an- und abgelegt wie ein
+    // Tierhut (Gold-Shop, Reiter „Tier-Themen“). Im Laden ein Bundle je Thema; die Bilder liegen je Tierart unter
+    // animals/<tier>/<thema>-1.png und -2.png (Frontend tools/tierThemen.cjs), gezeichnet in engine/Renderer.js.
+    tierthema: [
+        { id: "lava", name: "Lava", price: null, laden: "gf-tiere-lava" },
+        { id: "eis", name: "Eis", price: null, laden: "gf-tiere-eis" },
+        { id: "schatten", name: "Schatten", price: null, laden: "gf-tiere-schatten" },
+        { id: "roboter", name: "Roboter", price: null, laden: "gf-tiere-roboter" },
+    ],
     tierhut: [
         { id: "schleife", name: "Schleife", price: 200_000 },
         { id: "blumenkranz", name: "Blumenkranz", price: 400_000 },
@@ -64,6 +122,31 @@ const RESKIN_KATALOG = {
         { id: "celestial", name: "Kristallzimmer", price: 15_000_000 },
         { id: "orbital", name: "Raumstation", price: 30_000_000 },
         { id: "void_weaver", name: "Schattenzimmer", price: 50_000_000 },
+    ],
+    // Wandbilder fürs Haus (22.11.2026, Wunsch des Betreibers: „Bilder oder Dekorationen im Gold-Shop"): hängen
+    // rechts vom Fenster an der Stelle des Bilds, das sonst zum Zimmer gehört. Ohne Bilddatei — gemalt wird im
+    // Browser (ui/hausRaum.js `schmuck`, dieselben IDs).
+    wandbild: [
+        { id: "sonnenblumen", name: "Sonnenblumen", price: 300_000 },
+        { id: "berge", name: "Bergsee", price: 750_000 },
+        { id: "fisch", name: "Kapitaler Fang", price: 1_500_000 },
+        { id: "katze", name: "Katzenporträt", price: 3_000_000 },
+        { id: "leuchtturm", name: "Leuchtturm", price: 6_000_000 },
+        { id: "sternennacht", name: "Sternennacht", price: 12_000_000 },
+        { id: "wappen", name: "Hofwappen", price: 25_000_000 },
+    ],
+    // Möbel fürs Haus (22.11.2026, Wunsch des Betreibers: „neue Möbel"). Anders als die übrigen Kategorien wird hier
+    // nichts „angelegt": jedes gekaufte Möbel steht im Haus und lässt sich dort umstellen oder wegräumen
+    // (core/haus.js). Ohne Bilddatei — gemalt wird im Browser (ui/hausMoebel.js, dieselben IDs).
+    moebel: [
+        { id: "zimmerpalme", name: "Zimmerpalme", price: 400_000 },
+        { id: "sessel", name: "Ohrensessel", price: 800_000 },
+        { id: "buecherregal", name: "Bücherregal", price: 1_500_000 },
+        { id: "sofa", name: "Sofa", price: 3_000_000 },
+        { id: "esstisch", name: "Esstisch mit Stühlen", price: 5_000_000 },
+        { id: "katzenbaum", name: "Kratzbaum", price: 8_000_000 },
+        { id: "standuhr", name: "Standuhr", price: 15_000_000 },
+        { id: "kamin", name: "Kamin", price: 40_000_000 },
     ],
     nameplate: [
         // `bg2` ist der zweite Farbverlaufs-Halt (Feedback 01.09.: "Textur statt

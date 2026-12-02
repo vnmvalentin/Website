@@ -4,7 +4,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Dices } from "lucide-react";
-import { WEAPONS, TALENTS, BOONS } from "../data/weapons.js";
+import { WEAPONS, TALENTS, BOONS, PACTS, EVOLUTION_OF, EVOLVES_WITH, EVOLVE_AT, MAX_PACTS } from "../data/weapons.js";
 import { ITEMS, RARITY } from "../data/items.js";
 import { UpgradeIcon, ItemIcon } from "../ui/icons.jsx";
 
@@ -22,11 +22,19 @@ function cardText(c) {
   if (c.kind === "weapon") {
     const def = WEAPONS[c.id];
     const l = def.levels[c.level - 1];
-    return { name: def.name, color: def.color, tag: c.level === 1 ? "Neue Waffe" : `Waffe · Stufe ${c.level}`, desc: c.level === 1 ? `${def.blurb} ${def.desc(l)}.` : `${def.desc(l)}.`, max: def.levels.length };
+    const evo = WEAPONS[EVOLUTION_OF[c.id]];
+    return { name: def.name, color: def.color, tag: c.level === 1 ? "Neue Waffe" : `Waffe · Stufe ${c.level}`, desc: c.level === 1 ? `${def.blurb} ${def.desc(l)}.` : `${def.desc(l)}.`, max: def.levels.length,
+      hint: evo ? `Wird ab Stufe ${EVOLVE_AT} mit dem Talent ${TALENTS[evo.talent].name} zu ${evo.name}` : null };
   }
   if (c.kind === "talent") {
     const def = TALENTS[c.id];
-    return { name: def.name, color: def.color, tag: c.level === 1 ? "Neues Talent" : `Talent · Stufe ${c.level}`, desc: `${def.desc(c.level)}${c.level > 1 ? " insgesamt" : ""}.`, max: def.max };
+    const from = EVOLVES_WITH[c.id];
+    return { name: def.name, color: def.color, tag: c.level === 1 ? "Neues Talent" : `Talent · Stufe ${c.level}`, desc: `${def.desc(c.level)}${c.level > 1 ? " insgesamt" : ""}.`, max: def.max,
+      hint: from ? `Macht ${WEAPONS[from].name} ab Stufe ${EVOLVE_AT} zu ${WEAPONS[EVOLUTION_OF[from]].name}` : null };
+  }
+  if (c.kind === "pact") {
+    const def = PACTS[c.id];
+    return { name: def.name, color: def.color, tag: `Pakt · höchstens ${MAX_PACTS} je Lauf`, desc: `${def.desc}.`, hint: "Gilt bis zum Ende des Laufs und lässt sich nicht zurücknehmen" };
   }
   if (c.kind === "boon") {
     const def = BOONS[c.id];
@@ -58,7 +66,7 @@ export default function LevelUp({ offer, gold, onChoose, onReroll, compact = fal
     return () => window.removeEventListener("keydown", onKey);
   }, [offer, onChoose]);
 
-  const canReroll = !offer.shrine && gold >= offer.rerollPrice && offer.choices.some((c) => c.kind === "weapon" || c.kind === "talent" || c.kind === "evolution");
+  const canReroll = !offer.shrine && gold >= offer.rerollPrice && offer.choices.some((c) => c.kind === "weapon" || c.kind === "talent" || c.kind === "evolution" || c.kind === "pact");
 
   return (
     <div className="av-overlay z-30 bg-[rgb(10_9_13/0.6)]">
@@ -76,8 +84,8 @@ export default function LevelUp({ offer, gold, onChoose, onReroll, compact = fal
                 <span className="av-key">{i + 1}</span>
                 <span className="flex items-center gap-3">
                   {c.kind === "item" ? <ItemIcon id={c.id} size={56} />
-                    : c.kind === "weapon" || c.kind === "talent" || c.kind === "evolution"
-                    ? <UpgradeIcon kind={c.kind === "talent" ? "talent" : "weapon"} id={c.id} size={56} />
+                    : c.kind === "weapon" || c.kind === "talent" || c.kind === "evolution" || c.kind === "pact"
+                    ? <UpgradeIcon kind={c.kind === "talent" || c.kind === "pact" ? c.kind : "weapon"} id={c.id} size={56} />
                     : <span className="av-item-icon text-[22px]" style={{ width: 56, height: 56, "--rar": t.color }}>{c.kind === "gold" ? "G" : c.kind === "boon" ? "S" : "+"}</span>}
                   <span className="min-w-0 text-left">
                     <span className="block text-[12px] uppercase tracking-[0.12em]" style={{ color: t.color }}>{t.tag}</span>
@@ -92,6 +100,7 @@ export default function LevelUp({ offer, gold, onChoose, onReroll, compact = fal
                   </span>
                 )}
                 <span className="block mt-3 text-[15px] av-dim leading-snug text-left">{t.desc}</span>
+                {t.hint && <span className="block mt-2 text-[13px] av-faint leading-snug text-left">{t.hint}</span>}
               </button>
             );
           })}

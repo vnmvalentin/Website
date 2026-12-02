@@ -33,6 +33,7 @@ const { createClashRoyaleRouter, registerClashRoyaleSocket, initLobbyPersistence
 // CR-Lobbys überleben einen Neustart: vor dem ersten Socket laden, beim Beenden speichern
 initLobbyPersistence();
 const { registerSpieleabendSocket } = require("./spieleabend/socket");
+const { registerPartykellerSocket } = require("./partykeller/socket");
 const { registerGuessWhoSocket } = require("./clashRoyale/guessWhoRoutes");
 const { registerSeedRunnersSocket } = require("./seedRunners/socket");
 const { registerSacrificeSigilsSocket } = require("./sacrificeSigils/socket");
@@ -57,7 +58,6 @@ const createTournamentRouter = require("./clashRoyale/tournament/routes");
 const { registerTournamentSocket } = require("./clashRoyale/tournament/matchRoom");
 const createStreamToolRouter = require("./streamTool/routes/streamToolRoutes");
 const createStreamerZentraleRouter = require("./streamerZentrale/routes");
-const createVorlagenRouter = require("./overlayVorlagen/routes");
 const { registerLiveBadgesSocket } = require("./lib/liveBadges");
 const { createUsedByRouter } = require("./routes/usedByRoutes");
 const { createLiveRouter } = require("./routes/liveRoutes");
@@ -72,7 +72,6 @@ const { _rooms: guessWhoRooms } = require("./clashRoyale/guessWhoRoutes");
 const { weltUebersicht } = require("./garden/world/lobby");
 const { getActiveLobbiesForAdmin: crLobbiesFuerAdmin } = require("./clashRoyale/core/lobbies");
 const { createOgRouter } = require("./og/ogRoutes");
-const { createActivityRouter } = require("./activity/activityRoutes");
 const { createVisitenkarten } = require("./profile/profileRoutes");
 const { createPushStore } = require("./push/pushStore");
 const { createPushVersand } = require("./push/pushVersand");
@@ -88,7 +87,6 @@ const { createEinladungRouter } = require("./einladung/einladungRoutes");
 const { createMitspielenStore } = require("./mitspielen/mitspielenStore");
 const { createMitspielenRouter, discordWebhook: mitspielenDiscord, spielNameVon } = require("./mitspielen/mitspielenRoutes");
 const { createProfileStore } = require("./profile/profileStore");
-const { previousDay: seedRunnersPreviousDay } = require("./seedRunners/daily");
 const { createBillingRouter, createBillingWebhook } = require("./billing/billingRoutes");
 const { registriereEinmalkauf, registriereRuecknahme, missingStripeConfig, defaultStripe } = require("./billing/billingService");
 const { createLadenStore } = require("./laden/ladenStore");
@@ -487,11 +485,6 @@ app.use("/api/cr-wintracker", createCrWinTrackerRouter({
 app.use("/api/stream-tool", createStreamToolRouter({ requireAuth }));
 // Streamer-Zentrale: Stand aller Streamer-Werkzeuge des Nutzers (nur lesen), streamerZentrale/
 app.use("/api/streamer-zentrale", createStreamerZentraleRouter({ requireAuth }));
-// Community-Vorlagen der Overlay-Galerie (teilen, übernehmen, melden), overlayVorlagen/
-app.use("/api/vorlagen", createVorlagenRouter({
-  requireAuth, optionalAuth,
-  isAdmin: (req) => !!STREAMER_TWITCH_ID && String(req.twitchId) === String(STREAMER_TWITCH_ID),
-}));
 // Viewer Games: Chat-Quiz-Overlay (Pixel-/Zoom-Raten, Zuschauer raten mit !tipp), clashRoyale/viewerGames/
 app.use("/api/cr-viewer-games", createCrViewerGamesRouter({ requireAuth, ircStatus: getIrcStatus }));
 // Abo (Stripe): Stand, Bezahlseite, Kundenportal. Wer frei ist, entscheidet billing/entitlements.js
@@ -500,6 +493,8 @@ app.use("/api/used-by", createUsedByRouter());
 // Ist der eigene Kanal live? (Hinweis in der Kopfzeile, Player der Startseite)
 const liveRouter = createLiveRouter({ userId: STREAMER_TWITCH_ID });
 app.use("/api/live", liveRouter);
+// Startseite: welche vier Karten unter „Am meisten besucht“ stehen (Admin-Reiter „Startseite“, startseite/)
+app.use("/api/startseite", require("./startseite/startseiteRoutes").createStartseiteRouter({ requireAuth, STREAMER_TWITCH_ID }));
 
 // Mitteilungen (Web-Push, push/): Website als App. Andockstelle für alle Bereiche ist lib/mitteilungen.js
 // (meldeMitteilung); verbunden wird der Versand nur hier. Von selbst verschickt werden „Stream ist live“ (Wächter,
@@ -568,7 +563,17 @@ kontoStore.beobachte({
 // Stripe; der Abo-Webhook reicht Käufe mit metadata.art = "laden" hierher. Sichtbar erst, wenn die Website den
 // Verkauf freigibt (Frontend: salesVisible() in config/legal.js).
 const ladenStore = createLadenStore();
-const ladenDienst = createLadenDienst({ store: ladenStore, kontoStore, stripe: defaultStripe, melde: meldeMitteilung });
+// Geschenke (Runde 60): Empfänger per Twitch-Namen (nur Konten mit Twitch — twitchNutzerVonLogin steht weiter unten,
+// gerufen wird erst bei Anfragen); verschenkte Pässe schreiben die Freischaltungen in billing.db (laden/paesse.js)
+const ladenDienst = createLadenDienst({
+  store: ladenStore, kontoStore, stripe: defaultStripe, melde: meldeMitteilung,
+  empfaenger: async (login) => {
+    const nutzer = await twitchNutzerVonLogin(login);
+    const kontoId = nutzer ? kontoStore.kontoVonLink("twitch", nutzer.id) : null;
+    return kontoId ? { kontoId, name: kontoStore.ansicht(kontoId)?.name || nutzer.name, twitchId: nutzer.id, login: nutzer.login } : null;
+  },
+  paesse: require("./laden/paesse").createPaesse({ store: require("./billing/billingStore"), entitlements: require("./billing/entitlements") }),
+});
 registriereEinmalkauf((session) => ladenDienst.abschliessen(session));
 registriereRuecknahme((r) => ladenDienst.ruecknahme(r));
 app.use("/api/laden", createLadenRouter({
@@ -584,7 +589,18 @@ kontoStore.beobachte({
 require("./discord/bot/supporterRole").startSupporterRoleSync(discordClient, { ids: () => ladenDienst.discordIdsDerUnterstuetzer() });
 app.use("/api/chat-avatars", createChatAvatarRouter());
 // 3D-Stream-Szenen: Steuerpult (OBS-Link mit Key) und Figurbaukasten der Zuschauer
-app.use("/api/stream-scenes", createStreamScenesRouter({ requireAuth, STREAMER_TWITCH_ID }));
+// teilePruefer: Party-Sachen der Blobs nur, soweit das Konto sie tragen darf (wie beim Betreten des Partykellers)
+app.use("/api/stream-scenes", createStreamScenesRouter({
+  requireAuth, STREAMER_TWITCH_ID, kontoStore,
+  teilePruefer: ({ twitchId, kontoId, teile }) => require("./partykeller/keller").sauberTeile(
+    teile,
+    !!STREAMER_TWITCH_ID && twitchId === String(STREAMER_TWITCH_ID),
+    require("./billing/entitlements").isVip(twitchId),
+    new Set(ladenDienst.besitzImSpiel(kontoId, "partykeller")),
+    null, // (Andenken an Einsätze liegen im Speicher des Partykellers — im Stream bleiben sie weg)
+    require("./billing/vipTreue").vipMonate(twitchId),
+  ),
+}));
 // Besucherstatistik ohne Cookies (analytics/analyticsStore.js); die Auswertung liegt unter /api/admin/analytics
 app.use("/api/analytics", createAnalyticsRouter({ optionalAuth, STREAMER_TWITCH_ID }));
 app.use("/api/fehler", fehlerProtokoll.router({ requireAuth, istBetreiber }));
@@ -687,9 +703,8 @@ async function twitchIdVonLogin(login) {
 }
 // Admin-Reiter „Abos“ (billing/adminGrants.js): das Abo von Hand vergeben oder nehmen. Der Beschenkte bekommt einen
 // Hinweis in die Glocke (nur wenn er schon ein Konto auf der Website hat).
-app.use("/api/billing/admin", require("./billing/adminGrants").createAboAdminRouter({
-  requireAuth, istBetreiber,
-  twitchNutzer: async (login) => {
+// Twitch-Konto zu einem Namen — für die Admin-Reiter „Abos“ und „Designs“
+const twitchNutzerVonLogin = async (login) => {
     const token = await require("./lib/twitchFollowers").getAppToken();
     if (!token) throw new Error("Twitch-App-Zugang fehlt");
     const r = await fetch(`https://api.twitch.tv/helix/users?login=${encodeURIComponent(login)}`, {
@@ -700,11 +715,38 @@ app.use("/api/billing/admin", require("./billing/adminGrants").createAboAdminRou
     if (!r.ok) throw new Error(`Twitch ${r.status}`);
     const u = (await r.json())?.data?.[0];
     return u ? { id: String(u.id), login: u.login, name: u.display_name || u.login } : null;
+};
+// Admin-Reiter „Designs“ (laden/adminGeschenke.js): Designs aus dem Laden von Hand vergeben oder nehmen
+app.use("/api/laden/admin", require("./laden/adminGeschenke").createLadenAdminRouter({
+  requireAuth, istBetreiber, twitchNutzer: twitchNutzerVonLogin, dienst: ladenDienst,
+  kontoVonTwitch: (twitchId) => kontoStore.kontoVonLink("twitch", twitchId),
+}));
+// Abgleich des Zahlverlaufs mit Stripe (Reiter „Käufe“): nur, wenn der Stripe-Zugang eingerichtet ist
+const billingAdminDienst = require("./billing/billingService").createBillingService();
+app.use("/api/billing/admin", require("./billing/adminGrants").createAboAdminRouter({
+  requireAuth, istBetreiber,
+  twitchNutzer: twitchNutzerVonLogin,
+  abgleichen: missingStripeConfig().length ? null : () => billingAdminDienst.abgleich(),
+  namen: (twitchId) => {
+    const kontoId = kontoStore.kontoVonLink("twitch", twitchId);
+    const k = kontoId ? kontoStore.ansicht(kontoId) : null;
+    return k ? { kontoId, name: k.name || "", twitch: k.twitch?.name || "" } : null;
   },
-  benachrichtige: (twitchId, { bis }) => {
+  benachrichtige: (twitchId, { bis, plan }) => {
     const kontoId = kontoStore.kontoVonLink("twitch", twitchId);
     if (!kontoId) return;
     const datum = (lang) => new Date(bis).toLocaleDateString(lang, { day: "numeric", month: "long", year: "numeric" });
+    if (plan === "vip") {
+      meldeMitteilung({
+        nurGlocke: true, konten: [kontoId], url: "/partykeller", tag: "vip-geschenkt",
+        titel: { de: "Du hast den VIP-Pass bekommen", en: "You received the VIP pass" },
+        text: {
+          de: bis ? `Bis zum ${datum("de-DE")} hast du im Partykeller alles, was zum VIP-Pass gehört. Viel Spaß!` : "Im Partykeller hast du jetzt alles, was zum VIP-Pass gehört. Viel Spaß!",
+          en: bis ? `Until ${datum("en-GB")} you have everything that comes with the VIP pass in the party cellar. Have fun!` : "You now have everything that comes with the VIP pass in the party cellar. Have fun!",
+        },
+      });
+      return;
+    }
     meldeMitteilung({
       nurGlocke: true, konten: [kontoId], url: "/twitch-tools", tag: "abo-geschenkt",
       titel: { de: "Du hast das Abo bekommen", en: "You received the subscription" },
@@ -759,38 +801,6 @@ kontoStore.beobachte({
 });
 app.use("/api/public-profile", visitenkarten.router({ requireKonto }));
 
-// "Gerade los" auf der Startseite (activity/activityRoutes.js): nur Zahlen über ihrer Schwelle werden gezeigt.
-// Jede Quelle einzeln abgesichert — fällt eine aus, fehlt nur ihre Zahl.
-app.use("/api/activity", createActivityRouter({
-  getStats: () => {
-    const stats = {};
-    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-    try {
-      const wt = require("./clashRoyale/lib/winTrackerStore");
-      stats.wtBattles7 = wt.prepare("SELECT COUNT(*) AS c FROM cr_wintracker_battles WHERE battle_time_ms >= ?").get(weekAgo).c;
-      stats.wtUsers7 = wt.prepare("SELECT COUNT(DISTINCT user_id) AS c FROM cr_wintracker_accounts WHERE last_fetched >= ?").get(weekAgo).c;
-    } catch (e) { console.error("[activity] Win Tracker:", e.message); }
-    try {
-      const sr = getSeedRunnersRuntime();
-      let day = sr.todayKey();
-      let runs = 0;
-      for (let i = 0; i < 7; i++) {
-        runs += sr.daily.board(day, 0).total;
-        day = seedRunnersPreviousDay(day);
-      }
-      stats.dailyRuns7 = runs;
-      stats.levelsPublished = sr.levelService.list({ sort: "new", limit: 1 }, OG_GUEST).total;
-    } catch (e) { console.error("[activity] Seed Runners:", e.message); }
-    try {
-      const tStore = require("./clashRoyale/tournament/store");
-      stats.openTournaments = tStore.listListed()
-        .filter((t) => t.status === "registration")
-        .map((t) => ({ id: t.id, name: t.settings?.name || "Turnier" }));
-    } catch (e) { console.error("[activity] Turniere:", e.message); }
-    return stats;
-  },
-}));
-
 // Fehler beim Einlesen einer Anfrage (zu groß, kaputtes JSON): kurze JSON-Antwort statt Express-Fehlerseite mit
 // Stacktrace im Log — unter einer Flut würde sonst jede abgewiesene Anfrage das Journal füllen. Echte Serverfehler (5xx)
 // gehen zusätzlich ins Fehlerprotokoll und laufen dann unverändert zur Express-Standardbehandlung.
@@ -820,6 +830,9 @@ const sicherVerbinden = (aufbau) => (socket) => {
     }
 };
 io.on("connection", sicherVerbinden((socket) => {
+    // Jeder Bereich (Spiele, Werkzeuge) hängt seinen eigenen „disconnect“-Hörer an dieselbe Verbindung — inzwischen
+    // mehr als die zehn, ab denen Node vor einem Speicherleck warnt. Es sind feste, gewollte Hörer.
+    socket.setMaxListeners(40);
  
     // ── bestehende Handler (unverändert) ──
     const clashSocketTwitchId = getTwitchIdFromSocket(socket);
@@ -844,6 +857,11 @@ io.on("connection", sicherVerbinden((socket) => {
 
     // Spieleabend — 3D-Zimmer mit Tisch und Brettspielen (ersetzt Connect 4), Räume per Link
     registerSpieleabendSocket(socket, io);
+
+    // Partykeller — eigener großer Saal mit DJ-Pult und Musik von YouTube (Regeln des Pults: spieleabend/party.js)
+    // istVip: VIP-Pass des Partykellers am Twitch-Konto hinter dem Socket (billing/entitlements.js)
+    // spielzeit: je aktiver Minute ein Kronkorken (Website-Währung, konto/kronkorken.js; Tagesgrenze beim Konto)
+    registerPartykellerSocket(socket, io, { isAdmin: isClashAdmin, kontoId: getKontoFromSocket(socket)?.kontoId || null, istVip: () => !!clashSocketTwitchId && require("./billing/entitlements").isVip(clashSocketTwitchId), vipMonate: () => (clashSocketTwitchId ? require("./billing/vipTreue").vipMonate(clashSocketTwitchId) : 0), spielzeit: (kontoId) => kontoStore.verdieneKronkorken(kontoId, { quelle: "zeit", spiel: "partykeller", menge: 1 }), ladenBesitz: () => { const k = getKontoFromSocket(socket)?.kontoId; return k ? ladenDienst.besitzImSpiel(k, "partykeller") : []; } });
 
     // Clash Royale „Wer bin ich?“ — 1v1-Klappbrett per Link (clashRoyale/guessWhoRoutes.js)
     registerGuessWhoSocket(socket, io);

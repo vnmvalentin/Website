@@ -81,8 +81,8 @@ export default function useSamenKauf({
         // Belegung aus dem Ref, ABER mit den Käufen, die in dieser Klickfolge schon
         // durch sind. Der Ref wird erst beim nächsten Rendern nachgezogen; ohne den
         // Zuschlag rutschte genau ein Samen über die Rucksackgrenze.
-        const { inventory: inv0, harvestedItems: hi0, inventoryMaxSlots: maxSlots } = farmStateRef.current;
-        const belegt = (inv0?.length || 0) + (hi0?.length || 0) + offeneSamenkaeufeRef.current;
+        const { inventory: inv0, harvestedItems: hi0, fische: fi0, inventoryMaxSlots: maxSlots } = farmStateRef.current;
+        const belegt = (inv0?.length || 0) + (hi0?.length || 0) + (fi0?.length || 0) + offeneSamenkaeufeRef.current;
         if (belegt >= (maxSlots || 50)) {
             notify("Rucksack voll — kauf ein Upgrade im Tool-Shop.", "error");
             return;
@@ -146,8 +146,8 @@ export default function useSamenKauf({
      */
     const handleBuySeedAll = useCallback(async (seed) => {
         if (kaufLaeuftRef.current) { kaufEinreihen(() => handleBuySeedAllRef.current?.(seed)); return; }
-        const { inventory: inv0, harvestedItems: hi0, inventoryMaxSlots: maxSlots } = farmStateRef.current;
-        const freiePlaetze = (maxSlots || 50) - (inv0?.length || 0) - (hi0?.length || 0) - offeneSamenkaeufeRef.current;
+        const { inventory: inv0, harvestedItems: hi0, fische: fi0, inventoryMaxSlots: maxSlots } = farmStateRef.current;
+        const freiePlaetze = (maxSlots || 50) - (inv0?.length || 0) - (hi0?.length || 0) - (fi0?.length || 0) - offeneSamenkaeufeRef.current;
         if (freiePlaetze <= 0) {
             notify("Rucksack voll — kauf ein Upgrade im Tool-Shop.", "error");
             return;

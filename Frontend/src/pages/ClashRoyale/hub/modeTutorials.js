@@ -189,6 +189,23 @@ const TUTORIALS = {
       ],
       host: 'Die Bedenkzeit pro Zug ist einstellbar. Die Pyramidengröße wird automatisch berechnet.',
     },
+
+    'speed-draft': {
+      goal: 'Klick dir acht Karten zusammen, bevor es die anderen tun.',
+      steps: [
+        'Das Raster liegt zuerst verdeckt. Nach einem Countdown von fünf Sekunden werden alle Karten gleichzeitig aufgedeckt.',
+        'Ab dann darf jeder jede freie Karte anklicken — ohne Reihenfolge und ohne Wartezeit.',
+        'Wer zuerst klickt, hat die Karte. Sie färbt sich in der Farbe des Spielers.',
+        'Höchstens zwei Champions pro Deck, wie in allen Modi.',
+        'Die Runde endet, sobald alle acht Karten haben oder das Zeitlimit abläuft.',
+      ],
+      tips: [
+        'Erst die Karten sichern, um die sich alle reißen — Füllkarten liegen auch in zehn Sekunden noch da.',
+        'Bei der Mindestzahl an Karten bleibt nichts übrig: Wer zögert, bekommt den Rest.',
+        'Läuft die Zeit ab, werden fehlende Karten zufällig aus dem Raster ergänzt.',
+      ],
+      host: 'Die Kartenzahl im Raster (mindestens acht je Spieler) und das Zeitlimit sind einstellbar.',
+    },
   },
 
   en: {
@@ -363,6 +380,23 @@ const TUTORIALS = {
       ],
       host: 'Time per turn is configurable. Pyramid size is calculated automatically.',
     },
+
+    'speed-draft': {
+      goal: 'Click together eight cards before the others do.',
+      steps: [
+        'The grid starts face down. After a five-second countdown all cards are revealed at once.',
+        'From then on anyone may click any free card — no turn order, no cooldown.',
+        'First click gets the card. It is tinted in that player\'s color.',
+        'At most two champions per deck, as in every mode.',
+        'The round ends as soon as everyone has eight cards or the time limit runs out.',
+      ],
+      tips: [
+        'Secure the cards everyone wants first — filler cards will still be there ten seconds later.',
+        'With the minimum number of cards nothing is left over: hesitate and you get the leftovers.',
+        'When time runs out, missing cards are filled in at random from the grid.',
+      ],
+      host: 'The number of cards in the grid (at least eight per player) and the time limit are configurable.',
+    },
   },
 
   es: {
@@ -536,6 +570,23 @@ const TUTORIALS = {
         'El bloqueo de fin de ronda es aleatorio — no planees contando con que se abra una carta concreta a continuación.',
       ],
       host: 'El tiempo por turno es configurable. El tamaño de la pirámide se calcula automáticamente.',
+    },
+
+    'speed-draft': {
+      goal: 'Reúne ocho cartas a base de clics antes que los demás.',
+      steps: [
+        'La cuadrícula empieza boca abajo. Tras una cuenta atrás de cinco segundos se revelan todas las cartas a la vez.',
+        'A partir de ahí cualquiera puede hacer clic en cualquier carta libre — sin turnos y sin espera.',
+        'El primer clic se lleva la carta. Se tiñe con el color de ese jugador.',
+        'Como máximo dos campeones por mazo, como en todos los modos.',
+        'La ronda termina cuando todos tienen ocho cartas o se acaba el tiempo.',
+      ],
+      tips: [
+        'Asegura primero las cartas que todos quieren — las de relleno seguirán ahí diez segundos después.',
+        'Con el número mínimo de cartas no sobra ninguna: quien duda se queda con el resto.',
+        'Cuando se acaba el tiempo, las cartas que faltan se completan al azar de la cuadrícula.',
+      ],
+      host: 'El número de cartas en la cuadrícula (al menos ocho por jugador) y el límite de tiempo son configurables.',
     },
   },
 };

@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useContext, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { TwitchAuthContext } from "../../components/TwitchAuthContext";
 import {
   Radio, Gamepad2, Eye, LayoutDashboard, Swords, Sprout,
   Trophy, Grid3x3, Crown, Search, RefreshCw, Trash2, Pencil, ExternalLink,
-  Users, SlidersHorizontal, Globe, Lock, Flag, BarChart3, Clapperboard, Bug, Gauge, Bot, MessageSquare, Gamepad, Gift,
+  Users, SlidersHorizontal, Globe, Lock, Flag, BarChart3, Clapperboard, Bug, Gauge, Bot, MessageSquare, Gamepad, Gift, Palette, Receipt, Home,
 } from "lucide-react";
 import { io } from "socket.io-client";
 import SEO from "../../components/SEO";
@@ -19,28 +19,51 @@ import DiscordPanel from "./DiscordPanel.jsx";
 import FeedbackPanel from "./FeedbackPanel.jsx";
 import MitspielenPanel from "./MitspielenPanel.jsx";
 import AboVergabePanel from "./AboVergabePanel.jsx";
+import LadenVergabePanel from "./LadenVergabePanel.jsx";
+import LadenKaeufePanel from "./LadenKaeufePanel.jsx";
+import StartseitePanel from "./StartseitePanel.jsx";
 
 // DEINE ID
 import { STREAMER_ID } from "../../config/owner";
+import { bestaetige, melde } from "../../utils/rueckfrage.js";
 
-const SECTIONS = [
-  { id: "overview", label: "Übersicht", icon: LayoutDashboard },
-  { id: "analytics", label: "Besucher", icon: BarChart3 },
-  { id: "spiele", label: "Spiele", icon: Gamepad2 },
-  { id: "fehler", label: "Fehler", icon: Bug },
-  { id: "leistung", label: "Leistung", icon: Gauge },
-  { id: "feedback", label: "Feedback", icon: MessageSquare },
-  { id: "mitspielen", label: "Mitspielen", icon: Gamepad },
-  { id: "abos", label: "Abos", icon: Gift },
-  { id: "adventures", label: "adVentures", icon: Swords },
-  { id: "garden", label: "Virtual Farm", icon: Sprout },
-  { id: "winchallenge", label: "Win-Challenges", icon: Trophy },
-  { id: "bingo", label: "Bingo", icon: Grid3x3 },
-  { id: "clashroyale", label: "Clash Royale", icon: Crown },
-  { id: "seedrunners", label: "Seed Runners", icon: Flag },
-  { id: "discord", label: "Discord-Bot", icon: Bot },
-  { id: "broadcast", label: "Broadcast", icon: Radio },
+// Die Reiter in Gruppen: Zahlen zuerst, dann was Aufmerksamkeit braucht, Geld, Einstellungen der Website und
+// zuletzt die Verwaltung der einzelnen Spiele. Die Seitenleiste zeigt die Gruppen mit Überschrift, am Handy ein
+// Auswahlfeld mit denselben Gruppen.
+const GROUPS = [
+  { label: "Zahlen", sections: [
+    { id: "overview", label: "Übersicht", icon: LayoutDashboard },
+    { id: "analytics", label: "Besucher", icon: BarChart3 },
+    { id: "spiele", label: "Spiele", icon: Gamepad2 },
+    { id: "leistung", label: "Leistung", icon: Gauge },
+  ] },
+  { label: "Postfach", sections: [
+    { id: "feedback", label: "Feedback", icon: MessageSquare },
+    { id: "fehler", label: "Fehler", icon: Bug },
+  ] },
+  { label: "Laden und Abo", sections: [
+    { id: "kaeufe", label: "Käufe", icon: Receipt },
+    { id: "designs", label: "Designs vergeben", icon: Palette },
+    { id: "abos", label: "Abos", icon: Gift },
+  ] },
+  { label: "Website", sections: [
+    { id: "startseite", label: "Startseite", icon: Home },
+    { id: "mitspielen", label: "Mitspielen", icon: Gamepad },
+    { id: "broadcast", label: "Broadcast", icon: Radio },
+    { id: "discord", label: "Discord-Bot", icon: Bot },
+  ] },
+  { label: "Spiele verwalten", sections: [
+    { id: "garden", label: "Virtual Farm", icon: Sprout },
+    { id: "adventures", label: "adVentures", icon: Swords },
+    { id: "clashroyale", label: "Clash Royale", icon: Crown },
+    { id: "seedrunners", label: "Seed Runners", icon: Flag },
+    { id: "winchallenge", label: "Win-Challenges", icon: Trophy },
+    { id: "bingo", label: "Bingo", icon: Grid3x3 },
+  ] },
 ];
+const SECTIONS = GROUPS.flatMap((g) => g.sections);
+// Nur diese Reiter haben Listen, die das Suchfeld oben filtert; alle anderen bringen ihre eigene Suche mit oder brauchen keine
+const MIT_SUCHE = new Set(["adventures", "garden", "winchallenge", "bingo", "clashroyale"]);
 
 // Sucht über alle gängigen Namens-/ID-Felder — vorher konnte man bei
 // WinChallenge/Bingo nur über die rohe Twitch-ID suchen, weil deren
@@ -93,7 +116,18 @@ export default function AdminDashboard() {
   const { user } = useContext(TwitchAuthContext);
   const navigate = useNavigate();
 
-  const [activeTab, setActiveTab] = useState("overview");
+  // Der offene Reiter steht in der Adresse (?reiter=): Neuladen und Zurück landen wieder dort
+  const [searchParams, setSearchParams] = useSearchParams();
+  const reiter = searchParams.get("reiter");
+  const activeTab = SECTIONS.some((sec) => sec.id === reiter) ? reiter : "overview";
+  const oeffne = (id) => {
+      setSearch("");
+      setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          if (id === "overview") next.delete("reiter"); else next.set("reiter", id);
+          return next;
+      });
+  };
   const [data, setData] = useState(null);
   const [search, setSearch] = useState("");
   const [fetchLoading, setFetchLoading] = useState(false);
@@ -122,9 +156,9 @@ export default function AdminDashboard() {
           });
           if (res.ok) {
               setBcMessage("");
-              alert("Broadcast erfolgreich gesendet!");
+              melde("Broadcast erfolgreich gesendet!", "ok");
           } else {
-              alert("Fehler beim Senden des Broadcasts.");
+              melde("Fehler beim Senden des Broadcasts.", "fehler");
           }
       } catch (e) {
           console.error(e);
@@ -277,7 +311,7 @@ export default function AdminDashboard() {
   };
 
   const deleteItem = async (type, id) => {
-      if(!window.confirm("Wirklich löschen?")) return;
+      if(!(await bestaetige({ text: "Wirklich löschen?", gefaehrlich: true }))) return;
 
       let url = `/api/admin/${type}/${id}`;
       if (type === "winchallenge") url = `/api/winchallenge/${id}`;
@@ -314,6 +348,12 @@ export default function AdminDashboard() {
       if (activeTab === "mitspielen") return <MitspielenPanel />;
       // Abo von Hand vergeben oder nehmen (Backend/billing/adminGrants.js)
       if (activeTab === "abos") return <AboVergabePanel />;
+      // Designs aus dem Laden von Hand vergeben oder nehmen (Backend/laden/adminGeschenke.js)
+      if (activeTab === "designs") return <LadenVergabePanel />;
+      // Kaufverlauf des Ladens, je Person oder als Liste aller Zahlungen (GET /api/laden/admin/kaeufe)
+      if (activeTab === "kaeufe") return <LadenKaeufePanel />;
+      // Die vier Karten unter „Am meisten besucht“ auf der Startseite (Backend/startseite)
+      if (activeTab === "startseite") return <StartseitePanel />;
 
       if (fetchLoading) return <div className="p-8 text-center animate-pulse text-accent-soft font-semibold">Lade Daten aus der Datenbank...</div>;
 
@@ -506,7 +546,7 @@ export default function AdminDashboard() {
                           <button
                               onClick={() => fetchWcFollowers(true)}
                               disabled={wcFollowersLoading}
-                              className="ml-auto flex items-center gap-1.5 px-4 py-2.5 bg-accent hover:bg-accent-hover disabled:bg-white/5 disabled:text-white/30 text-white rounded-lg text-sm font-semibold transition-colors"
+                              className="ml-auto flex items-center gap-1.5 px-4 py-2.5 bg-accent hover:bg-accent-hover disabled:bg-white/5 disabled:text-white/30 text-on-accent rounded-lg text-sm font-semibold transition-colors"
                           >
                               <RefreshCw size={14} /> {wcFollowersLoading ? "Lädt Follower..." : "Follower aktualisieren"}
                           </button>
@@ -534,7 +574,7 @@ export default function AdminDashboard() {
                                        href={`https://twitch.tv/${displayName}`}
                                        target="_blank"
                                        rel="noopener noreferrer"
-                                       className="text-accent-soft font-semibold bg-accent/10 border border-accent/25 px-2 py-0.5 rounded-md hover:bg-accent-hover hover:text-white hover:border-accent transition-colors flex items-center gap-1"
+                                       className="text-accent-soft font-semibold bg-accent/10 border border-accent/25 px-2 py-0.5 rounded-md hover:bg-accent-hover hover:text-on-accent hover:border-accent transition-colors flex items-center gap-1"
                                        title={`Gehe zu twitch.tv/${displayName}`}
                                    >
                                        {displayName}
@@ -621,7 +661,7 @@ export default function AdminDashboard() {
                                   ? `Stand ${new Date(gardenWorldsAt).toLocaleTimeString("de-DE")} · aktualisiert sich alle 5 s`
                                   : "Lädt..."}
                           </span>
-                          <button onClick={fetchGardenWorlds} className="ml-auto flex items-center gap-1.5 px-4 py-2.5 bg-accent hover:bg-accent-hover text-white rounded-lg text-sm font-semibold transition-colors">
+                          <button onClick={fetchGardenWorlds} className="ml-auto flex items-center gap-1.5 px-4 py-2.5 bg-accent hover:bg-accent-hover text-on-accent rounded-lg text-sm font-semibold transition-colors">
                               <RefreshCw size={14} /> Jetzt aktualisieren
                           </button>
                       </div>
@@ -700,7 +740,7 @@ export default function AdminDashboard() {
                           <span className="text-white/40 text-[10px] uppercase font-bold tracking-wider">Gold gesamt</span>
                           <span className="text-lg font-bold text-amber-400">{gardenUsers.reduce((s, u) => s + u.gold, 0).toLocaleString("de-DE")}</span>
                       </div>
-                      <button onClick={() => fetchData("garden")} className="ml-auto flex items-center gap-1.5 px-4 py-2.5 bg-accent hover:bg-accent-hover text-white rounded-lg text-sm font-semibold transition-colors">
+                      <button onClick={() => fetchData("garden")} className="ml-auto flex items-center gap-1.5 px-4 py-2.5 bg-accent hover:bg-accent-hover text-on-accent rounded-lg text-sm font-semibold transition-colors">
                           <RefreshCw size={14} /> Aktualisieren
                       </button>
                   </div>
@@ -805,6 +845,7 @@ export default function AdminDashboard() {
               snake: "Snake Royale", auction: "Elixier Auktion", bingo: "Bingo Royale",
               "shadow-carousel": "Blindes Karussel", "elixir-rush": "Elixir Rush",
               "card-evolution": "Karten-Evolution", "angel-royale": "Angel Royale", "dark-maze": "Dunkles Labyrinth",
+              "speed-draft": "Speeddraft",
           };
           const phaseLabel = { lobby: "Lobby", playing: "Läuft", finished: "Beendet" };
           const phaseColor = { lobby: "text-white/40 border-white/10", playing: "text-emerald-400 border-emerald-500/30", finished: "text-amber-400 border-amber-500/30" };
@@ -820,7 +861,7 @@ export default function AdminDashboard() {
                           <span className="text-white/40 text-[10px] uppercase font-bold tracking-wider">Aktive Lobbys</span>
                           <span className="text-lg font-bold text-white">{clashLobbies.length}</span>
                       </div>
-                      <button onClick={() => fetchData("clashroyale")} className="ml-auto flex items-center gap-1.5 px-4 py-2.5 bg-accent hover:bg-accent-hover text-white rounded-lg text-sm font-semibold transition-colors">
+                      <button onClick={() => fetchData("clashroyale")} className="ml-auto flex items-center gap-1.5 px-4 py-2.5 bg-accent hover:bg-accent-hover text-on-accent rounded-lg text-sm font-semibold transition-colors">
                           <RefreshCw size={14} /> Aktualisieren
                       </button>
                   </div>
@@ -841,7 +882,7 @@ export default function AdminDashboard() {
                               </div>
                               <button
                                   onClick={() => navigate(`/clash-royale?adminCode=${l.code}`)}
-                                  className="w-full bg-accent/10 hover:bg-accent text-accent-soft hover:text-white border border-accent/30 py-2 rounded-lg text-sm font-semibold transition-colors flex items-center justify-center gap-2"
+                                  className="w-full bg-accent/10 hover:bg-accent text-accent-soft hover:text-on-accent border border-accent/30 py-2 rounded-lg text-sm font-semibold transition-colors flex items-center justify-center gap-2"
                               >
                                   <Eye size={14} /> Ansehen
                               </button>
@@ -864,36 +905,66 @@ export default function AdminDashboard() {
     <div className="page-fade max-w-7xl mx-auto px-2 md:px-4 py-6 md:py-8">
         <SEO title = "Admin"/>
 
-        <div className="mb-8">
-          <p className="text-xs font-bold uppercase tracking-widest text-red-400/80 mb-2">Admin</p>
-          <h1 className="font-display text-3xl font-bold text-white tracking-tight">Dashboard</h1>
+        <div className="mb-5 lg:mb-8 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-widest text-red-400/80 mb-2">Admin</p>
+            <h1 className="font-display text-3xl font-bold text-white tracking-tight">Dashboard</h1>
+          </div>
+          {/* Am Handy fehlt die Seitenleiste: der Weg zu den Stream-Szenen steht dann hier */}
+          <button onClick={() => navigate("/stream-szenen")} className="lg:hidden inline-flex items-center gap-2 text-sm font-semibold text-white/60 hover:text-white">
+            <Clapperboard size={15} /> <span>Stream-Szenen</span>
+          </button>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[230px_1fr] gap-4 lg:gap-6 items-start">
+
+          {/* Am Handy: ein Auswahlfeld mit denselben Gruppen statt einer langen Leiste zum Wischen */}
+          <label className="lg:hidden block">
+              <span className="sr-only">Bereich</span>
+              <select
+                  value={activeTab}
+                  onChange={(e) => oeffne(e.target.value)}
+                  className="w-full h-12 rounded-lg bg-surface border border-line px-3 text-base font-semibold text-white focus:border-accent outline-none"
+              >
+                  {GROUPS.map(g => (
+                      <optgroup key={g.label} label={g.label}>
+                          {g.sections.map(sec => <option key={sec.id} value={sec.id}>{sec.label}</option>)}
+                      </optgroup>
+                  ))}
+              </select>
+          </label>
 
           {/* SIDEBAR NAV */}
-          <nav className="rounded-lg border border-line bg-surface/80 p-2 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible lg:sticky lg:top-6">
-              {SECTIONS.map(sec => {
-                  const Icon = sec.icon;
-                  const active = activeTab === sec.id;
-                  return (
-                      <button
-                          key={sec.id}
-                          onClick={() => { setActiveTab(sec.id); setSearch(""); }}
-                          className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap shrink-0 lg:shrink lg:w-full text-left ${
-                              active ? "bg-accent text-white" : "text-white/50 hover:bg-white/5 hover:text-white"
-                          }`}
-                      >
-                          <Icon size={16} className="shrink-0" />
-                          {sec.label}
-                      </button>
-                  );
-              })}
-              {/* Eigene Seiten, die bewusst nicht in der Navigation stehen — hier mit einem Klick erreichbar */}
-              <div className="hidden lg:block h-px bg-white/10 my-1" />
+          <nav aria-label="Admin-Bereiche" className="hidden lg:block rounded-lg border border-line bg-surface/80 p-2 lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto custom-scrollbar">
+              {GROUPS.map((g, gi) => (
+                  <div key={g.label} className={gi ? "mt-3" : ""}>
+                      <p className="px-3 pb-1 text-xs font-bold uppercase tracking-wider text-white/40">{g.label}</p>
+                      <div className="flex flex-col gap-0.5">
+                          {g.sections.map(sec => {
+                              const Icon = sec.icon;
+                              const active = activeTab === sec.id;
+                              return (
+                                  <button
+                                      key={sec.id}
+                                      onClick={() => oeffne(sec.id)}
+                                      aria-current={active ? "page" : undefined}
+                                      className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-semibold transition-colors w-full text-left ${
+                                          active ? "bg-accent text-on-accent" : "text-white/60 hover:bg-white/5 hover:text-white"
+                                      }`}
+                                  >
+                                      <Icon size={16} className="shrink-0" />
+                                      {sec.label}
+                                  </button>
+                              );
+                          })}
+                      </div>
+                  </div>
+              ))}
+              {/* Eigene Seite, die bewusst nicht in der Navigation steht — hier mit einem Klick erreichbar */}
+              <div className="h-px bg-white/10 my-2" />
               <button
                   onClick={() => navigate("/stream-szenen")}
-                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap shrink-0 lg:shrink lg:w-full text-left text-white/50 hover:bg-white/5 hover:text-white"
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-semibold transition-colors w-full text-left text-white/60 hover:bg-white/5 hover:text-white"
               >
                   <Clapperboard size={16} className="shrink-0" />
                   Stream-Szenen
@@ -909,7 +980,7 @@ export default function AdminDashboard() {
                   </h2>
 
                   {/* Die Suche filtert nur die Listen dieser Datei; Reiter mit eigenem Panel haben keine */}
-                  {!["broadcast", "seedrunners", "analytics", "spiele", "fehler", "leistung", "discord", "abos"].includes(activeTab) && (
+                  {MIT_SUCHE.has(activeTab) && (
                       <div className="relative w-full sm:w-72">
                           <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/30" />
                           <input

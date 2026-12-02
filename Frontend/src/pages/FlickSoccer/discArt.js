@@ -736,6 +736,285 @@ const MOTIFS = {
     ctx.arc(x + r * 0.28, y - r * 0.15, r * 0.045, 0, TAU);
     ctx.fill();
   },
+
+  // Kiwi: Schale in Teamfarbe, grünes Fruchtfleisch, heller Kern, Kranz aus Kernen und feinen Strahlen
+  kiwi(ctx, x, y, r, col) {
+    disc(ctx, x, y, r, col.main);
+    disc(ctx, x, y, r * 0.86, '#7a5a34');
+    disc(ctx, x, y, r * 0.8, '#8fc63f');
+    disc(ctx, x, y, r * 0.62, '#a6d657');
+    ctx.strokeStyle = 'rgb(240 250 200 / 0.55)';
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * TAU;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * r * 0.24, y + Math.sin(a) * r * 0.24);
+      ctx.lineTo(x + Math.cos(a) * r * 0.74, y + Math.sin(a) * r * 0.74);
+      ctx.stroke();
+    }
+    disc(ctx, x, y, r * 0.22, '#eef3c9');
+    ctx.fillStyle = '#1f2414';
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * TAU + 0.2;
+      ctx.beginPath();
+      ctx.ellipse(x + Math.cos(a) * r * 0.38, y + Math.sin(a) * r * 0.38, r * 0.05, r * 0.026, a, 0, TAU);
+      ctx.fill();
+    }
+  },
+
+  // Orangenscheibe: Schale in Teamfarbe, weißer Rand, acht saftige Spalten
+  orange(ctx, x, y, r, col) {
+    disc(ctx, x, y, r, col.main);
+    disc(ctx, x, y, r * 0.86, '#f7efd6');
+    const spalten = 8;
+    for (let i = 0; i < spalten; i++) {
+      const a0 = (i / spalten) * TAU + 0.06, a1 = ((i + 1) / spalten) * TAU - 0.06;
+      ctx.fillStyle = i % 2 ? '#f59a23' : '#f7a733';
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos((a0 + a1) / 2) * r * 0.1, y + Math.sin((a0 + a1) / 2) * r * 0.1);
+      ctx.arc(x, y, r * 0.76, a0, a1);
+      ctx.closePath();
+      ctx.fill();
+      // Saftperlen
+      ctx.fillStyle = 'rgb(255 226 150 / 0.75)';
+      for (const f of [0.38, 0.58]) {
+        ctx.beginPath();
+        ctx.ellipse(x + Math.cos((a0 + a1) / 2) * r * f, y + Math.sin((a0 + a1) / 2) * r * f, r * 0.05, r * 0.025, (a0 + a1) / 2, 0, TAU);
+        ctx.fill();
+      }
+    }
+    disc(ctx, x, y, r * 0.07, '#f7efd6');
+  },
+
+  // Spiegelei: Teller in Teamfarbe, unregelmäßiges Eiweiß, Dotter mit Glanzpunkt, etwas Pfeffer
+  spiegelei(ctx, x, y, r, col) {
+    disc(ctx, x, y, r, col.main);
+    ring(ctx, x, y, r * 0.86, 2, col.light);
+    ctx.fillStyle = '#fbfaf3';
+    ctx.beginPath();
+    for (let i = 0; i <= 48; i++) {
+      const a = (i / 48) * TAU;
+      const rr = r * (0.66 + 0.07 * Math.sin(a * 3 + 0.6) + 0.045 * Math.sin(a * 5 + 2));
+      if (i === 0) ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      else ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    ctx.closePath();
+    ctx.fill();
+    disc(ctx, x + r * 0.06, y - r * 0.04, r * 0.3, '#f2b01e');
+    disc(ctx, x + r * 0.06, y - r * 0.04, r * 0.24, '#f8c535');
+    disc(ctx, x - r * 0.03, y - r * 0.14, r * 0.06, 'rgb(255 255 255 / 0.8)');
+    ctx.fillStyle = '#3a3a34';
+    for (const [sx, sy] of [[-0.42, 0.2], [-0.3, 0.38], [0.36, 0.34], [0.46, -0.2], [-0.4, -0.26], [0.1, 0.48]]) {
+      ctx.fillRect(x + sx * r - 0.9, y + sy * r - 0.9, 1.8, 1.8);
+    }
+  },
+
+  // Reifen: schwarzes Gummi mit Profil, Felge in Teamfarbe mit fünf Speichen
+  reifen(ctx, x, y, r, col) {
+    disc(ctx, x, y, r, '#1c1e22');
+    ctx.strokeStyle = '#3a3e45';
+    ctx.lineWidth = 2.2;
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * TAU;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * r * 0.78, y + Math.sin(a) * r * 0.78);
+      ctx.lineTo(x + Math.cos(a + 0.09) * r * 0.97, y + Math.sin(a + 0.09) * r * 0.97);
+      ctx.stroke();
+    }
+    ring(ctx, x, y, r * 0.72, 1.6, '#4a4f58');
+    disc(ctx, x, y, r * 0.64, col.main);
+    disc(ctx, x, y, r * 0.5, col.dark);
+    ctx.strokeStyle = col.light;
+    ctx.lineWidth = r * 0.11;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * TAU - Math.PI / 2;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * r * 0.14, y + Math.sin(a) * r * 0.14);
+      ctx.lineTo(x + Math.cos(a) * r * 0.52, y + Math.sin(a) * r * 0.52);
+      ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+    disc(ctx, x, y, r * 0.16, '#d9dde3');
+    disc(ctx, x, y, r * 0.06, '#70767f');
+  },
+
+  // Uhr: Gehäuse in Teamfarbe, weißes Zifferblatt, zwölf Striche, Zeiger auf zehn nach zehn
+  uhr(ctx, x, y, r, col) {
+    disc(ctx, x, y, r, col.main);
+    ring(ctx, x, y, r * 0.9, 2, col.dark);
+    disc(ctx, x, y, r * 0.78, '#fbfaf5');
+    ctx.strokeStyle = '#22252b';
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU;
+      const lang = i % 3 === 0;
+      ctx.lineWidth = lang ? 2.6 : 1.3;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * r * (lang ? 0.56 : 0.63), y + Math.sin(a) * r * (lang ? 0.56 : 0.63));
+      ctx.lineTo(x + Math.cos(a) * r * 0.71, y + Math.sin(a) * r * 0.71);
+      ctx.stroke();
+    }
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - r * 0.3, y - r * 0.2);
+    ctx.stroke();
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + r * 0.42, y - r * 0.3);
+    ctx.stroke();
+    ctx.strokeStyle = col.main;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.08, y - r * 0.12);
+    ctx.lineTo(x + r * 0.22, y + r * 0.42);
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+    disc(ctx, x, y, r * 0.07, '#22252b');
+  },
+
+  // Katze: Gesicht in Teamfarbe mit Ohren, Schnauze und Schnurrhaaren — die Augen schauen dem Ball nach
+  katze(ctx, x, y, r, col, number, look) {
+    disc(ctx, x, y, r, col.dark);
+    // Ohren (bleiben im Kreis): zwei Dreiecke oben, innen hell
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = col.main;
+      ctx.beginPath();
+      ctx.moveTo(x + s * r * 0.2, y - r * 0.58);
+      ctx.lineTo(x + s * r * 0.62, y - r * 0.76);
+      ctx.lineTo(x + s * r * 0.74, y - r * 0.3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = col.light;
+      ctx.beginPath();
+      ctx.moveTo(x + s * r * 0.36, y - r * 0.54);
+      ctx.lineTo(x + s * r * 0.58, y - r * 0.64);
+      ctx.lineTo(x + s * r * 0.63, y - r * 0.4);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = col.main;
+    ctx.beginPath();
+    ctx.ellipse(x, y + r * 0.08, r * 0.82, r * 0.7, 0, 0, TAU);
+    ctx.fill();
+    // Schnauze
+    ctx.fillStyle = '#fff6ea';
+    ctx.beginPath();
+    ctx.ellipse(x, y + r * 0.36, r * 0.36, r * 0.25, 0, 0, TAU);
+    ctx.fill();
+    // Augen mit Schlitzpupille, die zum Ball wandert
+    for (const s of [-1, 1]) {
+      const ex = x + s * r * 0.36, ey = y - r * 0.02;
+      disc(ctx, ex, ey, r * 0.19, '#fff');
+      ctx.fillStyle = '#16181c';
+      ctx.beginPath();
+      ctx.ellipse(ex + look.x * r * 0.07, ey + look.y * r * 0.07, r * 0.055, r * 0.13, 0, 0, TAU);
+      ctx.fill();
+    }
+    // Nase, Mäulchen, Schnurrhaare
+    ctx.fillStyle = '#f08fa0';
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.08, y + r * 0.24);
+    ctx.lineTo(x + r * 0.08, y + r * 0.24);
+    ctx.lineTo(x, y + r * 0.33);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#4a3a34';
+    ctx.lineWidth = 1.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x, y + r * 0.33);
+    ctx.quadraticCurveTo(x - r * 0.02, y + r * 0.47, x - r * 0.16, y + r * 0.44);
+    ctx.moveTo(x, y + r * 0.33);
+    ctx.quadraticCurveTo(x + r * 0.02, y + r * 0.47, x + r * 0.16, y + r * 0.44);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgb(255 255 255 / 0.8)';
+    ctx.lineWidth = 1.1;
+    for (const s of [-1, 1]) {
+      for (const dy of [-0.05, 0.07]) {
+        ctx.beginPath();
+        ctx.moveTo(x + s * r * 0.3, y + r * (0.36 + dy * 0.4));
+        ctx.lineTo(x + s * r * 0.78, y + r * (0.34 + dy));
+        ctx.stroke();
+      }
+    }
+    ctx.lineCap = 'butt';
+  },
+
+  // Schildkröte: Panzer von oben — Rand in Teamfarbe, grüne Platten um ein Sechseck in der Mitte
+  panzer(ctx, x, y, r, col) {
+    disc(ctx, x, y, r, col.main);
+    disc(ctx, x, y, r * 0.84, '#2f6b3a');
+    const ecke = (i, f) => [x + Math.cos((i / 6) * TAU) * r * f, y + Math.sin((i / 6) * TAU) * r * f];
+    // Sechs Randplatten und das Mittelfeld
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = i % 2 ? '#4f9a4e' : '#5aa856';
+      ctx.beginPath();
+      ctx.moveTo(...ecke(i, 0.36));
+      ctx.lineTo(...ecke(i + 1, 0.36));
+      ctx.lineTo(...ecke(i + 1, 0.78));
+      ctx.lineTo(...ecke(i, 0.78));
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = '#6cba60';
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) ctx.lineTo(...ecke(i, 0.36));
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#255a31';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) ctx.lineTo(...ecke(i, 0.36));
+    ctx.closePath();
+    ctx.stroke();
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath();
+      ctx.moveTo(...ecke(i, 0.36));
+      ctx.lineTo(...ecke(i, 0.8));
+      ctx.stroke();
+    }
+    ring(ctx, x, y, r * 0.8, 2, '#255a31');
+    // Heller Fleck auf jeder Platte
+    ctx.fillStyle = 'rgb(220 245 190 / 0.35)';
+    for (let i = 0; i < 6; i++) {
+      const a = ((i + 0.5) / 6) * TAU;
+      ctx.beginPath();
+      ctx.arc(x + Math.cos(a) * r * 0.56, y + Math.sin(a) * r * 0.56, r * 0.07, 0, TAU);
+      ctx.fill();
+    }
+    disc(ctx, x - r * 0.06, y - r * 0.08, r * 0.08, 'rgb(220 245 190 / 0.35)');
+  },
+
+  // Marienkäfer: Flügel in Teamfarbe mit schwarzen Punkten, schwarzer Kopf mit weißen Flecken, Naht in der Mitte
+  kaefer(ctx, x, y, r, col) {
+    disc(ctx, x, y, r, '#17181c');
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.9, 0, TAU);
+    ctx.clip();
+    ctx.fillStyle = col.main;
+    ctx.fillRect(x - r, y - r * 0.42, r * 2, r * 1.5);
+    ctx.fillStyle = col.light;
+    ctx.beginPath();
+    ctx.ellipse(x - r * 0.42, y - r * 0.1, r * 0.1, r * 0.22, -0.5, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = '#17181c';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r * 0.42);
+    ctx.lineTo(x, y + r * 0.9);
+    ctx.stroke();
+    for (const [sx, sy, sr] of [[0.36, -0.08, 0.14], [0.52, 0.36, 0.11], [0.22, 0.56, 0.1]]) {
+      disc(ctx, x + sx * r, y + sy * r, sr * r, '#17181c');
+      disc(ctx, x - sx * r, y + sy * r, sr * r, '#17181c');
+    }
+    disc(ctx, x - r * 0.34, y - r * 0.6, r * 0.1, '#f4f4ee');
+    disc(ctx, x + r * 0.34, y - r * 0.6, r * 0.1, '#f4f4ee');
+  },
 };
 
 /**

@@ -29,7 +29,7 @@ function Ranking({ rows, loading, empty }) {
                         <span className="shrink-0 text-white/55 tabular-nums">{row.text}</span>
                     </div>
                     <div className="dc-inset h-1.5 overflow-hidden mt-1 ml-[30px]">
-                        <div className="h-full bg-indigo-500 rounded-full transition-all duration-500" style={{ width: `${(row.value / max) * 100}%` }} />
+                        <div className="h-full bg-accent rounded-full transition-all duration-500" style={{ width: `${(row.value / max) * 100}%` }} />
                     </div>
                 </li>
             ))}
@@ -114,7 +114,7 @@ export default function StatsTab({ selectedServer }) {
                             <Ranking loading={loading}
                                 empty={t.stats.emptyChat}
                                 rows={userMessageStats.map(r => ({ key: r.userId, name: memberName(r), value: r.total, text: num(r.total), muted: !!r.former }))} />
-                            <p className="text-[11.5px] text-white/35 mt-4">
+                            <p className="text-xs text-white/35 mt-4">
                                 {t.stats.chatNote}
                             </p>
                         </>

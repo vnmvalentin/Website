@@ -6,7 +6,7 @@ export const NAV_EN = {
     fun: {
       label: "Fun",
       tagline: "Games & pastime",
-      description: "Browser games from the stream — play right away, no download.",
+      description: "Browser games for you and your friends — play right away, no download.",
     },
     community: {
       label: "Community",
@@ -34,7 +34,9 @@ export const NAV_EN = {
   links: {
     adventures: { label: "adVentures", description: "Horde roguelite in 3D: your weapons fire on their own, thousands of enemies fall per run — five worlds up to the dragon." },
     garden: { label: "Virtual Farm", description: "Your own farm: plant, harvest and expand." },
+    partykeller: { label: "Party cellar", description: "A hall with a dance floor, a bar and a DJ booth: invite up to 16 people by link, start YouTube videos for everyone and set lights and fog." },
     spieleabend: { label: "Game night", description: "A room with a table: invite friends by link, walk around as a blob and play Connect Four, Ludo or a drawing impostor game." },
+    "blobby-3d": { label: "Blobby 3D", description: "Volleyball in 3D, seen from behind your blob: aim with the mouse, hit with a click — with your own blob. 1v1 or 2v2 by link." },
     blobby: { label: "Blobby Volley", description: "Beach volleyball in your browser — 1v1 or 2v2, with power-ups. Share the link and play." },
     "seed-runners": { label: "Seed Runners", description: "Speedrun races in your browser: everyone runs the same random level, first to the finish wins." },
     "sacrifice-and-sigils": { label: "Sacrifice & Sigils", description: "Dark 1v1 card game: draft, sacrifice, tip the scales. Online or against the AI." },
@@ -44,7 +46,7 @@ export const NAV_EN = {
 
     abstimmungen: { label: "Polls", description: "Vote on current questions and have your say." },
     giveaways: { label: "Giveaways", description: "Current giveaways — joining pays off." },
-    tanzfigur: { label: "Dance figure", description: "Build your figure — it dances on the dance floor when the stream starts." },
+    tanzfigur: { label: "Your blob", description: "Dress your blob — it dances on the dance floor when the stream starts." },
 
     "cr-stats": { label: "Player stats", description: "Profile with ranked deck, battles, collection and upgrade calculator — plus clans." },
     "cr-rankings": { label: "Rankings & decks", description: "The best players and clans and the decks they play." },
@@ -52,6 +54,7 @@ export const NAV_EN = {
     nuzlocke: { label: "Nuzlocke", description: "The Nuzlocke challenge: lost cards are gone." },
     "win-tracker": { label: "Win Tracker overlay", description: "OBS overlay with league, trophies, daily stats and your latest matches." },
     "cr-viewer-games": { label: "Viewer Games", description: "Chat quiz as an OBS overlay: your chat guesses cards with !tipp." },
+    "cr-daily": { label: "Daily Games", description: "New card puzzles every day: Card Wordle, card guessing, Guess Who?, stats duel, zoom, pixel and color guessing." },
     "cr-wordle": { label: "Card Wordle", description: "Guess the card of the day — every attribute shows how close you are." },
     "cr-kartenraten": { label: "Card guessing", description: "24 cards, one hint per round — flip down what it can't be." },
     "cr-wer-bin-ich": { label: "Guess Who?", description: "The flip-board game for two with Clash Royale cards." },

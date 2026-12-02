@@ -6,11 +6,11 @@ import {
     Radio, Ticket, Bot, ArrowRight, ChevronDown, Coins,
 } from 'lucide-react';
 import { TwitchAuthContext } from '../../components/TwitchAuthContext';
-import { ToolHeader } from '../../components/toolShell/ToolParts';
 // Seit „discord-verzeichnis“ reicht jedes Konto der Website (Discord, Twitch, Gast) — wer den Bot über eine Bot-Liste
 // findet, hat oft kein Twitch. Die Discord-Verknüpfung fürs Dashboard (Server-Liste) bleibt ein eigener Schritt.
 import { useKonto, oeffneAnmeldung, mitDiscordAnmelden } from '../../utils/konto.js';
 import { withLang } from '../StreamerTools/productTexts';
+import { bestaetige } from "../../utils/rueckfrage.js";
 
 function DiscordGlyph({ className }) {
   return (
@@ -175,8 +175,8 @@ export default function DiscordBotDashboard() {
     };
 
     /** Vor dem Verlassen eines Bereichs: offene Änderungen bestätigen lassen und verwerfen. */
-    const leaveGuard = (go) => {
-        if (dirty && !window.confirm(t.shell.confirmLeave)) return;
+    const leaveGuard = async (go) => {
+        if (dirty && !(await bestaetige({ text: t.shell.confirmLeave, gefaehrlich: true }))) return;
         if (sharedDirty) applySettings(saved);
         setTabDirty(false);
         go();
@@ -397,8 +397,41 @@ export default function DiscordBotDashboard() {
     const managed = servers.filter(s => s.botPresent);
     const inviteable = servers.filter(s => !s.botPresent);
 
-    // Ab hier die Arbeitsfläche über die ganze Höhe der Tool-Hülle (components/toolShell).
-    // Serverwahl und Rechtstexte des Bots stehen in deren Kopfleiste (ToolHeader).
+    // Serverwahl: oben in der linken Leiste (am Handy über der Bereichsauswahl). Stand bis 20.11.2026 in der Kopfzeile.
+    const serverWahl = selectedServer && (
+            <div className="relative">
+                <button type="button" onClick={() => setSwitcherOpen(v => !v)} aria-expanded={switcherOpen}
+                    className="w-full h-10 pl-1.5 pr-2 inline-flex items-center gap-2 rounded-md border border-white/10 hover:border-white/25 text-[13px] font-semibold text-white transition-colors">
+                    {serverIcon(selectedServer, 26)}
+                    <span className="flex-1 min-w-0 truncate text-left">{selectedServer.name}</span>
+                    <ChevronDown size={13} className="text-white/40 shrink-0" />
+                </button>
+                {switcherOpen && (
+                    <>
+                        <div className="fixed inset-0 z-10" onClick={() => setSwitcherOpen(false)} />
+                        <div className="absolute left-0 top-full mt-1.5 z-20 w-72 max-w-[calc(100vw-16px)] max-h-[70dvh] overflow-y-auto custom-scrollbar rounded-md border border-white/10 bg-[var(--dc-field)] shadow-xl py-1">
+                            {managed.map(server => (
+                                <button key={server.id} type="button"
+                                    onClick={() => switchServer(server)}
+                                    className={`w-full flex items-center gap-2.5 px-2.5 h-10 text-left text-[13px] font-semibold transition-colors ${
+                                        server.id === selectedServer.id ? 'bg-[#5865f2]/20 text-white' : 'text-white/70 hover:bg-white/5 hover:text-white'
+                                    }`}>
+                                    {serverIcon(server, 24)}
+                                    <span className="truncate">{server.name}</span>
+                                </button>
+                            ))}
+                            <button type="button" onClick={() => switchServer(null)}
+                                className="w-full px-3 h-9 mt-1 border-t border-white/10 text-left text-[12px] font-semibold text-white/50 hover:text-white transition-colors">
+                                {t.shell.allServers}
+                            </button>
+                        </div>
+                    </>
+                )}
+            </div>
+    );
+
+    // Ab hier die Arbeitsfläche über die ganze Höhe der Tool-Hülle (components/toolShell). Serverwahl, „nicht gespeichert“
+    // und die Rechtstexte des Bots stehen in der linken Leiste.
     return (
         <div className="dc-root h-full flex flex-col">
             {seo(
@@ -407,43 +440,6 @@ export default function DiscordBotDashboard() {
             )}
             <h1 className="sr-only">{t.shell.heading}</h1>
 
-            {/* ══════════ Kopfleiste (in der Leiste der Tool-Hülle) ══════════ */}
-            <ToolHeader>
-                {selectedServer && (
-                    <div className="relative min-w-0">
-                        <button type="button" onClick={() => setSwitcherOpen(v => !v)} aria-expanded={switcherOpen}
-                            className="h-8 pl-1.5 pr-2 inline-flex items-center gap-2 rounded-md border border-white/10 hover:border-white/25 text-[13px] font-semibold text-white max-w-[52vw] transition-colors">
-                            {serverIcon(selectedServer, 22)}
-                            <span className="truncate">{selectedServer.name}</span>
-                            <ChevronDown size={13} className="text-white/40 shrink-0" />
-                        </button>
-                        {switcherOpen && (
-                            <>
-                                <div className="fixed inset-0 z-10" onClick={() => setSwitcherOpen(false)} />
-                                <div className="absolute left-0 top-full mt-1.5 z-20 w-72 max-w-[calc(100vw-16px)] max-h-[70dvh] overflow-y-auto custom-scrollbar rounded-md border border-white/10 bg-[#14151f] shadow-xl py-1">
-                                    {managed.map(server => (
-                                        <button key={server.id} type="button"
-                                            onClick={() => switchServer(server)}
-                                            className={`w-full flex items-center gap-2.5 px-2.5 h-10 text-left text-[13px] font-semibold transition-colors ${
-                                                server.id === selectedServer.id ? 'bg-[#5865f2]/20 text-white' : 'text-white/70 hover:bg-white/5 hover:text-white'
-                                            }`}>
-                                            {serverIcon(server, 24)}
-                                            <span className="truncate">{server.name}</span>
-                                        </button>
-                                    ))}
-                                    <button type="button" onClick={() => switchServer(null)}
-                                        className="w-full px-3 h-9 mt-1 border-t border-white/10 text-left text-[12px] font-semibold text-white/50 hover:text-white transition-colors">
-                                        {t.shell.allServers}
-                                    </button>
-                                </div>
-                            </>
-                        )}
-                    </div>
-                )}
-
-                {dirty && selectedServer && <span className="dc-unsaved ml-1 hidden md:inline-flex">{t.shell.unsaved}</span>}
-                <LegalLinks className="ml-auto hidden md:flex" />
-            </ToolHeader>
 
             {/* ══════════ Serverauswahl ══════════ */}
             {!selectedServer && (
@@ -464,7 +460,7 @@ export default function DiscordBotDashboard() {
 
                         {[[t.shell.withBot, managed], [t.shell.withoutBot, inviteable]].map(([title, list]) => list.length > 0 && (
                             <section key={title} className="mt-6">
-                                <h3 className="text-[10.5px] font-bold uppercase tracking-wider text-white/40 mb-2">{title}</h3>
+                                <h3 className="text-xs font-bold uppercase tracking-wider text-white/40 mb-2">{title}</h3>
                                 <div className="dc-card divide-y divide-white/[0.07]">
                                     {list.map(server => (
                                         <div key={server.id} className="flex items-center gap-3 p-2.5 pl-3">
@@ -487,6 +483,7 @@ export default function DiscordBotDashboard() {
                             </section>
                         ))}
                         {servers.length === 0 && <p className="mt-6">{t.shell.noServers}</p>}
+                        <LegalLinks className="mt-10" />
                     </div>
                 </div>
             )}
@@ -495,7 +492,8 @@ export default function DiscordBotDashboard() {
             {selectedServer && (
                 <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
                     {/* Schmale Fenster: Auswahl als Feld statt als Leiste */}
-                    <div className="lg:hidden shrink-0 p-3 border-b border-[var(--dc-line)] bg-[var(--dc-rail)]">
+                    <div className="lg:hidden relative z-20 shrink-0 p-3 flex flex-col gap-2 border-b border-[var(--dc-line)] bg-[var(--dc-rail)]">
+                        {serverWahl}
                         <select value={activeTab} onChange={e => switchTab(e.target.value)} className="dc-input w-full" aria-label={t.shell.section}>
                             {GROUPS.map(group => (
                                 <optgroup key={group.id} label={t.shell.groups[group.id]}>
@@ -505,10 +503,15 @@ export default function DiscordBotDashboard() {
                         </select>
                     </div>
 
-                    <nav className="hidden lg:block w-[212px] shrink-0 overflow-y-auto custom-scrollbar border-r border-[var(--dc-line)] bg-[var(--dc-rail)] pb-3">
+                    <div className="hidden lg:flex flex-col w-[232px] shrink-0 border-r border-[var(--dc-line)] bg-[var(--dc-rail)]">
+                    <div className="relative z-20 shrink-0 p-3 flex flex-col gap-2 border-b border-[var(--dc-line)]">
+                        {serverWahl}
+                        {dirty && <span className="dc-unsaved px-1">{t.shell.unsaved}</span>}
+                    </div>
+                    <nav aria-label={t.shell.section} className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pb-3">
                         {GROUPS.map(group => (
                             <section key={group.id}>
-                                <p className="text-[10.5px] font-bold uppercase tracking-wider text-white/35 px-3.5 pt-3.5 pb-1.5">{t.shell.groups[group.id]}</p>
+                                <p className="text-xs font-bold uppercase tracking-wider text-white/35 px-3.5 pt-3.5 pb-1.5">{t.shell.groups[group.id]}</p>
                                 {group.tabs.map(item => {
                                     const isActive = activeTab === item.id;
                                     return (
@@ -530,6 +533,8 @@ export default function DiscordBotDashboard() {
                             </section>
                         ))}
                     </nav>
+                    <LegalLinks className="shrink-0 px-3.5 py-3 border-t border-[var(--dc-line)]" />
+                    </div>
 
                     {/* Nur dieser Bereich blättert */}
                     <main key={activeItem.id} className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-4 md:p-6">

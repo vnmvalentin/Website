@@ -1,5 +1,5 @@
-// demoData.js — Beispieldaten, mit denen die echten Overlays auf der Website vorgeführt werden: in der Galerie
-// (OverlayGalleryPage.jsx) und in den Live-Vorschauen der Karten auf /tools (ToolPreviews.jsx).
+// demoData.js — Beispieldaten, mit denen die echten Overlays auf der Website vorgeführt werden: in den Live-Vorschauen
+// der Karten auf /tools (ToolPreviews.jsx) und auf den Produktseiten (ProductPreviews.jsx).
 
 // Wie im Win-Tracker-Editor voreingestellt (WinTrackerPage.jsx)
 export const WT_SETTINGS = {

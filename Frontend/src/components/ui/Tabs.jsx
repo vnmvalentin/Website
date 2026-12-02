@@ -61,7 +61,7 @@ export default function Tabs({ items, value, onChange, label, idPrefix, classNam
             {Icon && <Icon size={15} />}
             {text}
             {badge !== undefined && badge !== null && badge !== false && (
-              <span className="min-w-5 h-5 px-1.5 rounded-md bg-white/10 text-[11px] leading-5 text-center text-white/70">{badge}</span>
+              <span className="min-w-5 h-5 px-1.5 rounded-md bg-white/10 text-xs leading-5 text-center text-white/70">{badge}</span>
             )}
           </button>
         );

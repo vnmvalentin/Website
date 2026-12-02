@@ -12,7 +12,7 @@ const BASE =
   "disabled:cursor-not-allowed aria-disabled:cursor-not-allowed aria-disabled:pointer-events-none";
 
 const VARIANTS = {
-  primary: "bg-accent hover:bg-accent-hover text-white disabled:bg-white/5 disabled:text-white/30",
+  primary: "bg-accent hover:bg-accent-hover text-on-accent disabled:bg-white/5 disabled:text-white/30",
   secondary:
     "bg-white/[0.04] border border-line hover:bg-white/[0.08] hover:border-white/20 text-white/85 hover:text-white " +
     "disabled:bg-white/[0.02] disabled:text-white/30 disabled:border-white/5",

@@ -1,6 +1,6 @@
 // ui/WcShell.jsx — Hülle der Win-Challenge-Seiten (Editor, öffentliche Beschreibung, Moderator-
 // Ansicht). Seit 11.11.2026 nur noch ein dünner Aufsatz auf die gemeinsame Tool-Hülle
-// (components/toolShell/ToolShell.jsx): sie bringt die Sprachwahl in die Mitte der Leiste und gibt
+// (components/toolShell/ToolShell.jsx): sie bringt die Sprachwahl in die Kopfzeile und gibt
 // der Hülle die Sprache für Leiste und Menü mit. Das OBS-Overlay selbst (/WinChallengeOverlay/…) läuft
 // NICHT durch diese Hülle. Die Seiten darunter lesen Sprache und Texte über useWcShell() aus ui/shellContext.js.
 import React, { useMemo } from "react";
@@ -21,8 +21,6 @@ export default function WcShell() {
 
   return (
     <ToolShell
-      title={t.brand}
-      titleTo={`/WinChallenge-Overlay${lang === "de" ? "" : `?lang=${lang}`}`}
       center={<LanguageSwitch lang={lang} langs={WC_LANGS} onChange={changeLang} label={t.language} />}
       hideLogin={isControl}
       lang={lang}

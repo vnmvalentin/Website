@@ -5,15 +5,14 @@
 //   • createMusicFeed   — YTMusicApp auf dem Streamer-PC (ws://localhost:<port>/ws/scene):
 //     Bass/Mitten/Höhen, erkannte Kicks, Tempo und der laufende Song. Verbindet sich von selbst neu.
 //   • createBeatClock   — Takt der Szene: läuft mit fester BPM oder rastet auf die Kicks der Musik ein.
-//   • requestLook       — selbst gebaute Figuren der Zuschauer (Figurbaukasten), gebündelt geladen.
+//   • requestBlob       — Blobs der Zuschauer (Aussehen aus dem Partykeller am Konto), gebündelt geladen.
 
 // ── Steuerpult ──────────────────────────────────────────────────────────────
-export function createControlLink(key, { onSettings, onCommand, onLooks, onError } = {}) {
+export function createControlLink(key, { onSettings, onCommand, onError } = {}) {
   let stopped = false;
   let timer = 0;
   let settingsSeq = -1;
   let commandSeq = null;           // erster Abruf: nur merken, alten Befehl nicht ausführen
-  let lookSeq = null;              // dito: geänderte Figuren erst ab jetzt
   const poll = async () => {
     try {
       const url = key ? `/api/stream-scenes/live/${encodeURIComponent(key)}` : '/api/stream-scenes/live';
@@ -27,15 +26,6 @@ export function createControlLink(key, { onSettings, onCommand, onLooks, onError
           commandSeq = live.commandSeq;
           // Befehle, die beim Abruf schon älter als 20 s sind (Quelle war aus), verfallen
           if (live.command && Date.now() - live.command.at < 20000) onCommand?.(live.command.type);
-        }
-        // Figurbaukasten: wer neu gespeichert hat, wird live umgebaut (kleinerer Zähler = Backend neu gestartet)
-        if (typeof live.lookSeq === 'number') {
-          if (lookSeq === null || live.lookSeq < lookSeq) lookSeq = live.lookSeq;
-          else if (live.lookSeq > lookSeq) {
-            const fresh = (live.lookChanges || []).filter((c) => c.seq > lookSeq);
-            lookSeq = live.lookSeq;
-            if (fresh.length) onLooks?.(fresh);
-          }
         }
       }
     } catch { /* offline — beim nächsten Abruf wieder */ }
@@ -123,60 +113,53 @@ export function createBeatClock(startBpm = 124) {
   return clock;
 }
 
-// ── Figuren der Zuschauer ───────────────────────────────────────────────────
+/** So lange gilt ein geladenes Aussehen, bevor neu gefragt wird. */
 const LOOK_TTL = 60_000;
-const lookCache = new Map();     // userId → { look, at }
-const waiting = new Map();       // userId → [callbacks]
-let lookTimer = 0;
 
-// Schlüssel: "id:<Twitch-ID>" oder "login:<name>" (Abspann-Namen kommen ohne ID)
-async function flushLooks() {
-  lookTimer = 0;
-  const valid = (k) => /^id:\d{1,20}$/.test(k) || /^login:[a-z0-9_]{2,25}$/.test(k);
-  const keys = [...waiting.keys()].filter(valid).slice(0, 100);
-  const cbs = new Map(keys.map((k) => [k, waiting.get(k)]));
-  for (const k of [...waiting.keys()]) if (!cbs.has(k) && !valid(k)) { for (const cb of waiting.get(k)) cb(null); waiting.delete(k); }
-  for (const k of keys) waiting.delete(k);
-  let data = { looks: {}, logins: {} };
-  if (keys.length) {
-    const ids = keys.filter((k) => k.startsWith('id:')).map((k) => k.slice(3));
-    const logins = keys.filter((k) => k.startsWith('login:')).map((k) => k.slice(6));
-    try {
-      const res = await fetch(`/api/stream-scenes/looks?ids=${ids.join(',')}&logins=${logins.join(',')}`);
-      if (res.ok) data = await res.json();
-    } catch { /* ohne Netz: Standardfiguren */ }
-  }
+// ── Blobs der Zuschauer (Stream Starting, seit 1.12.2026) ───────────────────
+// Wer im Partykeller sein Aussehen am Konto hat (Blob + Party-Sachen), tanzt damit; alle anderen bekommen einen
+// festen Zufalls-Blob (blobFigure.js). Der Schlüssel "streamer" steht für den Kanalbetreiber am Pult.
+const blobCache = new Map();     // Twitch-ID | "streamer" → { blob, at }
+const blobWaiting = new Map();   // dito → [callbacks]
+let blobTimer = 0;
+
+async function flushBlobs() {
+  blobTimer = 0;
+  const keys = [...blobWaiting.keys()].slice(0, 100);
+  const cbs = new Map(keys.map((k) => [k, blobWaiting.get(k)]));
+  for (const k of keys) blobWaiting.delete(k);
+  let data = { blobs: {}, streamer: null };
+  try {
+    const ids = keys.filter((k) => k !== 'streamer' && !k.startsWith('login:'));
+    const namen = keys.filter((k) => k.startsWith('login:')).map((k) => k.slice(6));
+    const res = await fetch(`/api/stream-scenes/blobs?ids=${ids.join(',')}&logins=${namen.join(',')}`);
+    if (res.ok) data = await res.json();
+  } catch { /* ohne Netz: Zufalls-Blobs */ }
   for (const [k, list] of cbs) {
-    const hit = k.startsWith('id:') ? data.looks?.[k.slice(3)] : data.logins?.[k.slice(6)];
-    const look = hit?.look || null;
-    lookCache.set(k, { look, at: Date.now() });
-    for (const cb of list) cb(look);
+    const blob = (k === 'streamer' ? data.streamer : k.startsWith('login:') ? data.logins?.[k.slice(6)] : data.blobs?.[k]) || null;
+    blobCache.set(k, { blob, at: Date.now() });
+    for (const cb of list) cb(blob);
   }
-  if (waiting.size && !lookTimer) lookTimer = setTimeout(flushLooks, 250);
+  if (blobWaiting.size && !blobTimer) blobTimer = setTimeout(flushBlobs, 250);
 }
 
-const lookKey = (userId, login) => (/^\d{1,20}$/.test(String(userId || '')) ? `id:${userId}` : `login:${String(login || '').toLowerCase()}`);
+// Ohne Twitch-ID (Abspann: nur Namen aus den Credits) wird über den Twitch-Namen gesucht
+const blobKey = (userId, login = '') => (userId === 'streamer' ? 'streamer'
+  : /^\d{1,20}$/.test(String(userId || '')) ? String(userId)
+    : /^[a-z0-9_]{2,25}$/i.test(String(login || '')) ? `login:${String(login).toLowerCase()}` : '');
 
-/**
- * Look eines Zuschauers (null = keiner gebaut). Antwortet sofort aus dem Speicher, sonst gebündelt.
- * Ohne Twitch-ID (Abspann) wird per Login gesucht.
- */
-export function requestLook(userId, cb, login = '') {
-  const id = lookKey(userId, login);
-  const hit = lookCache.get(id);
-  if (hit && Date.now() - hit.at < LOOK_TTL) { cb(hit.look); return; }
-  if (!waiting.has(id)) waiting.set(id, []);
-  waiting.get(id).push(cb);
-  if (!lookTimer) lookTimer = setTimeout(flushLooks, 250);
+/** Blob eines Zuschauers ({ skin, teile } oder null = keiner am Konto); userId "streamer" = der Kanalbetreiber. */
+export function requestBlob(userId, cb, login = '') {
+  const id = blobKey(userId, login);
+  if (!id) { cb(null); return; }           // Testmodus, Statisten: keine Twitch-ID
+  const hit = blobCache.get(id);
+  if (hit && Date.now() - hit.at < LOOK_TTL) { cb(hit.blob); return; }
+  if (!blobWaiting.has(id)) blobWaiting.set(id, []);
+  blobWaiting.get(id).push(cb);
+  if (!blobTimer) blobTimer = setTimeout(flushBlobs, 250);
 }
 
-/** Gespeicherten Look vergessen (Zuschauer hat neu gespeichert) — der nächste requestLook lädt frisch. */
-export function forgetLook(userId, login = '') {
-  if (/^\d{1,20}$/.test(String(userId || ''))) lookCache.delete(`id:${userId}`);
-  if (login) lookCache.delete(`login:${String(login).toLowerCase()}`);
-}
-
-/** Bekannter Look ohne Laden (für den ersten Bau einer Figur). */
-export function cachedLook(userId, login = '') {
-  return lookCache.get(lookKey(userId, login))?.look || null;
+/** Bekannter Blob ohne Laden (für den ersten Bau einer Figur). */
+export function cachedBlob(userId, login = '') {
+  return blobCache.get(blobKey(userId, login))?.blob || null;
 }

@@ -1,5 +1,6 @@
-// CardsPage.jsx — /clash/karten (alle Karten als Raster oder Tabelle; Filter nach Art, Seltenheit und Nutzung,
-// Sortierung auf- oder absteigend) und /clash/karten/:id (eine Karte: Formen, Eigenschaften, Kampfwerte, Rolle in
+// CardsPage.jsx — /clash/karten (alle Karten als Raster oder Tabelle; Reiter „Evolutionen“ und „Helden“ mit Nutzung und
+// Siegquote der jeweiligen Form; Auswertung wahlweise nur aus den Top 100 / 200 / 500; Filter nach Art, Seltenheit und
+// Nutzung, Sortierung auf- oder absteigend) und /clash/karten/:id (eine Karte: Formen, Eigenschaften, Kampfwerte, Rolle in
 // den Decks der Besten, Karte gegen Karte, passende Kartenspiele).
 // Kampfwerte: data/cardStats.json (Wiki, Turnierniveau). Nutzung/Siegquote: Meta-Schnappschuss (/api/clash/scout/meta).
 // Karte gegen Karte und — bei einer Win-Condition — ihr Deck-Typ gegen andere Typen: /api/clash/scout/matchups/card/:id
@@ -20,9 +21,9 @@ import scrollImg from '../../../assets/clashRoyale/ui/icon_daily_task_scroll_ope
 import cardsImg from '../../../assets/clashRoyale/ui/cards.webp';
 import bannerArt from '../../../assets/clashRoyale/bg/battle_healer.webp';
 import ScoutFrame from './ScoutFrame';
-import { Banner, Bar, CardArt, DeckLine, Panel, ScoutCard, Seg, SortControl, Stat } from './parts';
+import { Banner, Bar, CardArt, DeckLine, Panel, ScoutCard, Seg, SortControl, Stat, TowerIcon } from './parts';
 import { useScout } from './scoutApi';
-import { fmtPct, useScoutText } from './scoutI18n';
+import { fmtNum, fmtPct, useScoutText } from './scoutI18n';
 import { CARD_BY_ID, cardType, localCard, sortBy } from './scoutUtil';
 import { CardRecords, TypeRows } from './matchupParts';
 import { useMuSource } from './matchupUtil';
@@ -34,16 +35,34 @@ const SHOWN_ATTR = /^(move_|range_|target_|splash|swarm|single|speed_)/;
 const GOOD = '#7ee79a';
 const BAD = '#ff8f91';
 
-function useMetaCards() {
-  const { data } = useScout('/meta');
+// Auswertung nur aus den Kämpfen der Top N (wie in der Rangliste); 1000 = alles Gesammelte
+const TOPS = ['100', '200', '500', '1000'];
+// Reiter der Kartenliste: alle Karten oder nur eine Sonderform — dann zählen Nutzung und Siegquote dieser Form
+const TABS = ['all', 'ev1', 'hero'];
+const FORM_FIELD = { ev1: 'ev', hero: 'hero' };
+const hasForm = (id, form) => cardImageUrl(id, form) !== cardImageUrl(id);
+
+/** @param {string} [top] '100' | '200' | '500' | '1000' — fehlt die Teil-Auswertung noch, ist meta null */
+function useMetaCards(top = '1000') {
+  const { data } = useScout(top === '1000' ? '/meta' : `/meta?top=${top}`);
   const meta = data?.meta || null;
   const byId = useMemo(() => new Map((meta?.cards || []).filter((c) => c.id).map((c) => [c.id, c])), [meta]);
-  return { meta, byId };
+  return { meta, byId, loaded: !!data };
 }
 
 export function CardsPage() {
   const { t, lang, q } = useScoutText();
-  const { meta, byId } = useMetaCards();
+  const [top, setTop] = useState('1000');
+  const [tab, setTab] = useState('all');
+  const { meta, byId, loaded } = useMetaCards(top);
+  // Zahlen einer Karte im gewählten Reiter: die der Karte insgesamt oder die ihrer Evolution bzw. Heldenform.
+  // share = Anteil dieser Form an allen Einsätzen der Karte
+  const statOf = (id) => {
+    const m = byId.get(id);
+    if (!m || tab === 'all') return m;
+    const f = m[FORM_FIELD[tab]];
+    return f ? { ...f, share: m.uses ? f.uses / m.uses : 0 } : undefined;
+  };
   const [type, setType] = useState('all');
   const [rarity, setRarity] = useState('all');
   const [minUsage, setMinUsage] = useState('0');
@@ -51,12 +70,22 @@ export function CardsPage() {
   const [sort, setSort] = useState({ by: 'rarity', dir: 'asc' });
   const [text, setText] = useState('');
 
+  // Turmtruppen: alle aus dem Kartenkatalog des Spiels, dazu Nutzung und Siegquote aus der Auswertung (meistgespielte zuerst)
+  const { data: catalog } = useScout('/catalog');
+  const towers = useMemo(() => {
+    const stats = new Map((meta?.towers || []).map((c) => [c.name, c]));
+    const known = (catalog?.towers || []).map((c) => ({ name: c.name, icon: c.icon, ...stats.get(c.name) }));
+    const rest = (meta?.towers || []).filter((c) => !known.some((k) => k.name === c.name));
+    return [...known, ...rest].sort((a, b) => (b.uses || 0) - (a.uses || 0));
+  }, [catalog, meta]);
+
   const list = useMemo(() => {
     const needle = text.trim().toLowerCase();
     const min = Number(minUsage) / 100;
-    const filtered = ALL_CARDS.filter((c) => (type === 'all' || cardType(c.id) === type)
+    const filtered = ALL_CARDS.filter((c) => (tab === 'all' || hasForm(c.id, tab))
+      && (type === 'all' || cardType(c.id) === type)
       && (rarity === 'all' || c.rarity === rarity)
-      && (!min || (byId.get(c.id)?.usage ?? 0) >= min)
+      && (!min || (statOf(c.id)?.usage ?? 0) >= min)
       && (!needle || c.name.toLowerCase().includes(needle)));
     const value = {
       name: (c) => c.name,
@@ -64,11 +93,11 @@ export function CardsPage() {
       // Wie im Spiel: innerhalb einer Seltenheit nach Elixier, billigste zuerst — in beide Sortierrichtungen
       // (Seltenheit × 100, die Kosten mit dem Vorzeichen der Richtung dazu), danach erst der Name
       rarity: (c) => (RARITY_ORDER[c.rarity] ?? -1) * 100 + (sort.dir === 'asc' ? 1 : -1) * (ELIXIR_COST[c.id] ?? 50),
-      usage: (c) => byId.get(c.id)?.usage ?? -1,
-      winRate: (c) => byId.get(c.id)?.winRate ?? -1,
+      usage: (c) => statOf(c.id)?.usage ?? -1,
+      winRate: (c) => statOf(c.id)?.winRate ?? -1,
     }[sort.by];
     return sortBy(filtered, value, sort.dir);
-  }, [type, rarity, minUsage, sort, text, byId]);
+  }, [type, rarity, minUsage, sort, text, byId, tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Namen sortiert man von A bis Z, Zahlen meist von oben — beim Wechsel der Spalte die passende Richtung vorgeben
   const pickSort = (by, dir) => setSort((prev) => (by !== prev.by ? { by, dir: by === 'name' || by === 'elixir' ? 'asc' : 'desc' } : { by, dir }));
@@ -79,7 +108,11 @@ export function CardsPage() {
       </button>
     </th>
   );
-  const peak = Math.max(0.01, ...[...byId.values()].map((c) => c.usage));
+  // Bei Evolutionen und Helden geht es um die Häufigkeit: meistgespielte zuerst, sobald es Zahlen gibt
+  const pickTab = (id) => { setTab(id); if (id !== 'all' && meta) setSort({ by: 'usage', dir: 'desc' }); };
+  const peak = Math.max(0.01, ...list.map((c) => statOf(c.id)?.usage ?? 0));
+  // Reiter „Evolutionen“ und „Helden“: die Karte im Bild dieser Form
+  const shown = (id) => (tab === 'all' ? localCard(id) : { ...localCard(id), variant: tab });
   const sortOptions = [
     { id: 'name', label: t.sortName }, { id: 'elixir', label: t.sortElixir }, { id: 'rarity', label: t.sortRarity },
     ...(meta ? [{ id: 'usage', label: t.sortUsage }, { id: 'winRate', label: t.sortWinRate }] : []),
@@ -90,8 +123,17 @@ export function CardsPage() {
       <Banner art={bannerArt} badge={<img src={cardsImg} alt="" />} title={t.cardsTitle} sub={t.cardsSub} />
       <Panel className="mt-4">
         <div className="flex flex-wrap items-center gap-3 mb-3">
-          <Seg label={t.cardsTitle} value={type} onChange={setType}
-            options={['all', 'troop', 'spell', 'building'].map((id) => ({ id, label: t.types[id] }))} />
+          <Seg label={t.cardsTitle} value={tab} onChange={pickTab} options={TABS.map((id) => ({ id, label: t.cardTabs[id] }))} />
+          <span className="crs-topseg">
+            <span className="crs-topseg-label" aria-hidden="true">Top</span>
+            <Seg label="Top" value={top} onChange={setTop} options={TOPS.map((id) => ({ id, label: fmtNum(Number(id), lang) }))} />
+          </span>
+        </div>
+        {tab !== 'all' && <p className="text-sm crs-muted mb-3">{t.formsSub[tab]}</p>}
+        <div className="flex flex-wrap items-center gap-3 mb-3">
+          <select className="crs-select" value={type} onChange={(e) => setType(e.target.value)} aria-label={t.cardType}>
+            {['all', 'troop', 'spell', 'building'].map((id) => <option key={id} value={id}>{id === 'all' ? `${t.cardType}: ${t.filterAll}` : t.types[id]}</option>)}
+          </select>
           <select className="crs-select" value={rarity} onChange={(e) => setRarity(e.target.value)} aria-label={t.sortRarity}>
             <option value="all">{t.sortRarity}: {t.filterAll}</option>
             {RARITIES.map((r) => <option key={r} value={r}>{t.rarity[r]}</option>)}
@@ -114,14 +156,14 @@ export function CardsPage() {
           <SortControl options={sortOptions} value={sort.by} dir={sort.dir} onChange={pickSort} />
           <span className="text-sm crs-muted crs-num">{t.cardsN(list.length)}</span>
         </div>
-        {!meta && <p className="text-xs crs-muted mb-3">{t.noMetaYet}</p>}
+        {!meta && loaded && <p className="text-xs crs-muted mb-3">{top === '1000' ? t.noMetaYet : t.tierNotYet}</p>}
 
         {view === 'grid' ? (
           <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 gap-x-3 gap-y-4">
             {list.map((c) => {
-              const m = byId.get(c.id);
+              const m = statOf(c.id);
               return (
-                <ScoutCard key={c.id} card={localCard(c.id)} link level={false}>
+                <ScoutCard key={c.id} card={shown(c.id)} link level={false}>
                   <span className="block mt-1 text-center text-[13px] font-semibold leading-tight text-white">{c.name}</span>
                   {/* Nur die zwei wichtigen Werte: Nutzung und Siegquote (Elixier steht in der Tabellenansicht) */}
                   {meta && (
@@ -131,6 +173,8 @@ export function CardsPage() {
                       </> : '–'}
                     </span>
                   )}
+                  {/* Sonderform: welcher Teil der Einsätze dieser Karte in dieser Form lief */}
+                  {meta && m && tab !== 'all' && <span className="block text-center text-xs crs-muted crs-num">{t.formShare(fmtPct(m.share, lang))}</span>}
                 </ScoutCard>
               );
             })}
@@ -149,12 +193,12 @@ export function CardsPage() {
               </thead>
               <tbody>
                 {list.map((c) => {
-                  const m = byId.get(c.id);
+                  const m = statOf(c.id);
                   return (
                     <tr key={c.id}>
                       <td className="name">
                         <Link to={`/clash/karten/${c.id}${q}`} className="crs-link inline-flex items-center gap-3">
-                          <span className="w-9 shrink-0 crs-card"><span className="crs-card-art block"><CardArt card={{ id: c.id }} /></span></span>
+                          <span className="w-9 shrink-0 crs-card"><span className="crs-card-art block"><CardArt card={{ id: c.id, variant: tab === 'all' ? undefined : tab }} /></span></span>
                           {c.name}
                         </Link>
                       </td>
@@ -178,6 +222,27 @@ export function CardsPage() {
         )}
         {!list.length && <p className="crs-empty">{t.nothingHere}</p>}
       </Panel>
+
+      {/* Turmtruppen: gehören zum Deck, haben aber keine eigene Kartenseite — ein Klick zeigt die Decks, die sie spielen */}
+      {tab === 'all' && towers.length > 0 && (
+        <Panel className="mt-4" title={t.towerTroops} icon={<TowerIcon size={28} />}>
+          <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 gap-x-3 gap-y-4">
+            {towers.map((c) => (
+              <Link key={c.name} to={`/clash/decks?${new URLSearchParams({ turm: c.name, ...(lang === 'en' ? { lang: 'en' } : null) })}`} className="crs-card crs-cardlink" title={t.decksWithShort}>
+                <span className="crs-card-art block"><CardArt card={{ name: c.name, icon: c.icon }} /></span>
+                <span className="block mt-1 text-center text-[13px] font-semibold leading-tight text-white">{c.name}</span>
+                {meta && (
+                  <span className="flex items-center justify-center gap-1 text-[11.5px] crs-muted crs-num">
+                    {c.uses ? <>
+                      <span title={t.usage}>{fmtPct(c.usage, lang)}</span> · <span title={t.winRate} style={{ color: c.winRate >= 0.5 ? GOOD : BAD }}>{fmtPct(c.winRate, lang)}</span>
+                    </> : '–'}
+                  </span>
+                )}
+              </Link>
+            ))}
+          </div>
+        </Panel>
+      )}
     </ScoutFrame>
   );
 }

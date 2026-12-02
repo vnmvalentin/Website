@@ -55,7 +55,7 @@ function ToolCard({ view, meta, t, onSetUp, obs, userId }) {
           <h3 className="font-semibold text-white leading-tight">{t.tools[view.key]}</h3>
           <p className="text-xs text-white/45 mt-0.5">{t.toolHints[view.key]}</p>
         </div>
-        <span className={`shrink-0 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11.5px] font-semibold ${PILL[view.state.kind]}`} data-state={view.state.kind}>
+        <span className={`shrink-0 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold ${PILL[view.state.kind]}`} data-state={view.state.kind}>
           {view.state.kind === "live" && <span className="w-1.5 h-1.5 rounded-full bg-green-400" aria-hidden="true" />}
           {view.state.text}
         </span>

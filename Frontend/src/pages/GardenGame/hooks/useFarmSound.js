@@ -79,11 +79,16 @@ export default function useFarmSound({ showLobbyScreen, tagesInfo, themeId }) {
         const musicObj = new Audio(aktuellerTitelRef.current);
         musicObj.loop = true;
         musicObj.volume = musicVolumeRef.current;
+        // Nur Klänge, deren Datei es gibt — playSound überspringt fehlende Arten still. „open“, „buy“, „rain“ und
+        // „thunder“ standen hier bis 20.11. mit Dateien, die nie geliefert wurden (404, zu hören war nichts); seitdem
+        // echte CC0-Aufnahmen, Quellen in public/garden-assets/sounds/README.md. Eine Liste heißt: mehrere
+        // Varianten, playSound wählt eine und streut die Tonhöhe leicht, damit es beim zehnten Mal nicht gleich klingt.
+        const varianten = (name, anzahl) => Array.from({ length: anzahl }, (_, i) => new Audio(`/garden-assets/sounds/${name}_${i + 1}.mp3`));
         soundsRef.current = {
             rotation: new Audio("/garden-assets/sounds/rotation.mp3"),
-            open: new Audio("/garden-assets/sounds/menu_open.mp3"),
-            close: new Audio("/garden-assets/sounds/menu_close.mp3"),
-            buy: new Audio("/garden-assets/sounds/kaching.mp3"),
+            open: varianten("menu_open", 3),
+            tuer: varianten("tuer", 2),
+            buy: varianten("kaching", 2),
             cash: new Audio("/garden-assets/sounds/cash.mp3"),
             rain: new Audio("/garden-assets/sounds/rain.mp3"),
             thunder: new Audio("/garden-assets/sounds/thunder.mp3"),
@@ -126,9 +131,15 @@ export default function useFarmSound({ showLobbyScreen, tagesInfo, themeId }) {
 
     const playSound = useCallback((type, volumeScale = 1.0) => {
         if (!audioUnlockedRef.current) return;
-        const audio = soundsRef.current?.[type];
-        if (!audio || type === "music") return;
-        audio.volume = effectVolumeRef.current * volumeScale;
+        const eintrag = soundsRef.current?.[type];
+        if (!eintrag || type === "music") return;
+        const audio = Array.isArray(eintrag) ? eintrag[Math.floor(Math.random() * eintrag.length)] : eintrag;
+        if (Array.isArray(eintrag)) {
+            // ±6 % Tonhöhe; ohne preservesPitch=false würde der Browser nur das Tempo ändern
+            audio.preservesPitch = false;
+            audio.playbackRate = 0.94 + Math.random() * 0.12;
+        }
+        audio.volume = Math.min(1, effectVolumeRef.current * volumeScale);
         audio.currentTime = 0;
         audio.play().catch(() => {});
     }, []);

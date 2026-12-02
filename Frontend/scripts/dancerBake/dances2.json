@@ -1,0 +1,95 @@
+[
+ {
+  "name": "macarena",
+  "file": "143_35.bvh",
+  "from": 0.3,
+  "to": 10.6,
+  "minLen": 8.6,
+  "maxLen": 10.2,
+  "travel": 0.3
+ },
+ {
+  "name": "toprock",
+  "file": "85_03.bvh",
+  "from": 2,
+  "to": 26,
+  "minLen": 6,
+  "maxLen": 12,
+  "travel": 0.3
+ },
+ {
+  "name": "breakdance",
+  "file": "85_12.bvh",
+  "from": 3,
+  "to": 36,
+  "minLen": 7,
+  "maxLen": 14,
+  "travel": 0.3
+ },
+ {
+  "name": "russian2",
+  "file": "90_31.bvh",
+  "from": 0.5,
+  "to": 8,
+  "minLen": 3,
+  "maxLen": 7,
+  "travel": 0.3
+ },
+ {
+  "name": "bhangra2",
+  "file": "94_03.bvh",
+  "from": 2,
+  "to": 30,
+  "minLen": 6,
+  "maxLen": 12,
+  "travel": 0.3,
+  "floorQ": 0.03
+ },
+ {
+  "name": "bhangra3",
+  "file": "94_07.bvh",
+  "from": 2,
+  "to": 18,
+  "minLen": 6,
+  "maxLen": 12,
+  "travel": 0.3,
+  "floorQ": 0.03
+ },
+ {
+  "name": "bhangra4",
+  "file": "94_11.bvh",
+  "from": 2,
+  "to": 39,
+  "minLen": 6,
+  "maxLen": 12,
+  "travel": 0.3,
+  "floorQ": 0.03
+ },
+ {
+  "name": "charleston3",
+  "file": "93_04.bvh",
+  "from": 0.2,
+  "to": 4.1,
+  "minLen": 1.5,
+  "maxLen": 3.8,
+  "travel": 0.3
+ },
+ {
+  "name": "twistTanz",
+  "file": "141_12.bvh",
+  "from": 0.3,
+  "to": 4.6,
+  "minLen": 1.5,
+  "maxLen": 4.2,
+  "travel": 0.3
+ },
+ {
+  "name": "salsa3",
+  "file": "60_08.bvh",
+  "from": 1,
+  "to": 27,
+  "minLen": 6,
+  "maxLen": 12,
+  "travel": 0.3
+ }
+]

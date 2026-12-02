@@ -23,7 +23,7 @@ export const Switch = ({ label, hint, checked, onChange }) => (
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className={`relative w-9 h-5 shrink-0 rounded-sm transition-colors ${checked ? "bg-violet-600" : "bg-white/15"}`}
+      className={`relative w-9 h-5 shrink-0 rounded-sm transition-colors ${checked ? "bg-accent" : "bg-white/15"}`}
     >
       <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-[2px] bg-white transition-transform ${checked ? "translate-x-4" : ""}`} />
     </button>
@@ -65,7 +65,7 @@ export const Segmented = ({ label, options, value, onChange }) => (
         type="button"
         onClick={() => onChange(o.value)}
         aria-pressed={value === o.value}
-        className={`flex-1 px-2 py-1.5 rounded-[3px] text-xs font-bold whitespace-nowrap transition-colors ${value === o.value ? "bg-violet-500/30 text-white" : "text-white/45 hover:text-white"}`}
+        className={`flex-1 px-2 py-1.5 rounded-[3px] text-xs font-bold whitespace-nowrap transition-colors ${value === o.value ? "bg-accent/30 text-white" : "text-white/45 hover:text-white"}`}
       >
         {o.label}
       </button>

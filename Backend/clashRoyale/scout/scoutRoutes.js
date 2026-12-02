@@ -38,6 +38,9 @@ const TTL = {
   race: 2 * 60 * SEC,
   warLog: 15 * 60 * SEC,
   ranking: 5 * 60 * SEC,
+  // Weltrangliste der Spieler: so frisch wie die Platzierung im Profil (crApi POL_TOP_TTL_MS), damit beide Seiten
+  // denselben Platz zeigen. Der Abruf läuft über den gemeinsamen Abruf-Speicher, kostet also selten einen eigenen.
+  rankingGlobal: 60 * SEC,
   locations: 24 * 60 * 60 * SEC,
   clanSearch: 5 * 60 * SEC,
   catalog: 12 * 60 * 60 * SEC,
@@ -780,7 +783,8 @@ function createScoutRouter({
 
   // Weltrangliste der Spieler: immer die Top 1000 an einem Stück. Die Ranglisten-Seite (Top 200 = gekürzt) und
   // „Gespielt von“ auf der Deck-Seite lesen dieselbe Liste — so zeigen beide denselben Platz.
-  const globalPlayers = () => cached('ranking:players:global:1000', TTL.ranking, () => loadRanking('players', 'global', 1000), STALE_OK_MS);
+  const RANKING_TOPS = [100, 200, 500, 1000];
+  const globalPlayers = () => cached('ranking:players:global:1000', TTL.rankingGlobal, () => loadRanking('players', 'global', 1000), STALE_OK_MS);
 
   router.get('/ranking/:kind', handler(async (req, res) => {
     const kind = RANKINGS[req.params.kind] ? req.params.kind : null;
@@ -788,7 +792,9 @@ function createScoutRouter({
     const loc = /^5700\d{4}$/.test(String(req.query.loc || '')) ? String(req.query.loc) : 'global';
     if (kind === 'players' && loc === 'global') {
       const full = attachDecks('players:global', await globalPlayers());
-      return res.json(req.query.top === '1000' ? full : { ...full, items: full.items.slice(0, 200) });
+      // ?top=100|200|500|1000 — immer ein Ausschnitt derselben Liste, ohne Angabe die Top 200
+      const top = RANKING_TOPS.includes(Number(req.query.top)) ? Number(req.query.top) : 200;
+      return res.json(top >= full.items.length ? full : { ...full, items: full.items.slice(0, top) });
     }
     const key = `ranking:${kind}:${loc}:200`;
     return res.json(attachDecks(key, await cached(key, TTL.ranking, () => loadRanking(kind, loc, 200), STALE_OK_MS)));
@@ -935,7 +941,7 @@ function createScoutRouter({
     res.json({ ok: true, crown });
   }));
 
-  // ?top=100|250|500: nur aus den Kämpfen dieser Spieler (sonst die ganze gesammelte Rangliste). tier zeigt, was gilt.
+  // ?top=100|200|250|500: nur aus den Kämpfen dieser Spieler (sonst die ganze gesammelte Rangliste). tier zeigt, was gilt.
   router.get('/meta', handler(async (req, res) => {
     const n = Number(req.query.top);
     const tier = crawler.TIERS?.includes(n) ? n : null;
@@ -961,7 +967,7 @@ function createScoutRouter({
     if (key.split(',').length === 8) {
       try { mu = matchups.deck(key, key.split(',')); } catch { /* Auswertung nicht verfügbar */ }
     }
-    // „Gespielt von“: Platz aus der aktuellen Weltrangliste (dieselbe Liste wie die Ranglisten-Seite, 5 Minuten).
+    // „Gespielt von“: Platz aus der aktuellen Weltrangliste (dieselbe Liste wie die Ranglisten-Seite, 60 Sekunden).
     // Antwortet die API nicht, gilt der Platz zum Zeitpunkt der Auswertung (ältere Auswertungen haben noch keinen).
     const tags = deck ? details?.players || [] : [];
     let live = null;

@@ -13,13 +13,13 @@ import { ITEMS } from "../../data/items.js";
 import { EQUIPMENT } from "../../data/equipment.js";
 import { BIOMES } from "../../data/biomes.js";
 import { BOSSES } from "../../data/bosses.js";
-import { WEAPONS, WEAPON_IDS, TALENTS, TALENT_IDS, EVOLUTION_IDS, MAX_WEAPONS, MAX_TALENTS, BOON_IDS } from "../../data/weapons.js";
+import { WEAPONS, WEAPON_IDS, TALENTS, TALENT_IDS, EVOLUTION_IDS, MAX_WEAPONS, MAX_TALENTS, BOON_IDS, PACTS, PACT_IDS, MAX_PACTS, PACT_FROM_LEVEL } from "../../data/weapons.js";
 import { ENEMIES, ELITE_AFFIX_IDS } from "../../data/enemies.js";
 import { killEnemy, damageEnemy, enemiesNear, nearestEnemy } from "../combat.js";
 import { hordeTarget } from "../director.js";
 import { makeRng } from "../util.js";
 import { CREATURES } from "../../render/flat/creatures.js";
-import { priceOf } from "../interact.js";
+import { priceOf, updateInteract } from "../interact.js";
 import { SKINS } from "../../data/skins.js";
 import { PIXEL_ICONS, PALETTE } from "../../ui/pixelIcons.js";
 import { grantXp, dropXp, XP_MAX, XP_WAIT } from "../loot.js";
@@ -27,7 +27,7 @@ import { chooseUpgrade, rerollOffer, openLevelUp } from "../levelup.js";
 import { spawnEnemy, CONTACT_GATE } from "../enemies.js";
 import { stageMult } from "../difficulty.js";
 import { activateTeleporter, leaveStage, loadStage } from "../stage.js";
-import { recalcStats } from "../stats.js";
+import { recalcStats, xpToNext } from "../stats.js";
 import { CURVE_STEP, summarizeTimeline } from "../timeline.js";
 import { spawnBoss } from "../bosses/index.js";
 import { spawnPlayerBullet, updateProjectiles } from "../projectiles.js";
@@ -214,8 +214,9 @@ test("Schreine: Schicksal öffnet eine Item-Wahl, Würfel tauscht hoch, Opfer ko
   const before = g.pickups.length;
   use("diceShrine");
   assert.equal(p.items.schleifstein, undefined);
-  const drop = g.pickups.slice(before).find((k) => k.type === "item");
-  assert.equal(ITEMS[drop.id].rarity, "uncommon");
+  // das neue Item liegt nicht am Boden, sondern ist sofort im Besitz
+  assert.equal(g.pickups.length, before);
+  assert.deepEqual(p.itemOrder.map((id) => ITEMS[id].rarity), ["uncommon"]);
 
   p.hp = p.stats.maxHp;
   use("sacrificeAltar");
@@ -361,7 +362,7 @@ test("Todesarten: gefroren zersplittert, brennend verkohlt, Stoß schleudert weg
 test("Waffen für die Horde: sechs Plätze, Stufe 8, Evolution übernimmt Stufen, Kills laden die Spezialfähigkeit, Rückstoß reißt mit", () => {
   assert.equal(MAX_WEAPONS, 6);
   for (const id of WEAPON_IDS) assert.equal(WEAPONS[id].levels.length, 8, id);
-  for (const id of EVOLUTION_IDS) assert.equal(WEAPONS[id].levels.length, 4, id);
+  for (const id of EVOLUTION_IDS) assert.equal(WEAPONS[id].levels.length, 6, id);
 
   // Evolution aus Stufe 7 → Evolution Stufe 3 (nichts geht verloren)
   const g = createGame({ kitId: "default", seed: 91 });
@@ -413,7 +414,8 @@ test("Ablauf: Welt ohne Lager, hinten wird es steiler, Ansturm nach dem Boss, Se
   assert.ok(g.events.some((e) => e.type === "hordeEvent" && e.kind === "rush"), "kein Ansturm gemeldet");
   assert.equal(g.teleporter.state, "charging");
 
-  // Alles ausgebaut: sechs Evolutionen und vier Talente auf Höchststufe → die Wahl besteht aus Segen
+  // Alles ausgebaut: sechs Evolutionen, alle Talent-Plätze auf Höchststufe und alle Pakte geschlossen → die Wahl
+  // besteht aus Segen
   const p = g.player;
   p.weapons = {}; p.weaponState = {};
   p.weaponOrder = EVOLUTION_IDS.slice(0, MAX_WEAPONS);
@@ -421,14 +423,23 @@ test("Ablauf: Welt ohne Lager, hinten wird es steiler, Ansturm nach dem Boss, Se
   p.talents = {};
   p.talentOrder = TALENT_IDS.slice(0, MAX_TALENTS);
   for (const id of p.talentOrder) p.talents[id] = TALENTS[id].max;
+  // Pakte ohne Einfluss auf Schaden und Leben, damit die Rechnung unten stimmt
+  p.pactOrder = ["gelehrter", "goldrausch", "zeitdieb", "riesenwuchs"].slice(0, MAX_PACTS);
+  p.pacts = Object.fromEntries(p.pactOrder.map((id) => [id, 1]));
   recalcStats(p, g.kit);
   const before = { damage: p.stats.damage, maxHp: p.stats.maxHp };
+  // drei zufällige Segen je Wahl: so oft neu würfeln lassen, bis „Kraft“ dabei ist (Vorrat 7, also bald)
   for (let round = 1; round <= 2; round++) {
-    p.pendingLevels = 1;
-    openLevelUp(g);
-    assert.equal(g.levelUp.choices.length, 3);
-    assert.ok(g.levelUp.choices.every((c) => c.kind === "boon" && BOON_IDS.includes(c.id)), JSON.stringify(g.levelUp.choices));
-    const i = g.levelUp.choices.findIndex((c) => c.id === "kraft");
+    let i = -1;
+    for (let tries = 0; tries < 60 && i < 0; tries++) {
+      p.pendingLevels = 1;
+      openLevelUp(g);
+      assert.equal(g.levelUp.choices.length, 3);
+      assert.ok(g.levelUp.choices.every((c) => c.kind === "boon" && BOON_IDS.includes(c.id)), JSON.stringify(g.levelUp.choices));
+      assert.equal(new Set(g.levelUp.choices.map((c) => c.id)).size, 3, "derselbe Segen doppelt im Angebot");
+      i = g.levelUp.choices.findIndex((c) => c.id === "kraft");
+    }
+    assert.ok(i >= 0, "Segen der Kraft kam nie");
     assert.equal(g.levelUp.choices[i].level, round);
     assert.ok(chooseUpgrade(g, i));
   }
@@ -502,7 +513,7 @@ test("Neue Gegner: alle laufen 20 s ohne Fehler; Schildträger blockt von vorn, 
 });
 
 test("Jedes Item, jede Waffe und jedes Talent hat ein Pixelsymbol (12 × 12, nur bekannte Farben)", () => {
-  for (const id of [...Object.keys(ITEMS), ...WEAPON_IDS, ...TALENT_IDS]) {
+  for (const id of [...Object.keys(ITEMS), ...WEAPON_IDS, ...TALENT_IDS, "pakt"]) {
     const rows = PIXEL_ICONS[id];
     assert.ok(rows, `Symbol ${id} fehlt`);
     assert.equal(rows.length, 12, id);
@@ -636,4 +647,86 @@ test("Touch-Stick: input.move lenkt stufenlos in jede Richtung, ohne Stick gelte
   const x1 = p.x;
   for (let i = 0; i < 30; i++) step({ held: { left: true }, move: null });
   assert.ok(p.x < x1, "Tasten wirken ohne Stick nicht mehr");
+});
+
+test("Kisten geben das Item sofort; nur die Ausrüstungstruhe legt ihren Inhalt ab", () => {
+  const g = createGame({ kitId: "default", seed: 77 });
+  const p = g.player;
+  p.gold = 1e9;
+  const open = (type) => {
+    const o = g.interactables.find((x) => x.type === type && !x.used);
+    p.x = o.x + 30; p.y = o.y;
+    updateInteract(g, { pressed: { interact: true } });
+    return o;
+  };
+  const items = () => Object.values(p.items).reduce((a, n) => a + n, 0);
+  const before = items();
+  assert.ok(open("chest").used);
+  assert.equal(items(), before + 1, "Kiste hat nichts gegeben");
+  assert.ok(open("bigChest").used);
+  assert.equal(items(), before + 2, "Große Kiste hat nichts gegeben");
+  assert.ok(!g.pickups.some((k) => k.type === "item"), "Item liegt am Boden");
+  open("equipChest");
+  assert.ok(g.pickups.some((k) => k.type === "equipment"), "Ausrüstung muss am Boden liegen");
+});
+
+test("Neue Waffen: jede Grundwaffe und jede Evolution feuert und trifft", () => {
+  for (const id of ["eisnadeln", "schwaermer", "meteor", "wurfstern", "wintersturm", "raketenhagel", "sternenfall", "klingensturm"]) {
+    const g = createGame({ kitId: "default", seed: 5 });
+    const p = g.player;
+    g.enemies = [];
+    p.buffs.invuln = 1e9;
+    p.weapons = { [id]: 1 }; p.weaponOrder = [id]; p.weaponState = { [id]: { t: 0 } };
+    const foes = [];
+    for (let i = 0; i < 8; i++) { const e = spawnEnemy(g, "orc", p.x + 150 + i * 28, p.y + (i % 2 ? 60 : -60), {}); e.aggro = true; e.hp = e.maxHp = 1e6; foes.push(e); }
+    const input = { held: {}, pressed: {}, aimX: p.x + 100, aimY: p.y };
+    for (let i = 0; i < 6 / TICK; i++) { stepGame(g, TICK, input); if (g.levelUp) chooseUpgrade(g, 0); }
+    const hit = foes.filter((e) => e.hp < e.maxHp).length;
+    assert.ok(hit >= 1, id + " hat niemanden getroffen");
+    if (id === "wurfstern") assert.ok(hit >= 2, "Wurfstern ist nicht weitergesprungen");
+  }
+});
+
+test("Pakte: ab Stufe " + PACT_FROM_LEVEL + " im Angebot, höchstens " + MAX_PACTS + ", wirken und überstehen den Spielstand", () => {
+  const g = createGame({ kitId: "default", seed: 9 });
+  const p = g.player;
+  p.weapons = { dolche: 1 }; p.weaponOrder = ["dolche"]; p.weaponState = { dolche: { t: 0 } };
+  const seen = (level) => {
+    p.level = level;
+    const kinds = new Set();
+    for (let i = 0; i < 80; i++) { p.pendingLevels = 1; openLevelUp(g); for (const c of g.levelUp.choices) kinds.add(c.kind); g.levelUp = null; }
+    return kinds;
+  };
+  assert.ok(!seen(PACT_FROM_LEVEL - 1).has("pact"), "Pakt zu früh im Angebot");
+  assert.ok(seen(PACT_FROM_LEVEL).has("pact"), "kein Pakt im Angebot");
+
+  recalcStats(p, g.kit);
+  const before = { ...p.stats };
+  g.levelUp = { level: p.level, choices: [{ kind: "pact", id: "glaskanone", level: 1 }], rerolls: 0 };
+  assert.ok(chooseUpgrade(g, 0));
+  assert.ok(Math.abs(p.stats.damage / before.damage - 1.45) < 0.01, "Glaskanone: Schaden");
+  assert.ok(Math.abs(p.stats.maxHp / before.maxHp - 0.7) < 0.02, "Glaskanone: Leben");
+  assert.ok(p.hp <= p.stats.maxHp);
+
+  // jeder Pakt lässt sich rechnen, und kein Wert kippt ins Unbrauchbare
+  for (const id of PACT_IDS) {
+    const h = createGame({ kitId: "knight", seed: 3 });
+    h.player.pacts = { [id]: 1 }; h.player.pactOrder = [id];
+    const s = recalcStats(h.player, h.kit);
+    for (const [k, v] of Object.entries(s)) assert.ok(Number.isFinite(v), id + ": " + k);
+    assert.ok(s.maxHp > 0 && s.damage > 0 && s.moveSpeed > 0 && s.area > 0 && s.weaponCd > 0, id);
+    assert.ok(PACTS[id].desc.includes("aber"), id + " nennt keinen Preis");
+  }
+
+  // volle Plätze: keine Pakte mehr im Angebot
+  p.pactOrder = PACT_IDS.slice(0, MAX_PACTS); p.pacts = Object.fromEntries(p.pactOrder.map((id) => [id, 1]));
+  assert.ok(!seen(40).has("pact"), "Pakt trotz voller Plätze");
+  const back = createGame({ snapshot: JSON.parse(JSON.stringify(snapshotGame(g))) }).player;
+  assert.deepEqual(back.pactOrder, p.pactOrder);
+});
+
+test("Späte Stufen kosten mehr, frühe unverändert", () => {
+  assert.equal(xpToNext(10), Math.round(20 + 12 * Math.pow(9, 1.7)));
+  assert.equal(xpToNext(40), Math.round(20 + 12 * Math.pow(39, 1.7)));
+  assert.ok(xpToNext(70) > (20 + 12 * Math.pow(69, 1.7)) * 2.5);
 });

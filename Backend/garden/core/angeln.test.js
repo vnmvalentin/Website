@@ -103,6 +103,25 @@ test("Hunger: Startfutter, verhungert ruht die Fähigkeit, Füttern weckt sie", 
     assert.equal(angeln.tierFutterAnzeige(s, r.sattBis + 1).t1, r.sattBis);
 });
 
+test("seltenere Fische halten länger satt, höchstens 48 Stunden im Voraus", () => {
+    const H = 60 * 60 * 1000;
+    const jetzt = 1e12;
+    const mit = (rarity) => {
+        const s = neu();
+        s.petPlacements = [{ id: "t1", ability: { type: "seedfinder", level: 2 } }];
+        s.tierFutter = { t1: 0 }; // verhungert
+        s.fische = [{ instanceId: "f", fischId: "x", rarity, wert: 1 }];
+        return angeln.fuettern(s, "t1", "f", jetzt).sattBis - jetzt;
+    };
+    assert.deepEqual(["COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC"].map(mit), [3, 6, 9, 15, 24, 48].map((h) => h * H));
+    // Nachfüttern verlängert, aber nie über die Grenze
+    const s = neu();
+    s.petPlacements = [{ id: "t1", ability: { type: "seedfinder", level: 2 } }];
+    s.tierFutter = { t1: jetzt + 40 * H };
+    s.fische = [{ instanceId: "f", fischId: "x", rarity: "LEGENDARY", wert: 1 }];
+    assert.equal(angeln.fuettern(s, "t1", "f", jetzt).sattBis, jetzt + angeln.SATT_MAX_MS);
+});
+
 test("Stiefel taugt nicht als Futter", () => {
     const s = neu();
     s.petPlacements = [{ id: "t1", ability: { type: "seedfinder", level: 2 } }];

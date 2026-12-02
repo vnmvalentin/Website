@@ -4,7 +4,7 @@ import { CrCheck, CrLock, CrChat } from '../ui/CrIcons';
 import { RARITY_COLOR } from '../data/cards';
 import { CARD_CROP } from './cardCrop';
 import unknownCardSrc from '../../../assets/clashRoyale/ui/UnknownCard.webp';
-import { GameHeader, ProgressHairline, PlayerPanel, DeckGrid, TurnBanner, ViewToggle } from './GameChrome';
+import { GameHeader, ProgressHairline, PlayerPanel, DeckGrid, TurnBanner } from './GameChrome';
 import { useCrPrefs } from '../ui/crPrefs';
 import ModeShell from './ModeShell';
 import { sparkBurst, ringPulse, floatText, bigBanner, shake, stamp } from '../ui/juice';
@@ -394,7 +394,6 @@ export default function PyramidDraft({ pyramidState, myPlayerId, onPick, onChatV
             ) : !state.finished ? (
               <TurnBanner player={currentPlayer} mine={isMyTurn} text={isMyTurn ? t.yourTurn : t.isTurn} />
             ) : null}
-            right={<ViewToggle available={!webglFailed} label={t.viewMode} />}
             timerRemaining={blocking ? null : state.timerRemaining}
             timerUrgent={timeUrgent}
           />

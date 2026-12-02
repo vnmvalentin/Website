@@ -9,7 +9,6 @@
 //             ?demo=1  Beispiel-Credits ohne Streamer.bot
 //             ?skip=1  ohne Kamerafahrt, direkt am Platz (z. B. bei erneutem Auslösen)
 //             ?democlip=<Clip-ID>  zusätzlich ein Clip in den Beispiel-Credits
-//             ?figuren=roboter  Metall-Roboter mit Profilbild-Kopf statt der Comic-Figuren
 //             ?theme=christmas  Thema erzwingen (sonst gilt das Thema aus dem Steuerpult)
 import React, { useEffect, useRef, useState } from 'react';
 import { hasWebGL, fontsReady } from './sceneKit';
@@ -75,7 +74,6 @@ export default function StreamEnding() {
   const demo = params.get('demo') === '1';
   const skip = params.get('skip') === '1';
   const demoClip = params.get('democlip') || '';
-  const figures = params.get('figuren') === 'roboter' ? 'robots' : 'people';
   const channel = (params.get('channel') || 'vnmvalentin').toLowerCase();
   const themeParam = params.get('theme') || '';
 
@@ -123,7 +121,6 @@ export default function StreamEnding() {
           skipNames: [channel, ...BOTS],
           skipIntro: skip,
           onClip: (c, rect) => setClip(c ? { clip: c, rect } : null),
-          figures,
           onFatal: fatal,
         });
       } catch (err) {
@@ -131,6 +128,7 @@ export default function StreamEnding() {
         fatal('Kino-Szene konnte nicht starten');
         return;
       }
+      if (import.meta.env.DEV) window.__kino = sceneRef.current;   // Prüfskripte: Gäste von Hand in den Saal setzen
       if (queued.current) sceneRef.current.setCredits(queued.current);
       else if (demo) {
         sceneRef.current.setCredits(demoClip
@@ -149,7 +147,7 @@ export default function StreamEnding() {
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [demo, skip, demoClip, channel, figures, themeParam]);
+  }, [demo, skip, demoClip, channel, themeParam]);
 
   useStreamerbotCredits((payload) => {
     if (sceneRef.current) sceneRef.current.setCredits(payload);

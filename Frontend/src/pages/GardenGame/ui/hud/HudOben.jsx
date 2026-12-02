@@ -168,7 +168,7 @@ function Wegpfeil({ label, bild, richtung, onClick }) {
 }
 
 export function HudObenMitte({
-    teleportToMarketArea, teleportToShopArea, teleportToMyFarm,
+    teleportToMarketArea, teleportToShopArea, teleportToMyFarm, teleportToAngelSteg,
 }) {
     return (
         <div className="absolute top-3 left-1/2 z-40 flex -translate-x-1/2 items-center">
@@ -180,7 +180,11 @@ export function HudObenMitte({
             <span aria-hidden="true" className="relative mx-1.5 h-16 w-3 border-x-[3px]" style={{ borderColor: HOLZ, background: "#8a5a32" }}>
                 <span className="absolute -top-1 left-1/2 h-2 w-5 -translate-x-1/2 border-[3px]" style={{ borderColor: HOLZ, background: "#6e4426" }} />
             </span>
-            <Wegpfeil label="Meine Farm" bild="/garden-assets/world/shed.png" richtung="rechts" onClick={teleportToMyFarm} />
+            {/* 18.11.: zweiter Pfeil rechts — direkt auf den Steg im Dorfteich */}
+            <div className="flex items-center gap-1">
+                <Wegpfeil label="Meine Farm" bild="/garden-assets/world/shed.png" richtung="rechts" onClick={teleportToMyFarm} />
+                <Wegpfeil label="Angelsteg" bild="/garden-assets/icons/hud/angel_pixel.png" richtung="rechts" onClick={teleportToAngelSteg} />
+            </div>
         </div>
     );
 }

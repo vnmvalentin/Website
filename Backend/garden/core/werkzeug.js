@@ -18,7 +18,7 @@
 // Der Preis wird deshalb ebenfalls hier gerechnet und nicht mehr aus der Anfrage
 // übernommen. Der Browser zeigt ihn nur an; die Formeln unten sind der Sollwert.
 
-const { wirkung } = require("./skills");
+const { wirkung, belohnungsLevel } = require("./skills");
 
 /**
  * Muss zu BACKPACK_MAX_LEVEL im GameContainer passen.
@@ -46,6 +46,9 @@ const STEINFELDER_GESAMT = (16 - 2) * (15 - 1);
 /** Aufladungen je gekaufter Spitzhacke. */
 const HACKE_LADUNGEN = 4;
 
+// rauschTraenke steht bewusst NICHT hier: getrunken wird über core/rausch.js (trinken),
+// weil dabei auch die Wirkung eingetragen wird — ein bloßes Herunterzählen wäre ein
+// verschenkter Trank.
 const VERBRAUCHSGUeTER = { pickaxeUses: true, plantPots: true, wateringCans: true };
 
 /**
@@ -83,22 +86,77 @@ const WERKZEUGE = {
     backpack_upgrade: { art: "rucksack", preis: null, bestand: null },
     watering_can: { art: "verbrauch", feld: "wateringCans", menge: 1, preis: 5000, bestand: 10 },
     chest: { art: "einmalig", feld: "hasChest", preis: 750000, bestand: 1 },
+    // Die Vitrine gibt es seit 22.11.2026 nicht mehr zu kaufen (aus dem Ladenregal genommen, siehe
+    // TOOL_SHOP_ITEMS in routes/gardenGameRoutes.js). Der Eintrag bleibt, damit alte Spielstände ihr
+    // hasVitrine behalten, bis migrations/schauplaetze.js sie umgestellt hat.
     vitrine: { art: "einmalig", feld: "hasVitrine", preis: 5000000, bestand: 1 },
+    // Haus-Ausbau (22.11.2026, Wunsch des Betreibers): der Anbau macht das Haus nach rechts
+    // breiter — ein Schauraum, in dem die Altäre stehen. Auf jedem Altar liegt ein Erntestück
+    // in echter Größe und Farbe, für Besucher sichtbar. Altäre kauft man einzeln, höchstens
+    // ALTAR_MAX; der Preis steigt mit jedem (altarPreis). Gelagert wird in `vitrineItems`
+    // (core/economy.js ABLAGEN.vitrine: ein Stück je Altar).
+    anbau: { art: "einmalig", feld: "hasAnbau", preis: 20000000, bestand: null },
+    altar: { art: "altar", feld: "altare", preis: 2000000, bestand: null, braucht: "hasAnbau" },
     // Angeln (06.11., core/angeln.js): ohne Angel kein Wurf. Die Profi-Angel macht den
     // Fangbalken im Drill größer (Anzeige im AngelFenster) und setzt die Angel voraus.
     // 07.11.: 50.000 / 50 Mio waren nach einer halben Stunde bzw. am ersten Tag erreicht.
     angel: { art: "einmalig", feld: "hasAngel", preis: 750000, bestand: null },
     profiangel: { art: "einmalig", feld: "hasProfiAngel", preis: 250000000, bestand: null, braucht: "hasAngel" },
+    // Aquarium (21.11., core/angeln.js): steht im Haus, darin schwimmen bis zu AQUARIUM_MAX
+    // Fische — für Besucher sichtbar. Kostet keine Rucksackplätze.
+    aquarium: { art: "einmalig", feld: "hasAquarium", preis: 25000000, bestand: null },
     // Köder: werden beim Auswerfen verbraucht, kein Rotations-Vorrat.
     koeder_wurm: { art: "verbrauch", feld: "koederWurm", menge: 10, preis: 500, bestand: null },
     koeder_teig: { art: "verbrauch", feld: "koederTeig", menge: 10, preis: 30000, bestand: null }, // preis = Anfangspreis, wächst mit (KOEDER_PREIS)
     koeder_leucht: { art: "verbrauch", feld: "koederLeucht", menge: 5, preis: 300000, bestand: null }, // preis = Anfangspreis, wächst mit (KOEDER_PREIS)
+    // Rauschtrank (21.11., core/rausch.js): füllt den Ernte-Rausch zehn Minuten lang dreimal
+    // so schnell. preis = Preis auf Level 1, wächst mit dem Level (rauschtrankPreis);
+    // höchstens RAUSCHTRANK_MAX im Besitz.
+    rauschtrank: { art: "verbrauch", feld: "rauschTraenke", menge: 1, preis: 25000, bestand: null },
 };
+
+/**
+ * Preis des Rauschtranks nach Level (Entscheidung des Betreibers, 21.11.2026): ×10 je
+ * zehn Level, dieselbe Kurve wie Missionen und Händler-Aufträge und wie sie bei Level 50
+ * gedeckelt (belohnungsLevel) — 25.000 auf Level 1, 250.000 auf Level 11, rund 2 Mrd ab
+ * Level 50. Auf zwei Stellen gerundet, damit im Laden keine krummen Beträge stehen.
+ *
+ * Die erste Fassung rechnete mit dem Ertrag des Ackers. Das ließ sich aushebeln: Acker
+ * kurz leeren, zum Mindestpreis kaufen. Zusammen mit der Besitzgrenze geht auch das
+ * Horten auf niedrigem Level nicht mehr.
+ */
+function rauschtrankPreis(state) {
+    return nachLevel(state, Number(WERKZEUGE.rauschtrank.preis) || 0);
+}
+/** `basis` auf Level 1, ×10 je zehn Level, ab Level 50 gedeckelt, auf zwei Stellen gerundet. */
+function nachLevel(state, basis) {
+    const roh = basis * Math.pow(10, (belohnungsLevel(state?.xp) - 1) / 10);
+    const stelle = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, roh))) - 1));
+    return Math.round(roh / stelle) * stelle;
+}
+/** So viele Altäre passen in den Anbau (Spiegel: Frontend ui/HausInnen.jsx ALTAR_PLAETZE). */
+const ALTAR_MAX = 10;
+/**
+ * Preis des nächsten Altars: 2 Mio · 2,5^n (n = schon gekaufte), auf zwei Stellen gerundet —
+ * 2 / 5 / 13 / 31 / 78 / 200 / 490 Mio, dann 1,2 / 3,1 / 7,6 Mrd; alle zehn zusammen rund
+ * 12,7 Mrd. Der erste kostet weniger als früher die Vitrine (5 Mio für zwölf Plätze), der
+ * letzte ist ein Ziel fürs späte Spiel.
+ */
+function altarPreis(gekauft) {
+    const roh = (Number(WERKZEUGE.altar.preis) || 0) * Math.pow(2.5, Math.max(0, Math.floor(Number(gekauft) || 0)));
+    const stelle = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, roh))) - 1));
+    return Math.round(roh / stelle) * stelle;
+}
+
+/** So viele Rauschtränke darf man höchstens besitzen (Spiegel: ui/laden/LadenFenster.jsx). */
+const RAUSCHTRANK_MAX = 3;
 
 const STANDARD = {
     pickaxeUses: 0, pickaxesBought: 0, hasShovel: false, hasChest: false, hasVitrine: false,
     backpackUpgraded: false, backpackLevel: 0, plantPots: 0, wateringCans: 0,
-    hasAngel: false, hasProfiAngel: false, koederWurm: 0, koederTeig: 0, koederLeucht: 0,
+    hasAngel: false, hasProfiAngel: false, hasAquarium: false, koederWurm: 0, koederTeig: 0, koederLeucht: 0,
+    hasAnbau: false, altare: 0,
+    rauschTraenke: 0,
 };
 
 /** Werkzeugkasten eines Spielstands — immer vollständig, nie undefined. */
@@ -160,9 +218,17 @@ function preisFuer(state, toolId) {
         // Vorher fest 50 Gold je Wurm — ab der ersten Woche praktisch gratis.
         const { ackerWert } = require("./angeln"); // lazy: angeln lädt werkzeug
         const k = KOEDER_PREIS[toolId];
-        const jeStueck = Math.max(k.mindest, Math.round(k.einheiten * ackerWert(state || {})));
+        let jeStueck = Math.max(k.mindest, Math.round(k.einheiten * ackerWert(state || {})));
+        // Leuchtköder zusätzlich nach Level (Wunsch des Betreibers, 21.11.2026): gemessen mit
+        // dem Simulator lag der Acker-Preis auf Level 50 noch beim Mindestpreis (60.000 je
+        // Stück) bei Milliarden Einkommen am Tag — der beste Köder war damit gratis. Dieselbe
+        // Kurve wie beim Rauschtrank (×10 je zehn Level, bei 50 gedeckelt); es gilt der höhere
+        // der beiden Preise. Fünf Stück kosten ab Level 50 rund 2,4 Mrd.
+        if (k.jeLevel) jeStueck = Math.max(jeStueck, nachLevel(state, k.jeLevel));
         return jeStueck * (Number(eintrag.menge) || 1);
     }
+    if (toolId === "rauschtrank") return rauschtrankPreis(state);
+    if (toolId === "altar") return altarPreis(w.altare);
     return Math.max(0, Number(eintrag.preis) || 0);
 }
 
@@ -174,7 +240,9 @@ function preisFuer(state, toolId) {
 const KOEDER_PREIS = {
     koeder_wurm: { einheiten: 0.5, mindest: 50 },
     koeder_teig: { einheiten: 0.9, mindest: 3000 },
-    koeder_leucht: { einheiten: 1.8, mindest: 60000 },
+    // jeLevel = Preis je Stück auf Level 1 für die Level-Kurve (nachLevel); bis Level 11
+    // liegt sie unter dem Mindestpreis und ändert nichts.
+    koeder_leucht: { einheiten: 1.8, mindest: 60000, jeLevel: 6000 },
 };
 
 function fehler(status, text, extra = null) {
@@ -192,13 +260,23 @@ function fehler(status, text, extra = null) {
 function kaufeWerkzeug(state, toolId, { restVorrat, merkeKauf, freigelegteFelder = 0, goldMax = Infinity } = {}) {
     const eintrag = WERKZEUGE[String(toolId || "")];
     if (!eintrag) return fehler(400, "Dieses Werkzeug gibt es nicht.");
+    // Nicht mehr im Regal — ohne diese Zeile ließe sie sich über die Schnittstelle weiter kaufen.
+    if (toolId === "vitrine") return fehler(400, "Die Vitrine gibt es nicht mehr — bau dein Haus aus und stell Altäre auf.");
     const w = werkzeugVon(state);
 
     if (eintrag.art === "einmalig" && w[eintrag.feld] === true) {
         return fehler(400, "Das hast du schon.");
     }
     if (eintrag.braucht && w[eintrag.braucht] !== true) {
-        return fehler(400, "Dafür brauchst du zuerst eine einfache Angel.");
+        return fehler(400, eintrag.braucht === "hasAnbau"
+            ? "Altäre stehen im Anbau — bau zuerst dein Haus aus."
+            : "Dafür brauchst du zuerst eine einfache Angel.");
+    }
+    if (eintrag.art === "altar" && w.altare >= ALTAR_MAX) {
+        return fehler(400, `Mehr als ${ALTAR_MAX} Altäre passen nicht in den Anbau.`);
+    }
+    if (toolId === "rauschtrank" && w.rauschTraenke >= RAUSCHTRANK_MAX) {
+        return fehler(400, `Mehr als ${RAUSCHTRANK_MAX} Rauschtränke kannst du nicht tragen.`);
     }
     if (toolId === "backpack_upgrade" && w.backpackLevel >= BACKPACK_MAX_LEVEL) {
         return fehler(400, `Der Rucksack ist voll ausgebaut (${50 + BACKPACK_MAX_LEVEL * 10} Plätze).`);
@@ -225,6 +303,8 @@ function kaufeWerkzeug(state, toolId, { restVorrat, merkeKauf, freigelegteFelder
     state.gold = Math.min(goldMax, gold - preis);
     if (eintrag.art === "einmalig") {
         w[eintrag.feld] = true;
+    } else if (eintrag.art === "altar") {
+        w.altare = Math.min(ALTAR_MAX, w.altare + 1);
     } else if (eintrag.art === "rucksack") {
         w.backpackLevel += 1;
         w.backpackUpgraded = true;
@@ -326,7 +406,8 @@ function verbraucheWerkzeug(state, feld, anzahl = 1) {
 }
 
 module.exports = {
-    WERKZEUGE, STANDARD, BACKPACK_MAX_LEVEL, STEINFELDER_GESAMT, HACKE_LADUNGEN,
+    WERKZEUGE, STANDARD, BACKPACK_MAX_LEVEL, STEINFELDER_GESAMT, HACKE_LADUNGEN, RAUSCHTRANK_MAX, rauschtrankPreis,
+    ALTAR_MAX, altarPreis,
     werkzeugVon, preisFuer, kaufeWerkzeug, kaufeWerkzeugAlle, verbraucheWerkzeug, pickaxePreis, rucksackPreis,
     rucksackPlaetze, steinfelderErlaubt,
 };

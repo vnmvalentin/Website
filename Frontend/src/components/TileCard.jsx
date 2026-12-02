@@ -1,19 +1,17 @@
 // TileCard.jsx — die Vorschau-Karte der Seite: Bild (bei mehreren: Überblendung), Titel, kurzer Text. Startseite,
 // Türen und Übersichtsseiten (/fun, /clash, /community, /tools) nutzen genau diese Karte.
 //
-// 3D: Die Karte neigt sich unter dem Zeiger (rotateX/rotateY, Tiefe über perspective), das Bild verschiebt sich
-// leicht gegenläufig, die Textleiste liegt mit translateZ "vor" dem Bild. Beim Erscheinen steigt sie leicht auf
-// (.tile3d-in, Verzögerung über `index`). Bewusst ohne Leuchten und ohne Vergrößern; bei "Bewegung reduzieren"
-// entfallen Einblenden und Bildwechsel, die Neigung unter der eigenen Maus bleibt. Die ganze Fläche ist der Link.
-import React, { useEffect, useState } from "react";
+// Die Karte liegt flach: Seit 21.11.2026 neigt sie sich nicht mehr unter dem Zeiger (Wunsch des Betreibers), die
+// Klassen heißen aus der Zeit davor noch tile3d. Beim Erscheinen steigt sie leicht auf (.tile3d-in, Verzögerung
+// über `index`). Bewusst ohne Leuchten und ohne Vergrößern; bei "Bewegung reduzieren" entfallen Einblenden und
+// Bildwechsel. Die ganze Fläche ist der Link.
+import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ExternalLink } from "lucide-react";
-import { useTilt } from "../utils/useTilt";
 import { useBarrierefrei } from "../utils/barrierefrei.js";
 
-const MAX_TILT = 5; // Grad — bewusst wenig, die Karte soll reagieren, nicht kippen
-const PARALLAX = [6, 4]; // Pixel Bildverschiebung an der Kante
 const ROTATE_MS = 3200;
+const SHOW_MS = 1400; // Diashow beim Überfahren (hoverShow): so lange steht ein Bild
 
 // System-Einstellung oder „Bewegung reduzieren: Immer" auf /barrierefreiheit (utils/barrierefrei.js)
 function useReducedMotion() {
@@ -37,6 +35,21 @@ function useRotation(count, ref, reduced) {
 }
 
 /**
+ * Diashow beim Überfahren: in Ruhe steht das erste Bild (Titelbild), unter dem Zeiger oder im Fokus laufen die
+ * übrigen durch; danach wieder das Titelbild. Bewusst unabhängig von „Bewegung reduzieren“ — sie folgt der eigenen Maus.
+ */
+function useHoverShow(count, aktiv) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (!aktiv || count < 2) { setI(0); return undefined; }
+    setI(1);
+    const id = setInterval(() => setI((x) => (x + 1 >= count ? 1 : x + 1)), SHOW_MS);
+    return () => clearInterval(id);
+  }, [count, aktiv]);
+  return i;
+}
+
+/**
  * @param to / href   Ziel (intern / extern) — die ganze Karte ist der Link
  * @param images      Vorschaubilder; mehrere werden überblendet
  * @param preview     Live-Vorschau statt Bild (z. B. ein laufendes Overlay): ein Element mit der Klasse .tile3d-live,
@@ -45,22 +58,31 @@ function useRotation(count, ref, reduced) {
  * @param icon        Symbol, wenn kein Bild da ist
  * @param size        "sm" (Schnellzugriff), "md" (Standard), "lg" (Türen)
  * @param index       Position im Raster — staffelt das Aufklappen
+ * @param color       Farbe der Karte (config/uebersichtLook.js) — dann dunkle Schrift auf farbiger Fläche
+ * @param hoverShow   Bilder nicht von selbst wechseln, sondern als Diashow beim Überfahren (erstes Bild = Titelbild)
  */
-export default function TileCard({ to, href, onClick, title, text, kicker, images = [], preview, icon: Icon, size = "md", index = 0, className = "" }) {
-  // Neigung unter dem Zeiger (utils/useTilt.js) — auch bei "Bewegung reduzieren", sie folgt der eigenen Maus
-  const { ref, onPointerMove: onMove, onPointerLeave: onLeave } = useTilt(MAX_TILT, PARALLAX);
+export default function TileCard({ to, href, onClick, title, text, kicker, images = [], preview, icon: Icon, size = "md", index = 0, color, hoverShow = false, className = "" }) {
+  const ref = useRef(null);
   const reduced = useReducedMotion();
   // Bilder als "src" oder { src, fit } — fit "contain" zeigt das ganze Bild (Overlay-Ausschnitte), sonst füllt es
   const pics = images.filter(Boolean).map((x) => (typeof x === "string" ? { src: x, fit: "cover" } : x));
-  const shown = useRotation(pics.length, ref, reduced);
+  const [unterZeiger, setUnterZeiger] = useState(false);
+  const selbst = useRotation(hoverShow ? 0 : pics.length, ref, reduced);
+  const beimZeigen = useHoverShow(hoverShow ? pics.length : 0, unterZeiger);
+  const shown = hoverShow ? beimZeigen : selbst;
 
   const media = pics.length > 0 || preview ? (
     <div className="tile3d-media">
       {pics.map((p, i) => (
         <img key={p.src} src={p.src} alt="" loading="lazy" draggable={false}
-          className={`${i === shown ? "is-on" : ""} ${p.fit === "contain" ? "fit-contain" : ""}`} />
+          className={`${i === shown ? "is-on" : ""} ${p.fit === "contain" ? "fit-contain" : p.fit === "streifen" ? "fit-streifen" : ""}`} />
       ))}
       {preview}
+      {hoverShow && pics.length > 1 && !preview && (
+        <span className={`tile3d-punkte ${unterZeiger ? "is-on" : ""}`} aria-hidden="true">
+          {pics.slice(1).map((p, i) => <i key={p.src} className={i + 1 === shown ? "is-on" : ""} />)}
+        </span>
+      )}
     </div>
   ) : (
     <div className="tile3d-media tile3d-media--icon">{Icon && <Icon size={size === "sm" ? 22 : 34} aria-hidden="true" />}</div>
@@ -82,10 +104,12 @@ export default function TileCard({ to, href, onClick, title, text, kicker, image
 
   const props = {
     ref,
-    onPointerMove: onMove,
-    onPointerLeave: onLeave,
-    className: `tile3d tile3d--${size} ${reduced ? "" : "tile3d-in"} ${className}`,
-    style: { animationDelay: `${Math.min(index, 10) * 70}ms` },
+    onPointerEnter: () => setUnterZeiger(true),
+    onPointerLeave: () => setUnterZeiger(false),
+    onFocus: () => setUnterZeiger(true),
+    onBlur: () => setUnterZeiger(false),
+    className: `tile3d tile3d--${size} ${color ? "tile3d--farbe" : ""} ${reduced ? "" : "tile3d-in"} ${className}`,
+    style: { animationDelay: `${Math.min(index, 10) * 70}ms`, ...(color ? { "--kachel": color } : null) },
   };
   if (href) return <a href={href} target="_blank" rel="noopener noreferrer" {...props}>{body}</a>;
   if (onClick) return <button type="button" onClick={onClick} {...props}>{body}</button>;

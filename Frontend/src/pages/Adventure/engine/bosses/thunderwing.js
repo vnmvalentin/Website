@@ -4,7 +4,7 @@
 import { chooseAttack, moveToward, idleTime } from "./common.js";
 import { spawnEnemyBullet } from "../projectiles.js";
 import { addHazard } from "../combat.js";
-import { lightning, shake, burst } from "../fx.js";
+import { lightning, shake, burst, ring } from "../fx.js";
 import { dist, clamp } from "../util.js";
 
 const ATTACKS = [["tripleBeam", 3], ["orbs", 3], ["wallSweep", 2], ["flyRain", 2]];
@@ -13,9 +13,51 @@ function boltFx(g, h) {
   lightning(g, [{ x: h.x, y: h.y - 560 }, { x: h.x + 16, y: h.y - 300 }, { x: h.x - 10, y: h.y - 130 }, { x: h.x, y: h.y }], "#fff3a0", 0.22);
 }
 
+// ── Auftreten (reine Optik, eigener Zufall — das Spielgeschehen bleibt je Seed gleich) ──────────────────────────────
+// Rückmeldung 20.11.2026: als Endboss sah er aus wie ein beliebiger Drache. Jetzt steht er unter Strom: ständig
+// springen Entladungen von ihm in den Boden, vor jedem Angriff leuchtet er auf (glow, gelesen von den Zeichnern),
+// Landung und Raserei entladen sich rundum.
+function strike(g, e, x, y, color, life) {
+  const top = e.y - (e.jumpH || 0) - e.r * 0.6;
+  lightning(g, [{ x: e.x, y: top }, { x: (e.x + x) / 2 + (g.fxRng() - 0.5) * 50, y: (top + y) / 2 }, { x: x + (g.fxRng() - 0.5) * 24, y: y - 40 }, { x, y }], color, life, e.r * 1.6 + (e.jumpH || 0));
+  burst(g, x, y, "#ffe14d", 3, 130, 0.3, 3);
+}
+
+function discharge(g, e, n, reach) {
+  for (let i = 0; i < n; i++) {
+    const a = (Math.PI * 2 * i) / n + g.fxRng() * 0.5;
+    strike(g, e, e.x + Math.cos(a) * reach, e.y + Math.sin(a) * reach * 0.8, "#ffffff", 0.3);
+  }
+  ring(g, e.x, e.y, reach, "#ffe14d", 0.6);
+  burst(g, e.x, e.y, "#fff3a0", 28, 340, 0.5, 4);
+}
+
+export function presence(g, e, dt) {
+  e.auraT = (e.auraT || 0) - dt;
+  if (e.auraT > 0) return;
+  e.auraT = e.phase2 ? 0.14 : 0.38;
+  const a = g.fxRng() * Math.PI * 2, d = e.r * (0.9 + g.fxRng() * 1.5);
+  strike(g, e, e.x + Math.cos(a) * d, e.y + Math.sin(a) * d * 0.75, e.phase2 ? "#ffffff" : "#fff3a0", 0.12);
+}
+
+// Landung nach dem Einflug
+export function onLand(g, e) {
+  discharge(g, e, 8, e.r * 2.6);
+  shake(g, 10);
+}
+
+// Raserei: er lädt sich sichtbar auf und bleibt danach hell
+export function onPhase2(g, e) {
+  discharge(g, e, 12, e.r * 3.4);
+  shake(g, 12);
+}
+
 export function update(g, e, dt) {
   const p = g.player;
   const d = dist(e.x, e.y, p.x, p.y);
+  // Aufleuchten: voll, sobald ein Angriff anläuft; in der Raserei glimmt er auch im Stand
+  const want = e.state === "idle" ? (e.phase2 ? 0.35 : 0) : 1;
+  e.glow = (e.glow || 0) + (want - (e.glow || 0)) * Math.min(1, dt * 7);
   switch (e.state) {
     case "idle":
       if (d > 170) { e.pose = "walk"; moveToward(e, p.x, p.y, e.speed * 0.8, dt); }

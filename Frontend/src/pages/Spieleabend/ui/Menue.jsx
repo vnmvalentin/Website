@@ -5,12 +5,16 @@ import React, { useEffect, useRef, useState } from "react";
 import { Check, Crown, Link2, Play, UserX, Volume2, VolumeX, X } from "lucide-react";
 import { abonniere, getLautstaerke, isMuted, setLautstaerke, setMuted } from "../sound.js";
 import { normalizeSkin, skinColor } from "../../Worldflip/skins.js";
+import { SPIELE } from "../spiele.js";
 
 /**
  * @param {{ view: object, link: string, kopiert: boolean, mausTempo: number, onMausTempo: (v: number) => void,
+ *   partyPrefs?: { musik: boolean, laut: number, blitz: boolean, wackeln: boolean }, onPartyPrefs?: (teil: object) => void, ortTitel?: string,
  *   onEinladen: () => void, onKicken: (personId: number) => void, onWeiter: () => void, onZu: () => void }} props
+ *   partyPrefs: nur im Partykeller (pages/Partykeller, das dieses Menü mitbenutzt) — eigene Einstellungen für Musik
+ *   und Blitzlicht; ohne die Angabe fehlt der Abschnitt. ortTitel: Überschrift über der Liste der Leute.
  */
-export default function Menue({ view, link, kopiert, mausTempo, onMausTempo, onEinladen, onKicken, onWeiter, onZu }) {
+export default function Menue({ view, link, kopiert, mausTempo, onMausTempo, partyPrefs = null, onPartyPrefs, ortTitel = "Im Haus", onEinladen, onKicken, onWeiter, onZu }) {
   const [, setTakt] = useState(0);
   const [sicher, setSicher] = useState(null); // Person, bei der „Hinauswerfen“ ein zweites Mal geklickt werden muss
   const weiterRef = useRef(null);
@@ -78,17 +82,49 @@ export default function Menue({ view, link, kopiert, mausTempo, onMausTempo, onE
           </label>
         </section>
 
+        {partyPrefs && (
         <section className="sa-menue-teil">
-          <span className="sa-label">Im Zimmer</span>
+          <span className="sa-label">Musik und Licht</span>
+          <div className="sa-menue-zeile">
+            <span>Musik von YouTube</span>
+            <button type="button" className="sa-btn sa-btn-sm sa-btn-ghost" onClick={() => onPartyPrefs({ musik: !partyPrefs.musik })} aria-pressed={partyPrefs.musik}>
+              {partyPrefs.musik ? <Volume2 size={14} /> : <VolumeX size={14} />}
+              {partyPrefs.musik ? "An" : "Aus"}
+            </button>
+          </div>
+          <label className="sa-menue-regler">
+            <span>Musik-Lautstärke (nur bei dir)</span>
+            <input type="range" min="0" max="100" step="5" value={partyPrefs.laut} disabled={!partyPrefs.musik} onChange={(e) => onPartyPrefs({ laut: Number(e.target.value) })} />
+            <output>{partyPrefs.laut} %</output>
+          </label>
+          <div className="sa-menue-zeile">
+            <span>Blitzlicht dämpfen</span>
+            <button type="button" className="sa-btn sa-btn-sm sa-btn-ghost" onClick={() => onPartyPrefs({ blitz: !partyPrefs.blitz })} aria-pressed={partyPrefs.blitz}>
+              {partyPrefs.blitz ? "An" : "Aus"}
+            </button>
+          </div>
+          <div className="sa-menue-hinweis">Gedämpft gibt es bei dir keine weißen Blitze, egal was der DJ einstellt.</div>
+          <div className="sa-menue-zeile">
+            <span>Bildwackeln im Bass</span>
+            <button type="button" className="sa-btn sa-btn-sm sa-btn-ghost" onClick={() => onPartyPrefs({ wackeln: !partyPrefs.wackeln })} aria-pressed={partyPrefs.wackeln}>
+              {partyPrefs.wackeln ? "An" : "Aus"}
+            </button>
+          </div>
+        </section>
+        )}
+
+        <section className="sa-menue-teil">
+          <span className="sa-label">{ortTitel}</span>
           <ul className="sa-menue-leute">
-            {view.leute.map((p) => (
+            {(view.alle || view.leute).map((p, nr) => (
               <li key={p.id}>
                 <span className="sa-chip" style={{ background: skinColor(normalizeSkin(p.skin, p.id)) }} />
                 <span className="sa-menue-name">{p.name}</span>
                 {p.id === view.du && <small>du</small>}
-                {p.id === view.hostId && <Crown size={13} aria-label="Gastgeber" className="text-[var(--sa-messing)]" />}
+                {nr === 0 && <Crown size={13} aria-label="Gastgeber" className="text-[var(--sa-messing)]" />}
+                {p.raum && SPIELE[p.raum] && <small>{SPIELE[p.raum].raum}</small>}
                 {!p.connected && <small>weg</small>}
-                {view.host && p.id !== view.du && (
+                {(view.zimmerHost ?? view.host) && p.id !== view.du && (
                   <button
                     type="button"
                     className={`sa-btn sa-btn-sm ${sicher === p.id ? "" : "sa-btn-ghost"}`}

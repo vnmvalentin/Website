@@ -4,11 +4,12 @@
 import { useCallback } from "react";
 import { hydrateSeeds, hydratePets } from "../engine/gameConstants";
 import { hydrateHarvestedItems } from "../engine/PlantSystem";
+import { fischTitel } from "../ui/fische";
 
 export default function usePost({
     setMailBusy, apiCall, setMailboxState, setGold, setGoldGesamt, setInventory, setHarvestedItems,
     setPetInventory, notify, playSound, farmStateRef, flushSave, setSelectedSeed,
-    setSelectedPetToPlace,
+    setSelectedPetToPlace, setFische,
 }) {
     const handleClaimMail = useCallback(async (mailId) => {
         setMailBusy(true);
@@ -20,6 +21,8 @@ export default function usePost({
             if (Array.isArray(data?.inventory)) setInventory(hydrateSeeds(data.inventory));
             if (Array.isArray(data?.harvestedItems)) setHarvestedItems(hydrateHarvestedItems(data.harvestedItems));
             if (Array.isArray(data?.petInventory)) setPetInventory(hydratePets(data.petInventory));
+            // Fische (21.11.) gehören dem Server — einfach seinen Stand übernehmen
+            if (Array.isArray(data?.fische)) setFische?.(data.fische);
             // Eine Sendung kann mehrere Anhänge tragen — gleiche Namen werden für
             // die Meldung zu „Karotte × 3" zusammengefasst.
             const parts = [];
@@ -28,6 +31,7 @@ export default function usePost({
                 ...(data?.credited?.seeds ?? []).map((s) => s?.name),
                 ...(data?.credited?.items ?? []).map((i) => i?.name),
                 ...(data?.credited?.pets ?? []).map((p) => p?.customName || p?.name),
+                ...(data?.credited?.fische ?? []).map((f) => fischTitel(f)),
             ].filter(Boolean);
             const gezaehlt = new Map();
             for (const name of namen) gezaehlt.set(name, (gezaehlt.get(name) || 0) + 1);
@@ -78,7 +82,8 @@ export default function usePost({
             // Speichervorgang das Verschenkte wieder ein.
             if (Array.isArray(data?.harvestedItems)) setHarvestedItems(hydrateHarvestedItems(data.harvestedItems));
             if (Array.isArray(data?.petInventory)) setPetInventory(hydratePets(data.petInventory));
-            const anhaenge = gesendeteSamen.size + gesendeteErnte.size + gesendeteTiere.size;
+            if (Array.isArray(data?.fische)) setFische?.(data.fische);
+            const anhaenge = gesendeteSamen.size + gesendeteErnte.size + gesendeteTiere.size + (payload.fischIds?.length || 0);
             notify(anhaenge > 1
                 ? `Sendung mit ${anhaenge} Gegenständen an ${payload.toLogin} unterwegs.`
                 : `Sendung an ${payload.toLogin} unterwegs.`);

@@ -14,11 +14,18 @@ const MAX_MELDUNGEN = 10;
 
 const RAUSCHEN = [
   /ResizeObserver loop/i,
+  // Veraltete Chunks nach einem Deploy — JS-Teil und (Vite) das zugehörige Stylesheet
   /dynamically imported module|Importing a module script failed|error loading dynamically imported/i,
+  /^(Error: )?Unable to preload CSS for /i,
   /^Script error\.?$/i,
   /Non-Error promise rejection captured/i,
+  // Android: die App (Instagram, Facebook …) hat ihre Brücke zur Seite schon abgebaut, ihr eigenes Skript ruft sie
+  // trotzdem noch (30.11.2026 auf der Win-Challenge-Overlay-Seite im Instagram-Browser)
+  /Java object is gone/i,
 ];
-const FREMD = /(chrome|moz|safari(-web)?)-extension:\/\/|webkit-masked-url:/i;
+// Fremdcode: Browser-Erweiterungen, Safaris verdeckte Adressen und die Skripte, die Instagram und Facebook in ihren
+// eingebauten Browser einschleusen (iabjs://navigation_performance_logger_android …)
+const FREMD = /(chrome|moz|safari(-web)?)-extension:\/\/|webkit-masked-url:|iabjs:\/\//i;
 
 /** Rauschen, das nichts über die eigene Seite sagt */
 export function sollIgnorieren({ nachricht, stapel }) {

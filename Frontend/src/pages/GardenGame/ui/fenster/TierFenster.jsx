@@ -30,9 +30,10 @@ export function TierUebersicht({
     const eigenePets = petPlacements.filter((p) => p.slotIndex === mySlotIndex);
     // Hunger (06.11.): verhungerte Tiere arbeiten nicht, bis sie einen Fisch bekommen
     const hungrig = hungrigeTiere(eigenePets);
-    const futter = (Array.isArray(fische) ? fische : []).filter((f) => f.fischId !== "stiefel").sort((a, b) => (Number(a.wert) || 0) - (Number(b.wert) || 0));
+    // Farbvarianten und Prachtexemplare (21.11.) bleiben verschont — die verfüttert niemand aus Versehen
+    const futter = (Array.isArray(fische) ? fische : []).filter((f) => f.fischId !== "stiefel" && !f.variante && !f.pracht).sort((a, b) => (Number(a.wert) || 0) - (Number(b.wert) || 0));
     const alleFuettern = async () => {
-        // Jedes hungrige Tier bekommt den günstigsten Fisch aus dem Eimer
+        // Jedes hungrige Tier bekommt den günstigsten Fisch aus dem Rucksack
         const vorrat = [...futter];
         for (const pet of hungrig) {
             const fisch = vorrat.shift();
@@ -95,7 +96,7 @@ export function TierUebersicht({
                                 {hungrig.length > 0
                                     ? `${hungrig.length} ${hungrig.length === 1 ? "Tier hat" : "Tiere haben"} Hunger und ${hungrig.length === 1 ? "arbeitet" : "arbeiten"} nicht.`
                                     : "Alle Tiere sind satt."}
-                                <span className="ml-1 font-normal text-[#6e4426]">{futter.length} Fische im Eimer</span>
+                                <span className="ml-1 font-normal text-[#6e4426]">{futter.length} Fische im Rucksack</span>
                             </span>
                             <KaufKnopf klein onClick={alleFuettern} disabled={hungrig.length === 0 || futter.length === 0}>
                                 Alle füttern

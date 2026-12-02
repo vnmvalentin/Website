@@ -49,6 +49,13 @@ const THEMEN = [
     name: { de: 'Giveaway gewonnen', en: 'Giveaway won' },
     text: { de: 'Wenn du bei einem Giveaway gezogen wirst', en: 'When you are drawn in a giveaway' },
   },
+  {
+    // Jemand hat einem im Laden etwas geschenkt (laden/ladenDienst.js, Runde 60) — steht immer auch in der Glocke
+    id: 'geschenke',
+    persoenlich: true,
+    name: { de: 'Geschenke', en: 'Gifts' },
+    text: { de: 'Wenn dir jemand im Laden etwas schenkt', en: 'When someone gifts you something from the shop' },
+  },
 ];
 
 const THEMA_IDS = new Set(THEMEN.map((t) => t.id));

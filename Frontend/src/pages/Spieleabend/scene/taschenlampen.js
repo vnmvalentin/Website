@@ -3,7 +3,8 @@
 // Die eigene hängt an der Kamera (leuchtet dahin, wohin man schaut, und wirft Schatten), die der anderen sitzen in
 // ihrer linken Hand und leuchten in ihre Blickrichtung (Drehung r, Neigung n aus sa:ort). Für die anderen gibt es nur
 // eine feste Zahl Lichter (die nächsten zur Kamera bekommen eins): ändert sich die Zahl der Lichter, muss three.js
-// alle Materialien neu übersetzen — das passiert so nur beim Umlegen des Schalters.
+// alle Materialien neu übersetzen — das passiert so nur beim Umlegen des Schalters (und wird in zimmerSzene.js schon
+// kurz nach dem Betreten vorbereitet, damit das erste Umlegen nicht hakt).
 import * as THREE from "three";
 
 const LAMPE_GEO = new THREE.CylinderGeometry(0.06, 0.05, 0.26, 12).rotateX(Math.PI / 2);
@@ -33,13 +34,18 @@ export function createTaschenlampen({ scene, camera, low = false }) {
   eigene.visible = false;
   camera.add(eigene, eigene.target);
 
-  // Lampen der anderen
-  const ANZ = low ? 2 : 5;
+  // Lampen der anderen: echtes Licht nur für die nächsten (jedes Licht kostet Rechenzeit in jedem Bildpunkt des
+  // Zimmers), den sichtbaren Lichtkegel bekommen alle — der ist nur ein durchscheinendes Netz
+  const ANZ = low ? 1 : 2;
+  const KEGEL_ANZ = 8;
   const fremde = [];
-  for (let i = 0; i < ANZ; i += 1) {
-    const l = new THREE.SpotLight("#fff2d8", 0, 14, 0.42, 0.5, 1.3);
-    l.visible = false;
-    scene.add(l, l.target);
+  for (let i = 0; i < KEGEL_ANZ; i += 1) {
+    let l = null;
+    if (i < ANZ) {
+      l = new THREE.SpotLight("#fff2d8", 0, 14, 0.42, 0.5, 1.3);
+      l.visible = false;
+      scene.add(l, l.target);
+    }
     const kegel = new THREE.Mesh(KEGEL_GEO, kegelMat);
     kegel.visible = false;
     scene.add(kegel);
@@ -53,7 +59,7 @@ export function createTaschenlampen({ scene, camera, low = false }) {
     an = v;
     eigene.visible = v;
     for (const f of fremde) {
-      f.l.visible = v;
+      if (f.l) f.l.visible = v;
       f.kegel.visible = false;
     }
   }
@@ -80,14 +86,17 @@ export function createTaschenlampen({ scene, camera, low = false }) {
     fremde.forEach((f, i) => {
       const a = andere[i];
       if (!a) {
-        f.l.intensity = 0;
+        if (f.l) f.l.intensity = 0;
         f.kegel.visible = false;
         return;
       }
-      f.l.intensity = 22 * staerke;
-      f.l.position.copy(a.pos);
-      f.l.target.position.copy(ziel.copy(a.pos).addScaledVector(a.dir, 4));
-      f.l.target.updateMatrixWorld();
+      ziel.copy(a.pos).addScaledVector(a.dir, 4);
+      if (f.l) {
+        f.l.intensity = 22 * staerke;
+        f.l.position.copy(a.pos);
+        f.l.target.position.copy(ziel);
+        f.l.target.updateMatrixWorld();
+      }
       f.kegel.visible = staerke > 0.5;
       f.kegel.position.copy(a.pos);
       f.kegel.lookAt(ziel);
@@ -98,8 +107,11 @@ export function createTaschenlampen({ scene, camera, low = false }) {
     camera.remove(eigene, eigene.target);
     eigene.dispose();
     for (const f of fremde) {
-      scene.remove(f.l, f.l.target, f.kegel);
-      f.l.dispose();
+      scene.remove(f.kegel);
+      if (f.l) {
+        scene.remove(f.l, f.l.target);
+        f.l.dispose();
+      }
     }
     [gehaeuseMat, linseMat, kegelMat].forEach((m) => m.dispose());
   }

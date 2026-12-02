@@ -1,0 +1,126 @@
+/* ui/casino.css — Fenster und Jeton-Anzeige im Casino (Runde 59). Dunkles Grün wie der Spieltisch, Gold für Aktives;
+   Knöpfe aus dem Spiel (sa-btn). Steht rechts am Rand, damit der Tisch daneben zu sehen bleibt. */
+.pk-c-panel {
+  position: fixed;
+  top: 72px;
+  right: 16px;
+  bottom: 96px;
+  width: min(420px, calc(100vw - 32px));
+  overflow-y: auto;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(10, 34, 22, 0.94);
+  border: 1px solid rgba(217, 169, 58, 0.55);
+  color: #f2e9d0;
+  font-size: 14px;
+}
+.pk-c-kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pk-c-kopf > b { font-size: 20px; font-weight: 900; color: #ffd23f; }
+.pk-c-stand { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pk-c-jeton { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 3px dashed #f2efe6; box-sizing: border-box; }
+.pk-c-zeile { margin: 0; font-weight: 700; font-size: 15px; }
+.pk-c-hinweis { margin: 0; color: #e8d9a8; }
+.pk-c-klein { margin: 0; font-size: 12px; color: #c9d8c8; line-height: 1.35; }
+.pk-c-meine { margin: 0; font-size: 13px; color: #ffd23f; }
+.pk-c-gewinn { margin: 0; font-size: 17px; font-weight: 900; color: #ffd23f; }
+.pk-c-stufen { display: flex; gap: 8px; flex-wrap: wrap; }
+.pk-c-stufe {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 4px dashed rgba(255, 255, 255, 0.75);
+  background: var(--c);
+  color: #fff;
+  font-weight: 900;
+  cursor: pointer;
+  text-shadow: 0 1px 2px #000;
+}
+.pk-c-stufe.an { outline: 3px solid #ffd23f; outline-offset: 2px; }
+.pk-c-stufe:disabled { opacity: 0.35; cursor: default; }
+.pk-c-roulette { display: grid; grid-template-columns: 34px 1fr; gap: 3px; }
+.pk-c-z0 { background: #1f8a3f; color: #fff; border: 1px solid #f2e9d0; border-radius: 6px 0 0 6px; font-weight: 900; cursor: pointer; }
+.pk-c-zahlen { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; }
+.pk-c-zahl { padding: 6px 0; border: 1px solid rgba(242, 233, 208, 0.6); border-radius: 4px; color: #fff; font-weight: 700; font-size: 12px; cursor: pointer; }
+.pk-c-zahl.rot, .pk-c-feld.rot { background: #c8202a; }
+.pk-c-zahl.schwarz, .pk-c-feld.schwarz { background: #16131a; }
+.pk-c-felder { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pk-c-feld {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 9px 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(242, 233, 208, 0.6);
+  background: #0f5a35;
+  color: #f2e9d0;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pk-c-rad .pk-c-feld b { font-size: 22px; }
+.pk-c-rad .pk-c-feld small { font-size: 12px; color: #c9d8c8; }
+.pk-c-zahl:disabled, .pk-c-feld:disabled, .pk-c-z0:disabled, .pk-c-pferd:disabled, .pk-c-taste:disabled { opacity: 0.45; cursor: default; }
+.pk-c-zahl:not(:disabled):hover, .pk-c-feld:not(:disabled):hover, .pk-c-pferd:not(:disabled):hover { outline: 2px solid #ffd23f; }
+.pk-c-pferde { display: grid; gap: 6px; }
+.pk-c-pferd {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(242, 233, 208, 0.45);
+  background: #0f5a35;
+  color: #f2e9d0;
+  text-align: left;
+  cursor: pointer;
+}
+.pk-c-pferd i { display: grid; place-items: center; width: 30px; height: 26px; border-radius: 4px; font-style: normal; font-weight: 900; color: #16131a; }
+.pk-c-pferd b { color: #ffd23f; font-variant-numeric: tabular-nums; }
+/* das Pferd, auf das man in diesem Rennen gesetzt hat (Runde 60: je Rennen eines) */
+.pk-c-pferd.an { outline: 2px solid #ffd23f; background: rgba(255, 210, 63, 0.16); }
+.pk-c-rad .pk-c-feld .pk-c-anteil { display: block; color: #f2e9d0; }
+.pk-c-hand { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 7px 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.25); }
+.pk-c-hand > span { font-size: 12px; color: #c9d8c8; }
+.pk-c-hand > b { grid-column: 1; font-size: 18px; letter-spacing: 1px; }
+.pk-c-hand > small { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-weight: 900; font-size: 15px; color: #ffd23f; }
+.pk-c-hand.ich { border: 1px solid rgba(217, 169, 58, 0.6); }
+.pk-c-hand.dran { outline: 2px solid #ffd23f; }
+.pk-c-gross { width: 100%; justify-content: center; }
+.pk-c-zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pk-c-tiere { display: grid; gap: 6px; }
+.pk-c-tier { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.25); font-weight: 700; }
+.pk-c-tier.an { outline: 2px solid #ffd23f; }
+.pk-c-code { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.pk-c-code span { display: grid; justify-items: center; gap: 2px; padding: 8px 0; border-radius: 8px; background: #0d2a12; }
+.pk-c-code small { font-size: 20px; }
+.pk-c-code span.rot small { color: #ff4a4a; }
+.pk-c-code b { font-size: 26px; font-family: "Courier New", monospace; color: #7dff6e; }
+.pk-c-tasten { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pk-c-taste { padding: 12px 0; border-radius: 8px; border: 1px solid rgba(242, 233, 208, 0.4); background: #b9bcc6; color: #16131a; font-size: 20px; font-weight: 900; cursor: pointer; }
+.pk-c-zu { align-self: flex-end; margin-top: auto; }
+.pk-c-hud {
+  position: fixed;
+  /* (unten rechts: oben rechts erscheinen die Hinweise) */
+  bottom: 96px;
+  right: 16px;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(10, 34, 22, 0.9);
+  border: 1px solid rgba(217, 169, 58, 0.55);
+  color: #f2e9d0;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.pk-c-hud small { font-weight: 600; color: #e8d9a8; }
+@media (max-width: 720px) {
+  .pk-c-panel { top: auto; bottom: 0; right: 0; width: 100vw; max-height: 62vh; border-radius: 16px 16px 0 0; }
+}

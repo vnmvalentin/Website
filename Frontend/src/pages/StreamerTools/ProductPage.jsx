@@ -4,7 +4,7 @@
 // Sieht für alle gleich aus (auch angemeldet), Deutsch und Englisch (?lang=en), vorgerendert (prerender.js).
 // Texte und strukturierte Daten: productTexts.js.
 import React, { Suspense, lazy, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import {
   ArrowLeft, ArrowRight, Activity, Clock, History, Layers, MessageSquare, Palette, Trophy, Users, Timer, Languages,
   BarChart3, Bell, Target, Clapperboard, Hourglass,
@@ -41,6 +41,8 @@ export default function ProductPage({ id }) {
   // Live-Vorschau nur mit Hardwarebeschleunigung — sonst müsste der Prozessor das laufende Overlay selbst malen
   const [live] = useState(() => !isLowGfx());
   const others = PRODUCT_IDS.filter((x) => x !== id);
+  // ?vorschau=<modul> hält die Twitch-Vorschau fest (für scripts/vorschaubilder.cjs)
+  const zeige = new URLSearchParams(useLocation().search).get("vorschau") || undefined;
   const still = <img src={meta.image} alt="" className="absolute inset-0 w-full h-full object-contain p-[6%]" />;
 
   return (
@@ -72,13 +74,12 @@ export default function ProductPage({ id }) {
           <p className="text-white/60 text-base md:text-lg mt-4 leading-relaxed max-w-xl">{p.lead}</p>
           <div className="flex flex-wrap gap-3 mt-7">
             <Button to={withLang(meta.tool, lang)} size="lg" data-product-cta>{t.ui.setup}</Button>
-            <Button to={`/tools/vorlagen?reiter=${meta.gallery}`} variant="secondary" size="lg">{t.ui.templates}</Button>
           </div>
           <p className="text-white/40 text-xs mt-4">{t.ui.facts}</p>
         </div>
         <figure className="min-w-0">
           <div className="relative aspect-[16/10] rounded-lg border border-line bg-[#08080b] overflow-hidden" data-product-preview>
-            {live ? <Suspense fallback={still}><ProductPreview id={id} lang={lang} /></Suspense> : still}
+            {live ? <Suspense fallback={still}><ProductPreview id={id} lang={lang} zeige={zeige} /></Suspense> : still}
           </div>
           <figcaption className="text-xs text-white/40 mt-2.5">{t.ui.previewNote}</figcaption>
         </figure>

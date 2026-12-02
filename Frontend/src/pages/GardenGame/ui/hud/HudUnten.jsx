@@ -1,7 +1,7 @@
 // ui/hud/HudUnten.jsx
 // Spielanzeige unten: Schnellleiste (Samen/Gegenstände), Werkzeug-Ausrüstung und Editor-Knopf links.
 // Reine Anzeige — Zustand und Aktionen kommen aus GameContainer.jsx.
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { itemSpecialName } from "../itemTints";
 import { hatTooltip, getToolImage } from "../../engine/gameConstants";
 import { SpecialItemIcon } from "../ItemIcon";
@@ -23,10 +23,52 @@ const GUERTEL = {
 };
 import { rauschJetzt, RAUSCH_SCHONZEIT_S } from "../rausch";
 
+/**
+ * Rauschtrank an der Rausch-Leiste (Backend garden/core/rausch.js): der Knopf zum Trinken,
+ * solange man einen hat, und die Restzeit, solange einer wirkt. Die Sekundenuhr läuft nur
+ * während der Wirkung — die Leiste selbst zeichnet sonst nur bei Aktionen neu.
+ */
+function RauschTrank({ trankBis, anzahl, onTrinken }) {
+    const [jetzt, setJetzt] = useState(() => Date.now());
+    useEffect(() => {
+        if (!(trankBis > Date.now())) return undefined;
+        setJetzt(Date.now());
+        const uhr = setInterval(() => {
+            setJetzt(Date.now());
+            if (Date.now() >= trankBis) clearInterval(uhr);
+        }, 1000);
+        return () => clearInterval(uhr);
+    }, [trankBis]);
+    const rest = Math.max(0, Math.ceil((trankBis - jetzt) / 1000));
+    if (rest <= 0 && anzahl <= 0) return null;
+    return (
+        <>
+            {rest > 0 && (
+                <span className="shrink-0 tabular-nums text-[#d8b4ff]" title="Rauschtrank wirkt: Der Rausch füllt sich dreimal so schnell und sinkt nicht.">
+                    ×3 · {Math.floor(rest / 60)}:{String(rest % 60).padStart(2, "0")}
+                </span>
+            )}
+            {anzahl > 0 && (
+                <button
+                    type="button"
+                    // blur: sonst löst die Leertaste den Knopf beim Spielen noch einmal aus
+                    onClick={(e) => { e.currentTarget.blur(); onTrinken?.(); }}
+                    title="Rauschtrank trinken: 10 Minuten lang füllt sich der Ernte-Rausch dreimal so schnell und sinkt nicht."
+                    className="flex shrink-0 items-center gap-0.5 border-2 border-[#3b2516] bg-[#f3e3c3] px-1 text-[#3b2516] hover:bg-[#fffaf0]"
+                >
+                    <img src={versionedAsset("/garden-assets/icons/laden/rauschtrank.png")} alt="Rauschtrank" draggable={false} className="h-4 w-4" style={{ imageRendering: "pixelated" }} />
+                    <span className="tabular-nums">{anzahl}</span>
+                </button>
+            )}
+        </>
+    );
+}
+
 export function Schnellleiste({
     hotbarItems, selectedSeed, selectedCarryItem, selectedPetToPlace, selectedDecoToPlace,
     setSelectedSeed, setSelectedCarryItem, setSelectedPetToPlace, setSelectedDecoToPlace,
     setSelectedTool, setMovingPlantSource, setItemHoverTooltip, ernteRausch,
+    rauschTraenke = 0, onRauschTrank,
 }) {
     // Ernte-Rausch (Backend garden/core/rausch.js) als schmaler Balken direkt über
     // den Plätzen — seit 04.11. hier statt in der Info-Tafel oben rechts, weil man
@@ -36,18 +78,19 @@ export function Schnellleiste({
         <div className="absolute bottom-5 left-1/2 -translate-x-1/2 flex flex-col gap-1.5 border-[3px] p-2" style={BRETT}>
             <div
                 className="flex items-center gap-2 px-1 text-[11px] font-bold text-[#f3e3c3]"
-                title={`Ernte regelmäßig (spätestens alle ${RAUSCH_SCHONZEIT_S} Sekunden): nach zehn Minuten bringt jede Ernte +15 %. Machst du länger Pause, sinkt der Rausch wieder.`}
+                title={`Ernte regelmäßig (spätestens alle ${RAUSCH_SCHONZEIT_S} Sekunden): nach zehn Minuten bringt jede Ernte +15 %. Machst du länger Pause, sinkt der Rausch wieder. Käfer und Unkraut wegklicken füllt ihn zusätzlich, ein Rauschtrank aus dem Werkzeug-Shop dreimal so schnell.`}
             >
                 <span className="shrink-0">Ernte-Rausch</span>
                 <div className="h-2.5 flex-1 overflow-hidden border-2 border-[#3b2516] bg-[#3b2516]/60">
                     <div
-                        className={`h-full transition-[width] duration-700 ${r.sinkt ? "bg-[#e0a82a]" : "bg-[#5faa45]"}`}
+                        className={`h-full transition-[width] duration-700 ${r.sinkt ? "bg-[#e0a82a]" : r.trankBis ? "bg-[#9a68d8]" : "bg-[#5faa45]"}`}
                         style={{ width: `${Math.round(r.fuellung * 100)}%`, boxShadow: "inset 0 2px 0 0 rgba(255,255,255,0.35)" }}
                     />
                 </div>
                 <span className={`w-10 shrink-0 text-right tabular-nums ${r.prozent > 0 ? (r.sinkt ? "text-[#ffe066]" : "text-[#b8e88a]") : "text-[#c9b48a]"}`}>
                     +{r.prozent} %
                 </span>
+                <RauschTrank trankBis={r.trankBis} anzahl={rauschTraenke} onTrinken={onRauschTrank} />
             </div>
             <div className="flex gap-1.5">
             {Array(9).fill(null).map((_, i) => {

@@ -17,3 +17,4 @@ require('./trapSetter');
 require('./pyramidDraft');
 require('./elixirAuction2v2');
 require('./elixirRush2v2');
+require('./speedDraft');

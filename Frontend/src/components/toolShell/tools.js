@@ -18,13 +18,8 @@ export const TOOLS = [
   { key: "discord-bot", label: { de: "Discord-Bot", en: "Discord bot" }, icon: Bot, to: "/discord-bot", match: /^\/discord-bot(\/|$)/i, langs: ["de", "en"] },
 ];
 
-/** Name eines Werkzeugs in einer Sprache */
-export function toolLabel(tool, lang) {
-  return tool.label[lang] || tool.label.de;
-}
-
 /** Die Werkzeuge, die dieser Nutzer sehen darf */
-export function visibleTools(user) {
+function visibleTools(user) {
   return TOOLS.filter((t) => !t.ownerOnly || isOwner(user));
 }
 

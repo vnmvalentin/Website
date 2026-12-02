@@ -24,6 +24,7 @@ import { cleanName, getToken, ladeMausTempo, loadPrefs, savePrefs, speichereMaus
 import Umkleide from "./ui/Umkleide.jsx";
 import GestenRad from "./ui/GestenRad.jsx";
 import Menue from "./ui/Menue.jsx";
+import KniffelZettel from "./ui/KniffelZettel.jsx";
 import ErgebnisTeilen from "../../components/ErgebnisTeilen.jsx";
 import { spieleabendErgebnis } from "./ergebnis.js";
 import { zaehleSpieleabendPartie } from "./kontoStand.js";
@@ -61,6 +62,8 @@ export default function Zimmer() {
   const [menueOffen, setMenueOffen] = useState(false); // Menü (Esc): Ton, Maus, Leute, Einladen
   const [mausTempo, setMausTempo] = useState(ladeMausTempo);
   const [ohne3d, setOhne3d] = useState(false);
+  // Jedes Spiel hat seinen eigenen Raum im Haus; view.spiel sagt, in welchem man gerade steht
+  const raumId = view?.spiel && SPIELE[view.spiel] ? view.spiel : "flur";
 
   ansichtRef.current = ansicht;
   const socketRef = useRef(null);
@@ -104,7 +107,8 @@ export default function Zimmer() {
         }
       });
     } else {
-      socket.emit("sa:erstellen", daten, (res) => {
+      // ein neues Zimmer beginnt im Flur: von dort geht es in die Spielräume
+      socket.emit("sa:erstellen", { ...daten, spiel: "flur" }, (res) => {
         if (!res?.ok) {
           setFehler(res?.error || "Das Zimmer konnte nicht geöffnet werden.");
           setStatus("fehler");
@@ -181,13 +185,9 @@ export default function Zimmer() {
   const cb = useRef({});
   cb.current.aktion = (aktion) => senden("sa:zug", { aktion });
   cb.current.stuhl = (platz) => senden("sa:platz", { platz });
-  cb.current.spielWahl = (id) => {
-    const v = viewRef.current;
-    if (!v) return;
-    if (v.phase !== "lobby") hinweis("Erst die Partie zu Ende spielen.");
-    else if (v.host) senden("sa:spiel", { spiel: id });
-    else hinweis(`Das Spiel wählt ${v.leute.find((p) => p.id === v.hostId)?.name || "der Gastgeber"}.`);
-  };
+  // durch eine Öffnung in einen anderen Raum gegangen (die Szene ist schon dort): dem Server sagen, wo man jetzt steht
+  cb.current.raum = (id, ort) => senden("sa:raum", { raum: id, ort });
+  cb.current.spielWahl = () => {};
   // Position nur „flüchtig“ senden: kommt eine nicht an, ersetzt sie die nächste
   cb.current.ort = (o) => socketRef.current?.volatile.emit("sa:ort", o);
   // Antwort zurück an die Szene: Bauch (platzt?), Schneebälle
@@ -202,7 +202,9 @@ export default function Zimmer() {
   cb.current.schnee = () => senden("sa:schnee");
   cb.current.katze = () => senden("sa:katze");
   // Menü: true = auf (Esc hat die Maus gelöst), ohne Wert = umschalten (Esc mit freier Maus)
-  cb.current.menue = (auf) => setMenueOffen((m) => (auf === true ? true : !m));
+  cb.current.menue = (auf) => {
+    setMenueOffen((m) => (auf === true ? true : !m));
+  };
   cb.current.umkleide = () => {
     const p = prefsRef.current;
     setUmkleide({ name: p.name, skin: p.skin });
@@ -251,6 +253,7 @@ export default function Zimmer() {
     try {
       szene = createZimmerSzene(canvas, {
         low: isLowGfx(),
+        onRaum: (id, ort) => cb.current.raum(id, ort),
         onAktion: (a) => cb.current.aktion(a),
         onStuhl: (i) => cb.current.stuhl(i),
         onSpielWahl: (id) => cb.current.spielWahl(id),
@@ -296,7 +299,7 @@ export default function Zimmer() {
 
   useEffect(() => {
     if (view) szeneRef.current?.setze(view, view.du);
-    if (view?.katze) setKatzePlan(view.katze);
+    setKatzePlan(view?.katze || null); // in Räumen ohne Katze gibt es auch kein „will gestreichelt werden“
   }, [view]);
 
   // Menü offen: das Zimmer nimmt keine Tasten (WASD, Gesten) an
@@ -334,15 +337,18 @@ export default function Zimmer() {
   const binDran = dran !== null && meinPlatz === dran;
 
   // Würfelzahl erst nennen, wenn der Würfel liegt (die Szene lässt ihn knapp eine Sekunde rollen)
-  const wurfSeq = sicht?.letzterWurf?.seq ?? 0;
+  const wurfSeq = sicht?.letzterWurf?.seq ?? sicht?.wurfSeq ?? 0;
   const [wurfGelandet, setWurfGelandet] = useState(0);
   useEffect(() => {
     if (!wurfSeq) return undefined;
     const t = setTimeout(() => setWurfGelandet(wurfSeq), 900);
     return () => clearTimeout(t);
   }, [wurfSeq]);
-  const wurfRollt = view?.spiel === "maedn" && wurfSeq > 0 && wurfGelandet < wurfSeq;
-  const kannWuerfeln = laeuft && view?.spiel === "maedn" && binDran && sicht.phase === "wuerfeln" && !wurfRollt;
+  const mitWuerfeln = view?.spiel === "maedn" || view?.spiel === "kniffel";
+  const wurfRollt = mitWuerfeln && wurfSeq > 0 && wurfGelandet < wurfSeq;
+  // Kniffel: bis zu drei Würfe je Zug (nicht, wenn man alle fünf Würfel festhält)
+  const kniffelWurf = view?.spiel === "kniffel" && laeuft && sicht.wuerfe < 3 && !(sicht.wuerfe > 0 && sicht.gehalten.every(Boolean));
+  const kannWuerfeln = laeuft && binDran && !wurfRollt && (view?.spiel === "maedn" ? sicht.phase === "wuerfeln" : kniffelWurf);
   const wuerfeln = useCallback(() => senden("sa:zug", { aktion: { art: "wuerfeln" } }), [senden]);
   useEffect(() => {
     if (!kannWuerfeln) return undefined;
@@ -419,6 +425,14 @@ export default function Zimmer() {
     if (z.chips) return "Chips essen";
     if (z.limo) return "Limo trinken";
     if (z.umkleide) return "Umziehen";
+    if (z.furz) return "Aufs Furzkissen drücken";
+    if (z.dart) return "Dartpfeil werfen — dorthin, wo du zielst";
+    if (z.tuer) {
+      const ziel = SPIELE[z.tuer];
+      if (!ziel) return null;
+      if (laeuft && meinPlatz >= 0) return `${ziel.raum} — erst die Partie zu Ende spielen`;
+      return ziel.flur ? "In den Flur gehen" : `${ziel.raum} — ${ziel.name}`;
+    }
     if (z.blob !== undefined) return z.schnee ? `Schneeball auf ${person(z.blob)?.name || "jemanden"}` : `Kissen für ${person(z.blob)?.name || "jemanden"}`;
     if (z.sofa) return "Aufs Sofa plumpsen";
     if (z.licht) return view.licht === false ? "Licht anmachen" : "Licht ausmachen";
@@ -609,7 +623,7 @@ export default function Zimmer() {
               {ergebnis.mit && <div className="sa-card-sub">mit {ergebnis.mit}</div>}
             </>
           ) : (
-            !(view.host && view.spiele.length > 1) && <div className="sa-card-title">{spiel.name}</div>
+            <div className="sa-card-title">{spiel.name}</div>
           )}
           {meinSieg && (
             <ErgebnisTeilen className="sa-btn sa-btn-sm sa-btn-ghost"
@@ -624,15 +638,6 @@ export default function Zimmer() {
                     : null,
                 });
               }} />
-          )}
-          {view.host && view.spiele.length > 1 && (
-            <div className="sa-seg" role="group" aria-label="Spiel wählen">
-              {view.spiele.map((s) => (
-                <button key={s.id} type="button" aria-pressed={s.id === view.spiel} onClick={() => senden("sa:spiel", { spiel: s.id })}>
-                  {SPIELE[s.id]?.kurz || s.name}
-                </button>
-              ))}
-            </div>
           )}
           {view.host && !spielInfo?.ohneBots && view.stuehle.some((s, i) => s === null && !view.leer?.[i]) && (
             <div className="sa-seg" role="group" aria-label="Stärke der Bots">
@@ -690,6 +695,29 @@ export default function Zimmer() {
     else if (binDran) statusText = v === 3 ? "Du bist dran — drei Versuche für eine 6" : "Du bist dran — würfeln";
     else if (sicht.phase === "ziehen") statusText = `${name} hat eine ${sicht.wurf} und zieht …`;
     else statusText = partie.besetzung[dran]?.bot ? `${name} würfelt gleich …` : `${name} ist dran`;
+  } else if (view && laeuft && view.spiel === "kniffel") {
+    statusFarbe = spiel.farben[dran].hex;
+    const name = nameAmPlatz(dran);
+    const rest = 3 - sicht.wuerfe;
+    if (wurfRollt) statusText = binDran ? "Die Würfel rollen …" : `${name} würfelt …`;
+    else if (binDran && sicht.wuerfe === 0) statusText = "Du bist dran — würfeln";
+    else if (binDran && rest > 0) statusText = `Würfel anklicken zum Behalten, dann noch ${rest === 1 ? "ein Wurf" : `${rest} Würfe`} — oder gleich eintragen`;
+    else if (binDran) statusText = "Drei Würfe sind um — trag das Ergebnis in den Zettel ein";
+    else statusText = partie.besetzung[dran]?.bot ? `${name} überlegt …` : `${name} ist dran`;
+  } else if (view && laeuft && view.spiel === "memory") {
+    statusFarbe = spiel.farben[dran].hex;
+    const name = nameAmPlatz(dran);
+    // Paare aller, die mitspielen (man selbst zuerst genannt als „du“)
+    const stand = sicht.aktiv.map((a, i) => (a ? `${i === meinPlatz ? "du" : nameAmPlatz(i)} ${sicht.punkte[i]}` : null)).filter(Boolean).join(" · ");
+    if (sicht.wartet) statusText = `Kein Paar${binDran ? "" : ` für ${name}`} · ${stand}`;
+    else if (binDran) statusText = `${sicht.offen.length ? "Deck die zweite Karte auf" : istTouch() ? "Du bist dran — Karte zweimal antippen" : "Du bist dran — deck eine Karte auf"} · ${stand}`;
+    else statusText = `${partie.besetzung[dran]?.bot ? `${name} überlegt …` : `${name} ist dran`} · ${stand}`;
+  } else if (view && laeuft && view.spiel === "schiffe") {
+    statusFarbe = spiel.farben[dran].hex;
+    const ichP = meinPlatz >= 0 ? meinPlatz : 0;
+    const rest = meinPlatz >= 0 ? `Gegner: noch ${sicht.meere[1 - ichP].rest} · du: noch ${sicht.meere[ichP].rest}` : `${nameAmPlatz(0)}: noch ${sicht.meere[0].rest} · ${nameAmPlatz(1)}: noch ${sicht.meere[1].rest}`;
+    if (binDran) statusText = `${sicht.letzter?.platz === meinPlatz && sicht.letzter.treffer ? "Treffer! Gleich noch einmal" : istTouch() ? "Du bist dran — Feld zweimal antippen" : "Du bist dran — ziel auf ein Feld im hinteren Meer"} · ${rest}`;
+    else statusText = `${partie.besetzung[dran]?.bot ? `${nameAmPlatz(dran)} zielt …` : `${nameAmPlatz(dran)} ist dran`} · ${rest}`;
   } else if (view && laeuft) {
     statusFarbe = spiel.farben[dran].hex;
     if (binDran) statusText = istTouch() ? "Du bist dran — Spalte zweimal antippen" : "Du bist dran — klick auf eine Spalte";
@@ -697,12 +725,13 @@ export default function Zimmer() {
   } else if (view && view.phase === "lobby") {
     if (ich === null) statusText = "Du schaust zu — am Tisch ist kein Platz mehr frei";
     else if (aufSofa) statusText = istTouch() ? "Auf dem Sofa" : "Auf dem Sofa · Mausrad: näher an den Tisch · Leertaste: aufstehen";
+    else if (view.spiel === "flur" && !istTouch() && !(ansicht === "ich" && !gesperrt)) statusText = "Flur · durch die Durchgänge geht es in die Spielräume · WASD laufen · Esc: Menü";
     else if (meinPlatz < 0) {
       const wurf = schneeZahl > 0 ? ` · F: Schneeball (${schneeZahl})` : " · F: Kissen";
       if (istTouch()) statusText = ansicht === "ich" ? "Wischen zum Umschauen, tippen zum Laufen · Stuhl antippen zum Mitspielen" : "Tippe auf den Boden zum Laufen · Stuhl antippen zum Mitspielen";
-      else if (ansicht === "ich" && gesperrt) statusText = `WASD laufen · E oder Klick: benutzen · G: Gesten${wurf} · Esc: Menü`;
+      else if (ansicht === "ich" && gesperrt) statusText = `WASD laufen · Umschalt: rennen · E oder Klick: benutzen · G: Gesten${wurf} · Esc: Menü`;
       else if (ansicht === "ich") statusText = "Klick ins Bild, dann schaust du mit der Maus umher · Esc: Menü";
-      else statusText = `WASD oder Klick auf den Boden · G: Gesten${wurf} · Esc: Menü`;
+      else statusText = `WASD oder Klick auf den Boden · Umschalt: rennen · G: Gesten${wurf} · Esc: Menü`;
     }
     else if (!partie && spielInfo?.ohneBots) {
       const sitzen = view.stuehle.filter((x) => x !== null).length;
@@ -727,7 +756,7 @@ export default function Zimmer() {
   return (
     <div className={`sa-stage${view && meinPlatz < 0 && ich !== null ? " sa-steht" : ""}`}>
       {seo}
-      <canvas ref={canvasRef} aria-label="Spielzimmer mit Tisch" />
+      <canvas ref={canvasRef} aria-label={`Spieleabend-Haus: ${SPIELE[raumId].raum}`} />
       <div className="sa-tags" aria-live="polite">
         {status === "da" &&
           schilder.map((t) => (
@@ -776,11 +805,11 @@ export default function Zimmer() {
             {statusText && <span>{statusText}</span>}
             {kannWuerfeln && (
               <button type="button" className="sa-btn" onClick={wuerfeln} title="Würfeln (Leertaste)">
-                <Dices size={16} />Würfeln
+                <Dices size={16} />{view?.spiel === "kniffel" && sicht.wuerfe > 0 ? "Nochmal würfeln" : "Würfeln"}
               </button>
             )}
             {view?.phase === "lobby" && meinPlatz >= 0 && (
-              <button type="button" className="sa-btn sa-btn-sm sa-btn-ghost" onClick={() => senden("sa:platz", { platz: null })} title="Vom Spielstuhl aufstehen und zuschauen">
+              <button type="button" className="sa-btn sa-btn-sm sa-btn-ghost" onClick={() => senden("sa:platz", { platz: null })} title="Vom Spielstuhl aufstehen und zuschauen (Leertaste)">
                 <ArrowUpFromLine size={14} />Aufstehen
               </button>
             )}
@@ -795,6 +824,17 @@ export default function Zimmer() {
               </button>
             )}
           </div>
+        )}
+
+        {view && view.spiel === "kniffel" && partie?.spiel === "kniffel" && sicht && (
+          <KniffelZettel
+            sicht={sicht}
+            meinPlatz={meinPlatz}
+            namen={sicht.aktiv.map((_, i) => nameAmPlatz(i))}
+            farben={spiel.farben.map((f) => f.hex)}
+            kannEintragen={laeuft && binDran && sicht.wuerfe > 0 && !wurfRollt}
+            onEintragen={(feld) => senden("sa:zug", { aktion: { art: "eintragen", feld } })}
+          />
         )}
 
         {view && laeuft && view.spiel === "zeichnen" && sicht && (

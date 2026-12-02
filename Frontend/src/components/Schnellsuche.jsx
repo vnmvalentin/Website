@@ -1,9 +1,10 @@
-// components/Schnellsuche.jsx — Befehlsleiste: Strg+K (Mac ⌘K), „/“ außerhalb von Eingabefeldern oder der Knopf im
-// Kopf (SucheKnopf). Findet Seiten und Spiele (Seitenliste in der gewählten Sprache + Extras), Clash-Royale-Karten,
+// components/Schnellsuche.jsx — Befehlsleiste: Strg+K (Mac ⌘K), „/“ außerhalb von Eingabefeldern oder „Suchen“ im
+// Handy-Menü (Layout.jsx). Einen Knopf im Kopf gibt es seit 20.11.2026 nicht mehr. Findet Seiten und Spiele (Seitenliste in der gewählten Sprache + Extras), Clash-Royale-Karten,
 // Spieler und Clans (GET /api/clash/scout/search von Spur B, entprellt) und führt bei einem Spieler-Tag direkt hin.
 // Ohne Eingabe stehen die zuletzt gewählten Ziele und zuletzt besuchten Bereiche oben. Logik in utils/schnellsuche.js.
 //
-// Einmal in Layout.jsx eingesetzt: <Schnellsuche onAktion={(aktion) => …} /> — onAktion bekommt z. B. "feedback".
+// In Layout.jsx und im Rahmen der Streamer-Werkzeuge eingesetzt: <Schnellsuche onAktion={(aktion) => …} /> — onAktion
+// bekommt z. B. "feedback".
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search, X, CornerDownLeft, ExternalLink, FileText, UserRound, Shield, Layers, Clock, Loader2 } from "lucide-react";
@@ -20,21 +21,7 @@ import useFokusFalle from "./ui/useFokusFalle.js";
 // Offen/zu steht in utils/schnellsuche.js (Knopf, Tastenkürzel und andere Stellen öffnen dieselbe Suche)
 const useOffen = () => useSyncExternalStore(abonniereSuche, istSucheOffen, () => false);
 
-const istMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
-const tasteText = (lang) => (istMac() ? "⌘K" : lang === "en" ? "Ctrl+K" : "Strg+K");
 const istEingabe = (el) => el && (el.isContentEditable || /^(input|textarea|select)$/i.test(el.tagName));
-
-/** Knopf mit Lupe für den Kopf (und Hüllen) */
-export function SucheKnopf({ className = "" }) {
-  const { lang } = useLanguage({ supported: SCHNELLSUCHE_TEXTE.langs });
-  const t = SCHNELLSUCHE_TEXTE.dict(lang);
-  return (
-    <button type="button" onClick={oeffneSuche} aria-label={t.knopf} title={t.knopfTitel(tasteText(lang))}
-      className={`flex items-center justify-center w-10 h-10 rounded-lg text-white/50 hover:text-white hover:bg-white/5 transition-colors ${className}`}>
-      <Search size={18} />
-    </button>
-  );
-}
 
 const ICONS = { spieler: UserRound, clan: Shield, karte: Layers, seite: FileText };
 
@@ -172,7 +159,7 @@ function SuchFenster({ onAktion }) {
         <div id="schnellsuche-liste" role="listbox" ref={liste} className="max-h-[60vh] overflow-y-auto custom-scrollbar py-2">
           {gruppen.map((g) => (
             <div key={g.key} role="group" aria-label={g.titel}>
-              <p className="flex items-center gap-1.5 px-4 pt-2 pb-1 text-[10px] font-bold uppercase tracking-widest text-white/50">
+              <p className="flex items-center gap-1.5 px-4 pt-2 pb-1 text-xs font-bold uppercase tracking-widest text-white/50">
                 {g.zuletzt && <Clock size={11} aria-hidden="true" />} {g.titel}
               </p>
               {g.eintraege.map((e) => {
@@ -209,7 +196,7 @@ function SuchFenster({ onAktion }) {
           {!anfrage && !flach.length && <p className="px-4 py-6 text-sm text-white/55 text-center">{t.leer}</p>}
         </div>
 
-        <div className="hidden sm:flex items-center gap-4 px-4 py-2 border-t border-white/10 text-[11px] text-white/50">
+        <div className="hidden sm:flex items-center gap-4 px-4 py-2 border-t border-white/10 text-xs text-white/50">
           <span><kbd className="font-mono">↑↓</kbd> {t.hinweisNavigieren}</span>
           <span><kbd className="font-mono">↵</kbd> {t.hinweisOeffnen}</span>
           <span><kbd className="font-mono">Esc</kbd> {t.hinweisSchliessen}</span>

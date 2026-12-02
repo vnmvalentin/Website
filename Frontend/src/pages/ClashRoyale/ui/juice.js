@@ -6,6 +6,9 @@
 // Ziel ist immer ein Element oder ein DOMRect; Farben als CSS-Farbe.
 
 const off = () => typeof document === 'undefined' || document.documentElement.dataset.crAnim === 'off';
+// Sparsame Fassung (ohne Grafikkarte / schwaches Handy, crPrefs.js sparAnimationen): jedes Teilchen ist ein eigenes
+// Element, das der Prozessor malt — also weniger davon, keine Mischmodi, kleinere Startgrößen.
+const lite = () => document.documentElement.dataset.crAnim === 'lite';
 const rectOf = (target) => (target?.getBoundingClientRect ? target.getBoundingClientRect() : target);
 const center = (r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
 
@@ -26,6 +29,7 @@ export function sparkBurst(target, { color = '#ffd34d', colors, count = 18, spre
   const r = rectOf(target);
   if (off() || !r) return;
   const { x, y } = center(r);
+  if (lite()) count = Math.min(count, 8);
   for (let i = 0; i < count; i++) {
     const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.6;
     const dist = spread * (0.45 + Math.random() * 0.75);
@@ -114,7 +118,8 @@ export function bigBanner(text, { color = '#ffd34d', sub = '', duration = 1700, 
     el.appendChild(s);
   }
   const anim = el.animate([
-    { transform: 'translate(-50%, -50%) scale(3) rotate(-8deg)', opacity: 0 },
+    // Sparsam: aus 1,5-facher statt 3-facher Größe — die riesige Schrift müsste sonst Bild für Bild neu gemalt werden
+    { transform: `translate(-50%, -50%) scale(${lite() ? 1.5 : 3}) rotate(-8deg)`, opacity: 0 },
     { transform: 'translate(-50%, -50%) scale(0.92) rotate(2deg)', opacity: 1, offset: 0.12 },
     { transform: 'translate(-50%, -50%) scale(1) rotate(0deg)', opacity: 1, offset: 0.2 },
     { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: 0.78 },
@@ -139,9 +144,9 @@ export function flash(target, { color = '#ffffff', duration = 420 } = {}) {
   if (off() || !r) return;
   const el = layer({
     left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`,
-    background: color, borderRadius: '14px', mixBlendMode: 'screen',
+    background: color, borderRadius: '14px', ...(lite() ? {} : { mixBlendMode: 'screen' }),
   });
-  const anim = el.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration, easing: 'ease-out' });
+  const anim = el.animate([{ opacity: lite() ? 0.55 : 0.85 }, { opacity: 0 }], { duration, easing: 'ease-out' });
   removeAfter(anim, el);
 }
 
@@ -158,7 +163,7 @@ export function stamp(target, text, { color = '#ffd34d', duration = 1100 } = {})
   });
   el.textContent = text;
   const anim = el.animate([
-    { transform: 'translate(-50%, -50%) rotate(-12deg) scale(3)', opacity: 0 },
+    { transform: `translate(-50%, -50%) rotate(-12deg) scale(${lite() ? 1.6 : 3})`, opacity: 0 },
     { transform: 'translate(-50%, -50%) rotate(-12deg) scale(0.9)', opacity: 1, offset: 0.2 },
     { transform: 'translate(-50%, -50%) rotate(-12deg) scale(1)', opacity: 1, offset: 0.3 },
     { transform: 'translate(-50%, -50%) rotate(-12deg) scale(1)', opacity: 1, offset: 0.8 },
@@ -170,6 +175,7 @@ export function stamp(target, text, { color = '#ffd34d', duration = 1100 } = {})
 /** Konfetti von oben über den ganzen Bildschirm (Bingo, Rundengewinn). */
 export function confetti({ colors = ['#ffd34d', '#ff5fa2', '#5fd0ff', '#7cff8a', '#c58bff'], count = 70 } = {}) {
   if (off()) return;
+  if (lite()) count = Math.min(count, 22);
   const w = window.innerWidth;
   for (let i = 0; i < count; i++) {
     const s = 6 + Math.random() * 7;

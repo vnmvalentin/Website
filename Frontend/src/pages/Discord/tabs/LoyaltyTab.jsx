@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { DcTabs, DcSaveBar } from '../ui';
 import { isErrorStatus, serverErrorText, useDiscordText } from '../discordI18n.js';
+import { bestaetige } from '../../../utils/rueckfrage.js';
 
 // Muss zu DEFAULTS in Backend/discord/loyalty/store.js passen
 const DEFAULTS = {
@@ -19,7 +20,7 @@ const fmt = (n, locale) => Math.round(Number(n) || 0).toLocaleString(locale);
 function Toggle({ enabled, onToggle, label }) {
     return (
         <button type="button" role="switch" aria-checked={enabled} aria-label={label} onClick={onToggle}
-            className={`relative w-11 h-6 rounded-full transition-colors duration-200 shrink-0 ${enabled ? 'bg-indigo-500' : 'bg-[#2a2a32]'}`}>
+            className={`relative w-11 h-6 rounded-full transition-colors duration-200 shrink-0 ${enabled ? 'bg-accent' : 'bg-white/15'}`}>
             <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform duration-200 ${enabled ? 'translate-x-5' : 'translate-x-0'}`} />
         </button>
     );
@@ -172,7 +173,7 @@ export default function LoyaltyTab({ selectedServer, channels, onDirty }) {
                 <div className="dc-card divide-y divide-white/10">
                     {tl.commands.map(([cmd, desc]) => (
                         <div key={cmd} className="px-5 py-3 flex flex-col md:flex-row md:items-baseline gap-1 md:gap-6">
-                            <span className="text-indigo-300 text-sm font-semibold md:w-64 shrink-0">{cmd}</span>
+                            <span className="text-accent-soft text-sm font-semibold md:w-64 shrink-0">{cmd}</span>
                             <span className="text-white/55 text-sm">{desc}</span>
                         </div>
                     ))}
@@ -227,8 +228,8 @@ function Leaderboard({ guildId, currency, onSummary }) {
     };
 
     const reset = async () => {
-        const typed = window.prompt(tl.resetPrompt(tl.resetWord));
-        if (typed?.trim() !== tl.resetWord) return;
+        // Wort eintippen wie vorher, aber im eigenen Fenster (utils/rueckfrage.js)
+        if (!(await bestaetige({ text: tl.resetPrompt(tl.resetWord), gefaehrlich: true, wort: tl.resetWord }))) return;
         const res = await fetch(`/api/discord/settings/${guildId}/loyalty/reset`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: RESET_CONFIRM }),
         }).catch(() => null);

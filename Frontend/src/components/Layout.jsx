@@ -1,12 +1,15 @@
 // src/components/Layout.jsx
-import React, { useEffect, useState, useContext, useRef, useCallback } from "react";
+import React, { useEffect, useState, useContext, useRef, useCallback, useMemo } from "react";
 import { Outlet, Link, useLocation } from "react-router-dom";
 import SiteFooter from "./SiteFooter";
 import { useLiveStatus } from "../utils/useLiveStatus";
 import { TwitchAuthContext } from "./TwitchAuthContext";
 import { socket, ensureSocketConnected } from "../utils/socket";
 import AppBackground from "./AppBackground";
+import KopfNav from "./KopfNav.jsx";
 import KontoBild from "./KontoBild";
+import { KronkorkenIcon } from "./kronkorkenZeichen.js";
+import { formatKk, kkText } from "../config/kronkorken.js";
 import { useKonto, oeffneAnmeldung } from "../utils/konto.js";
 // Seitenliste (config/navigation.js) in der gewählten Sprache, Texte der Hülle DE/EN (huelleTexte.js)
 import { navigationFuer } from "../config/navigationEn";
@@ -15,8 +18,10 @@ import LanguageSwitch from "../i18n/LanguageSwitch";
 import { HUELLE_TEXTE } from "./huelleTexte.js";
 import { installieren, useInstallation } from "../utils/mitteilungen.js";
 import Glocke from "./Glocke.jsx";
-import Schnellsuche, { SucheKnopf } from "./Schnellsuche.jsx";
+import Schnellsuche from "./Schnellsuche.jsx";
+import { oeffneSuche } from "../utils/schnellsuche.js";
 import EinladungHinweis from "./EinladungHinweis.jsx";
+import LadenNeu from "./LadenNeu.jsx";
 // Barrierefreiheit: Sprungmarke, Seitenansage, Fokus in Menü und Fenstern (Texte in barrierefreiTexte.js)
 import { BARRIEREFREI_TEXTE } from "./barrierefreiTexte.js";
 import useFokusFalle from "./ui/useFokusFalle.js";
@@ -28,13 +33,16 @@ import {
   Info,
   Menu,
   X,
-  ChevronDown,
   ExternalLink,
   Newspaper,
+  Search,
   UserRound,
   Lock,
   Download,
+  Heart,
 } from "lucide-react";
+import { salesVisible } from "../config/legal";
+import { shopKategorie } from "../config/shopNavigation.js";
 
 
 export default function Layout() {
@@ -49,9 +57,13 @@ export default function Layout() {
   const { lang, setLang } = useLanguage({ supported: HUELLE_TEXTE.langs });
   const t = HUELLE_TEXTE.dict(lang);
   const tb = BARRIEREFREI_TEXTE.dict(lang);
-  const kategorien = navigationFuer(lang);
+  const seiten = navigationFuer(lang);
   // Bietet der Browser an, die Website als App zu installieren? (utils/mitteilungen.js) — dann im Handy-Menü
   const installation = useInstallation();
+  // Laden und Unterstützen gibt es erst mit vollständigen Betreiber-Angaben (config/legal.js)
+  const verkauf = salesVisible();
+  // Reiter im Kopf und im Handy-Menü: die Seitenliste, dahinter (rechts von „Contact“) der Shop
+  const kategorien = useMemo(() => (verkauf ? [...seiten, shopKategorie(lang)] : seiten), [seiten, verkauf, lang]);
 
   const [systemBroadcast, setSystemBroadcast] = useState(null);
 
@@ -75,28 +87,15 @@ export default function Layout() {
   const [hasActionableAbstimmung, setHasActionableAbstimmung] = useState(false);
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [openDropdown, setOpenDropdown] = useState(null);
-  const closeTimerRef = useRef(null);
 
   const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
   const [feedbackText, setFeedbackText] = useState("");
   const [feedbackStatus, setFeedbackStatus] = useState("idle");
 
-  const openMenu = (key) => {
-    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-    setOpenDropdown(key);
-  };
-  const scheduleClose = () => {
-    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-    closeTimerRef.current = setTimeout(() => setOpenDropdown(null), 140);
-  };
-  useEffect(() => () => closeTimerRef.current && clearTimeout(closeTimerRef.current), []);
-
-  // Menüs bei Seitenwechsel schließen
+  // Menüs bei Seitenwechsel schließen — auch, wenn nur das Sprungziel wechselt (Reiter „Shop“: /laden#abo → /laden#designs)
   useEffect(() => {
-    setOpenDropdown(null);
     setMobileNavOpen(false);
-  }, [location.pathname]);
+  }, [location.pathname, location.hash]);
 
   // Fenster mit eigenem Look: Fokus hinein, Tab bleibt drin, beim Schließen zurück (ui/useFokusFalle.js)
   const mobilRef = useRef(null);
@@ -129,18 +128,17 @@ export default function Layout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname]);
 
-  // Escape schließt, was gerade offen ist (Dropdown, Handy-Menü, Feedback-Dialog)
+  // Escape schließt, was gerade offen ist (Handy-Menü, Feedback-Dialog; das Aufklappmenü schließt KopfNav selbst)
   useEffect(() => {
-    if (!mobileNavOpen && !feedbackModalOpen && !openDropdown) return;
+    if (!mobileNavOpen && !feedbackModalOpen) return;
     const onKey = (e) => {
       if (e.key !== "Escape") return;
-      setOpenDropdown(null);
       setMobileNavOpen(false);
       setFeedbackModalOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mobileNavOpen, feedbackModalOpen, openDropdown]);
+  }, [mobileNavOpen, feedbackModalOpen]);
 
   useEffect(() => {
       const fetchActiveBroadcast = async () => {
@@ -201,10 +199,6 @@ export default function Layout() {
 
   const categoryHasDot = (cat) => cat.links.some((l) => linkHasDot(l));
 
-  const isCategoryActive = (cat) =>
-    normalizedPath === cat.to ||
-    cat.links.some((l) => l.to && normalizedPath === l.to);
-
   const openFeedback = useCallback(() => setFeedbackModalOpen(true), []);
 
   // Ein Eintrag im Dropdown / Mobile-Menü (interner Link, externer Link oder Aktion)
@@ -216,7 +210,7 @@ export default function Layout() {
     const inner = (
       <>
         {Icon && (
-          <span className={`mt-0.5 shrink-0 transition-colors ${link.locked ? "text-white/25" : "text-white/50 group-hover:text-violet-300"}`}>
+          <span className={`mt-0.5 shrink-0 transition-colors ${link.locked ? "text-white/25" : "text-white/50 group-hover:text-accent-soft"}`}>
             <Icon size={17} />
           </span>
         )}
@@ -276,7 +270,7 @@ export default function Layout() {
   };
 
   return (
-    <div className="relative text-gray-200 font-sans selection:bg-violet-500/30 selection:text-white">
+    <div className="site relative text-gray-200 font-sans">
       <AppBackground />
 
       {systemBroadcast && (
@@ -285,17 +279,17 @@ export default function Layout() {
                   aria-label={systemBroadcast.type === 'warning' ? t.systemWarnung : t.systemHinweis}
                   className="w-full max-w-md panel-strong shadow-2xl shadow-black/60 overflow-hidden">
                   <div className={`h-[3px] w-full ${
-                      systemBroadcast.type === 'warning' ? 'bg-red-500' : 'bg-violet-500'
+                      systemBroadcast.type === 'warning' ? 'bg-red-500' : 'bg-accent'
                   }`} />
                   <div className="p-6">
                       <div className="flex items-center gap-2 mb-4">
                           {systemBroadcast.type === 'warning' ? (
                               <AlertTriangle size={15} className="text-red-400 shrink-0" />
                           ) : (
-                              <Info size={15} className="text-violet-300 shrink-0" />
+                              <Info size={15} className="text-accent-soft shrink-0" />
                           )}
                           <span className={`text-xs font-bold uppercase tracking-wider ${
-                              systemBroadcast.type === 'warning' ? 'text-red-400' : 'text-violet-300'
+                              systemBroadcast.type === 'warning' ? 'text-red-400' : 'text-accent-soft'
                           }`}>
                               {systemBroadcast.type === 'warning' ? t.systemWarnung : t.systemHinweis}
                           </span>
@@ -330,63 +324,17 @@ export default function Layout() {
       <div className="relative z-10 flex flex-col h-[100dvh] min-h-0 w-full max-w-full overflow-hidden">
 
         {/* ================= HEADER ================= */}
-        <header className="relative z-40 shrink-0 border-b border-white/10 bg-[#0a0a16]/70 backdrop-blur-xl">
+        <header className="relative z-40 shrink-0 border-b border-line bg-[var(--site-bg)]">
           <div className="flex items-center h-16 lg:h-[68px] px-3 sm:px-4 md:px-6 xl:px-10 gap-2 sm:gap-3">
 
             {/* Logo */}
-            <Link to="/" className="flex items-center gap-2.5 sm:gap-3 shrink-0 sm:pr-2 lg:pr-6 hover:opacity-80 transition-opacity">
+            <Link to="/" className="flex items-center gap-2.5 sm:gap-3 shrink-0 sm:pr-2 lg:pr-3 min-[1100px]:pr-6 hover:opacity-80 transition-opacity">
               <img src={logoHeader} alt={t.logo} width="32" height="32" className="h-8 w-auto" />
-              <span className="max-[359px]:hidden font-display text-base sm:text-lg font-bold text-white tracking-tight">vnmvalentin</span>
+              <span className="max-[359px]:hidden font-display text-lg sm:text-xl font-extrabold text-white tracking-tight">vnmvalentin</span>
             </Link>
 
-            {/* Desktop-Navigation */}
-            <nav aria-label={tb.hauptmenue} className="hidden lg:flex items-stretch self-stretch">
-              {kategorien.map((cat) => {
-                const active = isCategoryActive(cat);
-                const open = openDropdown === cat.key;
-                return (
-                  <div
-                    key={cat.key}
-                    className="relative flex items-stretch"
-                    onMouseEnter={() => openMenu(cat.key)}
-                    onMouseLeave={scheduleClose}
-                    // Tastatur: beim Durchtabben öffnet sich das Menü wie beim Überfahren
-                    onFocus={() => openMenu(cat.key)}
-                    onBlur={scheduleClose}
-                  >
-                    <Link
-                      to={cat.to}
-                      aria-haspopup="true"
-                      aria-expanded={open}
-                      className={`relative flex items-center gap-1.5 px-3 xl:px-5 font-display text-[15px] xl:text-base font-semibold tracking-wide whitespace-nowrap transition-colors ${
-                        active || open ? "text-white" : "text-white/60 hover:text-white"
-                      }`}
-                    >
-                      {cat.label}
-                      {categoryHasDot(cat) && <span className="h-1.5 w-1.5 rounded-full bg-pink-400" />}
-                      <ChevronDown
-                        size={13}
-                        className={`transition-transform duration-200 ${open ? "rotate-180 text-violet-300" : "text-white/30"}`}
-                      />
-                      {active && (
-                        <span className="absolute left-3 right-3 xl:left-5 xl:right-5 -bottom-px h-0.5 bg-violet-400 rounded-full" />
-                      )}
-                    </Link>
-
-                    {open && (
-                      <div className="absolute left-0 top-full pt-1.5 w-[300px] dropdown-in z-50">
-                        <div className="panel-strong p-2 shadow-2xl shadow-black/60">
-                          <div className="px-3 pt-2 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-white/55">
-                            {cat.tagline}
-                          </div>
-                          {cat.links.map((link) => renderNavLink(link))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </nav>
+            {/* Desktop-Navigation (KopfNav.jsx) — dieselben Punkte stehen in der Leiste der Streamer-Werkzeuge */}
+            <KopfNav lang={lang} hatPunkt={categoryHasDot} label={tb.hauptmenue} className="hidden lg:flex" />
 
             <div className="flex-1" />
 
@@ -403,17 +351,36 @@ export default function Layout() {
                   <span className="h-2 w-2 rounded-full bg-red-500 shrink-0" aria-hidden="true" />
                   {/* 768–1279 px nur der Punkt (Text bleibt für Screenreader), unter 640 px gar nicht — dort zeigen Glocke und Startseite den Stream */}
                   <span className="md:max-xl:sr-only">{t.live}</span>
-                  {/* Spielname erst ab 1720 px — sonst ragt der Kopf während eines Streams über den Rand */}
-                  {liveStatus.game && <span className="hidden min-[1720px]:inline font-normal text-white/50 max-w-[180px] truncate">{liveStatus.game}</span>}
+                  {/* Spielname erst ab 1880 px — sonst ragt der Kopf während eines Streams über den Rand */}
+                  {liveStatus.game && <span className="hidden min-[1880px]:inline font-normal text-white/50 max-w-[180px] truncate">{liveStatus.game}</span>}
                 </a>
               )}
-              {/* Neben dem Menü (1024–1535 px) fehlt der Platz, vor allem während eines Streams und mit langem Namen —
-                  dort steht die Sprachwahl in der Fußzeile und im Handy-Menü */}
-              <div className="hidden md:block lg:hidden 2xl:block">
+              {/* Sprachwahl: ein Knopf mit Globus (i18n/LanguageSwitch.jsx). Am Handy steht sie in der Fußzeile und im Menü */}
+              <div className="hidden sm:block">
                 <LanguageSwitch lang={lang} langs={HUELLE_TEXTE.langs} onChange={setLang} label={t.sprache} />
               </div>
+              {/* Unterstützen (pages/Website/Unterstuetzen.jsx) — erst sichtbar, wenn verkauft werden darf. Ab 480 px im
+                  Kopf (darunter im Handy-Menü). Der Text steht nur, wo daneben Platz ist — gemessen mit langem Namen
+                  und laufendem Stream, mit dem Reiter „Shop“: 900–1023, 1480–1535 und ab 1780 px; sonst bleibt das
+                  Herz mit Tooltip. Damit alles passt, fehlt der Schriftzug neben dem Logo von 1024 bis 1179 px, und die
+                  Reiter stehen bis 1365 px enger. Wer hier etwas ergänzt, misst den Kopf von 320 bis 1920 px neu. */}
+              {verkauf && (
+                <Link
+                  to="/unterstuetzen"
+                  title={t.unterstuetzen}
+                  aria-current={normalizedPath === "/unterstuetzen" ? "page" : undefined}
+                  className={`max-[479px]:hidden flex items-center gap-2 px-2.5 py-2 rounded-lg border text-sm font-semibold whitespace-nowrap transition-colors ${
+                    normalizedPath === "/unterstuetzen"
+                      ? "border-rose-300/50 bg-rose-400/20 text-white"
+                      : "border-rose-300/25 bg-rose-400/10 text-rose-100 hover:bg-rose-400/20 hover:text-white"
+                  }`}
+                >
+                  <Heart size={16} className="text-rose-300 shrink-0" aria-hidden="true" />
+                  <span className="sr-only min-[900px]:max-lg:not-sr-only min-[1480px]:max-2xl:not-sr-only min-[1780px]:not-sr-only">{t.unterstuetzen}</span>
+                </Link>
+              )}
               {/* Glocke (Glocke.jsx): Updates, Stream live und persönliche Nachrichten — ersetzt den Updates-Link */}
-              <SucheKnopf />
+              {/* Die Suche hat keinen Knopf im Kopf mehr (seit 20.11.2026): Strg+K bzw. ⌘K, am Handy im Menü */}
               <Glocke />
 
               {!user && konto ? (
@@ -430,13 +397,13 @@ export default function Layout() {
                   <KontoBild konto={konto} />
                   <span className="hidden md:flex lg:hidden 2xl:flex flex-col items-start leading-tight">
                     <span className="text-sm font-semibold text-white max-w-[10rem] truncate">{konto.name}</span>
-                    <span className="text-[10px] text-white/55 flex items-center gap-1"><UserRound size={9} /> {t.profil}</span>
+                    <KontoUnterzeile konto={konto} t={t} lang={lang} />
                   </span>
                 </Link>
               ) : !user ? (
                 <button
                   onClick={oeffneAnmeldung}
-                  className="flex items-center gap-2 bg-accent hover:bg-accent-hover text-white px-2.5 sm:pl-3 sm:pr-4 lg:max-xl:px-2.5 py-2 rounded-lg text-sm font-semibold transition-colors"
+                  className="flex items-center gap-2 bg-accent hover:bg-accent-hover text-on-accent px-2.5 sm:pl-3 sm:pr-4 lg:max-xl:px-2.5 py-2 rounded-lg text-sm font-semibold transition-colors"
                 >
                   <UserRound size={16} />
                   <span className="max-sm:sr-only lg:max-xl:sr-only">{t.anmelden}</span>
@@ -454,7 +421,7 @@ export default function Layout() {
                   <img src={user.profileImageUrl} alt="" className="w-8 h-8 rounded-lg object-cover" />
                   <span className="hidden md:flex lg:hidden 2xl:flex flex-col items-start leading-tight">
                     <span className="text-sm font-semibold text-white max-w-[10rem] truncate">{user.displayName}</span>
-                    <span className="text-[10px] text-white/55 flex items-center gap-1"><UserRound size={9} /> {t.profil}</span>
+                    <KontoUnterzeile konto={konto} t={t} lang={lang} />
                   </span>
                 </Link>
               )}
@@ -478,7 +445,7 @@ export default function Layout() {
           <div className="lg:hidden fixed inset-0 z-50">
             <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMobileNavOpen(false)} />
             <div ref={mobilRef} role="dialog" aria-modal="true" aria-label={tb.hauptmenue}
-              className="absolute inset-y-0 left-0 w-[88%] max-w-[360px] bg-[#0c0c18]/95 backdrop-blur-xl border-r border-white/10 flex flex-col">
+              className="absolute inset-y-0 left-0 w-[88%] max-w-[360px] bg-surface border-r border-line flex flex-col">
               <div className="flex items-center justify-between p-4 border-b border-white/10 shrink-0">
                 <Link to="/" onClick={() => setMobileNavOpen(false)} className="flex items-center gap-3">
                   <img src={logoHeader} alt={t.logo} width="28" height="28" className="h-7 w-auto" />
@@ -499,14 +466,14 @@ export default function Layout() {
                         onClick={() => setMobileNavOpen(false)}
                         className="flex items-center gap-2 px-2 mb-1.5 group"
                       >
-                        <span className="text-white/50 group-hover:text-violet-300 transition-colors"><Icon size={15} /></span>
+                        <span className="text-white/50 group-hover:text-accent-soft transition-colors"><Icon size={15} /></span>
                         <span className="font-display text-xs font-bold uppercase tracking-widest text-white/70 group-hover:text-white transition-colors">
                           {cat.label}
                         </span>
                         {categoryHasDot(cat) && <span className="h-1.5 w-1.5 rounded-full bg-pink-400" />}
                       </Link>
                       <div className="space-y-0.5">
-                        {cat.links.map((link) => renderNavLink(link, { onNavigate: () => setMobileNavOpen(false) }))}
+                        {cat.links.filter((link) => !link.nurSuche).map((link) => renderNavLink(link, { onNavigate: () => setMobileNavOpen(false) }))}
                       </div>
                     </div>
                   );
@@ -515,8 +482,16 @@ export default function Layout() {
                 <div className="pt-4 border-t border-white/10">
                   <div className="flex items-center justify-between gap-3 px-3 pb-3">
                     <span className="text-xs font-semibold text-white/55">{t.sprache}</span>
-                    <LanguageSwitch lang={lang} langs={HUELLE_TEXTE.langs} onChange={setLang} label={t.sprache} />
+                    <LanguageSwitch lang={lang} langs={HUELLE_TEXTE.langs} onChange={setLang} label={t.sprache} oben />
                   </div>
+                  {/* Suche: am Handy gibt es kein Strg+K, deshalb hier */}
+                  <button
+                    type="button"
+                    onClick={() => { setMobileNavOpen(false); oeffneSuche(); }}
+                    className="flex items-center gap-3 w-full rounded-lg px-3 py-2.5 text-sm font-semibold text-white/85 hover:bg-white/5 hover:text-white transition-colors"
+                  >
+                    <Search size={17} className="text-white/50" /> {t.suchen}
+                  </button>
                   <Link
                     to="/updates"
                     onClick={() => setMobileNavOpen(false)}
@@ -524,6 +499,16 @@ export default function Layout() {
                   >
                     <Newspaper size={17} className="text-white/50" /> {t.updatesNews}
                   </Link>
+                  {/* Der Laden steht oben als Reiter „Shop“ (config/shopNavigation.js) */}
+                  {verkauf && (
+                    <Link
+                      to="/unterstuetzen"
+                      onClick={() => setMobileNavOpen(false)}
+                      className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-white/85 hover:bg-white/5 hover:text-white transition-colors"
+                    >
+                      <Heart size={17} className="text-rose-300" /> {t.unterstuetzen}
+                    </Link>
+                  )}
                   {(user || konto) && (
                     <Link
                       to="/profile"
@@ -534,6 +519,12 @@ export default function Layout() {
                         ? <img src={user.profileImageUrl} alt="" className="w-6 h-6 rounded-md object-cover" />
                         : <KontoBild konto={konto} className="w-6 h-6 rounded-md" />}
                       {t.meinProfil}
+                      {Number.isFinite(konto?.kronkorken) && (
+                        <span className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-white/60 tabular-nums">
+                          <KronkorkenIcon size={13} /><span aria-hidden="true">{formatKk(konto.kronkorken, lang)}</span>
+                          <span className="sr-only">{kkText(konto.kronkorken, lang)}</span>
+                        </span>
+                      )}
                     </Link>
                   )}
                   {installation.kann && !installation.installiert && (
@@ -561,15 +552,15 @@ export default function Layout() {
                   <button onClick={() => setFeedbackModalOpen(false)} aria-label={t.schliessen} className="absolute top-4 right-4 p-1.5 rounded-lg text-white/55 hover:text-white hover:bg-white/5 transition-colors"><X size={18} /></button>
                   <h2 id="feedback-titel" className="font-display text-xl font-bold text-white">{t.feedback}</h2>
                   {!user && !konto ? (
-                      <div className="py-4"><p className="text-white/60 mb-4 text-sm">{t.feedbackLogin}</p><button data-start-fokus onClick={() => { setFeedbackModalOpen(false); oeffneAnmeldung(); }} className="flex items-center gap-2 bg-accent hover:bg-accent-hover text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors"><UserRound size={16} /> {t.anmelden}</button></div>
+                      <div className="py-4"><p className="text-white/60 mb-4 text-sm">{t.feedbackLogin}</p><button data-start-fokus onClick={() => { setFeedbackModalOpen(false); oeffneAnmeldung(); }} className="flex items-center gap-2 bg-accent hover:bg-accent-hover text-on-accent px-4 py-2 rounded-lg text-sm font-semibold transition-colors"><UserRound size={16} /> {t.anmelden}</button></div>
                   ) : feedbackStatus === "success" ? (
                       <div className="py-4" role="status"><h3 className="text-lg font-semibold text-white mb-2">{t.gesendet}</h3><p className="text-white/60 text-sm mb-4">{t.danke}</p><button data-start-fokus onClick={() => { setFeedbackModalOpen(false); setFeedbackStatus("idle"); setFeedbackText(""); }} className="bg-white/10 hover:bg-white/15 text-white px-4 py-2 rounded-lg text-sm transition-colors">{t.schliessen}</button></div>
                   ) : (
                       <>
                           <p id="feedback-frage" className="text-sm text-white/60">{t.feedbackFrage}</p>
-                          <textarea aria-labelledby="feedback-titel" aria-describedby="feedback-frage" className="w-full h-32 bg-black/40 border border-white/10 rounded-lg p-3 text-white focus:border-violet-500 focus:outline-none resize-none custom-scrollbar text-sm transition-colors" placeholder={t.feedbackPlatzhalter} value={feedbackText} onChange={(e) => setFeedbackText(e.target.value)} disabled={feedbackStatus === "sending"} />
+                          <textarea aria-labelledby="feedback-titel" aria-describedby="feedback-frage" className="w-full h-32 bg-black/40 border border-white/10 rounded-lg p-3 text-white focus:border-accent focus:outline-none resize-none custom-scrollbar text-sm transition-colors" placeholder={t.feedbackPlatzhalter} value={feedbackText} onChange={(e) => setFeedbackText(e.target.value)} disabled={feedbackStatus === "sending"} />
                           {feedbackStatus === "error" && <p role="alert" className="text-red-400 text-sm">{t.sendeFehler}</p>}
-                          <div className="flex justify-end"><button onClick={async () => { if (feedbackText.trim().length < 5) return; setFeedbackStatus("sending"); try { const res = await fetch("/api/feedback/main", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ message: feedbackText, user: user?.displayName || konto?.name, seite: location.pathname }) }); if (res.ok) setFeedbackStatus("success"); else setFeedbackStatus("error"); } catch { setFeedbackStatus("error"); } }} disabled={feedbackText.trim().length < 5 || feedbackStatus === "sending"} className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${feedbackText.trim().length < 5 ? 'bg-white/5 text-white/30 cursor-not-allowed' : 'bg-violet-600 hover:bg-violet-500 text-white'}`}>{feedbackStatus === "sending" ? t.sende : t.absenden}</button></div>
+                          <div className="flex justify-end"><button onClick={async () => { if (feedbackText.trim().length < 5) return; setFeedbackStatus("sending"); try { const res = await fetch("/api/feedback/main", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ message: feedbackText, user: user?.displayName || konto?.name, seite: location.pathname }) }); if (res.ok) setFeedbackStatus("success"); else setFeedbackStatus("error"); } catch { setFeedbackStatus("error"); } }} disabled={feedbackText.trim().length < 5 || feedbackStatus === "sending"} className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${feedbackText.trim().length < 5 ? 'bg-white/5 text-white/30 cursor-not-allowed' : 'bg-accent hover:bg-accent-hover text-on-accent'}`}>{feedbackStatus === "sending" ? t.sende : t.absenden}</button></div>
                       </>
                   )}
               </div>
@@ -581,10 +572,29 @@ export default function Layout() {
         <main id="inhalt" ref={mainRef} tabIndex={-1} className="flex-1 overflow-y-auto p-4 md:p-8 relative z-0 custom-scrollbar focus:outline-none">
           {/* Einladungslink: Hinweis für Eingeladene, Annahme nach der Anmeldung (utils/einladung.js) */}
           <EinladungHinweis />
+          {/* „Neu im Inventar“: Käufe und Nachträge aus dem Laden, einmal je Konto (LadenNeu.jsx) */}
+          <LadenNeu />
           <Outlet context={{ openFeedback }} />
-          <SiteFooter showDirectory={normalizedPath !== "/"} />
+          <SiteFooter />
         </main>
       </div>
     </div>
+  );
+}
+
+/**
+ * Zweite Zeile im Kontoknopf der Kopfzeile: der Stand der Kronkorken (seit 29.11.2026), sonst wie bisher „Profil“.
+ * Gleich hoch und kaum breiter als vorher — der Kopf ist auf jeden Pixel vermessen, deshalb kein eigener Knopf dafür.
+ */
+function KontoUnterzeile({ konto, t, lang }) {
+  if (!Number.isFinite(konto?.kronkorken)) {
+    return <span className="text-xs text-white/55 flex items-center gap-1"><UserRound size={9} /> {t.profil}</span>;
+  }
+  return (
+    <span className="text-xs text-white/60 flex items-center gap-1 tabular-nums">
+      <KronkorkenIcon size={11} />
+      <span aria-hidden="true">{formatKk(konto.kronkorken, lang)}</span>
+      <span className="sr-only">{kkText(konto.kronkorken, lang)}</span>
+    </span>
   );
 }

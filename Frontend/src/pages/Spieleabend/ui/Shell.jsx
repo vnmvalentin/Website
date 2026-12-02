@@ -36,7 +36,7 @@ export default function SaShell() {
             <button type="button" onClick={toggleMute} className="sa-icon-btn" title={muted ? "Ton an" : "Ton aus"} aria-label={muted ? "Ton an" : "Ton aus"}>
               {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
             </button>
-            <BackToSite className="sa-btn sa-btn-sm sa-btn-ghost" iconSize={15} />
+            <BackToSite mitHerz className="sa-btn sa-btn-sm sa-btn-ghost" iconSize={15} />
           </div>
         </div>
       </header>

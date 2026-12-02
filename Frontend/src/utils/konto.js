@@ -100,6 +100,16 @@ export function ladeKonto() {
   return laeuft;
 }
 
+/**
+ * Neuer Stand der Kronkorken (config/kronkorken.js) — nach einem Kauf im Laden oder wenn der Server bei einem
+ * Spielstand oder Abzeichen meldet, dass welche dazugekommen sind. Ohne Konto passiert nichts. Wer den Stand ohne
+ * Anlass neu braucht (z. B. nach Spielzeit im Partykeller), ruft ladeKonto().
+ */
+export function setzeKronkorken(stand) {
+  if (!zustand.konto || !Number.isFinite(stand) || zustand.konto.kronkorken === stand) return;
+  setze({ konto: { ...zustand.konto, kronkorken: stand } });
+}
+
 /** Nach dem Abmelden (TwitchAuthProvider.logout) oder Löschen: Stand leeren, ohne den Server zu fragen */
 export function kontoAbgemeldet() {
   abgeglichenFuer = null;

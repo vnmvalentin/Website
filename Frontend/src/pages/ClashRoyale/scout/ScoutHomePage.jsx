@@ -59,7 +59,7 @@ function Podium({ players }) {
 }
 
 export default function ScoutHomePage() {
-  const { t, q } = useScoutText();
+  const { t, q, lang } = useScoutText();
   const { data: top } = useScout('/ranking/players');
   const podium = (top?.items || []).filter((p) => p.rank >= 1 && p.rank <= 3).sort((a, b) => a.rank - b.rank);
 
@@ -80,7 +80,7 @@ export default function ScoutHomePage() {
             <Tile to={`/clash/crown-series${q}`} img={crownSeriesImg} tone="purple" title={t.navCrown} text={t.tileCrown} cta={t.open} />
             <Tile to={`/clash/karten${q}`} img={cardsImg} tone="blue" title={t.navCards} text={t.tileCards} cta={t.open} />
           </div>
-          <HubSections title={t.moreTitle} />
+          <HubSections current="stats" lang={lang} />
         </div>
         <aside className="crs-homegrid-left flex flex-col gap-4 min-w-0">
           <SavedPanel which="favorites" />

@@ -95,6 +95,14 @@
 .bv-seg > button:hover:not(:disabled) { background: var(--bv-paper-2); }
 .bv-seg > button[aria-pressed="true"] { background: var(--bv-sea); color: #fff; }
 .bv-seg > button:disabled { cursor: not-allowed; opacity: 0.6; }
+/* Auswahl mit vielen Einträgen (Designs aus dem Laden): einzelne Knöpfe, die in die nächste Zeile umbrechen */
+.bv-wahl { display: flex; flex-wrap: wrap; gap: 6px; }
+.bv-wahl > button {
+  padding: 5px 10px; font-size: 13px; font-weight: 600; color: var(--bv-ink-2); background: var(--bv-paper);
+  border: 2px solid var(--bv-ink); border-radius: 6px; transition: background-color 120ms, color 120ms;
+}
+.bv-wahl > button:hover { background: var(--bv-paper-2); }
+.bv-wahl > button[aria-pressed="true"] { background: var(--bv-sea); color: #fff; }
 
 /* ── Eingaben ────────────────────────────────────────────────────────────── */
 .bv-input {
@@ -167,6 +175,34 @@
 }
 .bv-ego-cross[data-reach="1"] { width: 30px; height: 30px; margin: -15px 0 0 -15px; border-color: var(--bv-sun); border-width: 3px; }
 .bv-ego-arrow { position: absolute; pointer-events: none; line-height: 0; }
+.bv-ego-hint {
+  position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; white-space: nowrap;
+  padding: 3px 10px; border-radius: 5px; font-size: 13px; font-weight: 700; color: var(--bv-ink);
+  background: var(--bv-sun); border: 2px solid var(--bv-ink);
+}
+/* Punktestand oben im Bild (Blobby 3D) */
+.bv-ego-board {
+  display: flex; align-items: center; gap: 10px; padding: 4px 12px; border-radius: 8px;
+  background: var(--bv-paper); border: 2px solid var(--bv-ink); box-shadow: 0 3px 0 var(--bv-ink); color: var(--bv-ink);
+}
+.bv-ego-team {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 150px; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; font-size: 13px; font-weight: 700;
+}
+.bv-ego-team::before { content: ""; flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--team); border: 2px solid var(--bv-ink); }
+.bv-ego-team-r { flex-direction: row-reverse; }
+.bv-ego-score {
+  font-family: "Lilita One", sans-serif; font-size: 28px; line-height: 1; min-width: 26px; text-align: center;
+  font-variant-numeric: tabular-nums; padding: 2px 6px; border-radius: 6px; transition: background-color 160ms, color 160ms;
+}
+.bv-ego-score[data-punkt="1"] { background: var(--bv-sun); }
+.bv-ego-colon { font-family: "Lilita One", sans-serif; font-size: 22px; opacity: 0.4; }
+.bv-ego-punkt {
+  display: flex; flex-direction: column; align-items: center; padding: 6px 16px; border-radius: 8px; text-align: center;
+  background: var(--team); color: #fff; border: 2px solid var(--bv-ink); box-shadow: 0 3px 0 var(--bv-ink);
+}
+.bv-ego-punkt > b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 24px; line-height: 1.15; text-shadow: 0 2px 0 rgb(18 48 77 / 0.55); }
+.bv-ego-punkt > span { font-size: 12px; font-weight: 700; opacity: 0.95; }
 .bv-ego-dash {
   position: absolute; left: 50%; top: calc(50% + 34px); width: 56px; height: 6px; margin-left: -28px; pointer-events: none;
   background: rgb(8 16 28 / 0.55); border: 1.5px solid rgb(255 255 255 / 0.7); border-radius: 3px; overflow: hidden;

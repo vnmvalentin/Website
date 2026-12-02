@@ -124,7 +124,7 @@ export default function TimerPanel({ timer, now, t, compact = false, actions }) 
         manualTimeError
           ? "text-red-400 ring-red-500/60"
           : editingTime
-            ? "text-white ring-violet-500 bg-white/[0.06]"
+            ? "text-white ring-accent bg-white/[0.06]"
             : `text-white ring-transparent ${idleClass}`
       }`}
     />
@@ -181,11 +181,11 @@ export default function TimerPanel({ timer, now, t, compact = false, actions }) 
               }}
               onBlur={applyDuration}
               className={`w-28 h-8 px-2 bg-white/[0.06] text-center text-sm font-semibold tabular-nums rounded-sm outline-none ring-1 transition-colors ${
-                durationError ? "text-red-400 ring-red-500/60" : "text-white ring-transparent focus:ring-violet-500"
+                durationError ? "text-red-400 ring-red-500/60" : "text-white ring-transparent focus:ring-accent"
               }`}
             />
           </label>
-          {durationError && <p className="text-[11px] text-red-400 mt-1 text-right">{t.timeFormat}</p>}
+          {durationError && <p className="text-xs text-red-400 mt-1 text-right">{t.timeFormat}</p>}
           <p className="text-xs text-white/40 mt-1">{t.timerStartHint}</p>
         </div>
       )}
@@ -210,7 +210,7 @@ export default function TimerPanel({ timer, now, t, compact = false, actions }) 
 
         {clock("flex-1 min-w-[6.5rem] md:flex-none md:w-[6.5rem] h-8 mx-0.5 bg-transparent text-lg rounded-[3px]", "hover:bg-white/[0.06]")}
         {manualTimeError && (
-          <p className="absolute left-0 top-full mt-1.5 z-20 px-2 py-1 bg-[#1c1c27] ring-1 ring-red-500/40 rounded-sm text-[11px] text-red-400 whitespace-nowrap">{t.timeFormat}</p>
+          <p className="absolute left-0 top-full mt-1.5 z-20 px-2 py-1 bg-surface-raised ring-1 ring-red-500/40 rounded-sm text-xs text-red-400 whitespace-nowrap">{t.timeFormat}</p>
         )}
 
         <button type="button" onClick={actions.reset} title={t.reset} aria-label={t.reset} className="w-8 h-8 shrink-0 flex items-center justify-center rounded-[3px] text-white/45 hover:text-white hover:bg-white/10 transition-colors">
@@ -226,12 +226,12 @@ export default function TimerPanel({ timer, now, t, compact = false, actions }) 
         >
           {/* Ausgeblendet und Countdown sind die Zustände, die man sonst übersieht */}
           {!visible && <EyeOff size={14} className="text-amber-300" />}
-          {countdown && <Hourglass size={14} className="text-violet-300" />}
+          {countdown && <Hourglass size={14} className="text-accent-soft" />}
           <Settings size={15} />
         </button>
 
         {menuOpen && (
-          <div className="absolute left-0 md:left-auto md:right-0 top-full mt-1.5 z-20 w-72 max-w-[calc(100vw-1rem)] p-3 flex flex-col gap-2.5 bg-[#1c1c27] rounded-md shadow-xl shadow-black/50">
+          <div className="absolute left-0 md:left-auto md:right-0 top-full mt-1.5 z-20 w-72 max-w-[calc(100vw-1rem)] p-3 flex flex-col gap-2.5 bg-surface-raised rounded-md shadow-xl shadow-black/50">
             {extras}
           </div>
         )}
@@ -248,7 +248,7 @@ export default function TimerPanel({ timer, now, t, compact = false, actions }) 
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
           <h3 className={LABEL}>{t.timer}</h3>
-          <div className="flex items-center gap-2.5 text-[11px] font-bold">
+          <div className="flex items-center gap-2.5 text-xs font-bold">
             {/* Ausgeblendet ist der Zustand, den man sonst übersieht */}
             {!visible && (
               <span className="flex items-center gap-1 text-amber-300"><EyeOff size={12} /> {t.timerHiddenShort}</span>
@@ -262,7 +262,7 @@ export default function TimerPanel({ timer, now, t, compact = false, actions }) 
             {clock("w-full h-20 bg-black/30 text-[2.5rem] leading-none rounded-sm", "hover:bg-black/45")}
             {!editingTime && <Pencil size={12} className="absolute right-2 top-2 text-white/25 pointer-events-none" />}
           </div>
-          {manualTimeError && <p className="text-[11px] text-red-400 mt-1.5">{t.timeFormat}</p>}
+          {manualTimeError && <p className="text-xs text-red-400 mt-1.5">{t.timeFormat}</p>}
         </div>
 
         <div className="grid grid-cols-[1fr_auto] gap-2">

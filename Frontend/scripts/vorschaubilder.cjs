@@ -1,10 +1,13 @@
 // scripts/vorschaubilder.cjs — fotografiert die Vorschaubilder für Startseite, Türen und Zwischenseiten
 // (public/media/previews/<id>.webp, Liste der Bilder je Eintrag: src/config/navigation.js → previews).
 //
-// Aufruf (Dev-Server muss laufen, Backend oder Attrappe auf 3001 für adVentures):
+// Aufruf (Dev-Server muss laufen):
 //   node scripts/vorschaubilder.cjs [id …]        ohne id: alle
+// Abstimmungen, Giveaways und Discord-Bot bekommen ihre Beispieldaten hier im Skript (Anfragen an /api werden im
+// Browser beantwortet) — sie brauchen kein Backend. Am sichersten läuft alles über den Prüfstand (siehe unten): dessen
+// Dev-Server leitet /api nicht an das laufende Backend auf 3001.
 //
-// Overlays und Twitch-Widgets kommen aus der Galerie /tools/vorlagen (dort laufen die echten Komponenten mit
+// Overlays und Twitch-Widgets kommen aus der Vorschau der Produktseiten /tools/<produkt> (dort laufen die echten Komponenten mit
 // Beispieldaten), Spiele aus einer laufenden Partie — das Menü allein zeigt nicht, was man spielt.
 //
 // Virtual Farm (angemeldeter Spielstand) und Blobby Volley (zwei Spieler) brauchen den Prüfstand:
@@ -38,12 +41,33 @@ async function shootElement(p, selector, file, { pad = 40 } = {}) {
   void pad;
 }
 
-/** Vorschaufläche einer Galerie-Kachel fotografieren */
-async function galleryShot(p, file, reiter, index, waitMs = 2500) {
-  await p.goto(`${BASE}/tools/vorlagen?reiter=${reiter}`, { waitUntil: 'networkidle2' });
+/**
+ * Anfragen an /api im Browser beantworten (Beispieldaten statt Backend). `daten`: Pfad → Antwort; Pfade ohne Eintrag
+ * bekommen {}. Optional eine angemeldete Zuschauerin vortäuschen (nur auf localhost).
+ */
+async function beispielApi(p, daten, { angemeldet = false } = {}) {
+  if (angemeldet) {
+    await p.evaluateOnNewDocument(() => {
+      if (location.hostname !== 'localhost') return;
+      localStorage.setItem('twitchUser', JSON.stringify({ id: 'demo', login: 'zuschauer', display_name: 'Zuschauer' }));
+      localStorage.setItem('twitchAccessToken', 'demo');
+    });
+  }
+  await p.setRequestInterception(true);
+  p.on('request', (req) => {
+    const u = new URL(req.url());
+    if (!u.pathname.startsWith('/api/')) return req.continue();
+    const antwort = typeof daten === 'function' ? daten(u.pathname) : daten[u.pathname];
+    return req.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(antwort ?? {}) });
+  });
+}
+const inTagen = (d) => new Date(Date.now() + d * 864e5).toISOString();
+
+/** Vorschau einer Produktseite fotografieren; `zeige` hält bei den Twitch-Overlays ein Modul fest (?vorschau=) */
+async function productShot(p, file, produkt, zeige, waitMs = 2500) {
+  await p.goto(`${BASE}/tools/${produkt}${zeige ? `?vorschau=${zeige}` : ''}`, { waitUntil: 'networkidle2' });
   await wait(waitMs);
-  const tiles = await p.$$('[data-gallery-preview]');
-  await shootElement(p, tiles[index], file);
+  await shootElement(p, '[data-product-preview]', file);
 }
 
 const SHOTS = {
@@ -205,101 +229,111 @@ const SHOTS = {
     await p.screenshot({ path: file, type: 'webp', quality: 80 });
   },
   // Blobby Volley: echte Partie. Der Browser sitzt auf Platz 1 (ein kleiner Bot drückt seine Tasten), ein zweiter
-  // Bot spielt Platz 2 direkt über den Socket. Fotografiert wird das Spielfeld mitten im Ballwechsel; das zweite Bild zeigt
-  // dieselbe Partie in der 3D-Ansicht. Braucht den Blobby-Server (Prüfstand, siehe Kopf).
-  blobby: async (p, file) => {
-    const OPTS = { path: '/blobby-socket', transports: ['websocket'] };
-    const verbinde = () => new Promise((ok, nein) => {
-      const s = io(BASE, OPTS);
-      s.on('connect', () => ok(s));
-      s.on('connect_error', () => { s.close(); nein(new Error('Blobby-Server nicht erreichbar — Prüfstand starten (siehe Kopf)')); });
-    });
-    const frage = (s, ev, daten) => new Promise((ok) => s.emit(ev, daten, ok));
-    // Raum anlegen und den Platz gleich wieder freigeben — die Seite übernimmt ihn über den gemerkten Namen
-    const a = await verbinde();
-    const raum = await frage(a, 'bv:create', { name: 'Valentin', settings: { mode: '1v1', crossNet: true, maxTouches: 0, powerups: true, field: 'classic' } });
-    a.disconnect();
-    // Das Feld ist im Fenster nur gut 550 Punkte breit — doppelte Dichte, damit das Bild Kartengröße hat
-    await p.setViewport({ width: W, height: H, deviceScaleFactor: 2.2 });
-    await p.evaluateOnNewDocument((code) => {
-      localStorage.setItem('blobby_session', JSON.stringify({ code, name: 'Valentin' }));
-      localStorage.setItem('blobby_last_name', 'Valentin');
-      localStorage.setItem('blobby_view', '2d');
-    }, raum.code);
-    await p.goto(`${BASE}/blobby/${raum.code}`, { waitUntil: 'networkidle2' });
-    await wait(1500);
-    const b = await verbinde();
-    await frage(b, 'bv:join', { code: raum.code, name: 'Mika' });
-    let tick = null;
-    b.on('bv:tick', (t) => { tick = t; });
+  // Bot spielt Platz 2 direkt über den Socket. Fotografiert wird das Spielfeld mitten im Ballwechsel; das zweite Bild ist
+  // eine zweite Partie mit Partyregeln — bewusst nicht die 3D-Ansicht (Nutzer 20.11.2026: Blobby 3D ist ein eigenes
+  // Spiel mit eigener Karte). Braucht den Blobby-Server (Prüfstand, siehe Kopf).
+  blobby: async (seite, datei) => {
+    // Eine Partie spielen und im guten Moment fotografieren; party: Partyregeln des Raums
+    const partie = async (p, party, file) => {
+      const OPTS = { path: '/blobby-socket', transports: ['websocket'] };
+      const verbinde = () => new Promise((ok, nein) => {
+        const s = io(BASE, OPTS);
+        s.on('connect', () => ok(s));
+        s.on('connect_error', () => { s.close(); nein(new Error('Blobby-Server nicht erreichbar — Prüfstand starten (siehe Kopf)')); });
+      });
+      const frage = (s, ev, daten) => new Promise((ok) => s.emit(ev, daten, ok));
+      // Raum anlegen und den Platz gleich wieder freigeben — die Seite übernimmt ihn über den gemerkten Namen
+      const a = await verbinde();
+      const raum = await frage(a, 'bv:create', { name: 'Valentin', settings: { mode: '1v1', crossNet: true, maxTouches: 0, powerups: true, field: 'classic', party } });
+      a.disconnect();
+      // Das Feld ist im Fenster nur gut 550 Punkte breit — doppelte Dichte, damit das Bild Kartengröße hat
+      await p.setViewport({ width: W, height: H, deviceScaleFactor: 2.2 });
+      await p.evaluateOnNewDocument((code) => {
+        localStorage.setItem('blobby_session', JSON.stringify({ code, name: 'Valentin' }));
+        localStorage.setItem('blobby_last_name', 'Valentin');
+        localStorage.setItem('blobby_view', '2d');
+      }, raum.code);
+      await p.goto(`${BASE}/blobby/${raum.code}`, { waitUntil: 'networkidle2' });
+      await wait(1500);
+      const b = await verbinde();
+      await frage(b, 'bv:join', { code: raum.code, name: 'Mika' });
+      let tick = null;
+      b.on('bv:tick', (t) => { tick = t; });
 
-    // Bot: zum erwarteten Landepunkt laufen, springen, wenn der Ball über einem ist. Damit Punkte fallen, patzt
-    // der Empfänger ab und zu (bleibt stehen), sobald der Ball die Seite wechselt — sonst endet kein Ballwechsel.
-    const patzt = { 1: false, 2: false };
-    let seite = 0;
-    const merke = (t) => {
-      if (t.ph !== 'rally') { patzt[1] = patzt[2] = false; seite = 0; return; }
-      const s = t.b[0] < 400 ? 1 : 2;
-      if (s !== seite) { seite = s; patzt[s] = Math.random() < 0.3; }
-    };
-    const will = (t, slot) => {
-      if (patzt[slot]) return { left: false, right: false, jump: false };
-      const [bx, by, bvx, bvy] = t.b;
-      const ich = t.pl[slot];
-      const links = slot === 1;
-      let x = bx, y = by, vx = bvx, vy = bvy;
-      for (let i = 0; i < 120 && y < 360; i++) { vy += 0.287; x += vx; y += vy; if (x < 32) { x = 32; vx = -vx; } if (x > 768) { x = 768; vx = -vx; } }
-      const beiMir = links ? bx < 400 : bx > 400;
-      const landetBeiMir = links ? x < 400 : x > 400;
-      let ziel = links ? 210 : 590;
-      if (beiMir || landetBeiMir) ziel = (landetBeiMir ? x : bx) + (links ? -16 : 16);
-      ziel = links ? Math.min(360, Math.max(40, ziel)) : Math.max(440, Math.min(760, ziel));
-      const nah = beiMir && Math.abs(bx - ich[0]) < 70 && by > ich[1] - 260 && by < ich[1] - 60 && bvy > -2;
-      return { left: ziel - ich[0] < -6, right: ziel - ich[0] > 6, jump: nah || (t.ph === 'serve' && links && t.f % 150 > 75) };
-    };
-    const TASTE = { left: 'KeyA', right: 'KeyD', jump: 'KeyW' };
-    const gedrueckt = { left: false, right: false, jump: false };
-    let seq = 0, maske = -1;
-    // Ausschnitt: das Spielfeld füllt das Bild. Es ist 4:3, die Karte 16:10 — oben fällt etwas Himmel weg,
-    // unten etwas mehr Sand (der Ball fliegt oben, dort bleibt mehr stehen).
-    const ausschnitt = () => p.evaluate(() => {
-      const c = document.querySelector('canvas').getBoundingClientRect();
-      const rand = 4; // Rahmen des Spielfelds bleibt draußen
-      const w = c.width - 2 * rand, h = w / 1.6;
-      return { x: c.left + rand, y: c.top + (c.height - h) * 0.32, width: w, height: h };
-    });
-    // Guter Moment: Ball hoch in der Luft nahe am Pfeiler, ein Blob im Sprung, ein paar Punkte auf der Tafel
-    const gut = (t) => t.ph === 'rally' && t.b[1] > 115 && t.b[1] < 280 && t.b[0] > 250 && t.b[0] < 550
-      && (t.pl[1][5] === 0 || t.pl[2][5] === 0) && t.sc[0] + t.sc[1] >= 3 && t.sc[0] > 0 && t.sc[1] > 0;
-    const spiele = async (bis) => {
-      const ende = Date.now() + 240000;
-      for (;;) {
-        if (Date.now() > ende) throw new Error('kein passender Ballwechsel in 4 Minuten');
-        await wait(12);
-        const t = tick;
-        if (!t) continue;
-        merke(t);
-        const w2 = will(t, 2);
-        const m = (w2.left ? 1 : 0) | (w2.right ? 2 : 0) | (w2.jump ? 4 : 0);
-        if (m !== maske) { maske = m; b.emit('bv:input', { ...w2, seq: ++seq }); }
-        const w1 = will(t, 1);
-        for (const k of Object.keys(TASTE)) {
-          if (w1[k] !== gedrueckt[k]) { gedrueckt[k] = w1[k]; await (w1[k] ? p.keyboard.down(TASTE[k]) : p.keyboard.up(TASTE[k])); }
+      // Bot: zum erwarteten Landepunkt laufen, springen, wenn der Ball über einem ist. Damit Punkte fallen, patzt
+      // der Empfänger ab und zu (bleibt stehen), sobald der Ball die Seite wechselt — sonst endet kein Ballwechsel.
+      const patzt = { 1: false, 2: false };
+      let seite = 0;
+      const merke = (t) => {
+        if (t.ph !== 'rally') { patzt[1] = patzt[2] = false; seite = 0; return; }
+        const s = t.b[0] < 400 ? 1 : 2;
+        if (s !== seite) { seite = s; patzt[s] = Math.random() < 0.3; }
+      };
+      const will = (t, slot) => {
+        if (patzt[slot]) return { left: false, right: false, jump: false };
+        const [bx, by, bvx, bvy] = t.b;
+        const ich = t.pl[slot];
+        const links = slot === 1;
+        let x = bx, y = by, vx = bvx, vy = bvy;
+        for (let i = 0; i < 120 && y < 360; i++) { vy += 0.287; x += vx; y += vy; if (x < 32) { x = 32; vx = -vx; } if (x > 768) { x = 768; vx = -vx; } }
+        const beiMir = links ? bx < 400 : bx > 400;
+        const landetBeiMir = links ? x < 400 : x > 400;
+        let ziel = links ? 210 : 590;
+        if (beiMir || landetBeiMir) ziel = (landetBeiMir ? x : bx) + (links ? -16 : 16);
+        ziel = links ? Math.min(360, Math.max(40, ziel)) : Math.max(440, Math.min(760, ziel));
+        const nah = beiMir && Math.abs(bx - ich[0]) < 70 && by > ich[1] - 260 && by < ich[1] - 60 && bvy > -2;
+        return { left: ziel - ich[0] < -6, right: ziel - ich[0] > 6, jump: nah || (t.ph === 'serve' && links && t.f % 150 > 75) };
+      };
+      const TASTE = { left: 'KeyA', right: 'KeyD', jump: 'KeyW' };
+      const gedrueckt = { left: false, right: false, jump: false };
+      let seq = 0, maske = -1;
+      // Ausschnitt: das Spielfeld füllt das Bild. Es ist 4:3, die Karte 16:10 — oben fällt etwas Himmel weg,
+      // unten etwas mehr Sand (der Ball fliegt oben, dort bleibt mehr stehen).
+      const ausschnitt = () => p.evaluate(() => {
+        const c = document.querySelector('canvas').getBoundingClientRect();
+        const rand = 4; // Rahmen des Spielfelds bleibt draußen
+        const w = c.width - 2 * rand, h = w / 1.6;
+        return { x: c.left + rand, y: c.top + (c.height - h) * 0.32, width: w, height: h };
+      });
+      // Guter Moment: Ball hoch in der Luft nahe am Pfeiler, ein Blob im Sprung, ein paar Punkte auf der Tafel. Mit
+      // Partyregeln fallen kaum Punkte (der Riesenball prallt auch vom patzenden Blob ab) — dort reicht eine halbe Minute Spiel.
+      const start = Date.now();
+      const punkte = (t) => (party.length ? Date.now() - start > 30000 : t.sc[0] + t.sc[1] >= 3 && t.sc[0] > 0 && t.sc[1] > 0);
+      const gut = (t) => t.ph === 'rally' && t.b[1] > 115 && t.b[1] < 280 && t.b[0] > 250 && t.b[0] < 550
+        && (t.pl[1][5] === 0 || t.pl[2][5] === 0) && punkte(t);
+      const spiele = async (bis) => {
+        const ende = Date.now() + 240000;
+        for (;;) {
+          if (Date.now() > ende) throw new Error('kein passender Ballwechsel in 4 Minuten');
+          await wait(12);
+          const t = tick;
+          if (!t) continue;
+          merke(t);
+          const w2 = will(t, 2);
+          const m = (w2.left ? 1 : 0) | (w2.right ? 2 : 0) | (w2.jump ? 4 : 0);
+          if (m !== maske) { maske = m; b.emit('bv:input', { ...w2, seq: ++seq }); }
+          const w1 = will(t, 1);
+          for (const k of Object.keys(TASTE)) {
+            if (w1[k] !== gedrueckt[k]) { gedrueckt[k] = w1[k]; await (w1[k] ? p.keyboard.down(TASTE[k]) : p.keyboard.up(TASTE[k])); }
+          }
+          if (t.pl[2][8] >= 0) b.emit('bv:power');
+          if (bis(t)) return;
         }
-        if (t.pl[2][8] >= 0) b.emit('bv:power');
-        if (bis(t)) return;
+      };
+      try {
+        await spiele(gut);
+        await p.screenshot({ path: file, type: 'webp', quality: 82, clip: await ausschnitt() });
+      } finally {
+        b.disconnect();
       }
     };
+    // Zwei Partien, zwei verschiedene Bilder: klassisch, dann mit Riesenball und Mini-Netz (Partyregeln)
+    await partie(seite, [], datei);
+    const zweite = await seite.browserContext().newPage();
     try {
-      await spiele(gut);
-      await p.screenshot({ path: file, type: 'webp', quality: 82, clip: await ausschnitt() });
-      // 3D-Ansicht derselben Partie: umschalten, kurz weiterspielen, nächsten guten Moment abwarten
-      await clickText(p, '3D', 'button');
-      const ab = Date.now() + 2500;
-      await spiele((t) => Date.now() > ab && gut(t));
-      await p.screenshot({ path: file.replace('.webp', '-2.webp'), type: 'webp', quality: 82, clip: await ausschnitt() });
+      await partie(zweite, ['riesenball', 'mininetz'], datei.replace('.webp', '-2.webp'));
     } finally {
-      b.disconnect();
+      await zweite.close();
     }
   },
   'seed-runners': async (p, file) => {
@@ -307,12 +341,21 @@ const SHOTS = {
     await wait(3000);
     await p.screenshot({ path: file, type: 'webp', quality: 80 });
   },
+  // Sacrifice & Sigils: Übung am Tisch im Kerzenlicht (3D) — im Hauptmenü „Übung“ → „An den Tisch“, dann liegt der Draft
+  // auf dem Tisch (Ablauf wie src/pages/SacrificeSigils/tools/tisch/menue.cjs). Die Seite /uebung allein zeigt nur das Formular.
   'sacrifice-and-sigils': async (p, file) => {
-    await p.goto(`${BASE}/sacrifice-and-sigils/uebung`, { waitUntil: 'networkidle2' });
-    await wait(1200);
-    await clickText(p, 'OK');
-    await clickText(p, 'Spiel beginnen');
-    await wait(5000);
+    await p.evaluateOnNewDocument(() => {
+      localStorage.setItem('ss_prefs_v1', JSON.stringify({ v: 2, motionHintSeen: true, reduceMotion: false, speed: 2, tipsOff: true, table3d: true, seenTips: [], name: 'Valentin' }));
+    });
+    await p.goto(`${BASE}/sacrifice-and-sigils`, { waitUntil: 'networkidle2' });
+    await p.waitForSelector('[data-menu="practice"]', { timeout: 60000 });
+    await wait(1500);
+    await p.click('[data-menu="practice"]');
+    await wait(300);
+    await p.click('[data-menu="practice-go"]');
+    await p.waitForFunction(() => window.__ssRoom?.stats().stage === 'draft', { timeout: 60000 });
+    await p.mouse.move(5, 5);
+    await wait(3500);
     await p.screenshot({ path: file, type: 'webp', quality: 80 });
   },
   'flick-soccer': async (p, file) => {
@@ -347,12 +390,15 @@ const SHOTS = {
       await seite.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Los' && !b.disabled), { timeout: 180000 });
       await seite.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Los').click());
       await wait(2500);
-      // Monster in Blickrichtung vor die Spielerin stellen und dort festhalten
+      // Monster in Blickrichtung vor die Spielerin stellen, zu ihr gedreht, und dort festhalten (Jäger schauen in
+      // Laufrichtung monster.fx/fz — ohne Drehen sah man es von hinten, Nutzer 20.11.2026)
       await seite.evaluate((d) => {
         const { player, monster } = window.__lo._debug;
         setInterval(() => {
           monster.x = player.x - Math.sin(player.yaw) * d;
           monster.z = player.z - Math.cos(player.yaw) * d;
+          monster.fx = Math.sin(player.yaw);
+          monster.fz = Math.cos(player.yaw);
           monster.state = 'chase';
           monster.freezeUntil = 1e9;
           player.battery = 100;
@@ -377,27 +423,32 @@ const SHOTS = {
       await zweite.close();
     }
   },
-  // Tanzfigur: der Baukasten mit einer fertig angezogenen Figur, zweites Bild mit anderem Outfit und Tanz
+  // „Dein Blob“ (/tanzfigur): die Umkleide mit einem angezogenen Blob, zweites Bild mit anderem Aussehen und Tanz.
+  // Das Aussehen kommt aus dem Browser (dieselben Einträge wie im Partykeller) — nur Stücke, die jedem gehören.
   tanzfigur: async (p, file) => {
-    const figur = async (seite, look, tanz, ziel) => {
-      // Größer als das Kartenformat: der ganze Baukasten muss samt seitlichem Rand (16:10) ins Fenster passen
+    const blob = async (seite, skin, teile, tanz, ziel) => {
+      // Größer als das Kartenformat: Vorschau und Auswahl müssen samt seitlichem Rand (16:10) ins Fenster passen
       await seite.setViewport({ width: 1500, height: 1000, deviceScaleFactor: 1 });
-      await seite.evaluateOnNewDocument((l) => localStorage.setItem('tanzfigurEntwurf', JSON.stringify(l)), look);
+      await seite.evaluateOnNewDocument((skin, teile) => {
+        localStorage.setItem('spieleabend.prefs', JSON.stringify({ name: 'Gast', skin }));
+        localStorage.setItem('partykeller.prefs', JSON.stringify({ teile }));
+        localStorage.setItem('partykeller.blobSachen', '1');
+      }, skin, teile);
       await seite.goto(`${BASE}/tanzfigur`, { waitUntil: 'networkidle2' });
-      await seite.waitForFunction(() => document.querySelector('canvas') && !document.body.innerText.includes('Figur wird geladen'), { timeout: 30000 });
+      await seite.waitForFunction(() => document.querySelector('canvas[data-blob-vorschau]') && !document.body.innerText.includes('Blob wird geladen'), { timeout: 30000 });
       if (tanz) await clickText(seite, tanz, 'button');
-      const karte = await seite.evaluateHandle(() => document.querySelector('canvas').closest('.grid'));
-      await karte.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      const karte = await seite.evaluateHandle(() => document.querySelector('canvas[data-blob-vorschau]').closest('.grid'));
+      await karte.evaluate((el) => el.scrollIntoView({ block: 'start' }));
       await wait(2600);
-      // Ausschnitt im Kartenformat 16:10 um den Baukasten
-      const r = await karte.evaluate((el) => { const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; });
-      const breite = r.h * 1.6;
-      await seite.screenshot({ path: ziel, type: 'webp', quality: 84, clip: { x: r.x + r.w / 2 - breite / 2, y: r.y, width: breite, height: r.h } });
+      // Ausschnitt im Kartenformat 16:10: volle Breite der Umkleide, von ihrer Oberkante an
+      const r = await karte.evaluate((el) => { const b = el.getBoundingClientRect(); return { x: b.left, y: Math.max(0, b.top), w: b.width, h: b.height }; });
+      // (nicht höher als die Umkleide selbst — sonst steht die Fußzeile der Seite mit im Bild)
+      await seite.screenshot({ path: ziel, type: 'webp', quality: 84, clip: { x: r.x, y: r.y, width: r.w, height: Math.min(r.w / 1.6, r.h + 12, 1000 - r.y) } });
     };
-    await figur(p, { hat: 'headphones', head: 'Casual2_Male', body: 'twitchHoodie', legs: 'joggerBlack', shoes: 'raveNeon', extra: 'glowsticks', skin: 1 }, null, file);
+    await blob(p, { c: 3, h: 0, f: 1, m: 0, o: 0, a: 0 }, { haare: 1, kopf: 1, brille: 1 }, null, file);
     const zweite = await p.browserContext().newPage();
     try {
-      await figur(zweite, { hat: 'crown', head: 'Pug', body: 'hoodieBolt', legs: 'shortsPurple', shoes: 'sneakerGold', extra: 'sunglasses', skin: 2 }, 'Disco', file.replace('.webp', '-2.webp'));
+      await blob(zweite, { c: 6, h: 0, f: 2, m: 0, o: 0, a: 0 }, { haare: 8, kopf: 3, brille: 2 }, 'Shuffle', file.replace('.webp', '-2.webp'));
     } finally {
       await zweite.close();
     }
@@ -413,32 +464,63 @@ const SHOTS = {
     await wait(3500);
     await p.screenshot({ path: file, type: 'webp', quality: 80 });
   },
-  // ── Overlays (echte Komponenten mit Beispieldaten in der Galerie /tools/vorlagen) ──
-  'win-tracker': (p, file) => galleryShot(p, file, 'win-tracker', 0),
-  'win-challenge': (p, file) => galleryShot(p, file, 'win-challenge', 0),
-  'twitch-poll': (p, file) => galleryShot(p, file, 'twitch', 0, 6000), // Demo-Umfrage soll Stimmen haben
-  'twitch-prediction': (p, file) => galleryShot(p, file, 'twitch', 1, 6000),
-  'twitch-goal': (p, file) => galleryShot(p, file, 'twitch', 2),
-  'twitch-stats': (p, file) => galleryShot(p, file, 'twitch', 3),
+  // ── Overlays (echte Komponenten mit Beispieldaten in der Vorschau der Produktseiten /tools/<produkt>) ──
+  'win-tracker': (p, file) => productShot(p, file, 'win-tracker'),
+  'win-challenge': (p, file) => productShot(p, file, 'win-challenge'),
+  'twitch-poll': (p, file) => productShot(p, file, 'twitch-overlays', 'poll', 6000), // Demo-Umfrage soll Stimmen haben
+  'twitch-prediction': (p, file) => productShot(p, file, 'twitch-overlays', 'prediction', 6000),
+  'twitch-goal': (p, file) => productShot(p, file, 'twitch-overlays', 'goal'),
+  'twitch-stats': (p, file) => productShot(p, file, 'twitch-overlays', 'stats'),
   bingo: async (p, file) => {
+    await beispielApi(p, { '/api/bingo/themes': { themes: [
+      { id: 'clash-royale', name: 'Clash Royale', wordsCount: 48 }, { id: 'stream', name: 'Stream-Bingo', wordsCount: 40 },
+      { id: 'speedrun', name: 'Speedrun', wordsCount: 32 },
+    ] } });
     await p.goto(`${BASE}/Bingo`, { waitUntil: 'networkidle2' });
     await wait(1500);
     await p.screenshot({ path: file, type: 'webp', quality: 80 });
   },
   // ── Community ──
   abstimmungen: async (p, file) => {
-    // Die Detailseite zeigt Fragen und Antworten — die Liste allein ist nur eine Zeile. Abstimmen nur angemeldet:
-    // Anmeldung im Browser vortäuschen (der Prüfstand beantwortet /api/auth/me).
-    await p.evaluateOnNewDocument(() => {
-      if (location.hostname !== 'localhost') return;
-      localStorage.setItem('twitchUser', JSON.stringify({ id: 'demo', login: 'zuschauer', display_name: 'Zuschauer' }));
-      localStorage.setItem('twitchAccessToken', 'demo');
-    });
+    // Die Detailseite mit Ergebnissen: angemeldet und schon abgestimmt, dann stehen Balken statt Formular da
+    const q1 = ['Clash Royale Turnier', 'Seed Runners Tagesrennen', 'Worldflip mit Zuschauern', 'Blobby Volley: König des Strandes'];
+    const q2 = ['Freitag, 19 Uhr', 'Samstag, 16 Uhr', 'Sonntag, 18 Uhr'];
+    const votes = { demo: { q1: q1[1], q2: [q2[0], q2[1]] } };
+    // feste Verteilung, damit das Bild bei jedem Lauf gleich aussieht
+    const wahl1 = [0, 1, 1, 2, 1, 0, 3, 1, 2, 1, 0, 1, 3, 1, 2, 0, 1, 1, 2, 1, 0, 1, 3, 1, 1, 2, 0, 1, 1, 2, 1, 3, 1, 0, 1, 2];
+    wahl1.forEach((w, i) => { votes[`u${i}`] = { q1: q1[w], q2: [q2[i % 3], ...(i % 4 === 0 ? [q2[(i + 1) % 3]] : [])] }; });
+    const poll = {
+      id: '1', title: 'Was spielen wir im nächsten Community-Stream?', endDate: inTagen(3), createdAt: inTagen(-2),
+      questions: [
+        { id: 'q1', type: 'single', question: 'Welches Spiel soll in den Stream?', options: q1 },
+        { id: 'q2', type: 'multiple', question: 'Wann kannst du dabei sein?', options: q2 },
+      ],
+      votes,
+    };
+    await beispielApi(p, { '/api/polls/1': poll, '/api/polls': [poll], '/api/auth/me': { id: 'demo', login: 'zuschauer', displayName: 'Zuschauer' } }, { angemeldet: true });
     await p.goto(`${BASE}/Abstimmungen/1`, { waitUntil: 'networkidle2' });
     await wait(1500);
     await p.screenshot({ path: file, type: 'webp', quality: 80 });
   },
   giveaways: async (p, file) => {
+    // Zwei laufende Giveaways und ein vergangenes; angemeldet, Bedingungen erfüllt — der Knopf „Mitmachen“ ist frei
+    const active = [
+      { id: 'g1', title: 'Wochenend-Giveaway', prize: 'Pass Royale (Clash Royale)', endDate: inTagen(2), count: 37, quantity: 1, ziehung: 'stream',
+        bedingungen: { follow: true, discord: false, streams: 2 }, wege: { chat: true, discord: true }, stichwort: '!dabei', zustand: 'offen' },
+      { id: 'g2', title: 'Turnier-Preis', prize: 'Steam-Guthaben 20 €', endDate: inTagen(5), count: 14, quantity: 2, ziehung: 'auto',
+        bedingungen: { follow: true, discord: true, streams: 0 }, wege: { chat: false, discord: true }, stichwort: '', zustand: 'offen' },
+    ];
+    const expired = [
+      { id: 'g0', title: 'Herbst-Giveaway', prize: 'Merch-Paket', endDate: inTagen(-9), drawnAt: inTagen(-9), count: 52, quantity: 1, zustand: 'gezogen',
+        bedingungen: { follow: true, discord: false, streams: 0 }, wege: { chat: true, discord: false }, winners: [{ name: 'LenaPlays' }] },
+    ];
+    await beispielApi(p, (pfad) => {
+      if (pfad === '/api/giveaways') return { active, expired };
+      if (pfad === '/api/giveaways/mein') return { dabei: [], betreiber: false };
+      if (pfad.endsWith('/pruefen')) return { ok: true, ergebnisse: [{ id: 'follow', ok: true }, { id: 'discord', ok: true }, { id: 'streams', ok: true, wert: 3, noetig: 2 }] };
+      if (pfad === '/api/auth/me') return { id: 'demo', login: 'zuschauer', displayName: 'Zuschauer' };
+      return {};
+    }, { angemeldet: true });
     await p.goto(`${BASE}/Giveaways`, { waitUntil: 'networkidle2' });
     await wait(1500);
     await p.screenshot({ path: file, type: 'webp', quality: 80 });

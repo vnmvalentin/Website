@@ -2,7 +2,8 @@
 
 .sm-root {
   position: fixed;
-  inset: 0 auto 0 0;
+  /* oben die Kopfzeile der Website (56 px + Linie, ui/Shell.jsx) */
+  inset: 57px auto 0 0;
   z-index: 6;
   width: min(500px, 46vw);
   display: flex;
@@ -137,7 +138,6 @@
 }
 .sm-quiet b { font-weight: 600; color: rgb(232 223 204 / 0.85); }
 .sm-quiet:hover, .sm-quiet:focus-visible { color: var(--bone); outline: none; }
-.sm-foot { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: clamp(4px, 2vh, 20px); }
 
 /* Flache Fenster (Handy quer, Phase 7): alle sieben Zeilen ohne Scrollen — Titel kleiner, Unterzeile und
    Zeiger-Erklärung weg (ohne Maus gibt es kein Drüberfahren), Zeilen dichter. Der Rest der Spalte scrollt. */
@@ -155,7 +155,6 @@
   .sm-root .sm-word { font-size: 17px; }
   .sm-hint:not(.sm-hint-static) { display: none; }
   .sm-hint-static { font-size: 13px; }
-  .sm-foot { margin-top: 4px; }
 }
 
 

@@ -118,7 +118,107 @@ const COVER = {
       titel(g, "?", 392, 128, "#ffe9a8", 30);
     },
   },
+  memory: {
+    seite: "#1f5c57",
+    malen(g, w, h) {
+      g.fillStyle = "#1f5c57";
+      g.fillRect(0, 0, w, h);
+      titel(g, "Memory", w, 46, "#f6f0e2", 42);
+      // sechs Karten: zwei offen mit demselben Stern, die anderen verdeckt
+      for (let r = 0; r < 2; r += 1) {
+        for (let c = 0; c < 3; c += 1) {
+          const x = 30 + c * 68;
+          const y = 96 + r * 92;
+          const offen = (r === 0 && c === 0) || (r === 1 && c === 2);
+          g.fillStyle = offen ? "#f6f0e2" : "#12403c";
+          g.fillRect(x, y, 60, 80);
+          g.strokeStyle = "#d9a441";
+          g.lineWidth = 3;
+          g.strokeRect(x + 3, y + 3, 54, 74);
+          if (!offen) continue;
+          g.fillStyle = "#f4a20d";
+          g.beginPath();
+          for (let i = 0; i < 10; i += 1) {
+            const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+            const rad = i % 2 ? 9 : 22;
+            g.lineTo(x + 30 + Math.cos(a) * rad, y + 40 + Math.sin(a) * rad);
+          }
+          g.closePath();
+          g.fill();
+        }
+      }
+    },
+  },
+  schiffe: {
+    seite: "#0b3655",
+    malen(g, w, h) {
+      g.fillStyle = "#0b3655";
+      g.fillRect(0, 0, w, h);
+      titel(g, ["Schiffe", "versenken"], w, 34, "#f3f1ea", 32);
+      // Meer mit Raster, ein Schiff, Treffer und Wasser
+      g.fillStyle = "#1c6190";
+      g.fillRect(28, 100, 200, 170);
+      g.strokeStyle = "rgba(255, 255, 255, 0.22)";
+      g.lineWidth = 2;
+      for (let i = 0; i <= 5; i += 1) {
+        g.beginPath();
+        g.moveTo(28 + i * 40, 100);
+        g.lineTo(28 + i * 40, 270);
+        g.moveTo(28, 100 + i * 34);
+        g.lineTo(228, 100 + i * 34);
+        g.stroke();
+      }
+      g.fillStyle = "#8c96a2";
+      g.beginPath();
+      g.ellipse(128, 185, 76, 13, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillRect(114, 166, 28, 14);
+      for (const [x, y, f] of [[88, 185, "#e23a3a"], [168, 185, "#e23a3a"], [48, 117, "#f3f1ea"], [208, 253, "#f3f1ea"], [168, 117, "#f3f1ea"]]) {
+        g.fillStyle = f;
+        g.beginPath();
+        g.arc(x, y, 9, 0, Math.PI * 2);
+        g.fill();
+      }
+    },
+  },
+  kniffel: {
+    seite: "#0e3a26",
+    malen(g, w, h) {
+      g.fillStyle = "#0e3a26";
+      g.fillRect(0, 0, w, h);
+      titel(g, "Kniffel", w, 46, "#f4efe2", 42);
+      // drei Würfel
+      const augen = { 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] };
+      for (const [x, y, n, dreh] of [[70, 150, 5, -0.2], [176, 138, 6, 0.25], [124, 226, 3, 0.1]]) {
+        g.save();
+        g.translate(x, y);
+        g.rotate(dreh);
+        g.fillStyle = "#f4efe2";
+        g.fillRect(-36, -36, 72, 72);
+        g.fillStyle = "#22201f";
+        for (const [ax, ay] of augen[n]) {
+          g.beginPath();
+          g.arc(ax * 20, ay * 20, 7, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.restore();
+      }
+    },
+  },
 };
+
+/** Maler für das Titelbild eines Spiels (256 × 300): auf dem Karton im Regal und als Bild neben dem Durchgang. */
+export function coverMalen(id, name) {
+  return (g, w, h) => {
+    const cover = COVER[id];
+    if (cover) cover.malen(g, w, h);
+    else {
+      g.fillStyle = "#6b4f3a";
+      g.fillRect(0, 0, w, h);
+      titel(g, name, w, h / 2, "#ffffff", 26);
+    }
+  };
+}
 
 function coverTextur(id, name) {
   const c = document.createElement("canvas");

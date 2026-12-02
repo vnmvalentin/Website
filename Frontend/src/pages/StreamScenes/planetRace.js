@@ -13,8 +13,7 @@ import * as THREE from 'three';
 import { R, ROAD_HALF, WALK_H, surfacePose } from './planetWorld';
 import { canvasTexture, clamp01 } from './sceneKit';
 import { buildLabel, fillBubble } from './partyDancers';
-import { PERSON_WALK_MPS } from './peopleFigure';
-import { requestLook } from './sceneLink';
+import { BLOB_WALK_MPS } from './blobFigure';
 
 export const LAP = Math.PI * 2 * R;
 /** Befehl im Chat: !rennen / !race, optional mit Zusatz (join, stop). */
@@ -24,7 +23,7 @@ const LINE = 3.0;                // Start-/Ziellinie so weit vor dem Streamer
 const MAX_RUNNERS = 20;
 const LANES = [-1.8, -0.6, 0.6, 1.8];
 /** Tempo des Clips „jog“ bei timeScale 1: an den Fußknochen gemessen 5× so schnell wie „walk“. */
-export const JOG_MPS = PERSON_WALK_MPS * 5;
+export const JOG_MPS = BLOB_WALK_MPS * 5;
 const COUNTDOWN_S = 4;
 const RESULTS_S = 10;
 const SCATTER_S = 3.5;
@@ -418,13 +417,6 @@ export function createPlanetRace({ planet, overlay, makeFigure, placeLabel }) {
       r.label.bubble.classList.add('is-on');
       r.bubbleUntil = performance.now() + BUBBLE_MS;
       return true;
-    },
-    /** Neue Figur aus dem Figurbaukasten: Läufer sofort umbauen (Cache hat planetScene schon geleert). */
-    refreshLook(id, login) {
-      const r = runners.get(id);
-      if (!r) return;
-      const fig = r.fig;
-      requestLook(id, (lk) => { if (r.fig === fig) fig.setOutfit(lk); }, login);
     },
     clearUser(id) { const r = runners.get(id); if (r) { r.label.bubble.classList.remove('is-on'); r.bubbleUntil = 0; } },
     /** Abbrechen (Steuerpult, !rennen stop, Störungsmodus): alle gehen auseinander. */

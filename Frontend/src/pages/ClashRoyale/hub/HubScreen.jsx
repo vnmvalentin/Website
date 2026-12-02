@@ -35,6 +35,7 @@ import ChunkyButton from '../ui/ChunkyButton';
 import ArcadeTitle from '../ui/ArcadeTitle';
 import PopText from '../ui/PopText';
 import HubStage from './HubStage';
+import HubSections from '../clash/HubSections';
 import {
   CrBattle, CrSocial, CrCards, CrNews, CrFriends, CrInfo, CrLock, CrRegion, CrQuestion, CrChat, CrTourneyTrophy,
 } from '../ui/CrIcons';
@@ -197,7 +198,7 @@ export default function HubScreen({
         ]}
         jsonLd={buildClashJsonLd(t, lang)} />
 
-      {/* Langsam wanderndes Rautenmuster hinter allem (hub/HubStage.jsx) */}
+      {/* Rautenmuster hinter allem (hub/HubStage.jsx) */}
       <HubStage />
 
       {profileOpen && (
@@ -225,7 +226,7 @@ export default function HubScreen({
 
         {/* ── Obere Zeile: zurück zur Website | Profil + Sprache ─────────────────── */}
         <div className="shrink-0 flex items-center gap-2 px-3 md:px-6 pt-3 md:pt-5 relative z-20">
-          <Link to="/clash?reiter=minigames" className={`${chipClass} px-3.5`} title={t.backToWebsite}>
+          <Link to="/" className={`${chipClass} px-3.5`} title={t.backToWebsite}>
             <ArrowLeftToLine size={16} />
             <span className="hidden sm:inline">{t.backToWebsite}</span>
           </Link>
@@ -293,6 +294,11 @@ export default function HubScreen({
                   <FriendsPanel lang={lang} friends={friends} user={user} login={login}
                     onJoin={onJoinFriend} maxListHeight={320} />
                 </div>
+              </div>
+
+              {/* Leiste zu den anderen Clash-Royale-Seiten — nur hier im Hauptmenü, nicht in Lobby oder Spiel */}
+              <div className={`w-full mt-4 ${intro ? 'cr-fade-in-late' : ''}`}>
+                <HubSections current="minigames" lang={lang} />
               </div>
 
               {/* mt-3: reiner Abstand zum Schatten des untersten Knopfes — ohne den saß der

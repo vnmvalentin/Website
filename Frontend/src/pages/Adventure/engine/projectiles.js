@@ -50,6 +50,7 @@ export function spawnPlayerBullet(g, o) {
     zone: o.zone || null,
     element: o.element || null, // Alchemist: { effect, color } der Explosion
     raise: o.raise || 0, // Nekromantin: Chance, dass ein Getöteter als Skelett aufsteht
+    chill: o.chill || 0, freeze: o.freeze || 0, // Eisnadeln: verlangsamt um chill, friert freeze Sekunden ein (Bosse nicht)
   });
 }
 
@@ -138,6 +139,10 @@ export function updateProjectiles(g, dt) {
         const kb = (b.kind === "block" ? 60 : 0) + (b.primary && p.items.rueckstoss ? 90 * p.items.rueckstoss : 0);
         damageEnemy(g, e, b.dmg, { proc: b.proc, primary: b.primary, knockback: kb, fromX: b.x - b.vx * 0.05, fromY: b.y - b.vy * 0.05 });
         if (b.raise && e.dead && !e.isBoss && g.rng.chance(b.raise)) raiseSkeleton(g, e.x, e.y);
+        if (b.chill && !e.dead && !e.isBoss) {
+          e.slowT = Math.max(e.slowT, 2); e.slowPct = Math.max(e.slowPct, b.chill);
+          if (b.freeze) e.freezeT = Math.max(e.freezeT, b.freeze);
+        }
         // Spiegelnd: jedes ~5. Geschoss fliegt zurück
         if (!e.dead && hasAffix(e, "spiegelnd") && g.rng.chance(0.2)) {
           spawnEnemyBullet(g, { x: e.x, y: e.y, angle: Math.atan2(p.y - e.y, p.x - e.x), speed: 420, dmg: e.dmg * 0.7, sprite: b.sprite || "proj_basic", life: 2.5, r: 8, src: e });
@@ -147,7 +152,7 @@ export function updateProjectiles(g, dt) {
           if (e.poison.length < 12) e.poison.push({ dps: p.stats.damage * 0.4, t: 2 });
         }
         if (b.kind === "fireball" || b.kind === "rocket") { explode(g, b); dead = true; break; }
-        if (b.kind === "block" && b.bounces > 0) {
+        if (b.bounces > 0) {
           const next = nearestEnemy(g, b.x, b.y, 320, b.hit);
           if (next) {
             b.bounces--;

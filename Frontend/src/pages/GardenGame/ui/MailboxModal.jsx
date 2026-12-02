@@ -20,6 +20,12 @@ import { HudIcon, TabIcon } from './gameIcons';
 import { ItemIcon, SpecialItemIcon } from './ItemIcon';
 import { beschreibeErnte } from './itemTints';
 import { hydrateHarvestedItem, getPlantVisuals } from '../engine/PlantSystem';
+import { fischBild, fischTitel } from './fische';
+
+/** „Gold-Barsch · 32,5 cm · Prachtexemplar“ — Zeile für Posteingang und Auswahl. */
+function beschreibeFisch(f) {
+    return [fischTitel(f), `${String(f?.cm ?? 0).replace(".", ",")} cm`, f?.pracht ? "Prachtexemplar" : null].filter(Boolean).join(" · ");
+}
 
 const MESSAGE_MAX = 200;
 const MAX_ANHANG = 12;  // muss zu MAIL_MAX_ANHANG in Backend/garden/world/mail.js passen
@@ -62,6 +68,7 @@ function MailEntry({ mail, onClaim, busy }) {
     const seeds = fasseZusammen(anhaenge(mail.seeds, mail.seed), (s) => s?.name || "Samen");
     const items = fasseZusammen(anhaenge(mail.items, mail.item), beschreibeErnte);
     const pets = fasseZusammen(anhaenge(mail.pets, mail.pet), beschreibeTier);
+    const fische = fasseZusammen(anhaenge(mail.fische, null), beschreibeFisch);
 
     return (
         <div className="p-3 rounded-2xl border border-[#3b2516] bg-[#fffaf0]">
@@ -92,6 +99,13 @@ function MailEntry({ mail, onClaim, busy }) {
                     {items.map((g) => (
                         <span key={`e-${g.text}`} className="flex items-center gap-1.5 text-xs text-lime-300">
                             <SpecialItemIcon item={hydrateHarvestedItem(g.beispiel)} className="w-5 h-5" emojiClassName="text-sm" />
+                            {g.text}
+                            {g.anzahl > 1 && <span className="text-[#6e4426] tabular-nums">× {g.anzahl}</span>}
+                        </span>
+                    ))}
+                    {fische.map((g) => (
+                        <span key={`f-${g.text}`} className="flex items-center gap-1.5 text-xs text-[#2f5a9a]">
+                            <img src={fischBild(g.beispiel.fischId, g.beispiel.variante)} alt="" className="h-5 w-auto" style={{ imageRendering: "pixelated" }} />
                             {g.text}
                             {g.anzahl > 1 && <span className="text-[#6e4426] tabular-nums">× {g.anzahl}</span>}
                         </span>
@@ -239,13 +253,14 @@ function GruppenListe({ label, gruppen, auswahl, setAuswahl, restplaetze, leerTe
 
 export default function MailboxModal({
     mode, recipient, mailbox, onClose, onClaim, onSend, seedInventory,
-    harvestInventory = [], petInventory = [], busy,
+    harvestInventory = [], petInventory = [], fischInventory = [], busy,
 }) {
     const [goldInput, setGoldInput] = useState("");
     const [message, setMessage] = useState("");
     const [seedIds, setSeedIds] = useState([]);
     const [itemIds, setItemIds] = useState([]);
     const [petIds, setPetIds] = useState([]);
+    const [fischIds, setFischIds] = useState([]);
     const [localError, setLocalError] = useState(null);
 
     // Der Wertschlüssel entscheidet, was als „dasselbe" gilt. Nur wirklich
@@ -269,7 +284,15 @@ export default function MailboxModal({
         (p) => p,
     ), [petInventory]);
 
-    const gewaehlt = seedIds.length + itemIds.length + petIds.length;
+    // Fische (21.11.): jeder ist ein Einzelstück mit eigener Länge und eigenem Wert — eine
+    // Zeile je Fisch, das Bild zeigt die Farbvariante.
+    const fischGruppen = useMemo(() => baueGruppen(
+        fischInventory, (f) => f?.instanceId, beschreibeFisch,
+        (f) => f?.instanceId,
+        (f) => ({ name: fischTitel(f), image: fischBild(f.fischId, f.variante) }),
+    ), [fischInventory]);
+
+    const gewaehlt = seedIds.length + itemIds.length + petIds.length + fischIds.length;
     const restplaetze = MAX_ANHANG - gewaehlt;
 
     const goldValue = goldInput.trim() ? Number(goldInput.trim()) : 0;
@@ -288,8 +311,9 @@ export default function MailboxModal({
             seedInstanceIds: seedIds.length ? seedIds : undefined,
             itemIds: itemIds.length ? itemIds : undefined,
             petIds: petIds.length ? petIds : undefined,
+            fischIds: fischIds.length ? fischIds : undefined,
         }, () => {
-            setGoldInput(""); setMessage(""); setSeedIds([]); setItemIds([]); setPetIds([]);
+            setGoldInput(""); setMessage(""); setSeedIds([]); setItemIds([]); setPetIds([]); setFischIds([]);
         });
     };
 
@@ -409,6 +433,16 @@ export default function MailboxModal({
                 />
 
                 <GruppenListe
+                    label="Fische"
+                    gruppen={fischGruppen}
+                    auswahl={fischIds}
+                    setAuswahl={setFischIds}
+                    restplaetze={restplaetze}
+                    leerText="Du hast keine Fische im Rucksack."
+                    hinweis="Fische aus dem Aquarium musst du erst herausnehmen."
+                />
+
+                <GruppenListe
                     label="Tiere"
                     gruppen={tierGruppen}
                     auswahl={petIds}
@@ -421,8 +455,8 @@ export default function MailboxModal({
                 <p className="text-[10px] text-[#8a7a5a] leading-relaxed">
                     Gold wird sofort von deinem Konto abgebucht und liegt dort, bis es abgeholt
                     wird. Wert entsteht dabei nicht neu — der Server prüft Betrag und Deckung.
-                    Der Empfänger braucht beim Abholen für jeden Samen und jede Frucht einen
-                    freien Rucksackplatz.
+                    Der Empfänger braucht beim Abholen für jeden Samen, jede Frucht und jeden
+                    Fisch einen freien Rucksackplatz.
                 </p>
             </div>
         </StandFenster>

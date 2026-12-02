@@ -154,7 +154,7 @@ export default function SpielePanel() {
   }, [laden]);
 
   const knopf = (aktiv) => `px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-    aktiv ? "bg-accent text-white" : "text-white/50 hover:text-white hover:bg-white/5"
+    aktiv ? "bg-accent text-on-accent" : "text-white/50 hover:text-white hover:bg-white/5"
   }`;
 
   if (!daten) return <div className="p-8 text-center text-white/40">{fehler || "Lade Spiele-Statistik..."}</div>;
@@ -186,7 +186,7 @@ export default function SpielePanel() {
         {fehler && <span className="text-xs text-red-400">{fehler}</span>}
         <span className="text-xs text-white/30">Stand {new Date(daten.at).toLocaleTimeString("de-DE")} · lädt alle 15 s nach</span>
         <button type="button" onClick={() => laden()} disabled={laedt}
-          className="ml-auto flex items-center gap-1.5 px-4 py-2.5 bg-accent hover:bg-accent-hover disabled:bg-white/5 disabled:text-white/30 text-white rounded-lg text-sm font-semibold transition-colors">
+          className="ml-auto flex items-center gap-1.5 px-4 py-2.5 bg-accent hover:bg-accent-hover disabled:bg-white/5 disabled:text-white/30 text-on-accent rounded-lg text-sm font-semibold transition-colors">
           <RefreshCw size={14} /> {laedt ? "Lädt..." : "Aktualisieren"}
         </button>
       </div>

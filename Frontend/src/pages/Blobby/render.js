@@ -4,6 +4,9 @@
 // Der Strand ist statisch und wird einmal pro Feldbreite in ein Offscreen-Canvas gemalt —
 // Palmen, Wellen und Wolken jeden Frame neu zu zeichnen wäre pure Verschwendung.
 import { sauberZier, zierIstHut } from "./zier.js";
+import { sauberDesign } from "./designs.js";
+import { stoffBild, STOFF_FLAECHE, maleBall2d, maleBallAussen2d } from "./malen.js";
+import { malePlatz, SCHATTEN } from "./platz2d.js";
 import {
   WORLD_H, GROUND_Y, BALL_RADIUS, NET_RADIUS,
   BLOBBY_UPPER_SPHERE, BLOBBY_UPPER_RADIUS, BLOBBY_LOWER_SPHERE, BLOBBY_LOWER_RADIUS,
@@ -46,7 +49,9 @@ function drawCloud(g, x, y, s) {
   g.fill();
 }
 
-function drawPalm(g, x, baseY, h, lean) {
+const PALME = { stamm: "#6d4a2f", ringe: "rgba(38, 24, 14, 0.35)", hinten: "#1f6b41", vorn: "#2f9155", nuss: "#5b3d24" };
+
+function drawPalm(g, x, baseY, h, lean, farben = PALME) {
   const topX = x + lean * h * 0.26;
   const topY = baseY - h;
   const ctrlX = x + lean * h * 0.04;
@@ -60,11 +65,11 @@ function drawPalm(g, x, baseY, h, lean) {
   g.lineTo(topX + w * 0.42, topY);
   g.quadraticCurveTo(ctrlX + w * 0.9, ctrlY, x + w * 1.05, baseY);
   g.closePath();
-  g.fillStyle = "#6d4a2f";
+  g.fillStyle = farben.stamm;
   g.fill();
 
   // Ringe am Stamm
-  g.strokeStyle = "rgba(38, 24, 14, 0.35)";
+  g.strokeStyle = farben.ringe;
   g.lineWidth = h * 0.012;
   for (let i = 1; i < 9; i++) {
     const t = i / 9;
@@ -92,17 +97,76 @@ function drawPalm(g, x, baseY, h, lean) {
       g.fill();
     }
   };
-  fronds(h * 0.46, "#1f6b41", h * 0.055);
-  fronds(h * 0.4, "#2f9155", h * 0.04);
+  fronds(h * 0.46, farben.hinten, h * 0.055);
+  fronds(h * 0.4, farben.vorn, h * 0.04);
 
   // Kokosnüsse
-  g.fillStyle = "#5b3d24";
+  g.fillStyle = farben.nuss;
   for (const [dx, dy] of [[-6, 6], [5, 9], [-1, 13]]) {
     g.beginPath();
     g.arc(topX + dx * (h / 200), topY + dy * (h / 200) + h * 0.02, h * 0.028, 0, TAU);
     g.fill();
   }
 }
+
+// Wellenkämme — nach vorn hin länger, heller und weiter auseinander
+function wellen(g, width, rgb = "234, 250, 255", staerke = 1) {
+  g.lineCap = "round";
+  for (let i = 0; i < 24; i++) {
+    const t = i / 23;
+    const y = HORIZON + 5 + t * t * (SHORE - HORIZON - 14);
+    const len = 12 + t * 62;
+    g.strokeStyle = `rgba(${rgb}, ${(0.1 + t * 0.32) * staerke})`;
+    g.lineWidth = 1 + t * 2;
+    const gap = len * 2.4;
+    const shift = (i * 37) % gap;
+    for (let x = -gap + shift; x < width + gap; x += gap) {
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo(x + len / 2, y - 2 - t * 3.5, x + len, y);
+      g.stroke();
+    }
+  }
+}
+
+// Schaumkante am Ufer
+function schaum(g, width, farbe = "rgba(236, 252, 255, 0.85)") {
+  g.fillStyle = farbe;
+  g.beginPath();
+  g.moveTo(0, SHORE - 4);
+  for (let x = 0; x <= width; x += 26) {
+    g.quadraticCurveTo(x + 13, SHORE - 4 + (x % 52 === 0 ? -6 : 6), x + 26, SHORE - 4);
+  }
+  g.lineTo(width, SHORE + 8);
+  g.lineTo(0, SHORE + 8);
+  g.closePath();
+  g.fill();
+}
+
+// Spielfeldboden mit heller Kante und Körnung
+function boden(g, width, oben = "#e0b87d", unten = "#b78d55", kante = "#f0cf9a", korn = "rgba(90, 62, 30, 0.13)") {
+  const sand = g.createLinearGradient(0, GROUND_Y, 0, WORLD_H);
+  sand.addColorStop(0, oben);
+  sand.addColorStop(1, unten);
+  g.fillStyle = sand;
+  g.fillRect(0, GROUND_Y, width, WORLD_H - GROUND_Y);
+  g.fillStyle = kante;
+  g.fillRect(0, GROUND_Y, width, 4);
+  g.fillStyle = korn;
+  for (let i = 0; i < 260; i++) {
+    const x = (Math.sin(i * 12.9898) * 43758.5453) % 1;
+    const y = (Math.sin(i * 78.233) * 12345.6789) % 1;
+    g.fillRect(
+      Math.abs(x) * width,
+      GROUND_Y + 6 + Math.abs(y) * (WORLD_H - GROUND_Y - 8),
+      2,
+      2
+    );
+  }
+}
+
+// Bausteine für die Laden-Plätze (platz2d.js)
+const BAUSTEINE = { HORIZON, SHORE, palme: drawPalm, wolke: drawCloud, wellen, schaum, boden };
 
 function paintBeach(g, width) {
   // Himmel
@@ -150,35 +214,8 @@ function paintBeach(g, width) {
   g.fillStyle = glint;
   g.fillRect(0, HORIZON, width, SHORE - HORIZON);
 
-  // Wellenkämme — nach vorn hin länger, heller und weiter auseinander
-  g.lineCap = "round";
-  for (let i = 0; i < 24; i++) {
-    const t = i / 23;
-    const y = HORIZON + 5 + t * t * (SHORE - HORIZON - 14);
-    const len = 12 + t * 62;
-    g.strokeStyle = `rgba(234, 250, 255, ${0.1 + t * 0.32})`;
-    g.lineWidth = 1 + t * 2;
-    const gap = len * 2.4;
-    const shift = (i * 37) % gap;
-    for (let x = -gap + shift; x < width + gap; x += gap) {
-      g.beginPath();
-      g.moveTo(x, y);
-      g.quadraticCurveTo(x + len / 2, y - 2 - t * 3.5, x + len, y);
-      g.stroke();
-    }
-  }
-
-  // Schaumkante am Ufer
-  g.fillStyle = "rgba(236, 252, 255, 0.85)";
-  g.beginPath();
-  g.moveTo(0, SHORE - 4);
-  for (let x = 0; x <= width; x += 26) {
-    g.quadraticCurveTo(x + 13, SHORE - 4 + (x % 52 === 0 ? -6 : 6), x + 26, SHORE - 4);
-  }
-  g.lineTo(width, SHORE + 8);
-  g.lineTo(0, SHORE + 8);
-  g.closePath();
-  g.fill();
+  wellen(g, width);
+  schaum(g, width);
 
   // Nasser Sand zwischen Wasser und Spielfeld
   const wet = g.createLinearGradient(0, SHORE, 0, GROUND_Y);
@@ -193,33 +230,14 @@ function paintBeach(g, width) {
   drawPalm(g, 44, GROUND_Y - 2, 246, -1);
   drawPalm(g, width - 44, GROUND_Y - 2, 262, 1);
 
-  // Spielfeldsand
-  const sand = g.createLinearGradient(0, GROUND_Y, 0, WORLD_H);
-  sand.addColorStop(0, "#e0b87d");
-  sand.addColorStop(1, "#b78d55");
-  g.fillStyle = sand;
-  g.fillRect(0, GROUND_Y, width, WORLD_H - GROUND_Y);
-  g.fillStyle = "#f0cf9a";
-  g.fillRect(0, GROUND_Y, width, 4);
-
-  // Sandkörnung
-  g.fillStyle = "rgba(90, 62, 30, 0.13)";
-  for (let i = 0; i < 260; i++) {
-    const x = (Math.sin(i * 12.9898) * 43758.5453) % 1;
-    const y = (Math.sin(i * 78.233) * 12345.6789) % 1;
-    g.fillRect(
-      Math.abs(x) * width,
-      GROUND_Y + 6 + Math.abs(y) * (WORLD_H - GROUND_Y - 8),
-      2,
-      2
-    );
-  }
+  boden(g, width);
 }
 
 const bgCache = new Map();
 
-export function getBackground(width, dpr) {
-  const key = `${width}:${dpr}`;
+/** platz: Laden-Platz (designs.js), 0 = Strand */
+export function getBackground(width, dpr, platz = 0) {
+  const key = `${width}:${dpr}:${platz}`;
   const cached = bgCache.get(key);
   if (cached) return cached;
   const canvas = document.createElement("canvas");
@@ -227,7 +245,7 @@ export function getBackground(width, dpr) {
   canvas.height = Math.max(1, Math.round(WORLD_H * dpr));
   const g = canvas.getContext("2d");
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  paintBeach(g, width);
+  if (!malePlatz(g, width, platz, BAUSTEINE)) paintBeach(g, width);
   if (bgCache.size > 6) bgCache.delete(bgCache.keys().next().value);
   bgCache.set(key, canvas);
   return canvas;
@@ -235,11 +253,11 @@ export function getBackground(width, dpr) {
 
 // ── Spielobjekte ────────────────────────────────────────────────────────────
 
-function drawPillar(ctx, netX, netTop) {
+function drawPillar(ctx, netX, netTop, schatten) {
   const x = netX - NET_RADIUS;
   const w = NET_RADIUS * 2;
 
-  ctx.fillStyle = "rgba(60, 38, 12, 0.28)";
+  ctx.fillStyle = `rgba(${schatten}, 0.28)`;
   ctx.beginPath();
   ctx.ellipse(netX, GROUND_Y + 7, NET_RADIUS * 2.2, 7, 0, 0, TAU);
   ctx.fill();
@@ -296,7 +314,7 @@ function blobHullPath(ctx, x, upperY, upperR, lowerY, lowerR) {
   ctx.closePath();
 }
 
-function drawBlob(ctx, b, color, ball, name, scale, mirror, zier = 0) {
+function drawBlob(ctx, b, color, ball, name, scale, mirror, zier = 0, stoff = 0, schatten = SCHATTEN[0]) {
   const upperY = b.y - BLOBBY_UPPER_SPHERE * scale;
   const upperR = BLOBBY_UPPER_RADIUS * scale;
   const lowerY = b.y + BLOBBY_LOWER_SPHERE * scale;
@@ -305,7 +323,7 @@ function drawBlob(ctx, b, color, ball, name, scale, mirror, zier = 0) {
 
   // Schatten schrumpft mit der Sprunghöhe
   const shrink = Math.max(0.35, 1 - air / 420);
-  ctx.fillStyle = `rgba(58, 36, 12, ${0.34 * shrink})`;
+  ctx.fillStyle = `rgba(${schatten}, ${0.34 * shrink})`;
   ctx.beginPath();
   ctx.ellipse(b.x, GROUND_Y + 6, lowerR * shrink, 7 * shrink, 0, 0, TAU);
   ctx.fill();
@@ -315,12 +333,32 @@ function drawBlob(ctx, b, color, ball, name, scale, mirror, zier = 0) {
   shade.addColorStop(0, color);
   shade.addColorStop(1, "rgba(0, 0, 0, 0.35)");
   blobHullPath(ctx, b.x, upperY, upperR, lowerY, lowerR);
-  ctx.fillStyle = color;
-  ctx.fill();
-  ctx.globalAlpha = 0.32;
+  if (stoff) {
+    // Stoff aus dem Laden (malen.js): die vordere Hälfte der Abwicklung, in den Umriss geschnitten
+    const bild = stoffBild(stoff, color);
+    ctx.save();
+    ctx.clip();
+    ctx.globalAlpha = STOFF_FLAECHE[stoff]?.deckkraft ?? 1;
+    ctx.drawImage(bild, 0, 0, bild.width / 2, bild.height, b.x - lowerR, upperY - upperR, lowerR * 2, lowerY + lowerR - upperY + upperR);
+    ctx.restore();
+    blobHullPath(ctx, b.x, upperY, upperR, lowerY, lowerR);
+  } else {
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+  ctx.globalAlpha = stoff ? 0.2 : 0.32;
   ctx.fillStyle = shade;
   ctx.fill();
   ctx.globalAlpha = 1;
+  if (stoff === 1) {
+    // Wackelpudding glänzt: ein heller Bogen oben links
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.6)";
+    ctx.lineWidth = 3.5 * scale;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(b.x, upperY, upperR * 0.72, Math.PI * 1.12, Math.PI * 1.42);
+    ctx.stroke();
+  }
 
   // Auge schaut zum Ball
   const eyeCy = upperY - 3 * scale;
@@ -415,22 +453,7 @@ function drawZier(ctx, zier, x, upperY, upperR, eyeCy, scale) {
 }
 
 // Klassischer Volleyball: weißes Leder, drei geschwungene Panelbahnen, Nähte
-function drawBall(ctx, ball, rot) {
-  const r = ball.r || BALL_RADIUS;   // Riesenball (Partyregel) ist größer
-  ctx.fillStyle = "rgba(58, 36, 12, 0.24)";
-  ctx.beginPath();
-  ctx.ellipse(ball.x, GROUND_Y + 6, r * 0.78, 6, 0, 0, TAU);
-  ctx.fill();
-
-  ctx.save();
-  ctx.translate(ball.x, ball.y);
-  ctx.rotate(rot);
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, TAU);
-  ctx.clip();
-
+function drawVolleyball(ctx, r) {
   ctx.fillStyle = "#f7f7f1";
   ctx.fillRect(-r, -r, r * 2, r * 2);
 
@@ -459,6 +482,27 @@ function drawBall(ctx, ball, rot) {
     ctx.stroke();
     ctx.restore();
   }
+}
+
+// design: Laden-Ball (designs.js), 0 = Volleyball
+function drawBall(ctx, ball, rot, design = 0, schatten = SCHATTEN[0]) {
+  const r = ball.r || BALL_RADIUS;   // Riesenball (Partyregel) ist größer
+  ctx.fillStyle = `rgba(${schatten}, 0.24)`;
+  ctx.beginPath();
+  ctx.ellipse(ball.x, GROUND_Y + 6, r * 0.78, 6, 0, 0, TAU);
+  ctx.fill();
+
+  ctx.save();
+  ctx.translate(ball.x, ball.y);
+  ctx.rotate(rot);
+  maleBallAussen2d(ctx, design, r);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, TAU);
+  ctx.clip();
+
+  if (!maleBall2d(ctx, design, r)) drawVolleyball(ctx, r);
 
   // Lichtkante oben links
   const gloss = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r * 1.15);
@@ -617,24 +661,31 @@ function drawPowerup(ctx, p, bob, mirror) {
 
 export function drawScene(ctx, w, opts) {
   const { names, slots, dpr, mirror } = opts;
-  const bg = getBackground(w.width, dpr);
+  // Laden-Designs (designs.js): stoffe je Platznummer, ein Ball und ein Platz für das ganze Bild
+  const platz = sauberDesign("platz", opts.platz);
+  const ballDesign = sauberDesign("ball", opts.ball);
+  const schatten = SCHATTEN[platz];
+  const bg = getBackground(w.width, dpr, platz);
   ctx.drawImage(bg, 0, 0, w.width, WORLD_H);
 
-  drawPillar(ctx, w.netX, w.netTop);
+  drawPillar(ctx, w.netX, w.netTop, schatten);
 
   // Hintere Reihe zuerst, damit der vordere Spieler im 2v2 oben liegt
   for (const slot of [...slots].sort((a, b) => b - a)) {
     const b = w.blobs[slot];
     if (!b) continue;
-    drawBlob(ctx, b, SLOT_COLOR[slot].hex, w.ball, names[slot], b.scale || 1, mirror, sauberZier(opts.ziers?.[slot]));
+    drawBlob(
+      ctx, b, SLOT_COLOR[slot].hex, w.ball, names[slot], b.scale || 1, mirror,
+      sauberZier(opts.ziers?.[slot]), sauberDesign("stoff", opts.stoffe?.[slot]), schatten,
+    );
   }
 
   if (w.powerup) drawPowerup(ctx, w.powerup, w.bob, mirror);
-  drawBall(ctx, w.ball, w.rot);
+  drawBall(ctx, w.ball, w.rot, ballDesign, schatten);
   if (w.ball.y < 0) drawBallMarker(ctx, w.ball, w.width);
   // Doppelball: zweiter Ball, gegenläufig gedreht
   if (w.ball2) {
-    drawBall(ctx, w.ball2, -w.rot);
+    drawBall(ctx, w.ball2, -w.rot, ballDesign, schatten);
     if (w.ball2.y < 0) drawBallMarker(ctx, w.ball2, w.width);
   }
 }

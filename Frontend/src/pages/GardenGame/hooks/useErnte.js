@@ -561,7 +561,7 @@ export default function useErnte({
 
     /**
      * Käfer oder Unkraut wegklicken (Backend core/stoerer.js). Sofort weg mit Ton und
-     * Funken; die Gold-Zahl kommt mit der Serverantwort. Ist er dort schon weg
+     * Funken; die Erfahrung (seit 21.11. statt Gold) kommt mit der Serverantwort. Ist er dort schon weg
      * (abgelaufen, zweiter Klick), passiert still nichts — das ist kein Fehler.
      */
     const stoererLaeuftRef = useRef(new Set());
@@ -584,8 +584,8 @@ export default function useErnte({
                 body: JSON.stringify({ action: "stoererFangen", id }),
             });
             applyEconomy(data, []);
-            if (pos && data?.gefangen?.gold) {
-                engine.renderer?.spawnFeedback(x, y - 10, `+${formatGold(data.gefangen.gold)}`, { color: "#fef08a" });
+            if (pos && data?.gefangen?.xp) {
+                engine.renderer?.spawnFeedback(x, y - 10, `+${data.gefangen.xp} XP`, { color: "#a78bfa" });
             }
         } catch {
             // schon weg — nichts zu tun

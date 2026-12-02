@@ -8,7 +8,7 @@ import { BOT_PREVIEW, isErrorStatus, useDiscordText } from './discordI18n.js';
  * Text aus dem Wörterbuch, in dem **…** hervorgehoben wird (Befehle, Berechtigungen, Beispiele).
  * Ersetzt die früher fest eingebauten <span>s, damit die Hervorhebung in jeder Sprache an der richtigen Stelle sitzt.
  */
-export function Rich({ text, className = 'text-indigo-400' }) {
+export function Rich({ text, className = 'text-accent-soft' }) {
     return String(text || '').split(/\*\*(.+?)\*\*/).map((part, i) => (
         i % 2 ? <span key={i} className={className}>{part}</span> : <React.Fragment key={i}>{part}</React.Fragment>
     ));

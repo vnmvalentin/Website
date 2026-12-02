@@ -61,6 +61,16 @@ des Zeichners auf Google Drive war am 13.11.2026 wegen Abruf-Limit nicht erreich
 | daemon | 572_Demon.glb | https://poly.pizza/m/LnfIziKv4o |
 | drache | 584_DragonEvolved.glb | https://poly.pizza/m/LlwD0QNUPj |
 
+### Thunderwing — Quaternius „Dragon“ (20.11.2026)
+
+| Datei | Quelldatei | Seite | Rolle |
+|---|---|---|---|
+| sturmdrache | Dragon_dark.glb (Dragon) | https://poly.pizza/m/VBvzjFIYws | Boss Thunderwing |
+
+Auf poly.pizza als „Public Domain (CC0)“ geführt, geladen als `https://static.poly.pizza/9714f533-5d2d-4cfd-b8f1-c8dfff64a672.glb`,
+Quellordner `poly/`. Das Original ist fast schwarz mit ockerfarbenem Bauch; `recolor` in `bakeFigures.mjs` färbt je
+Material um (Sturmblau, Bauch und Augen gelb). Es gibt nur eine Flugbewegung (`Dragon_Flying`), sie dient auch als Stand.
+
 ### Neue Welten ab Zyklus 2 — Quaternius auf poly.pizza (November 2026)
 
 Weitere Figuren von Quaternius, auf poly.pizza jeweils als „Public Domain (CC0)“ geführt (Monster aus „Ultimate

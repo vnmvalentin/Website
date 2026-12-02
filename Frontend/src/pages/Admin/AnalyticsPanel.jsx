@@ -142,7 +142,7 @@ export default function AnalyticsPanel() {
   }, [report]);
 
   const toggle = (active) => `px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-    active ? "bg-accent text-white" : "text-white/50 hover:text-white hover:bg-white/5"
+    active ? "bg-accent text-on-accent" : "text-white/50 hover:text-white hover:bg-white/5"
   }`;
 
   if (!report) {
@@ -167,7 +167,7 @@ export default function AnalyticsPanel() {
         </div>
         {error && <span className="text-xs text-red-400">{error}</span>}
         <button onClick={load} disabled={loading}
-          className="ml-auto flex items-center gap-1.5 px-4 py-2.5 bg-accent hover:bg-accent-hover disabled:bg-white/5 disabled:text-white/30 text-white rounded-lg text-sm font-semibold transition-colors">
+          className="ml-auto flex items-center gap-1.5 px-4 py-2.5 bg-accent hover:bg-accent-hover disabled:bg-white/5 disabled:text-white/30 text-on-accent rounded-lg text-sm font-semibold transition-colors">
           <RefreshCw size={14} /> {loading ? "Lädt..." : "Aktualisieren"}
         </button>
       </div>

@@ -95,7 +95,7 @@ export function buildSpeakerTower(mats) {
     // Frontrahmen
     for (const [w, h, x, y] of [[CAB_W - 0.1, 0.035, 0, CAB_H / 2 - 0.06], [CAB_W - 0.1, 0.035, 0, -CAB_H / 2 + 0.06], [0.035, CAB_H - 0.1, CAB_W / 2 - 0.06, 0], [0.035, CAB_H - 0.1, -CAB_W / 2 + 0.06, 0]]) {
       const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.02), mats.darkMetal);
-      f.position.set(x, y, front + 0.005);
+      f.position.set(x, y, front + 0.001); // (4 mm hinter den Metallecken: bündig lagen beide Vorderseiten in einer Ebene)
       g.add(f);
     }
     let cones;
@@ -111,7 +111,7 @@ export function buildSpeakerTower(mats) {
       cones = [woofer(g, -0.32, 0.18, 0.24), woofer(g, 0.32, 0.18, 0.24)];
       // Hochtonhorn
       const horn = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.22, 0.02), mats.hole);
-      horn.position.set(0, -0.3, front + 0.003);
+      horn.position.set(0, -0.3, front + 0.006); // (4,5 mm vor dem Rahmen; mit 1,5 mm flimmerte es aus ein paar Metern)
       const hornFrame = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.28, 0.025), mats.darkMetal);
       hornFrame.position.set(0, -0.3, front - 0.001);
       g.add(hornFrame, horn);
@@ -247,7 +247,7 @@ export function buildDjBooth(mats, trimMat) {
   const lapMat = new THREE.MeshBasicMaterial({ map: screenTexture('laptop'), toneMapped: false });
   screens.push(lapMat);
   const lapScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.33, 0.21), lapMat);
-  lapScreen.position.set(-0.45, y0 + 0.28, -0.44);
+  lapScreen.position.set(-0.45, y0 + 0.28, -0.437); // (5 mm vor dem Deckel)
   lapScreen.rotation.x = -0.2;
   const lapBack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.008), mats.metal);
   lapBack.position.set(-0.45, y0 + 0.28, -0.446);

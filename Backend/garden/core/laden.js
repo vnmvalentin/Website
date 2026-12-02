@@ -13,7 +13,7 @@
 //
 //   COMMON_MAX          höchstens vier Commons gleichzeitig — genug für den Start
 //   MINDESTENS          jede Rotation mindestens 2 Rare und 1 Epic
-//   LEGENDARY_SPAETESTENS  spätestens jede dritte Rotation eine Legendary
+//   LEGENDARY_SPAETESTENS  spätestens jede vierte Rotation eine Legendary
 //
 // Nachgezogen wird immer GEWICHTET nach shopChance: die Garantie holt also meist
 // Banane oder Acai, selten Kokosnuss — das Verhältnis innerhalb einer Stufe bleibt.
@@ -29,7 +29,11 @@ const PITY_MAX_ROTATIONEN = 576;   // 48 h bei fünf Minuten je Rotation
 
 const COMMON_MAX = 4;
 const MINDESTENS = { RARE: 2, EPIC: 1 };
-const LEGENDARY_SPAETESTENS = 3;   // Rotationen
+// 21.11.2026 (Wunsch des Betreibers: „ein bisschen weniger legendär im Shop"): 4 statt 3.
+// Gemessen über 40.000 Rotationen: Legendäre standen in 41,6 % der Rotationen im Laden,
+// jetzt in 34,9 % (im Schnitt 0,37 statt 0,44 Sorten). Die Chancen der einzelnen Sorten
+// sind unverändert.
+const LEGENDARY_SPAETESTENS = 4;   // Rotationen
 
 /** Nach wie vielen erfolglosen Rotationen eine Sorte erzwungen wird. */
 function pityGrenze(seed) {

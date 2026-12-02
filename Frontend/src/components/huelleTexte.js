@@ -1,6 +1,6 @@
 // components/huelleTexte.js — Texte der Website-Hülle, Deutsch und Englisch über den Sprachkern (i18n/core.js):
-// Kopf und Handy-Menü (Layout.jsx), Feedback-Fenster, System-Hinweis, Verzeichnis (SiteDirectory/SiteFooter),
-// „Gerade los“ (ActivityStrip), Übersichtsseiten (pages/Website/CategoryPage.jsx) und 404 (NotFound.jsx).
+// Kopf und Handy-Menü (Layout.jsx), Feedback-Fenster, System-Hinweis, Fußzeile (SiteFooter),
+// Übersichtsseiten (pages/Website/CategoryPage.jsx) und 404 (NotFound.jsx).
 // Die Namen und Beschreibungen der Unterseiten stehen in config/navigationEnTexte.js.
 import { defineMessages } from "../i18n/core.js";
 
@@ -11,6 +11,10 @@ export const HUELLE_TEXTE = defineMessages({
     systemWarnung: "System-Warnung",
     systemHinweis: "System-Hinweis",
     verstanden: "Verstanden",
+    // Kurze Namen der Punkte in der Kopfzeile (sonst der Name aus config/navigation.js)
+    kopf: { fun: "Spiele", tools: "Für Streamer" },
+    kontakt: "Kontakt",
+    suchen: "Suchen",
     jetztLive: "Jetzt live auf Twitch",
     jetztLiveMit: (titel) => `Jetzt live: ${titel}`,
     live: "Live",
@@ -20,6 +24,7 @@ export const HUELLE_TEXTE = defineMessages({
     profil: "Profil",
     meinProfil: "Mein Profil",
     appInstallieren: "App installieren",
+    unterstuetzen: "Unterstützen",
     anmelden: "Anmelden",
     menueOeffnen: "Menü öffnen",
     menueSchliessen: "Menü schließen",
@@ -36,11 +41,14 @@ export const HUELLE_TEXTE = defineMessages({
     sende: "Sende …",
     absenden: "Absenden",
 
-    alleBereiche: "Alle Bereiche",
     inhaltDesBereichs: "Alles in diesem Bereich",
-    verzeichnis: { fun: "Browserspiele", "clash-royale": "Clash Royale", tools: "Für Streamer", community: "Community" },
-    alleAnsehen: (n) => `Alle ${n} ansehen`,
-    geradeLos: "Gerade los",
+    // Banner der Übersichten (pages/Website/CategoryPage.jsx): Titel, hervorgehobener zweiter Satz, Text
+    banner: {
+      fun: { titel: (n) => `${n} Spiele.`, akzent: "Läuft alles sofort.", text: "Direkt im Browser spielbar, ohne Download. Freunde lädst du per Link ein." },
+      community: { titel: () => "Mach mit.", akzent: "Abstimmen, gewinnen, mittanzen.", text: "Alles, wo du mitentscheidest oder etwas gewinnen kannst." },
+      "clash-royale": { titel: () => "Clash Royale.", akzent: "Stats, Minigames, Overlays.", text: "Deine Stats und Decks, Draft-Minigames mit Freunden oder dem Chat, der Win Tracker für OBS und jeden Tag neue Kartenrätsel." },
+    },
+    filter: { titel: "Spiele filtern", alle: "Alle", freunde: "Mit Freunden", allein: "Allein" },
 
     startseite: "Startseite",
     nichtGefundenTitel: "Seite nicht gefunden",
@@ -56,6 +64,9 @@ export const HUELLE_TEXTE = defineMessages({
     systemWarnung: "System warning",
     systemHinweis: "System notice",
     verstanden: "Got it",
+    kopf: { fun: "Games", tools: "For streamers" },
+    kontakt: "Contact",
+    suchen: "Search",
     jetztLive: "Live on Twitch now",
     jetztLiveMit: (titel) => `Live now: ${titel}`,
     live: "Live",
@@ -65,6 +76,7 @@ export const HUELLE_TEXTE = defineMessages({
     profil: "Profile",
     meinProfil: "My profile",
     appInstallieren: "Install app",
+    unterstuetzen: "Support",
     anmelden: "Sign in",
     menueOeffnen: "Open menu",
     menueSchliessen: "Close menu",
@@ -81,11 +93,13 @@ export const HUELLE_TEXTE = defineMessages({
     sende: "Sending …",
     absenden: "Send",
 
-    alleBereiche: "All sections",
     inhaltDesBereichs: "Everything in this section",
-    verzeichnis: { fun: "Browser games", "clash-royale": "Clash Royale", tools: "For streamers", community: "Community" },
-    alleAnsehen: (n) => `View all ${n}`,
-    geradeLos: "Happening now",
+    banner: {
+      fun: { titel: (n) => `${n} games.`, akzent: "All ready to play.", text: "Playable right in your browser, no download. Invite friends with a link." },
+      community: { titel: () => "Join in.", akzent: "Vote, win, dance along.", text: "Everything where you get a say or can win something." },
+      "clash-royale": { titel: () => "Clash Royale.", akzent: "Stats, minigames, overlays.", text: "Your stats and decks, draft minigames with friends or your chat, the Win Tracker for OBS and new card puzzles every day." },
+    },
+    filter: { titel: "Filter games", alle: "All", freunde: "With friends", allein: "Solo" },
 
     startseite: "Home",
     nichtGefundenTitel: "Page not found",

@@ -1,5 +1,5 @@
-// scene/avatars.js — die Mitspieler am Tisch: schwebende Blobs. Farbe, Hut und Gesicht kommen aus dem Skin
-// (skins.js: im Menü gestaltet, Bots zufällig).
+// scene/avatars.js — die Mitspieler am Tisch: Blobs mit Armen und Beinen. Farbe, Hut und Gesicht kommen aus dem Skin
+// (skins.js: im Menü gestaltet, Bots zufällig). Skelett, Arme, Beine und Bewegungen: blobRig.js.
 //
 // Was man an der Figur sieht:
 //   am Zug        lehnt sich vor, darüber hüpft ein Pfeil
@@ -9,11 +9,21 @@
 //   Nebel         Wolke vor den Karten — wie viele es sind, sieht man nicht
 //   eingefroren   Eisblock mit weißen Kanten, die Figur steht still
 //   weggeweht     fliegt davon und bleibt weg, bis sie wieder dran ist (setAway)
-//   Sieger        hüpft und trägt eine Krone
+//   Sieger        tanzt und trägt eine Krone
+//   hält Karten   beide Hände am Fächer
 //   Team          Reif in der Teamfarbe unter der Figur (2 gegen 2)
 import * as THREE from 'three';
 import { SKIN_COLORS, normalizeSkin } from '../skins.js';
+import { maleStoff, STOFF_FLAECHE } from '../../Blobby/malen.js';
 import { createSchlauch } from './schlauch.js';
+import { buildOutfit, buildAccessoire, buildLadenHut, OUTFIT_GLIEDER } from './tracht.js';
+import { createBlobRig, ladeBlobKit } from './blobRig.js';
+
+// Bewegungen schon holen, sobald ein Spiel mit Blobs geladen ist — bis die erste Figur steht, sind sie meist da
+ladeBlobKit();
+
+// Hier fassen die Hände den Kartenfächer (Fächer: 0 / 1,02 / 0,72)
+const KARTEN_HAND = [new THREE.Vector3(-0.2, 0.96, 0.6), new THREE.Vector3(0.2, 0.96, 0.6)];
 
 const hdr = (color, boost, extra = {}) => {
   const m = new THREE.MeshBasicMaterial({ color, ...extra });
@@ -30,6 +40,7 @@ const ARM_LINIE = [
 
 // ── Hüte (Index wie skins.SKIN_HATS). Liefert die Gruppe und optional eine Funktion für Bewegung. ──
 function buildHat(kind, headColor) {
+  if (kind >= 28) return buildLadenHut(kind); // UFO, Hai, Vulkan … (tracht.js)
   const g = new THREE.Group();
   const dark = std('#221f2b');
   let tick = null;
@@ -688,9 +699,28 @@ function buildFace(kind) {
   return { eyes, extra, open: kind === 2 ? 0.42 : 1 };
 }
 
+// Muster aus dem Laden (skins.SKIN_MUSTER): der Körper bekommt die Stoff-Abwicklung aus Blobby Volley als Textur —
+// einmal rundum, oben = Schultern. Kopf und Hände bleiben einfarbig hell, damit Gesicht und Gesten lesbar bleiben.
+// Die Textur wird mit dem Material freigegeben (wer die Figur entsorgt, kennt sie nicht).
+function musterMaterial(muster, farbe) {
+  const flaeche = STOFF_FLAECHE[muster];
+  if (!flaeche) return null;
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  maleStoff(c.getContext('2d'), muster, farbe, 512, 512);
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.anisotropy = 4;
+  const deckkraft = flaeche.deckkraft ?? 1;
+  const mat = new THREE.MeshStandardMaterial({ map, roughness: flaeche.roughness, transparent: deckkraft < 1, opacity: deckkraft });
+  mat.addEventListener('dispose', () => map.dispose());
+  return mat;
+}
+
 /**
  * @param {number} seat    Platz am Tisch
- * @param {object} [skin]  { c, h, f } aus skins.js — fehlt er, kommt das Aussehen des Platzes
+ * @param {object} [skin]  { c, h, f, m, o, a } aus skins.js — fehlt er, kommt das Aussehen des Platzes
  * @param {string|null} [team]  Teamfarbe (2 gegen 2): Reif unter der Figur
  */
 export function createAvatar(seat, skin, team = null) {
@@ -700,8 +730,8 @@ export function createAvatar(seat, skin, team = null) {
   const inner = new THREE.Group();
   group.add(inner);
 
-  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.55 });
   const headMat = new THREE.MeshStandardMaterial({ color: color.clone().lerp(new THREE.Color('#ffffff'), 0.22), roughness: 0.5 });
+  const bodyMat = musterMaterial(look.m, SKIN_COLORS[look.c].hex) || new THREE.MeshStandardMaterial({ color, roughness: 0.55 });
 
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.46, 0.62, 4, 14), bodyMat);
   body.position.y = 0.78;
@@ -725,6 +755,11 @@ export function createAvatar(seat, skin, team = null) {
   const hat = buildHat(look.h, headMat.color);
   hat.group.position.y = 2.16;
   inner.add(hat.group);
+
+  // Outfit am Körper, Accessoire am Rücken, in der Hand oder um die Figur (tracht.js)
+  const outfit = buildOutfit(look.o);
+  const zubehoer = buildAccessoire(look.a, hands);
+  inner.add(outfit.group, outfit.kopf, zubehoer.group);
 
   // Krone für den Sieger
   const gold = new THREE.MeshStandardMaterial({ color: '#ffcf3f', roughness: 0.3, metalness: 0.6 });
@@ -824,14 +859,61 @@ export function createAvatar(seat, skin, team = null) {
 
   const phase = seat * 1.7;
   const st = { active: false, nervous: false, hit: 0, cheer: false, hop: 0, lean: 0, shield: false, fog: false, frozen: false, away: false, gone: 0, targeted: false };
-  // Spieleabend (Chips): nur der Körper wird dicker; was auf ihm sitzt, rückt mit nach oben
-  const obenauf = [[head, head.position.y], [face.eyes, face.eyes.position.y], [face.extra, face.extra.position.y], [hat.group, hat.group.position.y], [crown, crown.position.y]];
+  // Skelett mit Armen und Beinen: nimmt Körper, Kopf und alles, was daran sitzt, an seine Gelenke (blobRig.js)
+  const rig = createBlobRig({
+    inner, body, outfit: outfit.group, zubehoer: zubehoer.group, hands, farbe: color, phase: seat * 0.37, kleid: OUTFIT_GLIEDER[look.o] || null,
+    kopfTeile: [head, face.eyes, face.extra, hat.group, crown, outfit.kopf],
+  });
+  let bewegung = { name: 'idle', opts: {} }; // was das Spiel gewählt hat (Sieger tanzen unabhängig davon)
+  // Besondere Farben aus dem Laden: Metall glänzt, Regenbogen wandert durch alle Farben (update)
+  const effekt = SKIN_COLORS[look.c].effekt || null;
+  const ohneMuster = !look.m;
+  if (effekt === 'metall') {
+    for (const m of [headMat, rig.gliedMat, ...(ohneMuster ? [bodyMat] : [])]) { m.metalness = 0.55; m.roughness = 0.24; m.emissive = m.color.clone().multiplyScalar(0.16); }
+  }
 
   return {
     group,
     fan,
-    /** Die beiden Hände [rechte (x −0.5), linke (x +0.5)]; Ruhelage (±0.5, 0.98, 0.5). Der Spieleabend bewegt sie für Gesten. */
+    /**
+     * Die beiden Hände [rechte (x −0.5), linke (x +0.5)]. Ein Spiel darf sie frei setzen (Gesten, Schlag): der Arm zieht
+     * sich dorthin. Liegt eine Hand in der Ruhelage (±0.5, 0.98, 0.5), gehört der Arm wieder der laufenden Bewegung.
+     */
     hands,
+    /**
+     * Kopf und Augen für Spiele, die dort etwas anhängen oder verstellen (Partykeller: rote Wangen, Bemalung, müde
+     * Augen). Was am Kopf hängt, geht mit ihm mit. Die Augen setzt update() jedes Bild neu — danach ändern.
+     */
+    kopf: head,
+    augen: face.eyes,
+    /**
+     * Körper, Hut und Outfit für Spiele mit eigenen Teilen (Partykeller: Party-Sachen): Was am Körper hängt, wächst
+     * mit dem Bauch mit (Kapsel mit Radius 0,46, Mitte im Nullpunkt, vorn ist +z). Hut und Outfit lassen sich
+     * ausblenden, wenn etwas anderes an ihre Stelle tritt.
+     */
+    rumpf: body,
+    hut: hat.group,
+    outfitTeile: [outfit.group, outfit.kopf],
+    /** Bewegung wählen: idle, walk, jog, sit, groove … (blobRig.js bewegung). */
+    bewegung(name, opts = {}) { bewegung = { name, opts }; },
+    /** Körper und Kopf nach vorn neigen (Bogenmaß, negativ = zurück) — blobRig.js neige. */
+    neige(rumpf = 0, kopf = 0) { rig.neige(rumpf, kopf); },
+    /** Beine gerade nach vorn (am Boden sitzen) — blobRig.js streckeBeine. */
+    streckeBeine(an) { rig.streckeBeine(an); },
+    /** Punkte entlang der Arme je Seite (blobRig.js armPunkte), für Teile am Handgelenk. */
+    armPunkte: rig.armPunkte,
+    /**
+     * Für Kleidung an Beinen und Füßen (Partykeller): Punkte entlang der Beine, die Fuß-Meshes, der Radius der nackten
+     * Glieder, wie sehr die Figur gerade sitzt, und die Gruppe, in deren Raum all das liegt (`innen`; das Spiel darf
+     * sie nach update() noch anheben, z. B. für Absätze — update setzt sie jedes Bild neu).
+     */
+    beinPunkte: rig.beinPunkte,
+    fuesse: rig.fuesse,
+    gliedRadius: rig.gliedRadius,
+    get sitzGewicht() { return rig.sitzGewicht; },
+    innen: inner,
+    /** Kleidung des Blob-Outfits an Armen und Beinen (tracht.js OUTFIT_GLIEDER) oder null. */
+    kleid: OUTFIT_GLIEDER[look.o] || null,
     color: `#${color.getHexString()}`,
     baseY: -0.62,
     bodyY: 1.3,
@@ -859,17 +941,9 @@ export function createAvatar(seat, skin, team = null) {
      * obendrauf. Gibt zurück, um wie viel der Kopf gestiegen ist (Avatar-Einheiten).
      */
     setBauch(breite = 1, hoehe = 1) {
-      // richtig dick: feineres Gitter, sonst sieht man am Umriss die Kanten
-      if (breite > 1.5 && !body.userData.fein) {
-        body.geometry.dispose();
-        body.geometry = new THREE.CapsuleGeometry(0.46, 0.62, 10, 36);
-        body.userData.fein = true;
-      }
-      body.scale.set(breite, hoehe, breite);
-      body.position.y = 0.01 + 0.77 * hoehe; // Unterkante bleibt am Boden
-      const heben = 1.54 * (hoehe - 1);
-      for (const [o, y] of obenauf) o.position.y = y + heben;
-      return heben;
+      // Körper, Outfit und Accessoire wachsen gemeinsam (sie hängen am selben Gelenk); der Kopf bleibt am Skelett
+      rig.setBauch(breite, hoehe);
+      return 0;
     },
     /** Punkt über dem Platz (Weltkoordinaten) für das Namensschild — bleibt stehen, auch wenn die Figur weg ist. */
     plateWorld(out) {
@@ -879,8 +953,7 @@ export function createAvatar(seat, skin, team = null) {
     },
     /** Hand der Figur (Weltkoordinaten): von hier streckt sich der Zeige-Arm. */
     handWorld(out) {
-      group.localToWorld(out.set(0.5, 1.0 + inner.position.y, 0.5));
-      return out;
+      return inner.localToWorld(out.copy(hands[1].position));
     },
     update(time, dt) {
       const k = 1 - Math.exp(-dt * 8);
@@ -924,10 +997,24 @@ export function createAvatar(seat, skin, team = null) {
         rz += Math.sin(st.gone * Math.PI) * 0.8;
       }
       inner.visible = st.gone < 0.995;
-      if (st.cheer) y += Math.abs(Math.sin(time * 6 + phase)) * 0.55;
       inner.position.set(x, y, z);
       inner.rotation.set(st.lean, ry, rz);
+      // Karten in der Hand: beide Hände an den Fächer. Sieger tanzen.
+      const haelt = fan.children.length > 0 && st.gone < 0.5;
+      rig.halte(haelt ? KARTEN_HAND[0] : null, haelt ? KARTEN_HAND[1] : null);
+      if (st.cheer) rig.bewegung('groove');
+      else rig.bewegung(bewegung.name, bewegung.opts);
+      rig.update(dt, st.frozen);
+      if (effekt === 'regenbogen') {
+        // Körper, Kopf und Glieder leicht versetzt, damit man die Farben wandern sieht
+        const h = (t * 0.09 + phase * 0.21) % 1;
+        if (ohneMuster) bodyMat.color.setHSL(h, 0.82, 0.58);
+        headMat.color.setHSL((h + 0.12) % 1, 0.8, 0.7);
+        rig.gliedMat.color.setHSL((h + 0.88) % 1, 0.82, 0.58);
+      }
       hat.tick?.(time);
+      outfit.tick?.(time);
+      zubehoer.tick?.(time);
       // getroffen oder im Visier: Augen weit auf; sonst ab und zu blinzeln
       const wide = 1 + st.hit * 0.45;
       face.eyes.scale.set(wide, wide * face.open, wide);

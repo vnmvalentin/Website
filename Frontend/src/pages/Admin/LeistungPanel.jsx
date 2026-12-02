@@ -82,7 +82,7 @@ export default function LeistungPanel() {
   const spiele = daten?.spiele || [];
   const leer = daten && !seiten.length && !spiele.length;
 
-  const knopf = (aktiv) => `px-3 py-1.5 rounded-md text-sm font-semibold transition-colors ${aktiv ? "bg-accent text-white" : "text-white/50 hover:text-white/80"}`;
+  const knopf = (aktiv) => `px-3 py-1.5 rounded-md text-sm font-semibold transition-colors ${aktiv ? "bg-accent text-on-accent" : "text-white/50 hover:text-white/80"}`;
 
   return (
     <div className="space-y-5">

@@ -13,18 +13,17 @@ import { defineMessages } from "../../i18n/core.js";
 export const PRODUCT_IDS = ["win-tracker", "win-challenge", "twitch-overlays"];
 export const productPath = (id) => `/tools/${id}`;
 
-/** Wo das Werkzeug selbst liegt, welcher Reiter der Galerie passt und welches Vorschaubild die Link-Vorschau zeigt. */
+/** Wo das Werkzeug selbst liegt und welches Vorschaubild die Link-Vorschau zeigt. */
 export const PRODUCT_META = {
-  "win-tracker": { tool: "/clash-royale/win-tracker", gallery: "win-tracker", image: "/media/previews/win-tracker.webp" },
-  "win-challenge": { tool: "/WinChallenge-Overlay", gallery: "win-challenge", image: "/media/previews/win-challenge.webp" },
-  "twitch-overlays": { tool: "/twitch-tools", gallery: "twitch", image: "/media/previews/twitch-prediction.webp" },
+  "win-tracker": { tool: "/clash-royale/win-tracker", image: "/media/previews/win-tracker.webp" },
+  "win-challenge": { tool: "/WinChallenge-Overlay", image: "/media/previews/win-challenge.webp" },
+  "twitch-overlays": { tool: "/twitch-tools", image: "/media/previews/twitch-prediction.webp" },
 };
 
 const de = {
   ui: {
     back: "Streamer-Tools",
     setup: "Kostenlos einrichten",
-    templates: "Vorlagen ansehen",
     facts: "Kostenlos · ohne Download · für OBS, Streamlabs und XSplit",
     previewNote: "Live-Vorschau mit Beispieldaten — so sieht es im Stream aus.",
     featuresHeading: "Was es kann",
@@ -290,7 +289,6 @@ const en = {
   ui: {
     back: "Streamer tools",
     setup: "Set it up for free",
-    templates: "Browse templates",
     facts: "Free · no download · for OBS, Streamlabs and XSplit",
     previewNote: "Live preview with sample data — this is how it looks on stream.",
     featuresHeading: "What it does",

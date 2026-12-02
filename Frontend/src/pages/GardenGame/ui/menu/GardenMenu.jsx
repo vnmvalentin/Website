@@ -9,7 +9,9 @@ import { HudIcon } from "../gameIcons";
 import { formatGold } from "../gardenTokens";
 import { FARM_SEO, TwitchGlyph } from "../../engine/gameConstants";
 import MenuWelt from "./MenuWelt";
-import BackToSite from "../../../../components/shell/BackToSite";
+import SiteKopf from "../../../../components/SiteKopf.jsx";
+import { HUELLE_TEXTE } from "../../../../components/huelleTexte.js";
+import { useLanguage } from "../../../../i18n/language.js";
 
 const LISTEN = [
   { key: "gold", label: "Gold" },
@@ -43,16 +45,20 @@ export default function GardenMenu({
   // Welche Liste gerade zu sehen ist (Backend world/ranglisten.js). Gold ist die alte Bestenliste.
   const eintraege = liste === "gold" ? leaderboard : (ranglisten?.[liste] || []);
   const loginName = authUser?.twitchLogin || authUser?.login;
+  // Sprache der Website-Kopfzeile im Hauptmenü
+  const { lang: siteLang } = useLanguage({ supported: HUELLE_TEXTE.langs });
 
   return (
     <div className="gf-titel relative h-full w-full overflow-y-auto overflow-x-hidden">
       <SEO {...FARM_SEO} />
+      {/* Kopfzeile der Website über dem Titelbildschirm (seit 20.11.2026; vorher „Website“ oben rechts) */}
+      <SiteKopf lang={siteLang} anmeldung="konto" navAb="lg" kompakt className="sticky top-0" />
       <MenuWelt />
       {/* Abdunkelung links, damit Logo und Menü auf der bunten Welt lesbar bleiben */}
       <div className="gf-titel-schleier pointer-events-none absolute inset-0" aria-hidden="true" />
 
       <div className="relative z-10 flex min-h-full flex-col px-4 py-4 sm:px-8 sm:py-6">
-        {/* Kopfzeile: Konto links, Website rechts */}
+        {/* Konto der Farm (Twitch, Admin, Subscriber, Beta) */}
         <div className="flex items-start justify-between gap-3">
           <div className="gf-pixelpanel flex flex-wrap items-center gap-2 px-3 py-2">
             <span className="text-[11px] uppercase tracking-wider text-amber-200/70">Twitch</span>
@@ -68,7 +74,6 @@ export default function GardenMenu({
               <span className="gf-pixelchip bg-sky-600 text-sky-50"><FlaskConical size={12} /> Beta</span>
             )}
           </div>
-          <BackToSite className="gf-menuknopf gf-menuknopf-klein shrink-0" iconSize={15} alwaysLabel />
         </div>
 
         <div className="mt-6 grid flex-1 items-center gap-8 lg:mt-0 lg:grid-cols-[minmax(0,460px)_1fr_minmax(0,360px)]">

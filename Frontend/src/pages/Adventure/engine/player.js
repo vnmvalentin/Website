@@ -23,6 +23,7 @@ export function createPlayer(kit, snap) {
     // Waffen und Talente aus dem Stufenaufstieg: id → Stufe (1–5), Reihenfolge = Reihenfolge der Wahl
     weapons: { ...(snap?.weapons || {}) }, weaponOrder: [...(snap?.weaponOrder || Object.keys(snap?.weapons || {}))], weaponState: {},
     boons: { ...(snap?.boons || {}) }, // Segen nach dem letzten Ausbau (data/weapons.js BOONS)
+    pacts: { ...(snap?.pacts || {}) }, pactOrder: [...(snap?.pactOrder || Object.keys(snap?.pacts || {}))], // Pakte (data/weapons.js PACTS)
     talents: { ...(snap?.talents || {}) }, talentOrder: [...(snap?.talentOrder || Object.keys(snap?.talents || {}))],
     pendingLevels: snap?.pendingLevels ?? 0,
     soulStacks: snap?.soulStacks ?? 0,

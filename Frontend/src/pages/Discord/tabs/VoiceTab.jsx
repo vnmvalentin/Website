@@ -75,7 +75,7 @@ export default function VoiceTab({ selectedServer, voiceChannels, onDirty }) {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     {t.voice.commands.map(([cmd, desc]) => (
                         <div key={cmd} className="dc-inset p-3">
-                            <div className="text-indigo-400 text-xs mb-1">{cmd}</div>
+                            <div className="text-accent-soft text-xs mb-1">{cmd}</div>
                             <div className="text-white/50 text-xs">{desc}</div>
                         </div>
                     ))}

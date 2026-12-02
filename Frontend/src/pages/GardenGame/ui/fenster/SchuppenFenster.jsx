@@ -36,13 +36,13 @@ export function SchuppenAuswahl({
                 <button
                     type="button"
                     onClick={() => { setShedOpen(false); setAblageOffen("vitrine"); }}
-                    disabled={!normalizeToolInventory(toolInventory).hasVitrine}
+                    disabled={!(normalizeToolInventory(toolInventory).altare > 0)}
                     className="flex items-center gap-3 px-4 py-3 rounded-2xl border border-[#3b2516] bg-[#fffaf0] text-left transition-colors hover:border-[#8a5a32] hover:bg-[#fff3c4] disabled:cursor-default disabled:opacity-40 disabled:hover:border-[#8a5a32] disabled:hover:bg-[#fff3c4]"
                 >
                     <HudIcon.vitrine size={18} className="shrink-0" />
-                    <span className="flex-1 text-sm font-medium text-[#3b2516]">Vitrine</span>
-                    {!normalizeToolInventory(toolInventory).hasVitrine && (
-                        <span className="text-[11px] text-[#8a7a5a]">nicht gekauft</span>
+                    <span className="flex-1 text-sm font-medium text-[#3b2516]">Schauplätze</span>
+                    {!(normalizeToolInventory(toolInventory).altare > 0) && (
+                        <span className="text-[11px] text-[#8a7a5a]">noch kein Altar</span>
                     )}
                 </button>
                 <button
@@ -200,7 +200,7 @@ export function MuellFenster({
 export function AblageFenster({
     ablageOffen, chestItems, vitrineItems, harvestedItems, inventory, eggInventory, decoInventory,
     petInventory, ablageBusy, setAblageOffen, setShedOpen, handleAblage, setEditorAktiv,
-    setVerschiebtGebaeude,
+    setVerschiebtGebaeude, altare = 0,
 }) {
     return (
         <AblageModal
@@ -211,7 +211,8 @@ export function AblageFenster({
             rucksack={ablageOffen === "chest"
                 ? { ernte: harvestedItems, samen: inventory, eier: eggInventory, deko: decoInventory, tiere: petInventory }
                 : { ernte: harvestedItems }}
-            max={ablageOffen === "chest" ? KISTE_MAX : VITRINE_MAX}
+            // Schauplätze: ein Stück je gekauftem Altar
+            max={ablageOffen === "chest" ? KISTE_MAX : Math.min(VITRINE_MAX, altare)}
             busy={ablageBusy}
             onClose={() => setAblageOffen(null)}
             onBack={() => { setAblageOffen(null); setShedOpen(true); }}

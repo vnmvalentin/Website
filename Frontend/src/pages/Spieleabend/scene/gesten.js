@@ -293,7 +293,8 @@ export function createGesten({ scene, camera, low = false }) {
       if (g.t >= g.dauer) beende(f);
     }
     if (!f.rad) {
-      f.av.hands?.forEach((h, i) => h.position.copy(mitBauch(RUHE[i], form, handMix)));
+      // genau die Ruhelage: daran erkennt der Blob, dass die Arme frei sind (Worldflip/scene/blobRig.js)
+      f.av.hands?.forEach((h, i) => h.position.copy(RUHE[i]));
       return null;
     }
     const t = g.t;

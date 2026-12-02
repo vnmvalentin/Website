@@ -182,6 +182,9 @@ const WERKZEUG_FELDER = {
     hasShovel:        { label: "Schaufel",              boolean: true },
     hasChest:         { label: "Vorratskiste",          boolean: true },
     hasVitrine:       { label: "Vitrine",               boolean: true },
+    hasAquarium:      { label: "Aquarium",              boolean: true },
+    hasAnbau:         { label: "Haus-Anbau",            boolean: true },
+    altare:           { label: "Altäre",                min: 0, max: 10 },
 };
 
 const ZAHL_FELDER = {

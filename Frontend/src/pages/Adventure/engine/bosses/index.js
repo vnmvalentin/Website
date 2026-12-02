@@ -46,8 +46,9 @@ export function updateBoss(g, e, dt) {
   if (e.bossId === "thunderwing" && e.introT > 0) {
     e.jumpH = Math.max(0, e.jumpH - dt * 420);
     e.pose = "fly";
-    if (e.jumpH <= 0) e.airborne = false;
+    if (e.jumpH <= 0 && e.airborne) { e.airborne = false; thunderwing.onLand(g, e); }
   }
+  if (e.bossId === "thunderwing") thunderwing.presence(g, e, dt);
   if (!bossFrame(g, e, dt)) return;
   BEHAVIOUR[e.bossId].update(g, e, dt);
 }

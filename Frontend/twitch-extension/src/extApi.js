@@ -51,8 +51,8 @@ export function getOverlayData() {
   });
   last = { at: now, promise };
   promise.catch(() => {
-    // Beim nächsten Takt neu versuchen, die letzte gute Karte bleibt stehen
-    if (last && last.promise === promise) last = null;
+    // Die letzte gute Karte bleibt stehen. `last` bleibt bewusst gesetzt: Auch nach einem Fehlversuch gilt die
+    // 30-s-Drossel — sonst fragt bei einer Störung jeder Zuschauer im 8-s-Takt der Karte nach.
     if (status.phase === "loading") setStatus({ phase: "error" });
   });
   return promise;

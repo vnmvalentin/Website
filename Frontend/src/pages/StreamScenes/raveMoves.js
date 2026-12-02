@@ -36,6 +36,11 @@ const thrust = (f) => (f < 0.14 ? ease(f / 0.14) : 1 - ease((f - 0.14) / 0.86));
 const foot = (s, x, lift = 0, z = 0, yaw = 0, toe = 0) => ({ pos: [s * x, GROUND + lift, z], yaw: s * yaw, toe });
 /** Handziel relativ zum Schultergelenk, im Rumpf-Rahmen. pole: wohin der Ellbogen zeigt. */
 const hand = (s, x, y, z, pole = [1, -0.3, -0.6]) => ({ pos: [s * x, y, z], pole: [s * pole[0], pole[1], pole[2]] });
+/** Zwischen zwei Handzielen überblenden (k = 0 … 1). */
+const misch = (a, b, k) => ({ pos: a.pos.map((v, j) => lerp(v, b.pos[j], k)), pole: a.pole.map((v, j) => lerp(v, b.pole[j], k)) });
+
+/** So tief liegt die Hüfte beim „Fisch“ (bäuchlings am Boden), gemessen von ihrer Ruhehöhe. */
+const FISCH_TIEF = -0.62;
 
 /**
  * Tänze: beats = Länge der Schleife in Schlägen, pose(b) mit b ∈ [0, beats).
@@ -458,6 +463,194 @@ const MOVES = {
       };
     },
   },
+  /**
+   * Twerk: tief in die Hocke, Hände auf den Knien, der Hintern wippt zweimal je Schlag und wandert langsam von einer
+   * Seite zur anderen. Nur auf Wunsch (Tänze-Rad im Partykeller) — steht in keiner Tanzliste der Szenen.
+   */
+  twerk: {
+    beats: 2,
+    pose(b) {
+      const f = b % 1;
+      const w = Math.sin(4 * PI * f);
+      const seite = Math.sin(PI * b);
+      return {
+        hip: [0.05 * seite, -0.36 + 0.05 * w, -0.2],
+        hipRot: [0.3 + 0.24 * w, 0.1 * seite, 0],
+        spine: [0.42 - 0.14 * w, 0, 0],
+        head: [-0.4, 0.3 * seite, 0],
+        armL: hand(1, 0.1, -0.42, 0.4, [1, -0.2, -0.6]),
+        armR: hand(-1, 0.1, -0.42, 0.4, [1, -0.2, -0.6]),
+        legL: foot(1, 0.42, 0, 0.08, 0.45),
+        legR: foot(-1, 0.42, 0, 0.08, 0.45),
+      };
+    },
+  },
+  // ── Partytänze (seit 26.11.2026, nur auf Wunsch im Tänze-Rad des Partykellers) ──
+  /** Dab: zwei Schläge zur einen Seite, zwei zur anderen — ein Arm gestreckt schräg hoch, der Kopf taucht in den anderen. */
+  dab: {
+    beats: 4,
+    pose(b) {
+      const f = b % 1;
+      const side = b < 2 ? 1 : -1;
+      const bb = b % 2;
+      const u = bb < 1.5 ? ease(bb / 0.22) : 1 - ease((bb - 1.5) / 0.5);
+      const arm = (s) => {
+        const rest = hand(s, 0.12, -0.4, 0.2, [1, -0.4, -0.6]);
+        // der Arm auf der Dab-Seite streckt sich, der andere knickt vor dem Gesicht ein (Ellbogen oben)
+        const ziel = s === side ? hand(s, 0.62, 0.5, 0.02, [0.2, -1, -0.3]) : hand(s, -0.46, 0.4, 0.26, [1, 0.6, -0.2]);
+        return misch(rest, ziel, u);
+      };
+      return {
+        hip: [0.06 * side * u, -0.04 + bounce(f, 0.05) - 0.05 * u, 0],
+        hipRot: [0, 0.12 * side * u, 0],
+        spine: [0.1 * u, 0.1 * side * u, 0],
+        head: [0.42 * u, 0, 0],
+        armL: arm(1),
+        armR: arm(-1),
+        legL: foot(1, 0.3, 0, 0.02, 0.2),
+        legR: foot(-1, 0.3, 0, -0.02, 0.2),
+      };
+    },
+  },
+  /** Rasensprenger: eine Hand hinter dem Kopf, der andere Arm ruckt gestreckt in drei Stößen herum und fährt zurück. */
+  sprinkler: {
+    beats: 4,
+    pose(b) {
+      const f = b % 1;
+      const i = Math.floor(b) % 4;
+      const A = [-1.0, -0.35, 0.3, 0.85];
+      const a = i < 3 ? lerp(A[i], A[i + 1], ease(Math.min(1, f / 0.3))) : lerp(A[3], A[0], ease(f));
+      return {
+        hip: [0, -0.05 + bounce(f, 0.05), 0],
+        hipRot: [0, 0.12 * a, 0],
+        spine: [0.04, 0.22 * a, 0],
+        head: [0.02 + 0.08 * snap(f), 0.2 * a, 0],
+        armL: hand(1, 0.1, 0.46, -0.1, [1, 0.3, -0.6]),
+        armR: { pos: [Math.sin(a) * 0.72, 0.04, Math.cos(a) * 0.72], pole: [-0.3, -1, -0.2] },
+        legL: foot(1, 0.28, 0, 0.02, 0.2),
+        legR: foot(-1, 0.28, 0, -0.02, 0.2),
+      };
+    },
+  },
+  /** YMCA: vier Armfiguren, je zwei Schläge — Y, M, C, A. */
+  ymca: {
+    beats: 8,
+    pose(b) {
+      const f = b % 1;
+      const i = Math.floor(b / 2) % 4;
+      const k = ease(Math.min(1, (b % 2) / 0.4));
+      const P = [
+        { l: hand(1, 0.5, 0.7, 0.06, [1, -0.3, -0.3]), r: hand(-1, 0.5, 0.7, 0.06, [1, -0.3, -0.3]), neig: 0 },
+        { l: hand(1, 0.02, 0.36, 0.08, [1, 0.5, -0.1]), r: hand(-1, 0.02, 0.36, 0.08, [1, 0.5, -0.1]), neig: 0 },
+        // C: beide Arme biegen sich zur selben Seite (nach +x), einer über dem Kopf, einer unten
+        { l: { pos: [0.46, 0.56, 0.06], pole: [0.2, 1, -0.2] }, r: { pos: [0.62, -0.02, 0.4], pole: [0.2, -1, -0.2] }, neig: 1 },
+        { l: hand(1, -0.2, 0.78, 0.06, [1, -0.2, -0.2]), r: hand(-1, -0.2, 0.78, 0.06, [1, -0.2, -0.2]), neig: 0 },
+      ];
+      const a = P[(i + 3) % 4], c = P[i];
+      const neig = lerp(a.neig, c.neig, k);
+      return {
+        hip: [-0.06 * neig, -0.04 + bounce(f, 0.05), 0],
+        spine: [-0.03, 0, 0],
+        head: [-0.08 + 0.08 * snap(f), 0, 0],
+        armL: misch(a.l, c.l, k),
+        armR: misch(a.r, c.r, k),
+        legL: foot(1, 0.28, 0, 0, 0.18),
+        legR: foot(-1, 0.28, 0, 0, 0.18),
+      };
+    },
+  },
+  /**
+   * Fisch: bäuchlings auf dem Boden zappeln wie ein Fisch an Land (Nutzer 26.11.2026: „auf dem Boden zappeln“) — der
+   * Körper wippt um die Mitte (mal Kopf hoch, mal Füße), schnellt auf jeden Schlag kurz vom Boden hoch und rollt
+   * dabei von einer Seite auf die andere; die Arme schlagen wie Flossen.
+   */
+  fisch: {
+    beats: 4,
+    pose(b) {
+      const f = b % 1;
+      const w = Math.sin(2 * PI * b);              // Wippe: Kopf hoch ↔ Füße hoch, einmal je Schlag
+      const hupf = air(f) * 0.16;                  // schnellt hoch, landet auf dem Schlag
+      const roll = 0.32 * Math.sin(PI * b / 2);    // langsam von Seite zu Seite
+      const flosse = Math.sin(4 * PI * b);
+      // Fußziele in Weltlage: hinter dem Körper knapp über dem Boden; sie schlagen gegengleich zum Kopf
+      const bein = (s) => ({ pos: [s * 0.16, GROUND + 0.12 + hupf + 0.22 * Math.max(0, -w) + 0.06 * s * flosse, -0.78], yaw: 0, toe: 1.3 });
+      // Arme im Rumpf-Rahmen: seitlich weg, schlagen zum Rücken hin (z < 0 ist dort „nach oben“)
+      const arm = (s) => hand(s, 0.56, 0.02, -0.08 - 0.26 * Math.max(0, s * flosse), [0.3, 1, -0.4]);
+      return {
+        hip: [0.05 * Math.sin(PI * b / 2), FISCH_TIEF + hupf, -0.1],
+        hipRot: [PI / 2 - 0.1 + 0.2 * w, 0.12 * Math.sin(PI * b), roll],
+        spine: [-0.3 * w - 0.12, 0, 0],
+        head: [-0.78 - 0.2 * w, 0.3 * Math.sin(PI * b), 0],
+        armL: arm(1),
+        armR: arm(-1),
+        legL: bein(1),
+        legR: bein(-1),
+      };
+    },
+  },
+  /** Schlange: die Hände liegen aneinander und schlängeln sich vor dem Körper nach oben und wieder hinunter, die Hüfte wackelt dagegen. */
+  schlange: {
+    beats: 4,
+    pose(b) {
+      const f = b % 1;
+      const w = Math.sin(PI * b);
+      const hoch = 0.5 - 0.5 * Math.cos(PI * b / 2);
+      const y = lerp(-0.22, 0.62, hoch);
+      // (Handziele vom Schultergelenk aus: die Körpermitte liegt bei −s · 0,26)
+      const arm = (s) => ({ pos: [0.3 * w - s * 0.24, y, 0.5 - 0.12 * hoch], pole: [s, -0.5, -0.3] });
+      return {
+        hip: [-0.09 * w, -0.06 + bounce(f, 0.04), 0],
+        hipRot: [0, 0.26 * w, 0],
+        spine: [0.06 - 0.1 * hoch, -0.3 * w, 0],
+        head: [-0.2 * hoch, 0.22 * w, 0],
+        armL: arm(1),
+        armR: arm(-1),
+        legL: foot(1, 0.2, 0, 0.04 * w, 0.15 + 0.3 * w),
+        legR: foot(-1, 0.2, 0, -0.04 * w, 0.15 - 0.3 * w),
+      };
+    },
+  },
+  /** Abtauchen: Nase zuhalten, die andere Hand winkt oben, und wackelnd geht es drei Schläge in die Knie — dann wieder hoch. */
+  abtauchen: {
+    beats: 4,
+    pose(b) {
+      const d = b < 3 ? ease(b / 3) : 1 - ease(b - 3);
+      const w = Math.sin(2 * PI * b);
+      return {
+        hip: [0.05 * w, -0.04 - 0.32 * d, -0.1 * d],
+        hipRot: [0, 0.28 * w, 0],
+        spine: [0.06 + 0.1 * d, -0.2 * w, 0],
+        head: [-0.1 * d, 0, 0],
+        armL: hand(1, 0.3 + 0.14 * w, 0.72, 0.06, [1, -0.3, -0.3]),
+        armR: hand(-1, -0.24, 0.4, 0.3, [1, -0.7, -0.2]),
+        legL: foot(1, 0.32, 0, 0.06, 0.35),
+        legR: foot(-1, 0.32, 0, 0.06, 0.35),
+      };
+    },
+  },
+  /** Lasso: vier Schläge reiten (Hände über Kreuz, Füße hüpfen im Wechsel), vier Schläge kreist eine Hand über dem Kopf. */
+  lasso: {
+    beats: 8,
+    pose(b) {
+      const f = b % 1;
+      const i = Math.floor(b) % 2;
+      const u = b < 4 ? 0 : b < 7.6 ? ease((b - 4) / 0.4) : 1 - ease((b - 7.6) / 0.4);
+      const lift = 0.14 * Math.sin(PI * f);
+      const wipp = 0.1 * thrust(f);
+      const reitL = hand(1, -0.2, -0.16 + wipp, 0.46, [1, -0.4, -0.4]);
+      const reitR = hand(-1, -0.24, -0.2 + wipp, 0.5, [1, -0.4, -0.4]);
+      const kreis = { pos: [-0.12 + 0.22 * Math.cos(2 * PI * b), 0.7, 0.04 + 0.22 * Math.sin(2 * PI * b)], pole: [-1, -0.3, -0.3] };
+      return {
+        hip: [0, -0.14 + bounce(f, 0.07), 0],
+        spine: [0.08, 0, 0],
+        head: [0.02 + 0.12 * snap(f), 0, 0],
+        armL: reitL,
+        armR: misch(reitR, kreis, u),
+        legL: foot(1, 0.38, i === 0 ? lift : 0, 0.02, 0.3),
+        legR: foot(-1, 0.38, i === 1 ? lift : 0, 0.02, 0.3),
+      };
+    },
+  },
   /** Drei Schläge federn, auf den vierten ein Sprung mit ganzer Drehung. */
   spin: {
     beats: 4,
@@ -496,7 +689,10 @@ const CALM = ['sway', 'twostep', 'wavearms'];
 const CALM_ONLY = new Set(['sway']);
 
 /** Namen der Tänze (inkl. Spiegelung) — für die Tanzlisten der Szene. */
-export const RAVE_MOVES = Object.keys(MOVES).filter((n) => !CALM_ONLY.has(n)).flatMap((n) => [n, `${n}_m`]);
+/** Nur auf Wunsch (Tänze-Rad im Partykeller) — die Szenen wählen sie nie von selbst. */
+const NUR_AUF_WUNSCH = new Set(['twerk', 'dab', 'sprinkler', 'ymca', 'fisch', 'schlange', 'abtauchen', 'lasso']);
+
+export const RAVE_MOVES = Object.keys(MOVES).filter((n) => !CALM_ONLY.has(n) && !NUR_AUF_WUNSCH.has(n)).flatMap((n) => [n, `${n}_m`]);
 export const RAVE_CALM = CALM.flatMap((n) => [n, `${n}_m`]);
 
 /**

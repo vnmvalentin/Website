@@ -9,37 +9,43 @@
 //     mit STOERER_CHANCE je Ernte-Aktion, höchstens STOERER_MAX gleichzeitig.
 //   * Käfer sitzen auf einer eigenen Pflanze, Unkraut wächst auf einem freien
 //     Ackerfeld. Nach LEBEN_MS sind sie wieder weg — ohne Schaden.
-//   * Wegklicken bringt Gold: ein Käfer die Hälfte einer mittleren Ernte seiner
-//     Pflanze, Unkraut ein Viertel einer mittleren Ernte vom Acker. Und es zählt als
-//     Aktivität für den Ernte-Rausch (core/rausch.js).
+//   * Wegklicken bringt Erfahrung und schiebt den Ernte-Rausch an (core/rausch.js):
+//     ein Käfer XP_ANTEIL.kaefer, Unkraut XP_ANTEIL.unkraut der Erfahrung, die das
+//     aktuelle Level bis zum nächsten braucht, dazu RAUSCH_SCHUB_MS aktive Zeit.
+//
+// WARUM ERFAHRUNG STATT GOLD (21.11.2026, Wunsch des Betreibers): der Lohn war ein
+// Bruchteil einer mittleren Ernte zum Katalogwert, ohne jeden Aufschlag — im späten
+// Spiel, wo der echte Erlös das Zehn- bis Dreißigfache davon ist, praktisch nichts.
+// Der Anteil am Level wächst von selbst mit: 100 Käfer sind auf jedem Level knapp ein
+// Drittel eines Aufstiegs. Bewusst NICHT an der befallenen Pflanze bemessen — sonst
+// lohnte ein Feld aus langsamen Mondblumen mit ein paar schnellen Stauden zum Auslösen.
 //
 // state.stoerer gehört allein dem Server (der Speicher-PUT übernimmt es aus dem alten
 // Stand), der Browser nennt beim Fangen nur die id.
 
-const { SEED_CATALOGUE } = require("./catalogue");
 const rausch = require("./rausch");
+const { MAX_LEVEL, xpFuerLevel, levelZuXp, gibFesteXp } = require("./skills");
 
 const LEBEN_MS = 25 * 1000;
 const STOERER_MAX = 3;
 const STOERER_CHANCE = 0.18;
 const ANTEIL_KAEFER = 0.6;          // sonst Unkraut
-const LOHN_KAEFER = 0.5;            // × mittlere Ernte der befallenen Pflanze
-const LOHN_UNKRAUT = 0.25;          // × mittlere Ernte über den Acker
+// Anteil der Erfahrung, die das aktuelle Level bis zum nächsten braucht.
+const XP_ANTEIL = { kaefer: 0.003, unkraut: 0.002 };
+// Aktive Zeit, die ein Fang dem Ernte-Rausch schenkt (5 % des Balkens).
+const RAUSCH_SCHUB_MS = 30 * 1000;
 // Grundacker: Spalten 0–14 ohne den Holzweg in Spalte 7, Reihen 0–6
 // (Frontend engine/MapConfig.js: baseDirtWidth/Height, WEG_SPALTE).
 const ACKER_SPALTEN = 15;
 const ACKER_REIHEN = 7;
 const WEG_SPALTE = 7;
 
-const KATALOG = new Map(SEED_CATALOGUE.map((s) => [s.id, s]));
-
-/** Mittlerer Verkaufswert einer Ernte dieser Pflanze (ohne Aufschläge). */
-function mittlereErnte(pflanze) {
-    const p = KATALOG.get(pflanze?.seedId);
-    if (!p) return 0;
-    return pflanze.singleUse === false
-        ? ((Number(p.fruitSellMin) || 0) + (Number(p.fruitSellMax) || 0)) / 2
-        : ((Number(p.sellMin) || 0) + (Number(p.sellMax) || 0)) / 2;
+/** Erfahrung für einen Fang dieser Art — mindestens 1. */
+function xpFuerFang(state, art) {
+    // Auf dem höchsten Level gibt es kein nächstes: dort gilt die Spanne des letzten Aufstiegs.
+    const level = Math.min(MAX_LEVEL - 1, levelZuXp(state?.xp));
+    const spanne = xpFuerLevel(level + 1) - xpFuerLevel(level);
+    return Math.max(1, Math.round(spanne * (XP_ANTEIL[art] || 0)));
 }
 
 /** Noch lebende Störenfriede (abgelaufene fallen beim Lesen weg). */
@@ -89,26 +95,22 @@ function vielleichtErscheinen(state, now = Date.now(), zufall = Math.random) {
 }
 
 /**
- * Einen Störenfried wegklicken. Gibt { ok, gold, art, key } oder { ok:false, error }.
- * `gutschreiben` kommt aus core/economy.js (Gold + Lebenszeit-Gold an einer Stelle).
+ * Einen Störenfried wegklicken. Gibt { ok, fangXp, aufgestiegen, art, key } oder
+ * { ok:false, error }. Das Feld heißt bewusst fangXp und nicht xp/gold: die Antwort der
+ * Aktions-Route mischt das Ergebnis in ein Objekt, das schon einen Kontostand `gold`
+ * führt — das alte Feld `gold` hat ihn dort mit dem Lohn überschrieben.
  */
-function fangen(state, id, gutschreiben, now = Date.now()) {
+function fangen(state, id, now = Date.now()) {
     const liste = aktive(state, now);
     const treffer = liste.find((s) => s.id === String(id || ""));
     state.stoerer = liste.filter((s) => s !== treffer);
     if (!treffer) return { ok: false, status: 409, error: "Schon weg." };
-    const pflanzen = Object.values(state.plotPlants || {});
-    let basis;
-    if (treffer.art === "kaefer") {
-        basis = mittlereErnte(state.plotPlants?.[treffer.key]) * LOHN_KAEFER;
-    } else {
-        const werte = pflanzen.map(mittlereErnte).filter((w) => w > 0);
-        basis = werte.length ? (werte.reduce((a, b) => a + b, 0) / werte.length) * LOHN_UNKRAUT : 0;
-    }
-    const gold = Math.max(1, Math.floor(basis));
-    gutschreiben(state, gold);
-    rausch.ernten(state, now);
-    return { ok: true, gold, art: treffer.art, key: treffer.key };
+    const erfahrung = gibFesteXp(state, xpFuerFang(state, treffer.art));
+    rausch.schub(state, RAUSCH_SCHUB_MS, now);
+    return { ok: true, fangXp: erfahrung.xp, aufgestiegen: erfahrung.aufgestiegen, art: treffer.art, key: treffer.key };
 }
 
-module.exports = { aktive, vielleichtErscheinen, fangen, LEBEN_MS, STOERER_MAX, STOERER_CHANCE };
+module.exports = {
+    aktive, vielleichtErscheinen, fangen, xpFuerFang,
+    LEBEN_MS, STOERER_MAX, STOERER_CHANCE, XP_ANTEIL, RAUSCH_SCHUB_MS,
+};

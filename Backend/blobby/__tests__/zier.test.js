@@ -28,3 +28,33 @@ test('Accessoire geht mit den Spielern raus; nachrückende Zuschauer behalten ih
   assert.equal(players[2].name, 'Ben');
   assert.equal(B.zierVon(game, 'unbekannt'), 0);
 });
+
+test('Stoff, Ball und Platz: kleine ganze Zahlen je Verbindung, mit den Spielern weitergereicht', () => {
+  assert.deepEqual(B.cleanLook({ stoff: 3, ball: 31, platz: 1 }), { stoff: 3, ball: 31, platz: 1 });
+  assert.deepEqual(B.cleanLook({ stoff: 32, ball: -1, platz: '2', mehr: 5 }), { stoff: 0, ball: 0, platz: 0 });
+  for (const x of [null, undefined, 7, 'x', []]) assert.deepEqual(B.cleanLook(x), { stoff: 0, ball: 0, platz: 0 }, String(x));
+
+  const game = B.newGame('LOOK1', B.sanitizeSettings({}));
+  game.look.set('s1', B.cleanLook({ stoff: 2, ball: 5, platz: 3 }));
+  game.players[1] = { name: 'Mia', connected: true, socketId: 's1', disconnectTimer: null, conn: 1, zier: 0, look: B.lookVon(game, 's1') };
+  game.players[2] = { name: 'Tom', connected: true, socketId: 's2', disconnectTimer: null, conn: 2, zier: 0, look: B.lookVon(game, 's2') };
+  const { players } = B.sanitize(game);
+  assert.deepEqual([players[1].stoff, players[1].ball, players[1].platz], [2, 5, 3]);
+  assert.deepEqual([players[2].stoff, players[2].ball, players[2].platz], [0, 0, 0], 'ohne Angabe: Standard');
+  // Spieler aus der Zeit vor den Designs (kein look-Feld) dürfen nichts kaputt machen
+  game.players[2] = { name: 'Alt', connected: true, socketId: 's3', disconnectTimer: null, conn: 3 };
+  assert.equal(B.sanitize(game).players[2].stoff, 0);
+});
+
+test('Blobby 3D: der Worldflip-Blob wird gesäubert und mit den Spielern weitergereicht', () => {
+  assert.deepEqual(B.cleanSkin({ c: 2, h: 27, f: 3, m: 4, o: 63, a: 64, x: 9 }), { c: 2, h: 27, f: 3, m: 4, o: 63, a: 0 });
+  assert.equal(B.cleanSkin(null), null);
+  assert.equal(B.cleanSkin('x'), null);
+  const game = B.newGame('SKIN1', B.sanitizeSettings({}));
+  game.skin.set('s1', B.cleanSkin({ c: 1, h: 2, f: 3 }));
+  game.players[1] = { name: 'Mia', connected: true, socketId: 's1', disconnectTimer: null, conn: 1, skin: B.skinVon(game, 's1') };
+  game.players[2] = { name: 'Tom', connected: true, socketId: 's2', disconnectTimer: null, conn: 2, skin: B.skinVon(game, 's2') };
+  const { players } = B.sanitize(game);
+  assert.deepEqual(players[1].skin, { c: 1, h: 2, f: 3, m: 0, o: 0, a: 0 });
+  assert.equal(players[2].skin, null, 'ohne Angabe: der Browser nimmt das Aussehen des Platzes');
+});

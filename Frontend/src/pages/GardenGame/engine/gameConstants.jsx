@@ -200,7 +200,10 @@ const ZOOM_SCHRITT = 1.12;   // pro Rastung; multiplikativ, damit es sich gleich
 // Fassungsvermögen der beiden Ablagen — muss zu KISTE_MAX/VITRINE_MAX in
 // Backend/garden/core/economy.js passen (dort wird es durchgesetzt).
 const KISTE_MAX = 100;
-const VITRINE_MAX = 12;
+// Schauplätze (bis 22.11.2026 die Vitrine): ein Stück je Altar, höchstens so viele wie ALTAR_MAX
+const VITRINE_MAX = 10;
+/** Altäre im Anbau — Spiegel von ALTAR_MAX und altarPreis in Backend core/werkzeug.js. */
+const ALTAR_MAX = 10;
 
 /**
  * Drei Fähigkeiten, drei Plätze — fest, nicht mehr kaufbar.
@@ -422,6 +425,9 @@ const DEFAULT_TOOL_INVENTORY = {
 
     hasChest: false,
     hasVitrine: false,
+    hasAquarium: false,
+    hasAnbau: false,
+    altare: 0,
 };
 const BASE_DIRT_COLS = Math.round(MAP_CONFIG.baseDirtWidth / TILE_SIZE);
 const BASE_DIRT_ROWS = Math.round(MAP_CONFIG.baseDirtHeight / TILE_SIZE);
@@ -482,9 +488,13 @@ const TOOL_IMAGE_BY_ID = {
     // Angeln (06.11., tools/pixelSymbole.mjs)
     angel: "/garden-assets/icons/hud/angel_pixel.png",
     profiangel: "/garden-assets/icons/laden/profiangel.png",
+    aquarium: "/garden-assets/icons/laden/aquarium.png",
+    anbau: "/garden-assets/icons/laden/anbau.png",
+    altar: "/garden-assets/icons/laden/altar.png",
     koeder_wurm: "/garden-assets/icons/laden/wurm.png",
     koeder_teig: "/garden-assets/icons/laden/teig.png",
     koeder_leucht: "/garden-assets/icons/laden/leucht.png",
+    rauschtrank: "/garden-assets/icons/laden/rauschtrank.png",
 };
 // Boden wird seit 05.11. im Code gezeichnet (engine/pixelBoden.js) — nichts vorzuladen.
 const TERRAIN_ASSET_IMAGES = [];
@@ -780,6 +790,8 @@ const BACKPACK_MAX_LEVEL = 50;
 // Buy-All (v2, Punkt 12): Werkzeuge, bei denen "Alle" mehr ist als "Kaufen" —
 // Schaufel/Kiste/Vitrine sind Einmalkäufe, dort wäre ein zweiter Knopf nur
 // verwirrend.
+/** So viele Rauschtränke darf man höchstens besitzen — Spiegel von RAUSCHTRANK_MAX in Backend core/werkzeug.js. */
+export const RAUSCHTRANK_MAX = 3;
 const BUY_ALL_WERKZEUGE = new Set(["pickaxe", "plant_pot", "watering_can", "backpack_upgrade"]);
 function getBackpackUpgradePrice(level = 0) {
     return Math.max(1, Math.floor(20000 * Math.pow(1.55, Math.max(0, level))));
@@ -994,7 +1006,17 @@ function collectVisualAssetPaths(item) {
         item.fruitImage,
         item.harvestImage,
     ];
-    return candidatePaths.filter((p) => typeof p === "string" && p.length > 0);
+    // Je Sorte gibt es nur EINES der beiden Bilder: Einmalernten haben plant.png, Dauerträger
+    // fruit.png. getPlantVisuals nennt trotzdem beide Pfade — das andere würde beim Vorladen
+    // für jede der 65 Sorten ins Leere fragen (404 in der Konsole).
+    let fehlt = null;
+    if (item.seedId) {
+        const einmal = item.singleUse !== undefined
+            ? item.singleUse !== false
+            : SEED_CATALOGUE.find((s) => s.id === item.seedId)?.singleUse !== false;
+        fehlt = `/garden-assets/plants/${item.seedId}/${einmal ? "fruit" : "plant"}.png`;
+    }
+    return candidatePaths.filter((p) => typeof p === "string" && p.length > 0 && p !== fehlt);
 }
 
 /** Kennzahlen einer Art fürs Info-Fach im Shop. */
@@ -1139,5 +1161,5 @@ const ShopSeedCard = memo(function ShopSeedCard({ seed, onBuy, onBuyAll, canAffo
 
 
 export {
-    TwitchGlyph, COLLISION_RADIUS_BY_AREA_TYPE, START_GOLD, GIESSKANNE_MINUTEN, GIESSKANNE_MAX_ANTEIL, giesskanneMinuten, HUB_STAENDE, stelleStaendeAuf, INCUBATOR_UNLOCK_COSTS, INTERACT_DIST, FRUEHES_ABBIEGEN_AB, SHOP_ROTATION_MS, TOOL_EGG_ROTATION_MS, TARGET_FPS, MAX_PLOT_EXPANSIONS, ACKERRASTER_MARKE, MUSIK_BASIS, THEME_TRACKS, THEME_STANDARD, PARTY_TRACKS, partyTrack, themeTrack, FARM_SEO, WORLD_BOOT_MIN_MS, WORLD_SLOTS, GARTEN_ADMIN_ID, SHOTGUN_LAUTSTAERKE, SHOTGUN_HAND_ITEM, WORLD_ZOOM, ZOOM_MIN, ZOOM_MAX, ZOOM_SCHRITT, KISTE_MAX, VITRINE_MAX, PET_SLOTS, SCHUPPEN_KACHELN, berechneGebaeudePositionen, normalizeGebaeudeVersatz, MAILBOX_INTERACT_DIST, CHAT_MAX_LEN, CHAT_FARBEN, ERNTE_WARTESCHLANGE_MAX, RARITAETS_RANG, nachText, KATALOG_NACH_ID, zeitBisErsteErnte, SHOP_SORTIERUNGEN, INVENTAR_SORTIERUNGEN, sortiere, SortierLeiste, DEFAULT_TOOL_INVENTORY, BASE_DIRT_COLS, BASE_DIRT_ROWS, AREA_IMAGES, GEBAEUDE_NAMEN, FREMDE_GEBAEUDE, TOOL_IMAGE_BY_KEY, TOOL_IMAGE_BY_ID, TERRAIN_ASSET_IMAGES, PET_IMAGE_BY_TYPE, WEATHER_BY_ROLL, DEFAULT_RENDER_PROFILE, RENDER_QUALITY_PRESETS, EGG_SHOP_CATALOGUE, DECO_SHOP_ITEMS, WARDROBE_SKINS, PET_EMOJI_BY_TYPE, getPetEmoji, getToolImage, getPetSpriteImage, hashToUnit, rollWeatherFromRotation, getPickaxePrice, STEINFELDER_GESAMT, buildPetPreviewImage, normalizeToolInventory, hatTooltip, wachstumBeschleunigen, freiesAckerfeld, TAB_ID, GERAET_ID, BACKPACK_MAX_LEVEL, BUY_ALL_WERKZEUGE, getBackpackUpgradePrice, normalizePlotUnlockedCells, unlockedCellsFromLegacyExpansions, resolvePlotUnlockedCells, rollPetSpecialType, rollHatchResult, RARITY_COLORS, RarityBadge, withVisuals, hydratePet, hydratePets, hydrateSeed, hydrateSeeds, collectVisualAssetPaths, SeedFacts, ShopSeedCard
+    TwitchGlyph, COLLISION_RADIUS_BY_AREA_TYPE, START_GOLD, GIESSKANNE_MINUTEN, GIESSKANNE_MAX_ANTEIL, giesskanneMinuten, HUB_STAENDE, stelleStaendeAuf, INCUBATOR_UNLOCK_COSTS, INTERACT_DIST, FRUEHES_ABBIEGEN_AB, SHOP_ROTATION_MS, TOOL_EGG_ROTATION_MS, TARGET_FPS, MAX_PLOT_EXPANSIONS, ACKERRASTER_MARKE, MUSIK_BASIS, THEME_TRACKS, THEME_STANDARD, PARTY_TRACKS, partyTrack, themeTrack, FARM_SEO, WORLD_BOOT_MIN_MS, WORLD_SLOTS, GARTEN_ADMIN_ID, SHOTGUN_LAUTSTAERKE, SHOTGUN_HAND_ITEM, WORLD_ZOOM, ZOOM_MIN, ZOOM_MAX, ZOOM_SCHRITT, KISTE_MAX, VITRINE_MAX, ALTAR_MAX, PET_SLOTS, SCHUPPEN_KACHELN, berechneGebaeudePositionen, normalizeGebaeudeVersatz, MAILBOX_INTERACT_DIST, CHAT_MAX_LEN, CHAT_FARBEN, ERNTE_WARTESCHLANGE_MAX, RARITAETS_RANG, nachText, KATALOG_NACH_ID, zeitBisErsteErnte, SHOP_SORTIERUNGEN, INVENTAR_SORTIERUNGEN, sortiere, SortierLeiste, DEFAULT_TOOL_INVENTORY, BASE_DIRT_COLS, BASE_DIRT_ROWS, AREA_IMAGES, GEBAEUDE_NAMEN, FREMDE_GEBAEUDE, TOOL_IMAGE_BY_KEY, TOOL_IMAGE_BY_ID, TERRAIN_ASSET_IMAGES, PET_IMAGE_BY_TYPE, WEATHER_BY_ROLL, DEFAULT_RENDER_PROFILE, RENDER_QUALITY_PRESETS, EGG_SHOP_CATALOGUE, DECO_SHOP_ITEMS, WARDROBE_SKINS, PET_EMOJI_BY_TYPE, getPetEmoji, getToolImage, getPetSpriteImage, hashToUnit, rollWeatherFromRotation, getPickaxePrice, STEINFELDER_GESAMT, buildPetPreviewImage, normalizeToolInventory, hatTooltip, wachstumBeschleunigen, freiesAckerfeld, TAB_ID, GERAET_ID, BACKPACK_MAX_LEVEL, BUY_ALL_WERKZEUGE, getBackpackUpgradePrice, normalizePlotUnlockedCells, unlockedCellsFromLegacyExpansions, resolvePlotUnlockedCells, rollPetSpecialType, rollHatchResult, RARITY_COLORS, RarityBadge, withVisuals, hydratePet, hydratePets, hydrateSeed, hydrateSeeds, collectVisualAssetPaths, SeedFacts, ShopSeedCard
 };

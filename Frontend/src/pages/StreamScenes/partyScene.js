@@ -19,19 +19,25 @@
 // LED-Wand, Lichtkegel und Feuer strahlen (createPostFX aus scene3d/kit.js). Schwelle über der
 // Kachelhelligkeit der Tanzfläche (max. 0,87), sonst überstrahlt der Boden bei weißem Licht.
 //
+// Intro (beim Laden und per Steuerpult): der Saal ist dunkel, die LED-Wand aus. Der Streamer läuft
+// im Licht zweier Verfolger durch den Saal, die Kacheln leuchten unter seinen Füßen, die Kamera lässt
+// ihn vorbei und folgt ihm. Er steigt die Treppe hoch, geht ums Pult, dreht sich zum Saal — die Wand
+// springt an, Drop, das Licht geht an, die Kamera fliegt in ihre Schleife und erst jetzt kommen die
+// Chatter herein (wer vorher schrieb, wartet vor der Tür).
+//
 // Hinter dem Pult steht der Streamer selbst (partyDj.js). Thema „halloween“ (Steuerpult) tauscht die
 // Lichtfarben, lädt die Halloween-Deko (halloweenDecor.js) und verkleidet neue Tänzer.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { createAssets, createPostFX, warmUp } from '../ClashRoyale/modes/scene3d/kit';
-import { createStage, canvasTexture, box, rng, lerp, clamp01, SanitizeShader } from './sceneKit';
+import { createStage, canvasTexture, box, rng, lerp, clamp01, smooth, easeInOut, SanitizeShader } from './sceneKit';
 import {
   smokeTexture, flameTexture, trussTexture, concreteTexture,
-  LED_W, LED_H, drawLedWall,
+  LED_W, LED_H, drawLedWall, drawLedBoot,
 } from './partyTextures';
 import { createDancers } from './partyDancers';
-import { createBeatClock, cachedLook, requestLook, forgetLook } from './sceneLink';
+import { createBeatClock } from './sceneLink';
 import { propMaterials, buildSpeakerTower, buildDjBooth, buildFogMachine, buildMovingHead, buildFlameUnit } from './partyProps';
 import { createDj } from './partyDj';
 import { createHalloweenDecor } from './halloweenDecor';
@@ -93,6 +99,24 @@ const v = (x, y, z) => new THREE.Vector3(x, y, z);
 const CAM_POS = [v(-6.5, 3.1, 10.5), v(0, 4.7, 12.6), v(6.8, 2.7, 10.2), v(2.2, 2.3, 8.2), v(-3.2, 3.8, 9.2)];
 const CAM_LOOK = [v(0.8, 3.2, -4), v(0, 3.4, -4), v(-0.8, 3.0, -4), v(-0.3, 2.7, -3), v(0.4, 3.1, -4)];
 
+// Treppe in der Mitte der Bühnenkante (über sie kommt der Streamer beim Intro auf die Bühne)
+const STEPS = 4, STEP_RUN = 0.3, STAIR_W = 2.4;
+const STAIR_Z0 = STAGE_Z + STEPS * STEP_RUN;
+/**
+ * Intro, Zeiten in Sekunden ab Beginn: Verfolger an, Losgehen; Gehtempo (m/s); Pause am Pult, bevor die
+ * Wand anspringt; Dauer des Anspringens; Kameraflug in die Schleife; ohne Figur springt die Wand nach `bare` an.
+ */
+const INTRO = { spotsAt: 1.4, walkAt: 2.6, speed: 1.75, settle: 1.3, boot: 0.5, blend: 6, bare: 3 };
+const WALK_Z0 = 9.6;
+// Kamera: steht erst vor ihm (er läuft vorbei), folgt dann; am Ende die Totale mit der ganzen LED-Wand
+const CAM_PASS = v(1.25, 0.8, 5.4);
+const CAM_HERO = v(-1.3, 0.9, 0.4);
+const LOOK_HERO = v(0, 4.4, -10);
+/** Moving Heads, die ihn als Verfolger begleiten (die beiden inneren am vorderen Träger, echte Lichtquellen). */
+const FOLLOW_HEADS = new Set([7, 8]);
+/** Helligkeit je Verfolger — zwei treffen dieselbe Figur; mehr brennt sie im Lichthof weiß aus. */
+const FOLLOW_LIGHT = 60;
+
 /** Lichtkegel-Shader: hell an der Lampe, weich an den Rändern, läuft zum Boden hin aus. */
 function beamMaterial() {
   return new THREE.ShaderMaterial({
@@ -132,11 +156,12 @@ function beamMaterial() {
 /**
  * @param {HTMLCanvasElement} canvas
  * @param {HTMLElement} overlay
- * @param {{ getInfo: () => { countdown: string|null, title: string }, forceHype?: boolean, figures?: 'people'|'robots', onFatal?: (reason: string) => void }} opts
- *   forceHype: Ausraster-Stimmung erzwingen (Test); figures: Comic-Figuren (Standard) oder Roboter;
+ * @param {{ getInfo: () => { countdown: string|null, title: string }, forceHype?: boolean, intro?: boolean, onFatal?: (reason: string) => void }} opts
+ *   forceHype: Ausraster-Stimmung erzwingen (Test);
+ *   intro: false = ohne Intro starten (auch wenn es im Steuerpult an ist);
  *   onFatal: Szene kann nicht weiterlaufen (Grafikkontext weg …) — die Seite lädt dann neu
  */
-export function createPartyScene(canvas, overlay, { getInfo, forceHype = false, figures = 'people', onFatal }) {
+export function createPartyScene(canvas, overlay, { getInfo, forceHype = false, intro: introAllowed = true, onFatal }) {
   // Einstellungen vom Steuerpult (applySettings); ohne Steuerpult gelten diese Werte
   const cfg = {
     hypeMode: forceHype ? 'on' : 'auto',
@@ -148,6 +173,7 @@ export function createPartyScene(canvas, overlay, { getInfo, forceHype = false, 
     sensitivity: 1,
     theme: 'party',            // party | halloween | christmas
     dj: true,                  // Streamer hinter dem Pult
+    intro: true,               // Intro beim Laden der Quelle
   };
   const clock = createBeatClock(BPM);
   let audio = null;              // letzter Musik-Rahmen (YTMusicApp)
@@ -209,6 +235,17 @@ export function createPartyScene(canvas, overlay, { getInfo, forceHype = false, 
     .position.set(0, STAGE_H / 2, (BACK_Z + STAGE_Z) / 2);
   const edgeMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
   add(box(HX * 2 - 4, 0.05, 0.05, edgeMat, 0, STAGE_H, STAGE_Z + 0.01));
+  // Treppe: vier Stufen, jede mit eigener Leuchtkante (beim Intro gehen sie vor ihm einzeln an)
+  const stairMats = [];
+  for (let i = 0; i < STEPS; i++) {
+    const hgt = STAGE_H * (i + 1) / STEPS;
+    const zc = STAIR_Z0 - (i + 0.5) * STEP_RUN;
+    add(new THREE.Mesh(new THREE.BoxGeometry(STAIR_W, hgt, STEP_RUN), [pm.velvet, pm.velvet, pm.deck, pm.velvet, pm.velvet, pm.velvet]))
+      .position.set(0, hgt / 2, zc);
+    const m = new THREE.MeshBasicMaterial({ color: '#000000' });
+    stairMats.push(m);
+    add(box(STAIR_W, 0.035, 0.035, m, 0, hgt - 0.02, zc + STEP_RUN / 2 + 0.005));
+  }
 
   // LED-Wand
   const led = canvasTexture(LED_W, LED_H, null);
@@ -225,7 +262,7 @@ export function createPartyScene(canvas, overlay, { getInfo, forceHype = false, 
   dj.group.position.set(0, STAGE_H, STAGE_Z - 1.6);
   scene.add(dj.group);
   // … und dahinter der Streamer
-  const djFig = createDj(dj.group, overlay, { envMap: envTex, riserMat: pm.velvet });
+  const djFig = createDj(dj.group, overlay, { riserMat: pm.velvet });
 
   // Truss: zwei Türme + Querträger über der Bühne, zweiter Querträger über der Tanzfläche
   const truss = trussTexture();
@@ -650,7 +687,7 @@ export function createPartyScene(canvas, overlay, { getInfo, forceHype = false, 
   let shakeUntil = 0;
 
   // ── Grundlicht ──
-  add(new THREE.HemisphereLight('#8f86ff', '#1a1022', 0.7));
+  const hemi = add(new THREE.HemisphereLight('#8f86ff', '#1a1022', 0.7));
   // Führungslicht von vorn oben, damit die Tänzer nicht im Dunkeln stehen
   const key = add(new THREE.DirectionalLight('#fff0e6', 1.6));
   key.position.set(3, 10, 16);
@@ -665,8 +702,9 @@ export function createPartyScene(canvas, overlay, { getInfo, forceHype = false, 
   });
 
   const dancers = createDancers(scene, overlay, FLOOR, DOOR, {
-    envMap: envTex, bpm: BPM, figures, floorTop: 0.06, getLook: cachedLook,
+    envMap: envTex, bpm: BPM, floorTop: 0.06,
     getCostumes: () => cfg.theme,
+    avoid: { x0: -STAIR_W / 2 - 0.5, x1: STAIR_W / 2 + 0.5, z1: STAIR_Z0 + 0.5 },
   });
 
   // ── Themen-Deko: Halloween und Weihnachten (jeweils erst beim ersten Einschalten gebaut) ──
@@ -741,7 +779,153 @@ export function createPartyScene(canvas, overlay, { getInfo, forceHype = false, 
     shakeUntil = t + 1.2;
   };
 
+  // ── Intro ──
+  const DESK = dj.group.position;
+  const STAND = v(DESK.x + djFig.stand.x, DESK.y + djFig.stand.y, DESK.z + djFig.stand.z);
+  // Weg: gerade durch den Saal, die Treppe hoch, rechts ums Pult, von der Seite aufs Podest
+  const walkCurve = new THREE.CatmullRomCurve3([
+    v(0, 0, WALK_Z0), v(0, 0, 3), v(0, 0, -4.5), v(0, 0, STAGE_Z - 0.25), v(1.5, 0, -7.6), v(2.45, 0, -8.3),
+    v(2.4, 0, -9.1), v(1.4, 0, STAND.z - 0.1), v(STAND.x, 0, STAND.z),
+  ], false, 'centripetal');
+  const walkLen = walkCurve.getLength();
+  const stageS = WALK_Z0 - (STAIR_Z0 + 0.8);          // Weglänge, ab der die Kamera in die Totale wechselt
+  /** Höhe des Bodens unter dem Weg: Kacheln, Treppe (als Rampe), Bühne, Tritt und Podest hinterm Pult. */
+  const groundY = (x, z) => {
+    if (z < DESK.z - 0.25 && x < 1.3) return STAGE_H + djFig.stand.y * smooth((1.3 - x) / 0.55);
+    if (z <= STAGE_Z) return STAGE_H;
+    if (z < STAIR_Z0) return lerp(0.06, STAGE_H, (STAIR_Z0 - z) / (STAIR_Z0 - STAGE_Z));
+    return 0.06 * smooth((FLOOR.z1 + 0.3 - z) / 0.6);
+  };
+  let intro = null;              // { t0, s, yaw, withFig, arrivedAt, revealAt, revealed, cheerUntil, homed, camSet, waited, go }
+  let introPending = introAllowed;
+  let extrasWanted = 0;
+  const held = new Map();        // wer während des Intros schreibt, wartet vor der Tür (userId → Nachricht)
+  const figPos = v(0, 0, WALK_Z0);
+  const figTan = new THREE.Vector3();
+  const iCam = new THREE.Vector3(), iLook = new THREE.Vector3();
+  const camWant = new THREE.Vector3(), lookWant = new THREE.Vector3();
+  const camFrom = new THREE.Vector3(), lookFrom = new THREE.Vector3();
+  const dimA = new THREE.Color(), dimB = new THREE.Color();
+  const WHITE = new THREE.Color('#ffffff');
+  const isDark = () => !!intro && !intro.revealed;
+  const hold = (msg) => {
+    held.delete(msg.userId);
+    held.set(msg.userId, msg);
+    if (held.size > 80) held.delete(held.keys().next().value);
+  };
+
+  const startIntro = (t) => {
+    // Wer schon tanzt, geht hinaus und kommt nach dem Auftritt wieder
+    for (const m of dancers.roster()) if (!held.has(m.userId)) hold(m);
+    dancers.clearFloor();
+    dancers.setExtras(0);
+    hype = false;
+    energy = 0;
+    co2Until = fogUntil = sparkUntil = rainUntil = strobeUntil = laserUntil = shakeUntil = 0;
+    for (const n of nozzles) { n.from = 0; n.until = 0; }
+    for (const fm of fogMachines) { fm.from = 0; fm.until = 0; }
+    const withFig = cfg.dj && djFig.visible;
+    intro = {
+      t0: t, s: 0, yaw: Math.PI, withFig, arrivedAt: null,
+      revealAt: withFig ? Infinity : t + INTRO.bare,
+      revealed: false, cheerUntil: 0, homed: !withFig, camSet: false, waited: 0, go: false,
+    };
+    figPos.set(0, 0, WALK_Z0);
+    djFig.setLabelVisible(false);
+  };
+
+  /** Der Moment: Wand an, Licht an, Drop — und die Tür geht auf. `quiet`: Intro abbrechen, ohne Effekte. */
+  const reveal = (t, quiet = false) => {
+    intro.revealed = true;
+    intro.revealAt = t;
+    intro.cheerUntil = prevBeat + 4;
+    camFrom.copy(iCam);
+    lookFrom.copy(iLook);
+    djFig.setLabelVisible(true);
+    dancers.setExtras(extrasWanted);
+    let i = 0;
+    // nacheinander durch die Tür und erst nach dem Blitz: jede neue Figur kostet ein paar Millisekunden,
+    // die im Moment des Umschaltens als Ruckler auffielen (läuft inzwischen ein neues Intro: wieder warten)
+    for (const m of held.values()) {
+      setTimeout(() => {
+        if (disposed) return;
+        if (isDark()) hold(m); else dancers.onMessage(m);
+      }, 1200 + 180 * i++);
+    }
+    held.clear();
+    nextFire = t + 9; nextFog = t + 6; nextCo2 = t + 15; nextStageFog = t + 3;
+    // „Immer ausrasten“: gleich in der Stimmung starten, sonst käme kurz darauf ein zweiter Drop
+    energy = cfg.hypeMode === 'on' ? 1.3 : 0;
+    hype = energy >= 1;
+    if (quiet) { djFig.home(); intro = null; } else drop(t);
+  };
+
+  /** Intro weiterführen: Figur auf ihrem Weg, Ankunft, Umschalten. Vor Kamera und Licht rufen. */
+  const stepIntro = (t, dt, beat) => {
+    if (!intro) return;
+    if (!intro.revealed) {
+      if (intro.withFig && !djFig.visible) { intro.withFig = false; intro.homed = true; intro.revealAt = t + 1; }
+      // Figur lädt noch (auch die selbst gebaute aus dem Baukasten): im Dunkeln warten, höchstens 6 s —
+      // sonst träfe der Verfolger eine leere Stelle oder die Figur wechselte im Licht ihr Aussehen.
+      // Die Uhr des Intros läuft erst los, wenn sie steht — gerade beim Laden hakt das Bild auch mal Sekunden.
+      if (intro.withFig && !intro.go) {
+        intro.waited += prevT >= 0 ? Math.max(0, t - prevT) : 0;
+        intro.go = djFig.loaded || intro.waited >= 6;
+        intro.t0 = t;
+      }
+      if (intro.withFig) {
+        if (intro.arrivedAt == null) {
+          const go = clamp01((t - intro.t0 - INTRO.walkAt) / 0.5);
+          intro.s = Math.min(walkLen, intro.s + INTRO.speed * go * dt);
+          const u = intro.s / walkLen;
+          walkCurve.getPointAt(u, figPos);
+          walkCurve.getTangentAt(u, figTan);
+          figPos.y = groundY(figPos.x, figPos.z);
+          intro.yaw = Math.atan2(figTan.x, figTan.z);
+          djFig.perform(figPos.x - DESK.x, figPos.y - DESK.y, figPos.z - DESK.z, intro.yaw, go > 0 ? 'walk' : 'idle', INTRO.speed / djFig.walkMps);
+          if (intro.s >= walkLen) { intro.arrivedAt = t; intro.revealAt = t + INTRO.settle; }
+        } else {
+          // angekommen: auf kürzestem Weg zum Saal drehen und kurz stehen
+          const turn = Math.atan2(Math.sin(-intro.yaw), Math.cos(-intro.yaw));
+          const yaw = intro.yaw + turn * smooth((t - intro.arrivedAt) / 0.55);
+          figPos.copy(STAND);
+          djFig.perform(djFig.stand.x, djFig.stand.y, djFig.stand.z, yaw, 'idle');
+        }
+      }
+      if (t >= intro.revealAt) reveal(t);
+      return;
+    }
+    // nach dem Umschalten: Arme hoch, dann ans Pult; mit dem Ende des Kameraflugs ist das Intro vorbei
+    if (!intro.homed) {
+      if (beat < intro.cheerUntil) djFig.perform(djFig.stand.x, djFig.stand.y, djFig.stand.z, 0, 'handsup');
+      else { djFig.home(); intro.homed = true; }
+    }
+    if (t >= intro.revealAt + INTRO.blend) {
+      if (!intro.homed) djFig.home();
+      intro = null;
+    }
+  };
+
+  /** Kamera im dunklen Teil: steht vor ihm, lässt ihn vorbei, folgt, sinkt am Ende in die Totale. */
+  const introCamera = (dt) => {
+    if (!intro.withFig) {
+      camWant.copy(CAM_HERO);
+      lookWant.copy(LOOK_HERO);
+    } else {
+      const away = smooth((CAM_PASS.z - 0.4 - figPos.z) / 3.4);
+      camWant.set(lerp(CAM_PASS.x, 0.8, away), lerp(CAM_PASS.y, 1.6, away), Math.max(-1.4, Math.min(CAM_PASS.z, figPos.z + 3.6)));
+      lookWant.set(figPos.x, figPos.y + 1.3 + 0.3 * away, figPos.z);
+      const total = intro.arrivedAt != null ? 1 : smooth((intro.s - stageS) / (walkLen - stageS - 1));
+      camWant.lerp(CAM_HERO, total);
+      lookWant.lerp(LOOK_HERO, total);
+    }
+    if (!intro.camSet) { intro.camSet = true; iCam.copy(camWant); iLook.copy(lookWant); }
+    iCam.lerp(camWant, 1 - Math.exp(-dt * 3));
+    iLook.lerp(lookWant, 1 - Math.exp(-dt * 5));
+  };
+
   const tick = (t, dt) => {
+    if (introPending) { introPending = false; if (cfg.intro) startIntro(t); }
     const beat = clock.step(dt);
     dancers.setBpm(clock.bpm);
     const beatHit = Math.floor(beat) !== Math.floor(prevBeat);
@@ -749,7 +933,14 @@ export function createPartyScene(canvas, overlay, { getInfo, forceHype = false, 
 
     // Stimmung aus Tänzern und Chat-Tempo (letzte 30 s); steigt schnell, fällt langsam
     while (msgTimes.length && msgTimes[0] < t - 30) msgTimes.shift();
-    const raw = cfg.hypeMode === 'on' ? 1.3
+    stepIntro(t, dt, beat);
+    // dunkel: Intro läuft und die Wand ist noch aus — kein Saallicht, keine Effekte, keine Stimmung
+    const dark = isDark();
+    // Nur Entwicklung: Prüfskripte lesen den Stand des Intros
+    if (import.meta.env.DEV) window.__partyIntro = intro ? { t, s: intro.s, len: walkLen, revealed: intro.revealed, fig: figPos.toArray(), t0: intro.t0, waited: intro.waited, loaded: djFig.loaded } : null;
+    const spots = dark && intro.withFig && t - intro.t0 >= INTRO.spotsAt;
+    const pw = dark ? 0 : 1;
+    const raw = dark ? 0 : cfg.hypeMode === 'on' ? 1.3
       : cfg.hypeMode === 'off' ? Math.min(0.95, Math.max(dancers.count() / cfg.hypeDancers, msgTimes.length / cfg.hypeMsgs))
       : Math.max(dancers.count() / cfg.hypeDancers, msgTimes.length / cfg.hypeMsgs);
     energy += (raw - energy) * (1 - Math.exp(-dt * (raw > energy ? 1.5 : 0.25)));
@@ -808,6 +999,16 @@ export function createPartyScene(canvas, overlay, { getInfo, forceHype = false, 
     const u = (t / CAM_LOOP_S) % 1;
     posCurve.getPoint(u, camPos);
     lookCurve.getPoint(u, camLook);
+    if (dark) {
+      introCamera(dt);
+      camPos.copy(iCam);
+      camLook.copy(iLook);
+    } else if (intro) {
+      // Wand ist an: aus der Totale in die Schleife hinausfliegen
+      const k = easeInOut((t - intro.revealAt) / INTRO.blend);
+      camPos.lerpVectors(camFrom, camPos, k);
+      camLook.lerpVectors(lookFrom, camLook, k);
+    }
     camera.position.copy(camPos);
     if (t < shakeUntil) {
       const a = (shakeUntil - t) / 1.2 * 0.07;
@@ -822,9 +1023,11 @@ export function createPartyScene(canvas, overlay, { getInfo, forceHype = false, 
 
     // Effekte — und einmal groß, wenn der Countdown abläuft
     const info = getInfo();
-    if (wasCounting && !info.countdown) drop(t);
+    if (wasCounting && !info.countdown && !dark) drop(t);
     wasCounting = !!info.countdown;
-    if (hype) {
+    if (dark) {
+      // Zeitplan ruht, bis die Wand an ist
+    } else if (hype) {
       // im Takt: alle 8 Schläge Feuer, alle 16 Nebelmaschinen, alle 32 der nächste Drop
       if (crossedBeats(32)) drop(t);
       else if (crossedBeats(8)) fire(FIRE_NAMES[Math.floor(r() * FIRE_NAMES.length)], t, 0.45);
@@ -867,6 +1070,7 @@ export function createPartyScene(canvas, overlay, { getInfo, forceHype = false, 
     prevT = t;
     emit(t, dt);
     tint.copy(colA).lerp(colB, 0.5).multiplyScalar(0.35).addScalar(0.62);
+    if (dark) tint.multiplyScalar(0.28);      // Dunst im Dunkeln: nur ein Schimmer
     stepParticles(smokePool, dt, tint);
     stepParticles(flamePool, dt, tint);
     stepConfetti(t, dt);
@@ -885,7 +1089,7 @@ export function createPartyScene(canvas, overlay, { getInfo, forceHype = false, 
       for (const c of cab.cones) c.position.z = 0.56 + 0.06 * bass;
       cab.group.scale.setScalar(1 + 0.012 * bass);
     }
-    if (beatHit) for (const tw of towers) pulse(tw, tw.side < 0 ? colA : colB, 0.55 + 0.45 * mood);
+    if (beatHit && !dark) for (const tw of towers) pulse(tw, tw.side < 0 ? colA : colB, 0.55 + 0.45 * mood);
     for (const rg of rings) {
       if (rg.age >= 1) continue;
       rg.age += dt / 0.85;
@@ -930,25 +1134,30 @@ export function createPartyScene(canvas, overlay, { getInfo, forceHype = false, 
           x = (odd ? 1 : -1) * Math.sin(ph) * 8;
           z = h.front ? -3 : 1.5;
       }
-      aim.set(x, 0, z);
+      // Intro: zwei Scheinwerfer verfolgen den Streamer in Weiß, alle anderen sind aus
+      const follow = spots && FOLLOW_HEADS.has(h.i);
+      if (follow) aim.set(figPos.x, figPos.y + 1.1, figPos.z);
+      else aim.set(x, 0, z);
       h.pivot.lookAt(aim);
       h.rig.aim(aim);
       // chase: das Licht läuft von Scheinwerfer zu Scheinwerfer, die anderen glimmen nur
-      const dim = pattern === 'chase' && !flash ? ((h.i + Math.floor(beat)) % 3 === 0 ? 1.15 : 0.1) : 1;
-      const c = flash ? tint.set('#ffffff') : odd ? colB : colA;
+      const dim = dark ? (follow ? 1 : 0)
+        : pattern === 'chase' && !flash ? ((h.i + Math.floor(beat)) % 3 === 0 ? 1.15 : 0.1) : 1;
+      const c = flash || follow ? tint.set('#ffffff') : odd ? colB : colA;
       h.mat.uniforms.uColor.value.copy(c);
-      h.mat.uniforms.uOpacity.value = (0.55 + 0.25 * kick) * (1 + 0.35 * mood) * dim;
-      h.lens.material.color.copy(c).lerp(tileCol.set('#ffffff'), 0.5).multiplyScalar(Math.min(1, dim + 0.25));
+      h.mat.uniforms.uOpacity.value = follow ? 0.6 : (0.55 + 0.25 * kick) * (1 + 0.35 * mood) * dim;
+      h.lens.material.color.copy(c).lerp(tileCol.set('#ffffff'), 0.5).multiplyScalar(dark && !follow ? 0 : Math.min(1, dim + 0.25));
       if (h.light) {
         h.light.color.copy(c);
-        h.light.intensity = (140 + 60 * kick) * (1 + 0.5 * mood) * dim;
+        // (Blobs: der glatte, helle Kugelkopf steht genau im Kegel und brennt viel früher weiß aus als die Comic-Figur)
+        h.light.intensity = follow ? FOLLOW_LIGHT * 0.3 : (140 + 60 * kick) * (1 + 0.5 * mood) * dim;
         h.light.target.position.copy(aim);
       }
     }
 
     // Laser: an beim Drop, im Ausraster und in jeder dritten Lichtstimmung; weich ein- und ausblenden
     {
-      const want = cfg.effects.lasers !== false && (hype || t < laserUntil || palIdx % 3 === 2) ? 1 : 0;
+      const want = !dark && cfg.effects.lasers !== false && (hype || t < laserUntil || palIdx % 3 === 2) ? 1 : 0;
       laserLevel += (want - laserLevel) * clamp01(dt * 4);
       lasers.visible = laserLevel > 0.02;
       if (lasers.visible) {
@@ -978,15 +1187,26 @@ export function createPartyScene(canvas, overlay, { getInfo, forceHype = false, 
 
     for (const l of washes) {
       l.color.copy(l.userData.odd ? colB : colA);
-      l.intensity = (28 + 14 * kick) * (1 + 0.6 * mood);
+      l.intensity = (28 + 14 * kick) * (1 + 0.6 * mood) * pw;
     }
+    // Grundlicht: im Intro bleibt nur ein Rest, damit der Saal nicht ganz im Schwarz versinkt
+    hemi.intensity = dark ? 0.09 : 0.7;
+    key.intensity = 1.6 * pw;
+    ballSpot.intensity = 60 * pw;
+    dotMat.opacity = 0.7 * pw;
 
-    // LED-Leisten, Bühnenkante, Pult
-    stripMats[0].color.copy(colA).multiplyScalar(0.55 + 0.45 * kick);
-    stripMats[1].color.copy(colB).multiplyScalar(0.55 + 0.45 * kick);
-    edgeMat.color.copy(colA).lerp(colB, 0.5 + 0.5 * Math.sin(beat * Math.PI / 2));
-    dj.update(t, colA, colB, kick);
-    for (const l of speakerLogos) l.m.color.copy(l.side < 0 ? colA : colB).multiplyScalar(0.6 + 0.6 * kick);
+    // LED-Leisten, Bühnenkante, Pult (im Intro glimmen sie nur)
+    const glim = dark ? 0.07 : 1;
+    stripMats[0].color.copy(colA).multiplyScalar((0.55 + 0.45 * kick) * glim);
+    stripMats[1].color.copy(colB).multiplyScalar((0.55 + 0.45 * kick) * glim);
+    edgeMat.color.copy(colA).lerp(colB, 0.5 + 0.5 * Math.sin(beat * Math.PI / 2)).multiplyScalar(dark ? 0.16 : 1);
+    dj.update(t, dimA.copy(colA).multiplyScalar(glim), dimB.copy(colB).multiplyScalar(glim), kick);
+    for (const l of speakerLogos) l.m.color.copy(l.side < 0 ? colA : colB).multiplyScalar((0.6 + 0.6 * kick) * pw);
+    // Treppenkanten: wie die Bühnenkante; kommt er im Intro näher, gehen sie Stufe für Stufe weiß an
+    stairMats.forEach((m, i) => {
+      m.color.copy(edgeMat.color);
+      if (spots) m.color.lerp(WHITE, clamp01((STAIR_Z0 - i * STEP_RUN + 2.6 - figPos.z) / 1.2));
+    });
 
     // Tanzfläche: Muster je Stimmung
     {
@@ -1002,6 +1222,14 @@ export function createPartyScene(canvas, overlay, { getInfo, forceHype = false, 
           }
           tileCol.copy((cc + rr) % 2 ? colA : colB).multiplyScalar(0.12 + 0.75 * f * (0.75 + 0.25 * kick));
           if (flash) tileCol.setRGB(1, 1, 1);
+          if (dark) {
+            // Intro: Fläche aus — nur die Kacheln unter seinen Füßen leuchten auf
+            tileCol.multiplyScalar(0.05);
+            if (spots) {
+              const g = Math.max(0, 1 - Math.hypot(FLOOR.x0 + TILE / 2 + cc * TILE - figPos.x, FLOOR.z0 + TILE / 2 + rr * TILE - figPos.z) / 2.7);
+              tileCol.addScalar(0.8 * g * g);
+            }
+          }
           tiles.setColorAt(i++, tileCol);
         }
       }
@@ -1017,12 +1245,25 @@ export function createPartyScene(canvas, overlay, { getInfo, forceHype = false, 
     const frame = Math.floor(t * 30);
     if (frame !== lastLed) {
       lastLed = frame;
-      led.redraw((ctx) => drawLedWall(ctx, t, {
-        countdown: info.countdown, title: info.title, dancers: dancers.count(),
-        pal: ['#' + colA.getHexString(), '#' + colB.getHexString()], beat, hype,
-        audio: live ? audio : null, song, theme: cfg.theme,
-      }));
+      led.redraw((ctx) => {
+        // Intro: Wand aus, kurz vor dem Umschalten springt sie an
+        if (dark) { drawLedBoot(ctx, (t - (intro.revealAt - INTRO.boot)) / INTRO.boot); return; }
+        drawLedWall(ctx, t, {
+          countdown: info.countdown, title: info.title, dancers: dancers.count(),
+          pal: ['#' + colA.getHexString(), '#' + colB.getHexString()], beat, hype,
+          audio: live ? audio : null, song, theme: cfg.theme,
+        });
+        // … und das Weiß des Einschaltens gibt das Bild frei
+        const white = intro ? 1 - (t - intro.revealAt) / 0.9 : 0;
+        if (white > 0) {
+          ctx.globalAlpha = white;
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, LED_W, LED_H);
+          ctx.globalAlpha = 1;
+        }
+      });
     }
+    ledLight.intensity = dark ? 14 * clamp01((t - (intro.revealAt - INTRO.boot)) / INTRO.boot) : 10;
     ledMat.color.setScalar(flash ? 1.6 : 1);
     ledLight.color.copy(colA).lerp(colB, 0.5).lerp(tint.set('#ffffff'), 0.5);
 
@@ -1038,23 +1279,33 @@ export function createPartyScene(canvas, overlay, { getInfo, forceHype = false, 
     await new Promise((r) => setTimeout(r, 0));     // pbr() setzt die Karten einen Mikrotask später
     if (disposed) return;
     stage.resize();
+    // Die Wand einmal vorab malen: beim Intro bleibt sie sonst schwarz, bis sie anspringt, und der Browser
+    // müsste die großen Buchstaben genau in diesem Moment zum ersten Mal aufbauen (messbarer Ruckler).
+    drawLedWall(led.ctx, 0, { countdown: '00:00', title: 'Xy', dancers: 1, pal: ['#ffffff', '#ffffff'], beat: 0, hype: false, audio: null, song: { title: 'Xy', artist: 'Xy' }, theme: cfg.theme });
+    // Auslesen erzwingt das Malen sofort — sonst verwirft der Browser es, weil gleich Schwarz darüber kommt
+    led.ctx.getImageData(0, 0, 1, 1);
     tick(0, 0);
     warmUp(renderer, scene, camera, post);
     stage.start(tick);
   })();
 
-  return {
+  const api = {
     /** Erfüllt sich, sobald alles geladen ist und die Szene läuft. */
     ready,
     onMessage: (msg) => {
       msgTimes.push(prevT);
       // Der Streamer selbst steht am Pult: seine Nachrichten erscheinen dort, nicht auf der Tanzfläche
       if (msg.role === 'broadcaster' && cfg.dj && djFig.visible) { djFig.onMessage(msg); return; }
+      // Intro läuft: wer schreibt, wartet vor der Tür und kommt herein, sobald die Wand an ist
+      if (isDark()) { hold(msg); return; }
       dancers.onMessage(msg);
     },
-    /** Kanal = Streamer am Pult (Figur aus dem Figurbaukasten, Profilbild im Namensschild). */
+    /** Kanal = Streamer am Pult (sein Blob, Profilbild im Namensschild). */
     setChannel: (ch) => djFig.setChannel(ch),
-    removeMessage: (id) => dancers.removeMessage(id),
+    removeMessage: (id) => {
+      for (const [userId, m] of held) if (m.id === id) held.delete(userId);
+      dancers.removeMessage(id);
+    },
 
     /** Einstellungen vom Steuerpult (siehe Backend sceneStore.sanitizeSettings). */
     applySettings(st) {
@@ -1068,14 +1319,21 @@ export function createPartyScene(canvas, overlay, { getInfo, forceHype = false, 
       cfg.sensitivity = st.music?.sensitivity ?? 1;
       clock.setManualBpm(st.bpm);
       dancers.setMaxDancers(st.maxDancers);
-      dancers.setExtras(st.extras);
+      extrasWanted = st.extras;
+      dancers.setExtras(isDark() ? 0 : st.extras);
       dancers.setDanceMode(st.danceStyle);
       cfg.dj = st.dj !== false;
       djFig.setVisible(cfg.dj);
       setTheme(st.theme);
+      cfg.intro = st.intro !== false;
+      // Einstellungen kommen manchmal erst kurz nach dem Start: ist das Intro aus, das gerade begonnene abbrechen
+      if (!cfg.intro && isDark() && !intro.manual && prevT - intro.t0 < INTRO.spotsAt) reveal(prevT, true);
     },
     /** Einmaliger Befehl vom Steuerpult. */
     command(type) {
+      if (type === 'intro') { if (prevT >= 0) { startIntro(prevT); intro.manual = true; } return; }
+      // solange der Saal dunkel ist, gehören Drop, Feuer und Polonaise nicht ins Bild
+      if (isDark()) return;
       if (type === 'drop') drop(prevT);
       else if (type === 'fire') { fire('all', prevT, 1.2); }
       else if (type === 'clearFloor') dancers.clearFloor();
@@ -1084,15 +1342,14 @@ export function createPartyScene(canvas, overlay, { getInfo, forceHype = false, 
     /** Musik-Rahmen aus der YTMusicApp (createMusicFeed). */
     music(m) { audio = m; audioAt = performance.now(); clock.music(m); },
     setSong(sg) { song = sg && sg.title ? { title: sg.title, artist: sg.artist || '' } : null; },
-    applyLook: (userId, look) => dancers.applyLook(userId, look),
-    /** Figurbaukasten: { id, login } hat neu gespeichert — Tänzer und DJ sofort umbauen. */
-    refreshLook({ id, login }) {
-      forgetLook(id, login);
-      requestLook(id, (look) => dancers.applyLook(String(id), look), login);
-      djFig.refreshLook(login);
+    clearDemo: () => {
+      for (const userId of [...held.keys()]) if (String(userId).startsWith('demo-')) held.delete(userId);
+      dancers.clearDemo();
     },
-    clearDemo: () => dancers.clearDemo(),
-    clearUser: (userId) => dancers.clearUser(userId),
+    clearUser: (userId) => {
+      if (userId) held.delete(userId); else held.clear();
+      dancers.clearUser(userId);
+    },
     dispose() {
       disposed = true;
       dancers.dispose();
@@ -1104,4 +1361,8 @@ export function createPartyScene(canvas, overlay, { getInfo, forceHype = false, 
       stage.dispose();
     },
   };
+  // Nur Entwicklung: Prüfskripte lösen Befehle des Steuerpults ohne Server aus
+  if (import.meta.env.DEV) window.__partyCommand = (type) => api.command(type);
+  if (import.meta.env.DEV) window.__partyMessage = (msg) => api.onMessage(msg);   // Prüfskripte: Chatter mit echter Twitch-ID
+  return api;
 }

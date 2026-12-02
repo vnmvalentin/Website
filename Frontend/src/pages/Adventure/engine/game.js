@@ -122,6 +122,7 @@ export function snapshotGame(g) {
       level: p.level, xp: Math.floor(p.xp), gold: Math.floor(p.gold), items: { ...p.items }, itemOrder: [...p.itemOrder],
       equipment: p.equipment, soulStacks: p.soulStacks, hpFrac: Math.max(0.05, p.hp / p.stats.maxHp),
       weapons: { ...p.weapons }, weaponOrder: [...p.weaponOrder], talents: { ...p.talents }, talentOrder: [...p.talentOrder], boons: { ...p.boons },
+      pacts: { ...p.pacts }, pactOrder: [...p.pactOrder],
       pendingLevels: p.pendingLevels,
     },
   };
@@ -153,6 +154,7 @@ export function hudState(g) {
     items: p.itemOrder.filter((id) => p.items[id] > 0 && ITEMS[id]).map((id) => ({ id, n: p.items[id] })),
     weapons: p.weaponOrder.filter((id) => p.weapons[id]).map((id) => ({ id, level: p.weapons[id] })),
     talents: p.talentOrder.filter((id) => p.talents[id]).map((id) => ({ id, level: p.talents[id] })),
+    pacts: p.pactOrder.filter((id) => p.pacts[id]),
     levelUp: g.levelUp ? { level: g.levelUp.level, shrine: !!g.levelUp.shrine, choices: g.levelUp.choices, rerollPrice: rerollPrice(g), more: g.levelUp.shrine ? 0 : p.pendingLevels - 1 } : null,
     equipment: p.equipment ? { id: p.equipment, left: Math.max(0, p.equipCd) } : null,
     slots: { primary: slot("primary"), secondary: slot("secondary"), utility: slot("utility"), special: slot("special") },

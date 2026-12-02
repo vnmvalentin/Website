@@ -15,14 +15,14 @@ const KNOWN_PATHS = [
   '/clash-royale/turnier', '/clash-royale/turnier/neu', '/clash-royale/win-tracker', '/clash-royale/win-tracker/rueckblick',
   // Clash-Bereich unter /clash (Stats und Kartenspiele); ohne Eintrag fielen alle Unterseiten in „/clash/*“
   '/clash/kartenraten', '/clash/wer-bin-ich', '/clash/stats-duell', '/clash/zoom', '/clash/pixel', '/clash/wordle',
-  '/clash/farbe', '/clash/heute', '/clash/viewer-games', '/clash/spieler', '/clash/clan', '/clash/ranglisten',
+  '/clash/farbe', '/clash/heute', '/clash/daily', '/clash/viewer-games', '/clash/spieler', '/clash/clan', '/clash/ranglisten',
   '/clash/karten', '/clash/decks', '/clash/baukasten', '/clash/crown-series', '/clash/meta', '/clash/vergleich',
   '/flick-soccer/spiel', '/flick-soccer/tour', '/flick-soccer/trick', '/flick-soccer/turnier',
   '/worldflip/spiel',
   '/discord-bot/privacy', '/discord-bot/terms',
   '/tutorial/ytm-bot',
   // Streamer-Werkzeuge: Galerie und Produktseiten (Spur C), sonst fielen sie zusammen in „/tools/*“
-  '/tools/vorlagen', '/tools/win-tracker', '/tools/win-challenge', '/tools/twitch-overlays',
+  '/tools/win-tracker', '/tools/win-challenge', '/tools/twitch-overlays',
 ];
 const KNOWN = new Map(KNOWN_PATHS.map((p) => [p.toLowerCase(), p]));
 

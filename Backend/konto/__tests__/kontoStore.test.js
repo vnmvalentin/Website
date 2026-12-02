@@ -92,7 +92,8 @@ test("Spielstände: Versionen schützen vor Überschreiben, Grenzen für Größe
   try {
     const { kontoId } = store.erstelleGast();
     assert.equal(store.stand(kontoId, "flick-soccer"), null);
-    assert.deepEqual(store.speichereStand(kontoId, "flick-soccer", { tore: 3 }, { xp: 30, version: 0 }), { ok: true, version: 1, geaendert: uhr.t });
+    assert.deepEqual(store.speichereStand(kontoId, "flick-soccer", { tore: 3 }, { xp: 30, version: 0 }),
+      { ok: true, version: 1, geaendert: uhr.t, kronkorken: { gutgeschrieben: 30, stand: 30 } });
     // Zweites Gerät mit veraltetem Stand (Version 0) → Konflikt samt aktuellem Stand
     const konflikt = store.speichereStand(kontoId, "flick-soccer", { tore: 1 }, { xp: 10, version: 0 });
     assert.equal(konflikt.konflikt, true);
@@ -121,7 +122,8 @@ test("Abzeichen: nur aus dem Katalog, jedes nur einmal", () => {
   const { store } = neuerStore();
   try {
     const { kontoId } = store.erstelleGast();
-    assert.deepEqual(store.meldeErfolge(kontoId, "flick-soccer", ["erstes-tor", "erfunden", "erstes-tor"]), { ok: true, neu: ["erstes-tor"], abgelehnt: ["erfunden"] });
+    assert.deepEqual(store.meldeErfolge(kontoId, "flick-soccer", ["erstes-tor", "erfunden", "erstes-tor"]),
+      { ok: true, neu: ["erstes-tor"], abgelehnt: ["erfunden"], kronkorken: { gutgeschrieben: 25, stand: 25 } });
     assert.deepEqual(store.meldeErfolge(kontoId, "flick-soccer", ["erstes-tor", "hattrick"]).neu, ["hattrick"]);
     assert.equal(store.meldeErfolge(kontoId, "gibt-es-nicht", ["x"]).fehler, "spiel");
     assert.equal(store.meldeErfolge(kontoId, "flick-soccer", "kein-array").fehler, "liste");

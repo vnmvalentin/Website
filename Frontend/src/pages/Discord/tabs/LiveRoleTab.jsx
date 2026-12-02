@@ -100,7 +100,7 @@ export default function LiveRoleTab({ selectedServer, serverRoles }) {
                 </div>
 
                 {liveRoleId && restrictionRoleId && (
-                    <div className="bg-indigo-500/10 border border-indigo-500/20 rounded-md p-3 text-indigo-300 text-sm">
+                    <div className="bg-accent/10 border border-accent/20 rounded-md p-3 text-accent-soft text-sm">
                         {t.liveRole.ruleIf} <strong>@{roleName(restrictionRoleId)}</strong> {t.liveRole.ruleGets} <strong>@{roleName(liveRoleId)}</strong>
                     </div>
                 )}

@@ -6,14 +6,21 @@
 //
 // Gesperrte Kostüme bleiben sichtbar (als Schattenriss mit Level), wie vorher in
 // WardrobeModal: ein Ziel, das man nicht sieht, ist kein Ziel.
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+//
+// Fellmuster und besondere Kostüme aus dem Laden der Website (18.11.2026, wardrobe.js FELLMUSTER, LADEN_KOSTUEME): gekaufte sind sofort wählbar; nicht
+// gekaufte stehen in voller Farbe da (man soll sehen, was man bekommt) mit dem Weg in den Laden — aber nur, solange
+// der Laden für Besucher sichtbar ist, sonst fehlen sie ganz.
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ALLE_SKINS, normalisiereSkin } from "./wardrobe";
 import { versionedAsset } from "../engine/assetVersion";
 import { PrimaryButton, NebenKnopf } from "./gardenUi";
+import { ladenSichtbar, useLadenBesitz } from "../../../utils/ladenBesitz.js";
 
 const GRUPPEN = [
     { id: "farbe", name: "Fellfarben" },
+    { id: "fell", name: "Fellmuster" },
     { id: "kostuem", name: "Kostüme" },
+    { id: "ladenkostuem", name: "Besondere Kostüme" },
 ];
 
 /** Dreieckspfeil aus Bildpunkten, wie der Pfeil über den Ständen. */
@@ -37,22 +44,31 @@ function Pfeil({ richtung, onClick, label }) {
 
 export default function Umkleide({ offen, onClose, aktuellerSkin, level, onWaehlen }) {
     const getragen = normalisiereSkin(aktuellerSkin);
-    const [index, setIndex] = useState(() => Math.max(0, ALLE_SKINS.findIndex((s) => s.skin === getragen)));
+    const besitz = useLadenBesitz("garden");
+    const mitLaden = ladenSichtbar();
+    // Was die Umkleide zeigt: alles außer Laden-Fellmustern, die man weder hat noch kaufen kann
+    const liste = useMemo(() => ALLE_SKINS.filter((s) => !s.laden || besitz.has(s.laden) || mitLaden), [besitz, mitLaden]);
+    const [index, setIndex] = useState(() => Math.max(0, liste.findIndex((s) => s.skin === getragen)));
     const [richtung, setRichtung] = useState(1);
     const lvl = Number(level) || 1;
 
     // Beim Öffnen auf die getragene Figur springen
+    // (Liste über einen Merker: kommt man aus dem Laden zurück, ändert sie sich — dann soll die Auswahl stehen bleiben)
+    const listeRef = useRef(liste);
+    listeRef.current = liste;
     useEffect(() => {
-        if (offen) setIndex(Math.max(0, ALLE_SKINS.findIndex((s) => s.skin === getragen)));
+        if (offen) setIndex(Math.max(0, listeRef.current.findIndex((s) => s.skin === getragen)));
     }, [offen, getragen]);
 
     const blaettern = useCallback((schritt) => {
         setRichtung(schritt);
-        setIndex((i) => (i + schritt + ALLE_SKINS.length) % ALLE_SKINS.length);
-    }, []);
+        setIndex((i) => (i + schritt + liste.length) % liste.length);
+    }, [liste.length]);
 
-    const eintrag = ALLE_SKINS[index];
-    const frei = lvl >= (eintrag?.ab || 1);
+    const eintrag = liste[Math.min(index, liste.length - 1)];
+    const istFrei = useCallback((s) => lvl >= (s?.ab || 1) && (!s?.laden || besitz.has(s.laden)), [lvl, besitz]);
+    const frei = istFrei(eintrag);
+    const imLaden = Boolean(eintrag?.laden) && !frei; // Fellmuster aus dem Laden, noch nicht gekauft
     const traegt = eintrag?.skin === getragen;
 
     const anziehen = useCallback(() => {
@@ -76,12 +92,12 @@ export default function Umkleide({ offen, onClose, aktuellerSkin, level, onWaehl
         return () => window.removeEventListener("keydown", taste, true);
     }, [offen, blaettern, anziehen, onClose]);
 
-    const freiGesamt = useMemo(() => ALLE_SKINS.filter((s) => lvl >= s.ab).length, [lvl]);
+    const freiGesamt = useMemo(() => liste.filter(istFrei).length, [liste, istFrei]);
 
     if (!offen || !eintrag) return null;
     const gruppe = GRUPPEN.find((g) => g.id === eintrag.gruppe);
     const springeZuGruppe = (id) => {
-        const ziel = ALLE_SKINS.findIndex((s) => s.gruppe === id);
+        const ziel = liste.findIndex((s) => s.gruppe === id);
         if (ziel >= 0) { setRichtung(ziel > index ? 1 : -1); setIndex(ziel); }
     };
 
@@ -97,7 +113,7 @@ export default function Umkleide({ offen, onClose, aktuellerSkin, level, onWaehl
 
             <div className="relative z-10 flex w-full max-w-3xl items-center justify-between">
                 <div className="flex gap-2">
-                    {GRUPPEN.map((g) => (
+                    {GRUPPEN.filter((g) => liste.some((s) => s.gruppe === g.id)).map((g) => (
                         <button
                             key={g.id}
                             type="button"
@@ -108,7 +124,7 @@ export default function Umkleide({ offen, onClose, aktuellerSkin, level, onWaehl
                         </button>
                     ))}
                 </div>
-                <span className="text-xs text-[#c9b48a]">{freiGesamt} von {ALLE_SKINS.length} freigeschaltet</span>
+                <span className="text-xs text-[#c9b48a]">{freiGesamt} von {liste.length} freigeschaltet</span>
                 <NebenKnopf onClick={() => onClose?.()}>Fertig (Esc)</NebenKnopf>
             </div>
 
@@ -124,7 +140,7 @@ export default function Umkleide({ offen, onClose, aktuellerSkin, level, onWaehl
                             style={{
                                 imageRendering: "pixelated",
                                 animation: frei ? "gfUmkleideWippen 1.1s steps(2) infinite" : "none",
-                                filter: frei ? "none" : "brightness(0) opacity(0.55)",
+                                filter: frei || imLaden ? "none" : "brightness(0) opacity(0.55)",
                             }}
                         />
                     </div>
@@ -140,22 +156,30 @@ export default function Umkleide({ offen, onClose, aktuellerSkin, level, onWaehl
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[#c9b48a]">{gruppe?.name}</span>
                 <span className="text-2xl font-bold text-[#fff3c4] sm:text-3xl">{eintrag.name}</span>
                 <span className="text-sm text-[#c9b48a]">
-                    {traegt ? "Trägst du gerade" : frei ? "Freigeschaltet" : `Ab Level ${eintrag.ab} · du bist Level ${lvl}`}
+                    {traegt ? "Trägst du gerade" : frei ? "Freigeschaltet" : imLaden ? "Gibt es im Laden der Website" : `Ab Level ${eintrag.ab} · du bist Level ${lvl}`}
                 </span>
-                <PrimaryButton className="mt-2 min-w-40" disabled={!frei || traegt} onClick={anziehen}>
-                    {traegt ? "Angezogen" : frei ? "Anziehen" : "Noch gesperrt"}
-                </PrimaryButton>
+                {imLaden ? (
+                    // Neuer Tab: die Farm läuft weiter; zurück im Tab wird der Besitz neu geholt (utils/ladenBesitz.js)
+                    <PrimaryButton className="mt-2 min-w-40" onClick={() => window.open("/laden#designs-garden", "_blank", "noopener")}>
+                        Zum Laden
+                    </PrimaryButton>
+                ) : (
+                    <PrimaryButton className="mt-2 min-w-40" disabled={!frei || traegt} onClick={anziehen}>
+                        {traegt ? "Angezogen" : frei ? "Anziehen" : "Noch gesperrt"}
+                    </PrimaryButton>
+                )}
             </div>
 
             {/* Leiste mit allen Figuren */}
             <div className="relative z-10 mt-5 flex max-w-full gap-1.5 overflow-x-auto pb-1">
-                {ALLE_SKINS.map((s, i) => {
-                    const offenS = lvl >= s.ab;
+                {liste.map((s, i) => {
+                    const offenS = istFrei(s);
+                    const ladenS = Boolean(s.laden) && !offenS;
                     return (
                         <button
                             key={s.skin}
                             type="button"
-                            title={offenS ? s.name : `${s.name} — ab Level ${s.ab}`}
+                            title={offenS ? s.name : ladenS ? `${s.name} — im Laden der Website` : `${s.name} — ab Level ${s.ab}`}
                             onClick={() => { setRichtung(i > index ? 1 : -1); setIndex(i); }}
                             className={`relative h-12 w-10 shrink-0 border-[3px] ${i === index ? "border-[#fff3c4] bg-[#6e4426]" : "border-[#3b2516] bg-[#2a1a10] hover:bg-[#3b2516]"}`}
                         >
@@ -164,7 +188,7 @@ export default function Umkleide({ offen, onClose, aktuellerSkin, level, onWaehl
                                 alt=""
                                 draggable={false}
                                 className="h-full w-full object-contain object-bottom"
-                                style={{ imageRendering: "pixelated", filter: offenS ? "none" : "brightness(0) opacity(0.5)" }}
+                                style={{ imageRendering: "pixelated", filter: offenS ? "none" : ladenS ? "opacity(0.55)" : "brightness(0) opacity(0.5)" }}
                             />
                             {s.skin === getragen && <span className="absolute -top-1 -right-1 h-2.5 w-2.5 border-2 border-[#3b2516] bg-[#7fc25a]" />}
                         </button>

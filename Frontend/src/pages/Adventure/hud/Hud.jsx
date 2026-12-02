@@ -11,7 +11,7 @@ import { EQUIPMENT } from "../data/equipment.js";
 import { SLOT_KEYS } from "../data/kits.js";
 import FlatSprite from "../ui/FlatSprite.jsx";
 import VolumeControl from "../ui/VolumeControl.jsx";
-import { WEAPONS, TALENTS, MAX_WEAPONS, MAX_TALENTS } from "../data/weapons.js";
+import { WEAPONS, TALENTS, PACTS, MAX_WEAPONS, MAX_TALENTS } from "../data/weapons.js";
 import { ItemIcon, EquipmentIcon, AbilityIcon, UpgradeIcon } from "../ui/icons.jsx";
 import { fmtTime } from "../engine/util.js";
 import { CHARGE_TIME } from "../engine/stage.js";
@@ -91,18 +91,27 @@ function LoadoutRow({ kind, list, max, onHover }) {
   );
 }
 
-function Loadout({ weapons, talents }) {
+function Loadout({ weapons, talents, pacts = [] }) {
   const [hover, setHover] = useState(null);
   if (!weapons.length && !talents.length) return null;
-  const def = hover && (hover.kind === "weapon" ? WEAPONS[hover.id] : TALENTS[hover.id]);
-  const text = def && (hover.kind === "weapon" ? def.desc(def.levels[hover.level - 1]) : def.desc(hover.level));
+  const def = hover && (hover.kind === "pact" ? PACTS[hover.id] : hover.kind === "weapon" ? WEAPONS[hover.id] : TALENTS[hover.id]);
+  const text = def && (hover.kind === "pact" ? def.desc : hover.kind === "weapon" ? def.desc(def.levels[hover.level - 1]) : def.desc(hover.level));
   return (
     <div className="relative av-hud-panel px-3 py-2.5 flex flex-col gap-2.5 pointer-events-auto" onMouseLeave={() => setHover(null)}>
       <LoadoutRow kind="weapon" list={weapons} max={MAX_WEAPONS} onHover={setHover} />
       <LoadoutRow kind="talent" list={talents} max={MAX_TALENTS} onHover={setHover} />
+      {/* Pakte erscheinen erst, wenn man einen geschlossen hat */}
+      {pacts.length > 0 && (
+        <div className="flex items-center gap-[6px]">
+          <span className="w-[54px] text-[11px] uppercase tracking-[0.1em] av-faint">Pakte</span>
+          {pacts.map((id) => (
+            <span key={id} onMouseEnter={() => setHover({ kind: "pact", id })}><UpgradeIcon kind="pact" id={id} size={30} /></span>
+          ))}
+        </div>
+      )}
       {def && (
         <div className="av-tip" style={{ top: "calc(100% + 12px)", left: 0 }}>
-          <div style={{ color: def.color }}>{def.name} · Stufe {hover.level}</div>
+          <div style={{ color: def.color }}>{hover.kind === "pact" ? `Pakt: ${def.name}` : `${def.name} · Stufe ${hover.level}`}</div>
           <div className="text-[14px] av-dim mt-1 leading-snug">{text}</div>
         </div>
       )}
@@ -161,7 +170,7 @@ export function HudLoadout({ hud }) {
   if (!hud) return null;
   return (
     <div className="flex flex-col gap-3">
-      <Loadout weapons={hud.weapons} talents={hud.talents} />
+      <Loadout weapons={hud.weapons} talents={hud.talents} pacts={hud.pacts} />
       <ItemsGrid items={hud.items} />
     </div>
   );
@@ -248,7 +257,7 @@ export default function Hud({ hud, kit, skin = "", banner, touch = false, compac
             </span>
           </div>
         </div>
-        <Loadout weapons={hud.weapons} talents={hud.talents} />
+        <Loadout weapons={hud.weapons} talents={hud.talents} pacts={hud.pacts} />
         <ItemsGrid items={hud.items} />
       </div>
 

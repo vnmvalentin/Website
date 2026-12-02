@@ -117,14 +117,15 @@ test('Speicher: Erstattung nimmt genau eine Zahlung zurück — Design weg, Beit
     assert.equal(s.nimmZurueck('pi_unbekannt'), null, 'z. B. eine Abo-Zahlung');
     assert.equal(s.nimmZurueck(null), null);
 
-    assert.deepEqual(s.nimmZurueck('pi_a'), { kontoId: 'kA', typ: 'unterstuetzer', artikelId: null, nochUnterstuetzer: true });
+    // (posten: seit Runde 60 kann eine Zahlung mehrere Posten haben — Warenkorb; hier ist es immer einer)
+    assert.deepEqual(s.nimmZurueck('pi_a'), { kontoId: 'kA', typ: 'unterstuetzer', artikelId: null, nochUnterstuetzer: true, posten: [{ typ: 'unterstuetzer', artikelId: null, kontoId: 'kA', besitzer: 'kA' }] });
     assert.deepEqual(s.unterstuetzer('kA'), { summeCent: 300, anzahl: 1, seit: 5000, aufListe: true });
     assert.equal(s.nimmZurueck('pi_a'), null, 'zweite Meldung derselben Erstattung ändert nichts');
     assert.equal(s.nimmZurueck('pi_b').nochUnterstuetzer, false);
     assert.equal(s.unterstuetzer('kA'), null);
     assert.deepEqual(s.dankesliste(), [], 'ohne Beitrag nicht mehr auf der Dankesliste');
 
-    assert.deepEqual(s.nimmZurueck('pi_c'), { kontoId: 'kB', typ: 'artikel', artikelId: 'ss-kartenruecken-mond', nochUnterstuetzer: false });
+    assert.deepEqual(s.nimmZurueck('pi_c'), { kontoId: 'kB', typ: 'artikel', artikelId: 'ss-kartenruecken-mond', nochUnterstuetzer: false, posten: [{ typ: 'artikel', artikelId: 'ss-kartenruecken-mond', kontoId: 'kB', besitzer: 'kB' }] });
     assert.equal(s.besitzt('kB', 'ss-kartenruecken-mond'), false);
     assert.deepEqual(s.summen(), {}, 'zurückgenommene Zahlungen zählen nicht mehr');
 
@@ -154,7 +155,7 @@ test('Speicher: ältere Datenbank ohne Zahlungs-ID wird nachgerüstet, Buchungen
   } finally { s.close(); }
 });
 
-test('Dienst: Bezahlseite nur mit festen Beträgen, Rückweg nur eigene Seiten, schon Gekauftes nicht zweimal', async () => {
+test('Dienst: Bezahlseite nur mit gültigen Beträgen, Rückweg nur eigene Seiten, schon Gekauftes nicht zweimal', async () => {
   const store = createLadenStore({ datei: path.join(ordner, 'd.db') });
   const stripe = fakeStripe();
   const dienst = createLadenDienst({ store, kontoStore: fakeKonten(), stripe: () => stripe, frontendUrl: 'https://example.test/', artikel: ARTIKEL, log: still });
@@ -355,4 +356,89 @@ test('Abo-Webhook: volle Erstattung und Rückbuchung gehen an den Laden, Teilers
   } finally {
     registriereRuecknahme(null);
   }
+});
+
+test('Unterstützen: eigener Betrag nur in ganzen Euro von 2 bis 500 €', async () => {
+  const { unterstuetzerBetragGueltig, UNTERSTUETZER_BETRAEGE, UNTERSTUETZER_MIN_CENT, UNTERSTUETZER_MAX_CENT } = require('../katalog');
+  assert.equal(UNTERSTUETZER_MIN_CENT, 200);
+  assert.equal(UNTERSTUETZER_MAX_CENT, 50000);
+  for (const c of [200, 700, 4200, 50000, ...UNTERSTUETZER_BETRAEGE]) assert.equal(unterstuetzerBetragGueltig(c), true, String(c));
+  for (const c of [0, 100, 199, 250, 50001, 50100, -500, 7.5, NaN, Infinity]) assert.equal(unterstuetzerBetragGueltig(c), false, String(c));
+
+  const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'laden-betrag-'));
+  const store = createLadenStore({ datei: path.join(ordner, 'd.db') });
+  const stripe = fakeStripe();
+  const dienst = createLadenDienst({ store, kontoStore: fakeKonten(), stripe: () => stripe, frontendUrl: 'https://example.test/', artikel: ARTIKEL, log: still });
+  try {
+    for (const betragCent of [100, 250, 50100, '12 €', null]) {
+      assert.deepEqual(await dienst.checkout({ kontoId: 'kA', typ: 'unterstuetzer', betragCent }), { fehler: 'betrag' }, String(betragCent));
+    }
+    assert.equal(stripe.calls.length, 0);
+    await dienst.checkout({ kontoId: 'kA', typ: 'unterstuetzer', betragCent: 4200, returnPath: '/unterstuetzen' });
+    const p = stripe.calls[0][1];
+    assert.equal(p.line_items[0].price_data.unit_amount, 4200);
+    assert.equal(p.success_url, 'https://example.test/unterstuetzen?kauf=ok');
+  } finally {
+    store.close?.();
+    fs.rmSync(ordner, { recursive: true, force: true });
+  }
+});
+
+test('Wunschliste: merken und vergessen, nur echte und noch nicht gekaufte Designs, ein Kauf nimmt den Wunsch weg', () => {
+  const store = createLadenStore({ datei: path.join(ordner, 'w.db') });
+  const zwei = [...ARTIKEL, { ...ARTIKEL[0], id: "ss-kartenruecken-sonne" }];
+  const dienst = createLadenDienst({ store, kontoStore: fakeKonten(), stripe: () => fakeStripe(), artikel: zwei, log: still });
+  const [a, b] = zwei;
+  assert.deepEqual(dienst.meinStand('kW').wunsch, []);
+  assert.deepEqual(dienst.setzeWunsch({ kontoId: 'kW', artikelId: a.id, an: true }).wunsch, [a.id]);
+  assert.deepEqual(dienst.setzeWunsch({ kontoId: 'kW', artikelId: a.id, an: true }).wunsch, [a.id], 'zweimal: einmal drin');
+  dienst.setzeWunsch({ kontoId: 'kW', artikelId: b.id, an: true });
+  assert.deepEqual(dienst.setzeWunsch({ kontoId: 'kW', artikelId: a.id, an: false }).wunsch, [b.id]);
+  assert.equal(dienst.setzeWunsch({ kontoId: 'kW', artikelId: 'gibt-es-nicht', an: true }).fehler, 'artikel');
+  assert.deepEqual(dienst.meinStand('anderes').wunsch, [], 'je Konto getrennt');
+  store.verbuche({ sessionId: 'w1', kontoId: 'kW', typ: 'artikel', artikelId: b.id, betragCent: b.preisCent });
+  assert.deepEqual(dienst.meinStand('kW').wunsch, [], 'gekauft: kein Wunsch mehr');
+  assert.equal(dienst.setzeWunsch({ kontoId: 'kW', artikelId: b.id, an: true }).fehler, 'schon');
+  assert.equal(store.setzeWunsch('kV', a.id, true, 1), true);
+  assert.equal(store.setzeWunsch('kV', b.id, true, 1), false, 'Obergrenze');
+  store.zusammenfuehren('kZ', 'kV');
+  assert.deepEqual(store.wunsch('kZ'), [a.id], 'Zusammenführen nimmt die Wünsche mit');
+  store.kontoLoeschen('kZ');
+  assert.deepEqual(store.wunsch('kZ'), []);
+  store.close();
+});
+
+test('Vergeben per Admin: Design ohne Zahlung, Hinweis in die Glocke, wieder nehmen; Gekauftes und Vergebenes decken sich gegenseitig', () => {
+  const store = createLadenStore({ datei: path.join(ordner, 'g.db') });
+  const zwei = [...ARTIKEL, { ...ARTIKEL[0], id: 'ss-kartenruecken-sonne' }];
+  const meldungen = [];
+  const dienst = createLadenDienst({ store, kontoStore: fakeKonten(), stripe: () => fakeStripe(), artikel: zwei, melde: (m) => meldungen.push(m), log: still });
+  const [a, b] = zwei;
+  assert.equal(dienst.schenke({ kontoId: 'kG', artikelIds: ['gibt-es-nicht'] }).fehler, 'artikel');
+  assert.deepEqual(dienst.schenke({ kontoId: 'kG', artikelIds: [a.id, b.id], notiz: 'Gewinn', login: 'mia' }), { neu: [a.id, b.id], schon: [] });
+  assert.deepEqual(dienst.meinStand('kG').besitz.sort(), [a.id, b.id].sort());
+  assert.equal(meldungen.length, 1, 'ein Hinweis, auch bei zwei Designs');
+  assert.deepEqual(meldungen[0].konten, ['kG']);
+  assert.deepEqual(dienst.schenke({ kontoId: 'kG', artikelIds: [a.id] }), { neu: [], schon: [a.id] }, 'schon da: nichts Neues');
+  assert.equal(meldungen.length, 1);
+  const liste = dienst.geschenkListe();
+  assert.equal(liste.length, 2);
+  assert.equal(liste[0].name, 'Name kG');
+  assert.equal(liste.find((g) => g.artikelId === a.id).notiz, 'Gewinn');
+
+  assert.equal(dienst.nimmGeschenk('kG', a.id), true);
+  assert.deepEqual(dienst.meinStand('kG').besitz, [b.id], 'entfernt: Design weg');
+  assert.equal(dienst.nimmGeschenk('kG', a.id), false, 'zweimal: nichts mehr zu nehmen');
+
+  // b zusätzlich gekauft: nach dem Entfernen der Vergabe bleibt es; nach der Erstattung bleibt ein vergebenes
+  store.verbuche({ sessionId: 'g1', kontoId: 'kG', typ: 'artikel', artikelId: b.id, betragCent: 199, paymentIntent: 'pi_g1' });
+  dienst.nimmGeschenk('kG', b.id);
+  assert.deepEqual(dienst.meinStand('kG').besitz, [b.id], 'gekauft bleibt');
+  dienst.schenke({ kontoId: 'kG', artikelIds: [b.id, a.id] });
+  store.schenke('kG', b.id, '', '');
+  store.nimmZurueck('pi_g1');
+  assert.ok(dienst.meinStand('kG').besitz.includes(b.id), 'erstattet, aber vergeben: bleibt');
+  store.kontoLoeschen('kG');
+  assert.equal(store.geschenke().length, 0);
+  store.close();
 });

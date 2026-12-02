@@ -4,9 +4,9 @@
 //
 // proc ist bewusst klein (0,2–0,35): Waffen sollen Item-Effekte auslösen können, aber nicht jeden Treffer verdoppeln.
 
-import { WEAPONS } from "../data/weapons.js";
+import { WEAPONS, PACTS } from "../data/weapons.js";
 import { spawnPlayerBullet } from "./projectiles.js";
-import { damageEnemy, enemiesNear, addHazard, healPlayer } from "./combat.js";
+import { damageEnemy, enemiesNear, addHazard, addZone, healPlayer } from "./combat.js";
 import { lightning, ring, slash, burst } from "./fx.js";
 import { dist2, clamp } from "./util.js";
 import { collectEnemies } from "./grid.js";
@@ -127,6 +127,59 @@ const FIRE = {
     }
     return true;
   },
+
+  // Eisnadeln: ein Kranz rundum, jede Salve anders gedreht. Nur wenn jemand in Reichweite ist.
+  eisnadeln(g, l, count) {
+    const p = g.player;
+    const range = 460 * Math.sqrt(p.stats.area);
+    if (!targetsNear(g, p.x, p.y, range).length) return false;
+    const off = g.rng.next() * Math.PI * 2;
+    for (let i = 0; i < count; i++) {
+      spawnPlayerBullet(g, { x: p.x, y: p.y - 6, angle: off + (Math.PI * 2 * i) / count, speed: 620, range, dmg: p.stats.damage * l.mult, sprite: "proj_iceball", r: 8, pierce: l.pierce, proc: 0.25, chill: l.chill, freeze: l.freeze || 0 });
+    }
+    return true;
+  },
+
+  // Schwärmer: Raketen steigen erst auf und lenken dann auf ihr Ziel (Geschossart rocket in projectiles.js)
+  schwaermer(g, l, count) {
+    const p = g.player;
+    const hits = randomTargets(g, p.x, p.y, 700, count);
+    if (!hits.length) return false;
+    for (let i = 0; i < count; i++) {
+      spawnPlayerBullet(g, { x: p.x, y: p.y - 6, angle: -Math.PI / 2 + g.rng.range(-1.3, 1.3), speed: 540, range: 1700, dmg: p.stats.damage * l.mult, kind: "rocket", look: "rocket", sprite: "proj_grenade", r: 8, proc: 0.2,
+        target: hits[i % hits.length], explodeR: l.r * Math.sqrt(p.stats.area) });
+    }
+    return true;
+  },
+
+  // Meteor: angekündigter Einschlag auf zufällige Gegner, danach brennt der Boden
+  meteor(g, l, count) {
+    const p = g.player;
+    const hits = randomTargets(g, p.x, p.y, 620, count);
+    if (!hits.length) return false;
+    const r = l.r * Math.sqrt(p.stats.area);
+    for (const e of hits) {
+      addHazard(g, { shape: "circle", x: e.x, y: e.y, r, delay: 0.7, dmg: p.stats.damage * l.mult, friendly: true, proc: 0.3, boulder: true, color: "#ff8a3c", shake: 3, effect: "burn",
+        onResolve: (gg, h) => {
+          if (l.stun) for (const o of enemiesNear(gg, h.x, h.y, h.r)) if (!o.isBoss && !o.dead) o.freezeT = Math.max(o.freezeT, l.stun);
+          addZone(gg, { x: h.x, y: h.y, r: h.r * 0.8, t: l.dur, tick: 0.5, dmg: gg.player.stats.damage * l.burn, friendly: true, kind: "fire", textColor: "#ff9a5a" });
+        } });
+    }
+    return true;
+  },
+
+  // Wurfsterne: springen nach jedem Treffer zum nächsten Gegner (bounces in projectiles.js)
+  wurfstern(g, l, count) {
+    const p = g.player;
+    const targets = targetsNear(g, p.x, p.y, 600);
+    if (!targets.length) return false;
+    for (let i = 0; i < count; i++) {
+      const t = targets[i % targets.length];
+      const spread = i >= targets.length ? (i - targets.length + 1) * 0.2 * (i % 2 ? 1 : -1) : 0;
+      spawnPlayerBullet(g, { x: p.x, y: p.y - 6, angle: Math.atan2(t.y - p.y, t.x - p.x) + spread, speed: 760, range: 720, dmg: p.stats.damage * l.mult, sprite: "proj_shuriken", r: 9, bounces: l.bounces, proc: 0.3, spin: 12 });
+    }
+    return true;
+  },
 };
 // Evolutionen, die das Verhalten ihrer Grundwaffe mit stärkeren Werten nutzen
 FIRE.tausendklingen = FIRE.dolche;
@@ -134,6 +187,10 @@ FIRE.gewittersturm = FIRE.donnerkeil;
 FIRE.seuchenkessel = FIRE.saeure;
 FIRE.drachenschweif = FIRE.peitsche;
 FIRE.erdbeben = FIRE.schockwelle;
+FIRE.wintersturm = FIRE.eisnadeln;
+FIRE.raketenhagel = FIRE.schwaermer;
+FIRE.sternenfall = FIRE.meteor;
+FIRE.klingensturm = FIRE.wurfstern;
 const ORBITS = { feuerkugeln: true, sonnenkranz: true, kriegsrad: true };
 const AURAS = { glutaura: true, hoellenherz: true };
 
@@ -147,6 +204,14 @@ function pulse(g, l, r) {
 export function updateWeapons(g, dt) {
   const p = g.player;
   if (!p.alive) return;
+  // Pakt „Zeitdieb“: alles in der Nähe läuft langsamer (Bosse und Kolosse nicht)
+  if (p.pacts.zeitdieb) {
+    p.pactT = (p.pactT || 0) - dt;
+    if (p.pactT <= 0) {
+      p.pactT = 0.3;
+      for (const e of enemiesNear(g, p.x, p.y, 280)) if (!e.isBoss && !e.giant && !e.dead) { e.slowT = Math.max(e.slowT, 0.5); e.slowPct = Math.max(e.slowPct, PACTS.zeitdieb.slow); }
+    }
+  }
   for (const id of p.weaponOrder) {
     const lvl = p.weapons[id];
     const def = WEAPONS[id];

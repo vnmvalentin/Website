@@ -26,30 +26,9 @@ import { CrStopwatch, CrBattle } from '../ui/CrIcons';
 import { cardImageUrl } from '../data/cards';
 import { takePick, flyInto } from '../ui/flyToDeck';
 import { avatarUrl } from '../components/avatars';
-import { useCrPrefs } from '../ui/crPrefs';
 
-/**
- * Umschalter 2D | 3D für Modi mit 3D-Szene (Elixir Auction, Pyramidendraft). Schreibt
- * dieselbe Einstellung wie das Zahnrad-Fenster (prefs.scene3d), gilt also modusübergreifend
- * und bleibt im Browser gespeichert. Ohne WebGL (`available` = false) gibt es nichts zu wählen.
- */
-export function ViewToggle({ available = true, label = 'Ansicht' }) {
-  const { prefs, setPref } = useCrPrefs();
-  if (!available) return null;
-  const opt = (on, text) => (
-    <button type="button" aria-pressed={prefs.scene3d === on} onClick={() => setPref('scene3d', on)}
-      className={`px-2 py-1 font-cr text-xs leading-none transition-colors ${
-        prefs.scene3d === on ? 'bg-[var(--cr-arcade-gold)] text-[#4a2e00]' : 'text-white/55 hover:text-white'}`}>
-      {text}
-    </button>
-  );
-  return (
-    <span role="group" aria-label={label} title={label}
-      className="inline-flex shrink-0 rounded-md overflow-hidden border-2 border-[var(--cr-panel-edge)] bg-[#111d2c]">
-      {opt(false, '2D')}{opt(true, '3D')}
-    </span>
-  );
-}
+// Den Umschalter 2D | 3D in der Kopfzeile gibt es seit 22.11.2026 nicht mehr: 2D ist der Standard, 3D schaltet man
+// nur noch bewusst im Einstellungsfenster ein (ui/CrSettingsModal.jsx, prefs.scene3d).
 
 /** Spielfläche: der Bereich, in dem die Karten liegen, trägt jetzt selbst das
  *  Diamant-Karo (.cr-arcade-bg, wie Hub/Lobby/Endscreen) statt einer einfarbigen

@@ -22,7 +22,7 @@
 // Welche Fische beißen, hängt von Tageszeit, Jahreszeit (core/tageszeit.js saisonStand)
 // und Wetter (core/wetterVerlauf.js wetterJetzt) ab — und vom Köder.
 //
-// Gehört allein dem Server: state.angeln, state.fische, state.fischbuch, state.tierFutter
+// Gehört allein dem Server: state.angeln, state.fische, state.aquarium, state.fischbuch, state.tierFutter
 // (der Speicher-PUT übernimmt sie aus dem alten Stand, siehe routes/gardenGameRoutes.js).
 
 const crypto = require("crypto");
@@ -30,6 +30,37 @@ const { SEED_CATALOGUE } = require("./catalogue");
 const { gibXp } = require("./skills");
 const { findePet, petId, sattBisVon } = require("./pets");
 const { werkzeugVon } = require("./werkzeug");
+const { rucksackFrei } = require("./rucksack");
+
+/**
+ * Farbvarianten (21.11.2026, Wunsch des Betreibers: „Fische mit Mutationen und
+ * Farbvarianten"). Jeder gefangene Fisch — der Stiefel nicht — kann als Variante aus dem
+ * Wasser kommen: anders gefärbt und ein Vielfaches wert. `chance` je Fang, `wert` =
+ * Faktor auf den Preis. Solange der Teichling da ist, sind Varianten doppelt so häufig.
+ * Das Fischbuch zählt je Art mit, welche Varianten man schon hatte.
+ * Spiegel (Namen, Farben): Frontend ui/fische.js VARIANTEN.
+ */
+const VARIANTEN = {
+    albino: { name: "Albino", chance: 0.04, wert: 2 },
+    schatten: { name: "Schatten", chance: 0.04, wert: 2 },
+    gold: { name: "Gold", chance: 0.015, wert: 5 },
+    regenbogen: { name: "Regenbogen", chance: 0.005, wert: 12 },
+};
+const VARIANTE_TEICHLING_FAKTOR = 2;
+/** Ab diesem Anteil der Größenspanne ist es ein Prachtexemplar (rund jeder 50. Fang): +25 % Wert. */
+const PRACHT_AB = 0.97;
+const PRACHT_WERT = 1.25;
+/** So viele Fische schwimmen höchstens im Aquarium. */
+const AQUARIUM_MAX = 8;
+
+function wuerfleVariante(faktor = 1, zufall = Math.random) {
+    let r = zufall();
+    for (const [id, v] of Object.entries(VARIANTEN)) {
+        r -= v.chance * faktor;
+        if (r < 0) return id;
+    }
+    return null;
+}
 
 /**
  * Die Fische. `wert` × FISCH_WERT_FAKTOR × Stundenertrag deines Ackers ist der Preis
@@ -85,14 +116,17 @@ const KOEDER = {
 const SCHWIERIGKEIT = { COMMON: 0.15, UNCOMMON: 0.3, RARE: 0.48, EPIC: 0.64, LEGENDARY: 0.8, MYTHIC: 0.95 };
 /**
  * Rhythmus-Ringe je Seltenheit (11.11.): `anzahl` Treffer hintereinander, jeder Ring braucht
- * `dauerMs` bis zum Schwimmer, `fensterMs` darf man davor oder danach liegen. Ab `pfeile`
- * verlangt jeder Ring eine eigene Taste (Leertaste oder eine Pfeiltaste). `fehler` = so viele
+ * `dauerMs` bis zum Schwimmer, `fensterMs` darf man davor oder danach liegen. Mit `pfeile`
+ * verlangt jeder Ring eine eigene Taste (Leertaste oder ein Buchstabe links auf der Tastatur;
+ * das Feld heißt noch nach den Pfeiltasten von vor dem 11.11.). Seit 21.11.2026 gilt das auch
+ * für gewöhnliche und ungewöhnliche Fische (Wunsch des Betreibers: nur Leertaste war zu
+ * eintönig) — nur der Kram bleibt bei der Leertaste. `fehler` = so viele
  * Ringe darf man verpassen. Der Browser spielt genau das, was hier steht (ui/fenster/AngelFenster.jsx).
  */
 const RINGE = {
     kram:      { anzahl: 1, dauerMs: 1200, fensterMs: 170, pfeile: false, fehler: 0 },
-    COMMON:    { anzahl: 1, dauerMs: 1150, fensterMs: 160, pfeile: false, fehler: 0 },
-    UNCOMMON:  { anzahl: 2, dauerMs: 1050, fensterMs: 150, pfeile: false, fehler: 0 },
+    COMMON:    { anzahl: 1, dauerMs: 1150, fensterMs: 160, pfeile: true,  fehler: 0 },
+    UNCOMMON:  { anzahl: 2, dauerMs: 1050, fensterMs: 150, pfeile: true,  fehler: 0 },
     RARE:      { anzahl: 3, dauerMs: 950,  fensterMs: 140, pfeile: true,  fehler: 1 },
     EPIC:      { anzahl: 4, dauerMs: 850,  fensterMs: 130, pfeile: true,  fehler: 1 },
     LEGENDARY: { anzahl: 5, dauerMs: 750,  fensterMs: 120, pfeile: true,  fehler: 1 },
@@ -135,13 +169,21 @@ const BISS_MAX_MS = 9000;
 /** So lange hängt der Fisch am Haken. Großzügig, weil die Netzrunde mitzählt. */
 const FENSTER_MS = 1400;
 const NETZ_SPIELRAUM_MS = 500;
-const EIMER_MAX = 60;
-/** So lange hält ein gewöhnlicher Fisch ein Tier satt; seltenere länger (SATT_FAKTOR). */
+// Einen eigenen Fischeimer (60 Plätze) gibt es seit 21.11.2026 nicht mehr: Fische liegen im
+// Rucksack und teilen sich die Plätze mit Samen und Ernte (core/rucksack.js).
+/** So lange hält ein gewöhnlicher Fisch ein Tier satt; seltenere länger (SATT_STUNDEN). */
 const SATT_MS = 3 * 60 * 60 * 1000;
-/** Weiter im Voraus lässt sich nicht füttern. */
-const SATT_MAX_MS = 24 * 60 * 60 * 1000;
-/** Futterwert je Seltenheit: so viel länger hält ein besserer Fisch satt. */
-const SATT_FAKTOR = { COMMON: 1, UNCOMMON: 1.25, RARE: 1.5, EPIC: 2, LEGENDARY: 3, MYTHIC: 4 };
+/** Weiter im Voraus lässt sich nicht füttern (21.11.: 48 statt 24 Stunden, sonst wäre der beste Fisch verschenkt). */
+const SATT_MAX_MS = 48 * 60 * 60 * 1000;
+/**
+ * Sattzeit in Stunden je Seltenheit. Spiegel: Frontend ui/fische.js SATT_STUNDEN.
+ *
+ * 21.11.2026 (Wunsch des Betreibers: „Fische nützlicher machen"): vorher 3 / 3,75 / 4,5 /
+ * 6 / 9 / 12 Stunden. Ein legendärer Fisch ist das Sechzigfache eines gewöhnlichen wert,
+ * hielt aber nur dreimal so lange satt — verfüttert hat man deshalb immer nur das
+ * Billigste, und angezeigt wurde der Unterschied nirgends.
+ */
+const SATT_STUNDEN = { COMMON: 3, UNCOMMON: 6, RARE: 9, EPIC: 15, LEGENDARY: 24, MYTHIC: 48 };
 
 const KATALOG = new Map(SEED_CATALOGUE.map((s) => [s.id, s]));
 
@@ -207,6 +249,9 @@ function werfen(state, opts = {}, now = Date.now()) {
     if (!koederId) return { ok: false, status: 400, error: "Ohne Köder beißt nichts — Würmer gibt es im Werkzeugladen." };
     const feld = KOEDER[koederId].feld;
     if (w[feld] <= 0) return { ok: false, status: 409, error: "Von diesem Köder hast du keinen mehr." };
+    // Fische liegen im Rucksack (core/rucksack.js). Ist er voll, gar nicht erst auswerfen —
+    // sonst wäre der Köder weg, ohne dass ein Fisch Platz hätte.
+    if (rucksackFrei(state) <= 0) return { ok: false, status: 409, error: "Dein Rucksack ist voll — verkauf erst etwas oder setz Fische ins Aquarium." };
     w[feld] -= 1;
     state.toolInventory = w;
     const id = crypto.randomBytes(6).toString("hex");
@@ -227,14 +272,14 @@ function ziehen(state, id, now = Date.now()) {
     if (now < a.biss - 150) return { ok: true, fang: null, grund: "zufrueh" };
     if (now > a.bis + NETZ_SPIELRAUM_MS) return { ok: true, fang: null, grund: "zuspaet" };
     if (!Array.isArray(state.fische)) state.fische = [];
-    if (state.fische.length >= EIMER_MAX) return { ok: true, fang: null, grund: "eimervoll" };
+    if (rucksackFrei(state) <= 0) return { ok: true, fang: null, grund: "rucksackvoll" };
     const teichling = teichlingAktiv(now);
     const fisch = wuerfleFisch(now, a.koeder, null, teichling ? TEICHLING_GLUECK : null);
     const schwierigkeit = fisch.kram ? 0.05 : SCHWIERIGKEIT[fisch.rarity] || 0.2;
     const profi = Boolean(werkzeugVon(state).hasProfiAngel);
     const basis = RINGE[fisch.kram ? "kram" : fisch.rarity] || RINGE.COMMON;
     const ringe = { ...basis, fensterMs: Math.round(basis.fensterMs * (profi ? PROFI_FENSTER_FAKTOR : 1)) };
-    state.angeln = { id: a.id, phase: "drill", fischId: fisch.id, start: now, koeder: a.koeder || null };
+    state.angeln = { id: a.id, phase: "drill", fischId: fisch.id, start: now, koeder: a.koeder || null, teichling };
     return {
         ok: true, fang: null, drill: true,
         rarity: fisch.kram ? "kram" : fisch.rarity, schwierigkeit, ringe, teichling,
@@ -255,19 +300,32 @@ function einholen(state, id, geschafft, now = Date.now()) {
     const minMs = ringeMinMs(RINGE[fisch.kram ? "kram" : fisch.rarity] || RINGE.COMMON);
     if (dauer < minMs || dauer > DRILL_MAX_MS) return { ok: true, fang: null, grund: "entwischt" };
     if (!Array.isArray(state.fische)) state.fische = [];
-    if (state.fische.length >= EIMER_MAX) return { ok: true, fang: null, grund: "eimervoll" };
+    if (rucksackFrei(state) <= 0) return { ok: true, fang: null, grund: "rucksackvoll" };
     const anteil = Math.pow(Math.random(), 1.6);
     const cm = Math.round((fisch.cm[0] + (fisch.cm[1] - fisch.cm[0]) * anteil) * 10) / 10;
+    // Farbvariante und Prachtexemplar (VARIANTEN oben) — der Stiefel bleibt ein Stiefel
+    const variante = fisch.kram ? null : wuerfleVariante(a.teichling ? VARIANTE_TEICHLING_FAKTOR : 1);
+    const pracht = !fisch.kram && anteil >= PRACHT_AB;
     // Größere Exemplare bringen bis zu 50 % mehr
-    const wert = Math.max(fisch.mindest, Math.floor(ackerWert(state) * fisch.wert * (1 + anteil * 0.5)));
-    const stueck = { instanceId: crypto.randomBytes(8).toString("hex"), fischId: fisch.id, rarity: fisch.rarity, cm, wert, gefangen: now };
+    const grund = Math.max(fisch.mindest, Math.floor(ackerWert(state) * fisch.wert * (1 + anteil * 0.5)));
+    const wert = Math.floor(grund * (variante ? VARIANTEN[variante].wert : 1) * (pracht ? PRACHT_WERT : 1));
+    const stueck = {
+        instanceId: crypto.randomBytes(8).toString("hex"), fischId: fisch.id, rarity: fisch.rarity, cm, wert, gefangen: now,
+        ...(variante ? { variante } : {}), ...(pracht ? { pracht: true } : {}),
+    };
     state.fische.push(stueck);
-    // Fischbuch: Anzahl und größtes Exemplar je Art
+    // Fischbuch: Anzahl, größtes Exemplar und gefangene Varianten je Art
     if (!state.fischbuch || typeof state.fischbuch !== "object") state.fischbuch = {};
     const e = state.fischbuch[fisch.id] || { anzahl: 0, maxCm: 0 };
-    state.fischbuch[fisch.id] = { anzahl: e.anzahl + 1, maxCm: Math.max(e.maxCm, cm) };
+    const varianten = { ...(e.varianten || {}) };
+    const neueVariante = Boolean(variante) && !varianten[variante];
+    if (variante) varianten[variante] = (varianten[variante] || 0) + 1;
+    state.fischbuch[fisch.id] = {
+        anzahl: e.anzahl + 1, maxCm: Math.max(e.maxCm, cm),
+        ...(Object.keys(varianten).length ? { varianten } : {}),
+    };
     const xp = fisch.kram ? { xp: 0, aufgestiegen: false } : gibXp(state, fisch.rarity);
-    return { ok: true, fang: stueck, xp: xp.xp, aufgestiegen: xp.aufgestiegen, neu: e.anzahl === 0 };
+    return { ok: true, fang: stueck, xp: xp.xp, aufgestiegen: xp.aufgestiegen, neu: e.anzahl === 0, neueVariante };
 }
 
 function verkaufen(state, ids, gutschreiben) {
@@ -287,7 +345,7 @@ function fuettern(state, id, fischId, now = Date.now()) {
     if (!treffer) return { ok: false, status: 404, error: "Dieses Tier gibt es nicht." };
     const liste = Array.isArray(state.fische) ? state.fische : [];
     const fisch = liste.find((f) => f.instanceId === String(fischId || ""));
-    if (!fisch) return { ok: false, status: 409, error: "Dieser Fisch ist nicht mehr im Eimer." };
+    if (!fisch) return { ok: false, status: 409, error: "Dieser Fisch ist nicht mehr im Rucksack." };
     if (NACH_ID.get(fisch.fischId)?.kram) return { ok: false, status: 400, error: "Einen Stiefel frisst kein Tier." };
     state.fische = liste.filter((f) => f !== fisch);
     if (!state.tierFutter || typeof state.tierFutter !== "object") state.tierFutter = {};
@@ -295,9 +353,52 @@ function fuettern(state, id, fischId, now = Date.now()) {
     // Satt ab jetzt bzw. verlängert — höchstens SATT_MAX_MS im Voraus
     const ab = Math.max(now, Number(state.tierFutter[key]) || 0);
     if (ab >= now + SATT_MAX_MS - 60 * 1000) return { ok: false, status: 409, error: "Das Tier ist schon pappsatt." };
-    const dauer = SATT_MS * (SATT_FAKTOR[fisch.rarity] || 1);
+    const dauer = (SATT_STUNDEN[fisch.rarity] || SATT_STUNDEN.COMMON) * 60 * 60 * 1000;
     state.tierFutter[key] = Math.min(now + SATT_MAX_MS, ab + dauer);
     return { ok: true, sattBis: state.tierFutter[key], petId: key };
+}
+
+// ─── Aquarium (21.11.2026) ───────────────────────────────────────────────────
+// Steht im Haus (Werkzeugladen: aquarium), darin schwimmen bis zu AQUARIUM_MAX Fische —
+// auch für Besucher (world/lobby.js buildAquariumSnapshot). Die Fische liegen in
+// `state.aquarium` und gehören wie der Rucksack-Fisch allein dem Server. Im Aquarium
+// kosten sie keinen Rucksackplatz; verkauft oder verfüttert wird nur aus dem Rucksack.
+
+/** Einen Fisch aus dem Rucksack ins Aquarium setzen. */
+function aquariumRein(state, fischId) {
+    if (!werkzeugVon(state).hasAquarium) return { ok: false, status: 403, error: "Du hast noch kein Aquarium — das gibt es im Werkzeugladen." };
+    const liste = Array.isArray(state.fische) ? state.fische : [];
+    const fisch = liste.find((f) => f.instanceId === String(fischId || ""));
+    if (!fisch) return { ok: false, status: 409, error: "Dieser Fisch ist nicht mehr im Rucksack." };
+    if (NACH_ID.get(fisch.fischId)?.kram) return { ok: false, status: 400, error: "Ein Stiefel schwimmt nicht." };
+    const becken = Array.isArray(state.aquarium) ? state.aquarium : [];
+    if (becken.length >= AQUARIUM_MAX) return { ok: false, status: 400, error: `Im Aquarium ist nur Platz für ${AQUARIUM_MAX} Fische.` };
+    state.fische = liste.filter((f) => f !== fisch);
+    state.aquarium = [...becken, fisch];
+    return { ok: true };
+}
+
+/** Einen Fisch aus dem Aquarium zurück in den Rucksack. Geht auch, wenn das Aquarium nach „Neue Saat" fehlt. */
+function aquariumRaus(state, fischId) {
+    const becken = Array.isArray(state.aquarium) ? state.aquarium : [];
+    const fisch = becken.find((f) => f.instanceId === String(fischId || ""));
+    if (!fisch) return { ok: false, status: 409, error: "Dieser Fisch schwimmt nicht in deinem Aquarium." };
+    if (rucksackFrei(state) <= 0) return { ok: false, status: 400, error: "Rucksack voll — mach erst Platz." };
+    state.aquarium = becken.filter((f) => f !== fisch);
+    state.fische = [...(Array.isArray(state.fische) ? state.fische : []), fisch];
+    return { ok: true };
+}
+
+/** Was Besucher vom Aquarium sehen: Art, Variante, Größe — kein Wert. null = kein Aquarium. */
+function aquariumAnsicht(state) {
+    if (state?.toolInventory?.hasAquarium !== true) return null;
+    const becken = Array.isArray(state.aquarium) ? state.aquarium : [];
+    return {
+        fische: becken.slice(0, AQUARIUM_MAX).map((f) => ({
+            fischId: String(f?.fischId || ""), rarity: f?.rarity, cm: Number(f?.cm) || 0,
+            ...(VARIANTEN[f?.variante] ? { variante: f.variante } : {}), ...(f?.pracht ? { pracht: true } : {}),
+        })).filter((f) => NACH_ID.has(f.fischId)),
+    };
 }
 
 /**
@@ -320,6 +421,7 @@ function teichLage(now = Date.now()) {
 
 module.exports = {
     FISCHE, KOEDER, SCHWIERIGKEIT, werfen, ziehen, einholen, verkaufen, fuettern, tierFutterAnzeige, teichLage,
-    wuerfleFisch, beisst, ackerWert, stundenErtrag, FISCH_WERT_FAKTOR, FENSTER_MS, EIMER_MAX, SATT_MS, SATT_MAX_MS, DRILL_MIN_MS, istNachtJetzt,
+    VARIANTEN, wuerfleVariante, PRACHT_AB, PRACHT_WERT, AQUARIUM_MAX, aquariumRein, aquariumRaus, aquariumAnsicht, NACH_ID,
+    wuerfleFisch, beisst, ackerWert, stundenErtrag, FISCH_WERT_FAKTOR, FENSTER_MS, SATT_MS, SATT_MAX_MS, SATT_STUNDEN, DRILL_MIN_MS, istNachtJetzt,
     RINGE, ringeMinMs, PROFI_FENSTER_FAKTOR, teichlingAktiv, TEICHLING_GLUECK, TEICHLING_FENSTER_MS, TEICHLING_DAUER_MS, TEICHLING_CHANCE,
 };

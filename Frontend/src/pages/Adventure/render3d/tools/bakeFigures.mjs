@@ -98,6 +98,9 @@ export const FIGURES = [
   BLOB("kobold", "606_OrcEnemy"),
   BIG("daemon", "572_Demon", "Run"),
   FLY("drache", "584_DragonEvolved"),
+  // Thunderwing (seit 20.11.2026): Quaternius „Dragon“ mit großen Schwingen, umgefärbt zum Gewitterdrachen — dunkles
+  // Sturmblau, Bauch und Augen in Blitzgelb. Er hat nur eine Flugbewegung; sie dient auch als Stand.
+  P("sturmdrache", "Dragon_dark", "Dragon_Flying", { idle: "Dragon_Flying", recolor: { Main: "#27407a", Belly: "#ffd84a", Wings: "#16264f", Claws: "#e8e2d4", Eyes: "#fff3a0" } }),
   // Pilzwald (ab Zyklus 2)
   P("stachelpilz", "MushnubEvolved"),
   P("affenwicht", "Monkroose"),
@@ -228,6 +231,9 @@ const byte = (linear) => Math.round(255 * Math.min(1, Math.max(0, linear <= 0.00
 
 function colorOf(mesh, i, textured, atlas, gain = 1, extra = {}) {
   const mat = extra.matOf ? extra.matOf(i) : mesh.material;
+  // recolor: feste Farbe je Materialname (Sturmdrache: das Original ist fast schwarz mit ockerfarbenem Bauch)
+  const fixed = extra.recolor?.[mat.name];
+  if (fixed) { const c = new THREE.Color(fixed); return [byte(c.r), byte(c.g), byte(c.b)]; }
   // FBX: eine Textur je Material
   const own = extra.atlases?.get(mat.name);
   if (own && mesh.geometry.attributes.uv) {
@@ -328,7 +334,7 @@ async function bake(def, srcDir) {
   let v0 = 0;
   for (const m of meshes) {
     const n = m.geometry.attributes.position.count;
-    const extra = { atlases, flipV: def.flipV, texGain: def.texGain, matOf: materialLookup(m) };
+    const extra = { atlases, flipV: def.flipV, texGain: def.texGain, matOf: materialLookup(m), recolor: def.recolor };
     for (let i = 0; i < n; i++) { colors.set(colorOf(m, i, textured, atlas, def.gain, extra), (v0 + i) * 3); body[v0 + i] = def.measureAll || m.isSkinnedMesh ? 1 : 0; }
     const ix = m.geometry.index;
     for (let i = 0; i < (ix ? ix.count : n); i++) tris.push((ix ? ix.getX(i) : i) + v0);

@@ -190,8 +190,9 @@ select.sr-input { appearance: auto; padding-right: 8px; }
  * übersetzen die Regeln hier deren Farben und Formen in die Biom-Farben — so sehen auch die großen Editor-Dateien aus wie der
  * Rest, ohne jede Klasse einzeln umzuschreiben. Neue Oberflächen benutzen die sr-Klassen oben, nicht diese Brücke.
  * Ganze Klassenwörter (~=) bzw. Wortanfänge (Leerzeichen/Anfang) — sonst träfe z. B. „bg-violet-500“ auch „hover:bg-violet-500“. */
-.sr-game .rounded-md, .sr-game .rounded-lg, .sr-game .rounded-xl { border-radius: 2px; }
-.sr-game .font-display { font-family: var(--sr-font-display); font-weight: 400; letter-spacing: 0.02em; }
+/* (nicht in der Kopfzeile der Website über dem Hauptmenü — components/SiteKopf.jsx trägt .site) */
+.sr-game :is(.rounded-md, .rounded-lg, .rounded-xl):not(.site *) { border-radius: 2px; }
+.sr-game .font-display:not(.site *) { font-family: var(--sr-font-display); font-weight: 400; letter-spacing: 0.02em; }
 .sr-game [class~="bg-[#0d0d14]"] { background-color: var(--sr-panel); }
 .sr-game [class~="bg-[#0b0b14]"], .sr-game [class~="bg-[#07070c]"] { background-color: var(--sr-sunk); }
 /* (nur Eingabefelder — ein halbdurchsichtiges bg-black/35 über dem Spielfeld muss durchsichtig bleiben) */

@@ -147,7 +147,7 @@ export default function FehlerPanel() {
         <div className="rounded-lg border border-line bg-surface/80 p-1 flex gap-1">
           {STATUS.map((s) => (
             <button key={s.id} type="button" onClick={() => { setStatus(s.id); setAufgeklappt(null); }}
-              className={`px-3 py-1.5 rounded-md text-sm font-semibold transition-colors ${status === s.id ? "bg-accent text-white" : "text-white/50 hover:text-white/80"}`}>
+              className={`px-3 py-1.5 rounded-md text-sm font-semibold transition-colors ${status === s.id ? "bg-accent text-on-accent" : "text-white/50 hover:text-white/80"}`}>
               {s.label} <span className="tabular-nums opacity-70">{num(zaehler[s.id])}</span>
             </button>
           ))}

@@ -12,6 +12,8 @@
 // (Zaun, 2×1) von der Breite. Wer ein neues Stück einträgt, entscheidet über
 // diese zwei Zahlen, wie groß es im Garten steht.
 
+import { DEKO_PAKETE, PAKET_DEKO } from "./dekoPakete";
+
 const BASIS = "/garden-assets/deco";
 
 /**
@@ -23,6 +25,8 @@ export const DEKO_KATEGORIEN = [
     { id: "nature",   name: "Natur" },
     { id: "social",   name: "Sitzen & Feuer" },
     { id: "objects",  name: "Objekte" },
+    // Themen-Pakete aus dem Laden der Website (dekoPakete.js): im Reiter wählt man das Thema
+    { id: "pakete",   name: "Themen",      hinweis: "Pakete aus dem Laden der Website" },
 ];
 
 /**
@@ -145,6 +149,8 @@ export const DEKO_KATALOG = [
     // Schritt neben der Mitte. Gezeichnet wird unverändert groß — die Größe hängt an
     // max(width, height), und die Höhe bleibt 2.
     { id: "deco_arch",     name: "Holzbogen",     emoji: "🏛️", rarity: "LEGENDARY", price: 2000000, image: `${BASIS}/objects/bogen.png`,                width: 1, height: 2, kategorie: "objects" },
+    // Themen-Pakete aus dem Laden der Website (dekoPakete.js)
+    ...PAKET_DEKO,
 ];
 
 const NACH_ID = new Map(DEKO_KATALOG.map((d) => [d.id, d]));
@@ -167,6 +173,13 @@ export function dekoLicht(decoId) {
 }
 
 /** Katalog eines Reiters, in Katalogreihenfolge. */
+/** Stücke eines Themen-Pakets, in Katalogreihenfolge. */
+export function dekoNachPaket(paketId) {
+    return DEKO_KATALOG.filter((d) => d.paket === paketId);
+}
+
+export { DEKO_PAKETE };
+
 export function dekoNachKategorie(kategorie) {
     return DEKO_KATALOG.filter((d) => d.kategorie === kategorie);
 }

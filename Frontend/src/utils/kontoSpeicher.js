@@ -23,7 +23,7 @@
 //
 // Der Stand ist JSON, höchstens 64 KB. Server: PUT/GET /api/konto/stand/:spiel mit Versionszähler — hat ein anderes
 // Gerät inzwischen gespeichert, wird zusammengeführt statt überschrieben.
-import { getKontoZustand, subscribeKonto } from "./konto.js";
+import { getKontoZustand, subscribeKonto, setzeKronkorken } from "./konto.js";
 import { entscheideAbgleich, sichereXp } from "./kontoAbgleich.js";
 
 const BUENDELN_MS = 4000;
@@ -70,6 +70,8 @@ export function verbindeSpielstand(spiel, { lies, schreib, xp = () => 0, zusamme
     const r = await anfrage(`/stand/${spiel}`, { method: "PUT", body: { daten: stand, xp: sichereXp(xp, stand), version }, keepalive });
     if (r.ok) {
       version = r.data.version;
+      // Neue XP bringen Kronkorken — der Stand in Kopfzeile und Laden zieht gleich nach
+      if (Number.isFinite(r.data.kronkorken?.stand)) setzeKronkorken(r.data.kronkorken.stand);
       return;
     }
     if (r.status === 409 && r.data?.stand && versuche > 0) {
@@ -183,6 +185,7 @@ export async function meldeErfolge(spiel, ids) {
     merkeOffen(spiel, liste);
     return [];
   }
+  if (Number.isFinite(r.data.kronkorken?.stand)) setzeKronkorken(r.data.kronkorken.stand);
   return r.data.neu || [];
 }
 

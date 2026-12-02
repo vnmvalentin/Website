@@ -71,5 +71,5 @@ test("fmt setzt Werte ein und lässt Unbekanntes sichtbar stehen", () => {
 test("Tool-Hülle: Englisch vollständig", () => {
   assert.deepEqual(SHELL_TEXT.langs, ["de", "en"]);
   assert.deepEqual(missingKeys(SHELL_TEXT.dict("de"), SHELL_TEXT.dict("en")), []);
-  assert.equal(SHELL_TEXT.dict(undefined).back, "Zu den Streamer-Tools", "ohne Sprache Deutsch");
+  assert.equal(SHELL_TEXT.dict(undefined).home, "Startseite", "ohne Sprache Deutsch");
 });

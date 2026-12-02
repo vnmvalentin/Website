@@ -9,17 +9,24 @@
 // die Welt (engine/teichLeben.js, Szene über engineRef.current.angelSzene). Fischeimer und
 // Fischbuch bleiben Fenster.
 //
+// 21.11.: Gefangene Fische liegen im RUCKSACK (kein eigener Eimer mehr, Backend
+// core/rucksack.js) und können als Farbvariante oder Prachtexemplar kommen (VARIANTEN in
+// ui/fische.js). Der Reiter heißt deshalb „Fische“; das Fischbuch zeigt je Art, welche
+// Varianten man schon hatte.
+//
 // 11.11. RHYTHMUS-RINGE (ersetzen den Drill „Balken halten“): Sobald es beißt, ziehen sich um
 // den Schwimmer Ringe zusammen. Gedrückt wird in dem Moment, in dem der Ring den Schwimmer
-// berührt. Gewöhnliche Fische brauchen einen Treffer mit der Leertaste (oder einem Klick),
-// seltenere drei bis fünf schnell hintereinander, jeder mit eigener Taste (Leertaste oder
-// ein Buchstabe rund um WASD — Q W E A S D F —, steht über dem Schwimmer; bis 11.11. waren
-// es Pfeiltasten, dafür musste die Hand aus der Laufhaltung weg). Wie viele Ringe, wie schnell und wie groß das
+// berührt. Gewöhnliche Fische brauchen einen Treffer, seltenere bis zu fünf schnell
+// hintereinander, jeder mit eigener Taste (Leertaste oder ein Buchstabe links auf der
+// Tastatur — Q W E R T, A S D F, X C V —, steht über dem Schwimmer; bis 11.11. waren es
+// Pfeiltasten, dafür musste die Hand aus der Laufhaltung weg; seit 21.11. auch bei
+// gewöhnlichen und ungewöhnlichen Fischen, nur Kram bleibt bei der Leertaste). Am Handy zählt
+// ein Tippen als die gezeigte Taste. Wie viele Ringe, wie schnell und wie groß das
 // Zeitfenster ist, sagt der Server (RINGE in core/angeln.js); die Profi-Angel weitet es.
 // Ausgeworfen wird mit dem Knopf in der Leiste, nicht mehr mit der Leertaste.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { StandFenster, StandReiter, Regal, WarenKachel, KaufKnopf, NebenKnopfHolz } from "../laden/Marktstand";
-import { FISCH_INFO, FISCH_IDS, KOEDER, bedingungText, beisstJetzt, fischBild, fischName, SAISON_NAME, WETTER_NAME } from "../fische";
+import { FISCH_INFO, FISCH_IDS, KOEDER, VARIANTEN, VARIANTE_IDS, bedingungText, beisstJetzt, fischBild, fischTitel, fischMerkmale, sattStunden, SAISON_NAME, WETTER_NAME } from "../fische";
 import { formatGold } from "../gardenTokens";
 import { versionedAsset } from "../../engine/assetVersion";
 import { angelWurfZiel, teichlingStand } from "../../engine/teichLeben";
@@ -31,9 +38,9 @@ const RAR_NAME = { COMMON: "Gewöhnlich", UNCOMMON: "Ungewöhnlich", RARE: "Selt
 const LAUFTASTEN = new Set(["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"]);
 const KOEDER_BILD = { wurm: "/garden-assets/icons/laden/wurm.png", teig: "/garden-assets/icons/laden/teig.png", leucht: "/garden-assets/icons/laden/leucht.png" };
 /** Tasten der Ringe: Kennung in der Szene → Taste auf der Tastatur. */
-const RING_TASTEN = { leer: " ", q: "q", w: "w", e: "e", a: "a", s: "s", d: "d", f: "f" };
+const BUCHSTABEN = ["q", "w", "e", "r", "t", "a", "s", "d", "f", "x", "c", "v"];
+const RING_TASTEN = { leer: " ", ...Object.fromEntries(BUCHSTABEN.map((b) => [b, b])) };
 const RING_KENNUNG = Object.fromEntries(Object.entries(RING_TASTEN).map(([k, v]) => [v, k]));
-const BUCHSTABEN = ["q", "w", "e", "a", "s", "d", "f"];
 const SZENE_LEER = { wurfAb: 0, bissUm: 0, ring: null, ergebnisse: [], anzahl: 0, blitz: null };
 
 /** Kleiner Zufallsgenerator aus der Server-Zahl — Tastenfolge und Pausen je Fisch. */
@@ -79,15 +86,20 @@ function FangKarte({ ergebnis, von, onWeiter }) {
     const rar = info.kram ? "kram" : f.rarity;
     return (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center" onPointerDown={(e) => { e.preventDefault(); onWeiter(); }}>
-            <img ref={fischRef} src={fischBild(f.fischId)} alt="" draggable={false}
+            <img ref={fischRef} src={fischBild(f.fischId, f.variante)} alt="" draggable={false}
                 className="h-28 w-auto select-none" style={{ imageRendering: "pixelated", opacity: 0, transformOrigin: "center" }} />
             <div className="mt-4 min-w-[17rem] border-[4px] text-center"
                 style={{ borderColor: HOLZ, background: "#f3e3c3", boxShadow: `0 5px 0 0 ${HOLZ}`, visibility: da ? "visible" : "hidden" }}>
                 <div className="px-3 py-1 text-xs font-bold" style={{ background: RAR_FARBE[rar] || RAR_FARBE.COMMON, color: "#2b1d12", borderBottom: `3px solid ${HOLZ}` }}>
-                    {RAR_NAME[rar] || "Fisch"}{ergebnis.neu ? " · Neu im Fischbuch!" : ""}
+                    {RAR_NAME[rar] || "Fisch"}{ergebnis.neu ? " · Neu im Fischbuch!" : ergebnis.neueVariante ? " · Neue Farbvariante!" : ""}
                 </div>
                 <div className="px-4 pb-2 pt-2">
-                    <div className="text-2xl font-bold leading-tight text-[#3b2516]">{fischName(f.fischId)}</div>
+                    <div className="text-2xl font-bold leading-tight text-[#3b2516]">{fischTitel(f)}</div>
+                    {(f.variante || f.pracht) && (
+                        <div className="mt-0.5 text-xs font-bold text-[#8a3a8a]">
+                            {[VARIANTEN[f.variante] ? `Farbvariante · ${VARIANTEN[f.variante].wert}× Wert` : null, f.pracht ? "Prachtexemplar" : null].filter(Boolean).join(" · ")}
+                        </div>
+                    )}
                     <div className="mt-1 text-sm font-bold tabular-nums text-[#6e4426]">
                         {String(f.cm).replace(".", ",")} cm · {formatGold(f.wert)} Gold{ergebnis.xp > 0 ? ` · +${ergebnis.xp} Erfahrung` : ""}
                     </div>
@@ -221,7 +233,7 @@ export default function AngelFenster({
         naechsterRing();
     }, [naechsterRing]);
 
-    /** Tastendruck oder Klick während der Ringe. `kennung` = leer | q | w | e | a | s | d | f */
+    /** Tastendruck oder Klick während der Ringe. `kennung` = leer oder ein Buchstabe aus BUCHSTABEN; "gezeigt" = die Taste des Rings (Tippen am Handy) */
     const druecke = useCallback((kennung) => {
         const sp = spielRef.current;
         const ring = sp?.ring;
@@ -230,7 +242,7 @@ export default function AngelFenster({
         // Ring noch gar nicht zu sehen (Pause): Druck zählt nicht, kostet aber auch nichts
         if (jetzt < ring.ab) return;
         const abstand = jetzt - (ring.ab + ring.dauerMs);
-        if (kennung !== ring.taste || Math.abs(abstand) > ring.fensterMs) sp.werte("daneben");
+        if ((kennung !== ring.taste && kennung !== "gezeigt") || Math.abs(abstand) > ring.fensterMs) sp.werte("daneben");
         else sp.werte(Math.abs(abstand) <= ring.fensterMs * 0.4 ? "perfekt" : "gut");
     }, []);
 
@@ -292,7 +304,7 @@ export default function AngelFenster({
         try {
             const data = await apiCall("/action", { method: "POST", body: JSON.stringify({ action: "angelnEinholen", wurfId: id, geschafft }) });
             uebernehmen(data);
-            setErgebnis({ fang: data?.fang || null, grund: data?.grund || null, xp: data?.xp || 0, neu: Boolean(data?.neu), teichling: spielTeichlingRef.current });
+            setErgebnis({ fang: data?.fang || null, grund: data?.grund || null, xp: data?.xp || 0, neu: Boolean(data?.neu), neueVariante: Boolean(data?.neueVariante), teichling: spielTeichlingRef.current });
             if (data?.fang) {
                 gefangen = true;
                 angelTon("fang", lautRef.current);
@@ -350,7 +362,7 @@ export default function AngelFenster({
         zufrueh: "Zu früh — der Fisch ist davongeschwommen.",
         zuspaet: "Zu spät — der Fisch hat sich den Köder geschnappt.",
         entwischt: "Daneben — der Fisch ist entwischt.",
-        eimervoll: "Der Fischeimer ist voll. Verkauf oder verfüttere erst ein paar Fische.",
+        rucksackvoll: "Dein Rucksack ist voll. Verkauf erst etwas oder setz Fische ins Aquarium.",
     };
     const lageText = lage ? [lage.nacht ? "Nacht" : "Tag", SAISON_NAME[lage.saison]?.replace(/^im /, ""), WETTER_NAME[lage.wetter]?.replace(/^bei /, "")].filter(Boolean).join(" · ") : "";
     const beissenJetzt = lage ? FISCH_IDS.filter((id) => !FISCH_INFO[id].kram && beisstJetzt(id, lage)).length : null;
@@ -361,7 +373,7 @@ export default function AngelFenster({
         wirft: "Auswerfen …",
         wartet: "Warte, bis es beißt …",
         zieht: "Anbiss!",
-        ringe: szene.pfeile ? "Drück die gezeigte Taste (Q W E A S D F oder Leertaste), wenn der Ring den Schwimmer berührt" : "Leertaste oder Klick, wenn der Ring den Schwimmer berührt",
+        ringe: szene.pfeile ? "Drück die gezeigte Taste (Q W E R T, A S D F, X C V oder Leertaste), wenn der Ring den Schwimmer berührt" : "Leertaste oder Klick, wenn der Ring den Schwimmer berührt",
         holt: "Einholen …",
         fang: "Gefangen!",
     };
@@ -370,8 +382,10 @@ export default function AngelFenster({
         const knopf = "flex items-center gap-1.5 border-[3px] px-2 py-1 text-[11px] font-bold";
         return (
             <>
-                {/* Fängt Klicks über der Welt ab: in den Ringen zählt ein Klick wie die Leertaste */}
-                <div className="absolute inset-0 z-40" onPointerDown={(e) => { e.preventDefault(); if (zustand === "ringe") druecke("leer"); }} />
+                {/* Fängt Klicks über der Welt ab: in den Ringen zählt ein Mausklick wie die Leertaste.
+                    Ein Tippen mit dem Finger zählt als die gezeigte Taste — am Handy gibt es keine
+                    Tastatur, und seit alle Fische Buchstaben verlangen, finge man dort sonst nichts mehr. */}
+                <div className="absolute inset-0 z-40" onPointerDown={(e) => { e.preventDefault(); if (zustand === "ringe") druecke(e.pointerType === "touch" ? "gezeigt" : "leer"); }} />
                 {zustand === "fang" && ergebnis?.fang && (
                     <FangKarte ergebnis={ergebnis} von={engineRef?.current?.angelSzene?.schwimmer || null} onWeiter={fangWeiter} />
                 )}
@@ -404,7 +418,7 @@ export default function AngelFenster({
                         </div>
                         <div className="flex items-center gap-1.5">
                             <button type="button" disabled={laeuft} onClick={() => setReiter("eimer")} className={`${knopf} bg-[#f3e3c3] text-[#6e4426] hover:bg-[#fff3c4] disabled:opacity-45`} style={{ borderColor: HOLZ, boxShadow: `0 3px 0 0 ${HOLZ}` }}>
-                                Fischeimer<span className="tabular-nums opacity-70">{eimer.length}</span>
+                                Fische<span className="tabular-nums opacity-70">{eimer.length}</span>
                             </button>
                             <button type="button" disabled={laeuft} onClick={() => setReiter("buch")} className={`${knopf} bg-[#f3e3c3] text-[#6e4426] hover:bg-[#fff3c4] disabled:opacity-45`} style={{ borderColor: HOLZ, boxShadow: `0 3px 0 0 ${HOLZ}` }}>
                                 Fischbuch<span className="tabular-nums opacity-70">{Object.keys(fischbuch || {}).length}/{FISCH_IDS.length}</span>
@@ -432,9 +446,9 @@ export default function AngelFenster({
                             <div className="flex min-w-0 items-center gap-2 border-[3px] bg-[#f3e3c3] px-2 py-1" style={{ borderColor: HOLZ }}>
                                 {zustand === "bereit" && ergebnis?.fang ? (
                                     <>
-                                        <img src={fischBild(ergebnis.fang.fischId)} alt="" className="h-6 w-auto" style={{ imageRendering: "pixelated" }} />
+                                        <img src={fischBild(ergebnis.fang.fischId, ergebnis.fang.variante)} alt="" className="h-6 w-auto" style={{ imageRendering: "pixelated" }} />
                                         <span className="truncate text-xs font-bold text-[#3b2516]">
-                                            {fischName(ergebnis.fang.fischId)}
+                                            {fischTitel(ergebnis.fang)}
                                             <span className="tabular-nums text-[#6e4426]"> · {String(ergebnis.fang.cm).replace(".", ",")} cm · {formatGold(ergebnis.fang.wert)} Gold</span>
                                         </span>
                                     </>
@@ -461,7 +475,7 @@ export default function AngelFenster({
             reiter={(
                 <StandReiter aktiv={reiter} onWaehlen={setReiter} reiter={[
                     { key: "angeln", label: "Angeln" },
-                    { key: "eimer", label: "Fischeimer", anzahl: eimer.length },
+                    { key: "eimer", label: "Fische", anzahl: eimer.length },
                     { key: "buch", label: "Fischbuch", anzahl: `${Object.keys(fischbuch || {}).length}/${FISCH_IDS.length}` },
                 ]} />
             )}
@@ -477,20 +491,20 @@ export default function AngelFenster({
             {reiter === "eimer" && (
                 <>
                     <div className="mt-2 flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[#f3e3c3]">Fische verfütterst du im Tier-Fenster an deine Tiere — satte Tiere wirken stärker.</span>
+                        <span className="text-xs font-bold text-[#f3e3c3]">Fische liegen im Rucksack und belegen dort je einen Platz. Verfüttern kannst du sie im Tier-Fenster, ausstellen im Aquarium im Haus, verschenken am Briefkasten eines Nachbarn.</span>
                         <KaufKnopf onClick={() => verkaufen("alle")} disabled={eimer.length === 0}>Alle verkaufen · {formatGold(eimerWert)}</KaufKnopf>
                     </div>
                     {eimer.length === 0 ? (
-                        <div className="py-10 text-center text-sm font-bold text-[#f3e3c3]">Der Eimer ist leer.</div>
+                        <div className="py-10 text-center text-sm font-bold text-[#f3e3c3]">Du hast keine Fische im Rucksack.</div>
                     ) : (
-                        <Regal titel={`Fischeimer · ${eimer.length}`}>
+                        <Regal titel={`Fische im Rucksack · ${eimer.length}`}>
                             {eimer.map((f) => (
                                 <WarenKachel
                                     key={f.instanceId}
                                     raritaet={f.rarity}
-                                    bild={<img src={fischBild(f.fischId)} alt="" className="h-14 w-auto" style={{ imageRendering: "pixelated" }} />}
-                                    name={fischName(f.fischId)}
-                                    zeile={`${String(f.cm).replace(".", ",")} cm`}
+                                    bild={<img src={fischBild(f.fischId, f.variante)} alt="" className="h-14 w-auto" style={{ imageRendering: "pixelated" }} />}
+                                    name={fischTitel(f)}
+                                    zeile={`${String(f.cm).replace(".", ",")} cm${fischMerkmale(f) ? ` · ${fischMerkmale(f)}` : ""}${sattStunden(f.fischId) ? ` · hält ${sattStunden(f.fischId)} Std. satt` : " · kein Futter"}`}
                                     preis={f.wert}
                                     aktionen={<NebenKnopfHolz onClick={() => verkaufen([f.instanceId])}>Verkaufen</NebenKnopfHolz>}
                                 />
@@ -506,6 +520,8 @@ export default function AngelFenster({
                         const e = fischbuch?.[id];
                         const info = FISCH_INFO[id];
                         const jetzt = lage && !info.kram && beisstJetzt(id, lage);
+                        // Welche Farbvarianten dieser Art schon im Netz waren (21.11.)
+                        const gehabt = VARIANTE_IDS.filter((v) => e?.varianten?.[v]);
                         return (
                             <WarenKachel
                                 key={id}
@@ -515,7 +531,10 @@ export default function AngelFenster({
                                 bild={<img src={fischBild(id)} alt="" className="h-14 w-auto" style={{ imageRendering: "pixelated", filter: e ? "none" : "brightness(0) opacity(0.45)" }} />}
                                 name={e ? info.name : "???"}
                                 zeile={e ? `${e.anzahl}× gefangen · größter ${String(e.maxCm).replace(".", ",")} cm` : bedingungText(id)}
-                                text={e ? `${bedingungText(id)}${jetzt ? " · beißt gerade" : ""}` : (jetzt ? "beißt gerade" : undefined)}
+                                abzeichen={gehabt.length > 0 ? gehabt.map((v) => (
+                                    <img key={v} src={fischBild(id, v)} alt={VARIANTEN[v].name} title={`${VARIANTEN[v].name}: ${e.varianten[v]}× gefangen`} className="h-5 w-auto" style={{ imageRendering: "pixelated" }} />
+                                )) : undefined}
+                                text={e ? `${bedingungText(id)}${jetzt ? " · beißt gerade" : ""}${info.kram ? "" : ` · Varianten ${gehabt.length}/${VARIANTE_IDS.length}`}` : (jetzt ? "beißt gerade" : undefined)}
                             />
                         );
                     })}

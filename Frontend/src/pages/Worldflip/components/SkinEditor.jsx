@@ -1,14 +1,15 @@
-// components/SkinEditor.jsx — den eigenen Blob gestalten (Menü): Farbe, Hut, Gesicht, mit drehender 3D-Vorschau.
+// components/SkinEditor.jsx — den eigenen Blob gestalten (Menü): Farbe, Hut, Gesicht, Outfit, Accessoire, Muster, mit drehender 3D-Vorschau.
 // Gebaut wird die Figur von scene/avatars.js — genau so sitzt sie online am Tisch.
 import React, { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { ChevronLeft, ChevronRight, Shuffle } from "lucide-react";
 import { createAvatar } from "../scene/avatars.js";
 import { Link } from "react-router-dom";
-import { LADEN_HUETE, SKIN_COLORS, SKIN_FACES, SKIN_HATS, randomSkin, waehlbareHuete } from "../skins.js";
+import { LADEN_BLOB, SKIN_ACCESSOIRES, SKIN_COLORS, SKIN_FACES, SKIN_HATS, SKIN_MUSTER, SKIN_OUTFITS, randomSkin, waehlbareAccessoires, farbeErlaubt, waehlbareHuete, waehlbareMuster, waehlbareOutfits } from "../skins.js";
 import { ladenSichtbar, useLadenBesitz } from "../../../utils/ladenBesitz.js";
 
-function SkinPreview({ skin }) {
+// Auch die Anprobe im Laden benutzt die Vorschau (pages/Website/anprobe/AnprobeWorldflip.jsx) — dort mit eigener Größe.
+export function SkinPreview({ skin, className = "wf-skin-canvas" }) {
   const canvasRef = useRef(null);
   const api = useRef(null);
 
@@ -84,7 +85,7 @@ function SkinPreview({ skin }) {
     api.current?.set(skin);
   }, [skin]);
 
-  return <canvas ref={canvasRef} className="wf-skin-canvas" aria-hidden="true" />;
+  return <canvas ref={canvasRef} className={className} aria-hidden="true" />;
 }
 
 // erlaubt: wählbare Indizes (Hüte: ohne nicht gekaufte aus dem Laden); ohne Angabe alle
@@ -106,15 +107,16 @@ function Stepper({ label, names, value, onChange, erlaubt = null }) {
   );
 }
 
-/** @param {{ skin: {c: number, h: number, f: number}, onChange: (skin: object) => void }} props */
+/** @param {{ skin: {c: number, h: number, f: number, m: number}, onChange: (skin: object) => void }} props */
 export default function SkinEditor({ skin, onChange }) {
   const besitz = useLadenBesitz("worldflip"); // gekaufte Hüte aus dem Laden
-  const fehlen = Object.entries(LADEN_HUETE).filter(([, id]) => !besitz.has(id)).map(([h]) => SKIN_HATS[h]);
+  const fehlt = LADEN_BLOB.some((id) => !besitz.has(id));
+  const muster = waehlbareMuster(besitz);
   return (
     <section className="wf-card p-5">
       <div className="flex items-center justify-between mb-3">
         <h2 className="wf-section-title">Dein Blob</h2>
-        <button type="button" className="wf-btn wf-btn-sm wf-btn-ghost" onClick={() => onChange(randomSkin())}><Shuffle size={14} />Zufall</button>
+        <button type="button" className="wf-btn wf-btn-sm wf-btn-ghost" onClick={() => onChange({ ...skin, ...randomSkin(), m: skin.m })}><Shuffle size={14} />Zufall</button>
       </div>
       <div className="wf-skin">
         <SkinPreview skin={skin} />
@@ -122,19 +124,22 @@ export default function SkinEditor({ skin, onChange }) {
           <div>
             <span className="wf-label block mb-1.5">Farbe</span>
             <div className="wf-swatches">
-              {SKIN_COLORS.map((col, i) => (
-                <button key={col.name} type="button" title={col.name} aria-label={col.name} aria-pressed={skin.c === i} style={{ background: col.hex }} onClick={() => onChange({ ...skin, c: i })} />
+              {SKIN_COLORS.map((col, i) => [col, i]).filter(([, i]) => farbeErlaubt(i, besitz)).map(([col, i]) => (
+                <button key={col.name} type="button" title={col.name} aria-label={col.name} aria-pressed={skin.c === i} style={{ background: col.css || col.hex }} onClick={() => onChange({ ...skin, c: i })} />
               ))}
             </div>
           </div>
           <Stepper label="Hut" names={SKIN_HATS} value={skin.h} erlaubt={waehlbareHuete(besitz)} onChange={(h) => onChange({ ...skin, h })} />
           <Stepper label="Gesicht" names={SKIN_FACES} value={skin.f} onChange={(f) => onChange({ ...skin, f })} />
+          <Stepper label="Outfit" names={SKIN_OUTFITS} value={skin.o || 0} erlaubt={waehlbareOutfits(besitz)} onChange={(o) => onChange({ ...skin, o })} />
+          <Stepper label="Accessoire" names={SKIN_ACCESSOIRES} value={skin.a || 0} erlaubt={waehlbareAccessoires(besitz)} onChange={(a) => onChange({ ...skin, a })} />
+          {muster.length > 1 && <Stepper label="Muster" names={SKIN_MUSTER} value={skin.m || 0} erlaubt={muster} onChange={(m) => onChange({ ...skin, m })} />}
         </div>
       </div>
       <p className="wf-faint text-sm mt-3">So sehen dich die anderen online am Tisch.</p>
-      {fehlen.length > 0 && ladenSichtbar() && (
+      {fehlt && ladenSichtbar() && (
         <p className="wf-faint text-sm mt-1">
-          {fehlen.join(" und ")} gibt es im <Link to="/laden" className="underline underline-offset-2">Laden</Link>, für Worldflip und den Spieleabend.
+          Muster, weitere Hüte, Outfits und Accessoires für deinen Blob gibt es im <Link to="/laden#designs-worldflip" className="underline underline-offset-2">Laden</Link>, für Worldflip, den Spieleabend und Blobby 3D.
         </p>
       )}
     </section>

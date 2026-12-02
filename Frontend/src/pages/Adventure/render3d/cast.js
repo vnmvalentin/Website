@@ -96,7 +96,8 @@ export const BOSS_CAST = {
   yetiAncient: F("yeti", 0.8, "#7fb2d6", 4, { tint: [0.7, 0.95, 1.4] }),
   minotaurLord: F("daemon", 0.8, "#a03a3a", 4, { tint: [0.85, 0.55, 0.55] }),
   lavaWurm: F("drache", 0.7, "#ff8a3a", 4, { tint: [1.3, 0.7, 0.4], lift: 0.1 }),
-  thunderwing: F("drache", 0.75, "#5a9ad6", 4, { tint: [0.3, 0.85, 3.6], lift: 0.35 }),
+  // Eigene Figur seit 20.11.2026 (vorher der Lavadrache in Blau): dunkler Drache mit großen Schwingen, Farben eingebacken
+  thunderwing: F("sturmdrache", 0.8, "#5a9ad6", 4, { lift: 0.3 }),
   // (der Drache entfärbt und eisig getönt, kleiner als Thunderwing; figures3d.js „~grau“)
   frostwyrm: F("drache~grau", 0.62, "#8fd8ff", 4, { tint: [1.7, 2.3, 3.1], lift: 0.25 }),
   witwe: F("geist", 0.75, "#c9b8ff", 4, { tint: [1.5, 1.35, 2.3], lift: 0.35 }),

@@ -1,17 +1,13 @@
-// partyDancers.js — Chatter als tanzende Roboter auf der LED-Tanzfläche.
+// partyDancers.js — Chatter als tanzende Figuren auf der LED-Tanzfläche.
 //
-// Wer im Chat schreibt, kommt durch den Seiteneingang auf die Fläche und tanzt. Der Kopf ist eine
-// Murmel mit dem Twitch-Profilbild (chatAvatars.js). Jede Figur tanzt einen Tanz 16–40 Schläge
+// Wer im Chat schreibt, kommt durch den Seiteneingang auf die Fläche und tanzt. Jede Figur tanzt einen Tanz 16–40 Schläge
 // lang (eigene Taktung, nicht alle gleichzeitig), meist aus ihrem persönlichen Repertoire, und
 // zieht nur ab und zu an einen neuen Punkt der Fläche. Figuren halten Abstand voneinander. Ist die Stimmung am Kochen (`energy` ≥ 1), gibt es
 // nur noch die wilden Tänze.
 //
-// Drei Figurarten mit gleichem Ablauf:
-//   • people — Comic-Figuren mit Motion-Capture-Tänzen (peopleFigure.js), der Normalfall;
-//              das Profilbild steht dann im Namensschild
-//   • mocap  — Roboter-Mannequin mit Murmelkopf (mocapFigure.js), per ?figuren=roboter oder als Ersatz
-//   • pose   — errechnete Posen (chatterFigure.js), falls keine Figur-Datei lädt
-// Bis feststeht, welche es wird, werden Nachrichten gesammelt und danach nachgereicht.
+// Figuren: die Blobs mit Skelett aus den Spielen (blobFigure.js) — Aussehen aus dem Partykeller (am Konto) oder ein
+// fester Zufalls-Blob; das Profilbild steht im Namensschild. Bis ihre Bewegungen geladen sind, werden Nachrichten
+// gesammelt und danach nachgereicht. (Bis 2.12.2026 gab es daneben Comic-Figuren, Roboter und errechnete Posen.)
 //
 // Name und Nachricht sind HTML über der Figur (scharf, mit Emote-Bildern) — die Szene
 // rechnet nur die Bildschirmposition aus.
@@ -21,15 +17,10 @@
 // Statisten (setExtras) füllen die Fläche ohne Namensschild und zählen nicht für die Stimmung.
 import * as THREE from 'three';
 import { clamp01 } from './sceneKit';
-import {
-  buildFigure, applyPose, dancePose, walkPose, blendPose, neutralPose,
-  MOVES, HYPE_MOVES, TRAVEL, POSE_KEYS,
-} from './chatterFigure';
-import { loadFigureKit, buildMocapFigure, beatScale, WALK_MPS } from './mocapFigure';
 import { requestChatAvatar } from './chatAvatars';
-import { loadPeopleKit, buildPersonFigure, personBeatScale, personSeed, PERSON_WALK_MPS, COSTUMES, FESTIVE_HATS } from './peopleFigure';
 import { RAVE_MOVES, RAVE_CALM } from './raveMoves';
-import { requestLook } from './sceneLink';
+import { requestBlob, cachedBlob } from './sceneLink';
+import { loadBlobFigures, buildBlobFigure, blobSeed, BLOB_WALK_MPS } from './blobFigure';
 
 const MAX_DANCERS = 60;
 const IDLE_LEAVE_MS = 15 * 60 * 1000;
@@ -40,125 +31,44 @@ const PERSONAL = 0.85;          // Mindestabstand zwischen zwei Figuren
 /** Blickpunkt der Tänzer: ungefähr dort, wo die Kamera kreist. */
 const FACE = new THREE.Vector3(0, 0, 14);
 
-// ── Figurart: Posen (Ersatz) ────────────────────────────────────────────────
-const STRIDE = 0.6;             // m pro halbem Schrittzyklus
-
-function poseBody(msg, envMap) {
-  const fig = buildFigure({ name: msg.name, color: msg.color, envMap });
-  const poseA = neutralPose();
-  const poseB = neutralPose();
-  const pose = neutralPose();
-  let src = { kind: 'walk' };
-  let prev = src;
-  let switchT = -10;
-  let walkPhase = 0;
-  const evalSrc = (s, b, out) => (s.kind === 'walk' ? walkPose(walkPhase, out) : dancePose(s.move, b, out));
-  return {
-    fig,
-    group: fig.group,
-    setActivity(next, t) {
-      if (src.kind === next.kind && src.move === next.move) return;
-      prev = src;
-      src = next;
-      switchT = t;
-    },
-    walked(dist) { walkPhase += dist * Math.PI / STRIDE; },
-    isDone: () => false,
-    update(dt, t, beat, yaw, hop, glow, baseY = 0) {
-      evalSrc(src, beat, poseB);
-      const k = (t - switchT) / FADE_S;
-      if (k < 1) {
-        evalSrc(prev, beat, poseA);
-        blendPose(poseA, poseB, k <= 0 ? 0 : k * k * (3 - 2 * k), pose);
-      } else {
-        for (const key of POSE_KEYS) pose[key] = poseB[key];
-      }
-      if (hop > 0) {
-        const hp = Math.sin(hop * Math.PI);
-        pose.jump += hp * 0.45;
-        pose.lUp += hp * 1.2; pose.rUp += hp * 1.2;
-      }
-      applyPose(fig, pose, yaw);
-      fig.group.position.y = baseY;
-      fig.setGlow(glow);
-    },
-    headTop: () => fig.group.position.y + fig.hatTop + Math.max(0, pose.jump) + pose.hipY,
-    dispose: () => fig.dispose(),
-  };
-}
-
-// ── Figurart: Motion Capture ────────────────────────────────────────────────
 /** Einmal-Clips: laufen einmal durch, danach wird neu entschieden. */
 const ONCE = new Set(['sideflip']);
 
-function mocapBodyFactory(kit, getBpm) {
-  return (msg, envMap) => {
-    const fig = buildMocapFigure(kit, { name: msg.name, color: msg.color, envMap });
-    let walkScale = 1;
-    let srcKey = '';
-    return {
-      fig,
-      group: fig.group,
-      setActivity(next) {
-        const key = next.kind === 'walk' ? 'walk' : next.move;
-        if (key === srcKey) return;
-        srcKey = key;
-        if (next.kind === 'walk') fig.play('walk', { timeScale: walkScale, offset: Math.random() });
-        else fig.play(next.move, { fade: next.fade ?? FADE_S, timeScale: beatScale(kit, next.move, getBpm()), offset: ONCE.has(next.move) ? 0 : Math.random(), once: ONCE.has(next.move) });
-      },
-      /** Gehtempo an die Geschwindigkeit anpassen (Füße rutschen sonst). */
-      setWalkSpeed(mps) { walkScale = mps / WALK_MPS; if (srcKey === 'walk') fig.setTimeScale(walkScale); },
-      walked() {},
-      isDone: () => fig.isDone(),
-      update(dt, t, beat, yaw, hop, glow, baseY = 0) {
-        fig.group.rotation.y = yaw;
-        fig.group.position.y = baseY + (hop > 0 ? 0.2 * Math.sin(hop * Math.PI) : 0);
-        fig.update(dt);
-        fig.setGlow(glow);
-      },
-      headTop: () => fig.group.position.y + fig.headTop(),
-      dispose: () => fig.dispose(),
-    };
-  };
-}
-
-// ── Figurart: Comic-Figuren ─────────────────────────────────────────────────
-function peopleBodyFactory(kit, getBpm, getLook, getCostumes) {
-  return (msg, envMap) => {
-    const seed = personSeed(msg.userId || msg.name);
-    // Halloween: ohne eigene Figur kommt jeder verkleidet (Hexe, Zombie, Kuh …); Weihnachten: mit Mütze oder Geweih
-    const theme = getCostumes?.();
-    const fig = buildPersonFigure(kit, {
-      seed, envMap, look: getLook?.(msg.userId, msg.name) || null,
-      pool: theme === 'halloween' ? COSTUMES : null,
-      festive: theme === 'christmas' ? FESTIVE_HATS[(seed >>> 3) % FESTIVE_HATS.length] : null,
-    });
+// ── Figurart: Blobs mit Skelett (seit 1.12.2026 der Normalfall) ─────────────
+function blobBodyFactory(getBpm, getThema) {
+  return (msg) => {
+    const seed = blobSeed(msg.userId || msg.name);
+    const fig = buildBlobFigure({ seed, look: cachedBlob(msg.userId), thema: getThema?.() || null });
     // Taktgekoppelte Tänze: jede Figur steigt an einer anderen Stelle der Schleife ein
     const shift = seed % 4;
     let walkScale = 1;
     let srcKey = '';
     let sync = false;
+    let kick = 0;
     return {
       fig,
       group: fig.group,
       avatarInLabel: true,
-      /** Gemeinsamer Tanz: alle an derselben Stelle der Schleife (sonst steigt jeder versetzt ein). */
+      blob: true,
       setSync(on) { sync = !!on; },
       setActivity(next) {
         const key = next.kind === 'walk' ? 'walk' : next.move;
         if (key === srcKey) return;
         srcKey = key;
-        if (next.kind === 'walk') fig.play('walk', { timeScale: walkScale, offset: Math.random() });
-        else fig.play(next.move, { fade: next.fade ?? FADE_S, timeScale: personBeatScale(kit, next.move, getBpm()), offset: ONCE.has(next.move) ? 0 : Math.random(), once: ONCE.has(next.move) });
+        if (next.kind === 'walk') fig.play('walk', { timeScale: walkScale });
+        else fig.play(next.move, { fade: next.fade ?? FADE_S, bpm: getBpm(), once: ONCE.has(next.move) });
       },
-      setWalkSpeed(mps) { walkScale = mps / PERSON_WALK_MPS; if (srcKey === 'walk') fig.setTimeScale(walkScale); },
-      setLook(look) { fig.setOutfit?.(look); },
+      setWalkSpeed(mps) { walkScale = mps / BLOB_WALK_MPS; if (srcKey === 'walk') fig.setTimeScale(walkScale); },
+      /** Aussehen vom Konto ({ skin, teile }); null lässt den Zufalls-Blob stehen. */
+      setBlob(blob) { if (blob) fig.setOutfit(blob); },
       walked() {},
       isDone: () => fig.isDone(),
       update(dt, t, beat, yaw, hop, glow, baseY = 0) {
         fig.group.rotation.y = yaw;
         fig.group.position.y = baseY + (hop > 0 ? 0.16 * Math.sin(hop * Math.PI) : 0);
-        fig.update(dt, sync ? beat : beat + shift);
+        // glow trägt den Impuls auf dem Schlag (0,75 + 0,6·kick + Hüpfer) — die Party-Sachen wippen damit
+        kick = Math.max(0, Math.min(1, (glow - 0.75) / 0.6));
+        fig.update(dt, sync ? beat : beat + shift, kick);
       },
       headTop: () => fig.group.position.y + fig.headTop(),
       dispose: () => fig.dispose(),
@@ -166,27 +76,11 @@ function peopleBodyFactory(kit, getBpm, getLook, getCostumes) {
   };
 }
 
-/** Tanzlisten je Figurart. travel: Tempo (m/s) und Blickrichtung zur Laufrichtung. */
-const STYLES = {
-  pose: {
-    moves: MOVES,
-    hype: HYPE_MOVES,
-    travel: TRAVEL,
-    walkSpeed: 2.2,
-  },
-  mocap: {
-    moves: ['salsa', 'salsa2', 'charleston', 'charleston2', 'lambada', 'whirl', 'russian', 'mickey', 'groove', 'groove2', 'chicken', 'modern', 'danceQ'],
-    hype: ['bhangra', 'jacks', 'hop', 'footwork', 'charleston2', 'russian', 'sideflip', 'bhangra', 'jacks', 'sideflip'],
-    travel: {
-      walk: { speed: 1.3, face: 'along' },
-      moonwalk: { speed: 0.9, face: 'back' },
-    },
-    walkSpeed: 1.5,
-  },
-};
-// Comic-Figuren: gleiche Tänze plus die errechneten Rave-Tänze; kürzere Beine → gemächlicher unterwegs
-STYLES.people = {
-  ...STYLES.mocap,
+/** Tanzlisten. travel: Tempo (m/s) und Blickrichtung zur Laufrichtung. */
+const STIL = {
+  moves: ['salsa', 'salsa2', 'charleston', 'charleston2', 'lambada', 'whirl', 'russian', 'mickey', 'groove', 'groove2', 'chicken', 'modern', 'danceQ'],
+  hype: ['bhangra', 'jacks', 'hop', 'footwork', 'charleston2', 'russian', 'sideflip', 'bhangra', 'jacks', 'sideflip'],
+  // die errechneten Rave-Tänze (raveMoves.js)
   rave: RAVE_MOVES,
   raveHype: ['handsup', 'handsup_m', 'jumpstyle', 'jumpstyle_m', 'fistpump', 'fistpump_m', 'hakken', 'hakken_m', 'clapjump', 'shuffle', 'shuffle_m', 'headbang', 'sideflip',
     'stomp', 'stomp_m', 'gunfingers', 'kazotsky', 'kazotsky_m', 'spin', 'spin_m'],
@@ -204,6 +98,8 @@ STYLES.people = {
     moonwalk: { speed: 0.65, face: 'back' },
   },
   walkSpeed: 1.05,
+  // Blobs sind breit: etwas mehr Abstand als die frühere Vorgabe
+  personal: 1.0,
 };
 
 /** Ab diesem Tempo gilt die Musik als „hart“ (Tanzstil auto → nur Rave). */
@@ -295,12 +191,12 @@ function turnTo(cur, goal, dt, rate) {
  * @param {HTMLElement} overlay  Container für die Namensschilder (deckt die Szene ab)
  * @param {{ x0: number, x1: number, z0: number, z1: number }} floor
  * @param {THREE.Vector3} door  Eingang (Boden)
- * @param {{ envMap?: THREE.Texture|null, bpm?: number, figures?: 'people'|'robots', floorTop?: number, getLook?: (userId: string) => object|null }} [opts]
+ * @param {{ envMap?: THREE.Texture|null, bpm?: number, floorTop?: number }} [opts]
  *   floorTop: Oberkante der Tanzfläche (die LED-Kacheln stehen über dem Hallenboden)
- *   getLook:  selbst gebaute Figur eines Zuschauers (avatarLooks.js), sonst die feste Zufallsfigur
+ *   avoid: Stück am hinteren Rand der Fläche, das frei bleibt ({ x0, x1, z1 } — dort steht die Bühnentreppe)
  *   getCostumes: Thema ('halloween' → Neue ohne eigene Figur kommen verkleidet, 'christmas' → mit Weihnachtsmütze)
  */
-export function createDancers(scene, overlay, floor, door, { envMap = null, bpm: startBpm = 124, figures = 'people', floorTop = 0, getLook = null, getCostumes = null } = {}) {
+export function createDancers(scene, overlay, floor, door, { envMap = null, bpm: startBpm = 124, floorTop = 0, getCostumes = null, avoid = null } = {}) {
   const dancers = new Map();    // userId → Tänzer
   if (import.meta.env.DEV) window.__partyDancers = dancers;   // Prüfskripte: Tanzwechsel messen
   const M = 0.6;                // Rand der Tanzfläche
@@ -353,12 +249,11 @@ export function createDancers(scene, overlay, floor, door, { envMap = null, bpm:
   let makeBody = null;
   const queued = [];
   const ready = (async () => {
-    const people = figures === 'people' ? await loadPeopleKit() : null;
-    const kit = people ? null : await loadFigureKit();
+    // (laden die Bewegungen nicht, stehen die Blobs still in ihrer Ruhelage, statt zu fehlen)
+    await loadBlobFigures();
     if (disposed) return;
-    if (people) { style = STYLES.people; makeBody = peopleBodyFactory(people, () => bpm, getLook, getCostumes); }
-    else if (kit) { style = STYLES.mocap; makeBody = mocapBodyFactory(kit, () => bpm); }
-    else { style = STYLES.pose; makeBody = poseBody; }
+    style = STIL;
+    makeBody = blobBodyFactory(() => bpm, getCostumes);
     for (const msg of queued.splice(0)) api.onMessage(msg);
   })();
 
@@ -377,6 +272,7 @@ export function createDancers(scene, overlay, floor, door, { envMap = null, bpm:
       }
       cand.x = Math.min(floor.x1 - M, Math.max(floor.x0 + M, cand.x));
       cand.z = Math.min(floor.z1 - M, Math.max(floor.z0 + M, cand.z));
+      if (avoid && cand.x > avoid.x0 && cand.x < avoid.x1 && cand.z < avoid.z1) cand.z = avoid.z1;
       let nearest = Infinity;
       for (const d of dancers.values()) {
         if (d.state === 'leaving') continue;
@@ -480,9 +376,9 @@ export function createDancers(scene, overlay, floor, door, { envMap = null, bpm:
     const label = buildLabel(msg.name, msg.color, !!body.avatarInLabel);
     if (extra) label.el.hidden = true;
     else {
-      // Selbst gebaute Figur (Figurbaukasten): kommt sie nach dem ersten Bau, wird umgebaut
-      if (body.setLook && !getLook?.(msg.userId, msg.name)) {
-        requestLook(msg.userId, (look) => { if (look && dancers.get(msg.userId)?.body === body) body.setLook(look); }, msg.name);
+      // Blob: Aussehen vom Konto (Partykeller) — kommt es nach dem ersten Bau, wird umgebaut
+      if (body.setBlob && !cachedBlob(msg.userId)) {
+        requestBlob(msg.userId, (blob) => { if (blob && dancers.get(msg.userId)?.body === body) body.setBlob(blob); });
       }
       requestChatAvatar({ userId: msg.userId, login: msg.name }, (img) => {
         body.fig.setAvatar(img);
@@ -494,6 +390,7 @@ export function createDancers(scene, overlay, floor, door, { envMap = null, bpm:
     overlay.append(label.el);
     const d = {
       userId: msg.userId,
+      who: { userId: msg.userId, name: msg.name, color: msg.color, role: msg.role },
       body, label,
       dest: new THREE.Vector3(),
       state: 'entering',
@@ -541,17 +438,18 @@ export function createDancers(scene, overlay, floor, door, { envMap = null, bpm:
       for (let i = queued.length - 1; i >= 0; i--) if (String(queued[i].userId).startsWith('demo-')) queued.splice(i, 1);
     },
 
+    /** Wer gerade auf der Fläche ist (ohne Statisten) — als stille Nachrichten, um sie später wieder einzulassen. */
+    roster() {
+      const list = [];
+      for (const d of dancers.values()) if (!d.extra && d.state !== 'leaving') list.push({ ...d.who, parts: [], quiet: true });
+      return list;
+    },
+
     /** Steuerpult „Fläche räumen“: alle gehen (Statisten kommen von selbst wieder). */
     clearFloor() {
       conga = null;
       for (const d of dancers.values()) leave(d);
       queued.length = 0;
-    },
-
-    /** Neue Figur für einen Zuschauer (Figurbaukasten) — wechselt sofort, wenn er gerade tanzt. */
-    applyLook(userId, look) {
-      const d = dancers.get(userId);
-      if (d && d.state !== 'leaving') d.body.setLook?.(look);
     },
 
     /** 0 … 1+ — ab 1 tanzen alle nur noch die wilden Tänze. */
@@ -612,7 +510,7 @@ export function createDancers(scene, overlay, floor, door, { envMap = null, bpm:
       loop.at(0, slot);
       line.sort((a, b) => Math.hypot(a.body.group.position.x - slot.x, a.body.group.position.z - slot.z)
         - Math.hypot(b.body.group.position.x - slot.x, b.body.group.position.z - slot.z));
-      const gap = Math.min(0.66, loop.total / line.length);
+      const gap = Math.min(style.personal ? 0.95 : 0.66, loop.total / line.length);
       conga = { s: 0, gap, moving: false, startT: performance.now() / 1000, beats, endBeat: Infinity };
       line.forEach((d, i) => {
         d.state = 'conga';
@@ -647,6 +545,7 @@ export function createDancers(scene, overlay, floor, door, { envMap = null, bpm:
         if (d.state === 'dancing' && Math.random() < 0.2) danceNow(d, now / 1000, lastBeat);
       }
       d.lastActive = now;
+      if (msg.quiet) return;      // Wiedereinlass nach dem Intro: ohne Sprechblase
       d.msgId = msg.id;
       fillBubble(d.label.bubble, msg.parts);
       d.bubbleAt = now;
@@ -713,6 +612,7 @@ export function createDancers(scene, overlay, floor, door, { envMap = null, bpm:
 
       // Abstand halten: Figuren auf der Fläche schieben sich sanft auseinander
       const list = [...dancers.values()];
+      const personal = style.personal || PERSONAL;
       for (let i = 0; i < list.length; i++) {
         const a = list[i];
         if (a.state === 'entering' || a.state === 'leaving' || a.state === 'conga') continue;
@@ -723,8 +623,8 @@ export function createDancers(scene, overlay, floor, door, { envMap = null, bpm:
           const pc = c.body.group.position;
           const dx = pc.x - pa.x, dz = pc.z - pa.z;
           const dist = Math.hypot(dx, dz);
-          if (dist >= PERSONAL || dist < 1e-4) continue;
-          const push = (PERSONAL - dist) * 0.5 * clamp01(dt * 4);
+          if (dist >= personal || dist < 1e-4) continue;
+          const push = (personal - dist) * 0.5 * clamp01(dt * 4);
           pa.x -= (dx / dist) * push; pa.z -= (dz / dist) * push;
           pc.x += (dx / dist) * push; pc.z += (dz / dist) * push;
         }
@@ -809,6 +709,7 @@ export function createDancers(scene, overlay, floor, door, { envMap = null, bpm:
           // auf der Fläche bleiben
           p.x = Math.min(floor.x1 - 0.3, Math.max(floor.x0 + 0.3, p.x));
           p.z = Math.min(floor.z1 - 0.3, Math.max(floor.z0 + 0.3, p.z));
+          if (avoid && p.x > avoid.x0 && p.x < avoid.x1 && p.z < avoid.z1) p.z = avoid.z1;
         }
 
         if (d.hop > 0) d.hop = Math.max(0, d.hop - dt * 2.2);

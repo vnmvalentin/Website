@@ -247,6 +247,9 @@ test('Meta: derselbe Kampf aus zwei Battlelogs zählt einmal, beide Decks werden
   assert.equal(meta.battles, 1);
   const knight = meta.cards.find((c) => c.id === 'knight');
   assert.deepEqual([knight.uses, knight.usage, knight.winRate, knight.special], [1, 0.5, 1, 1]);
+  // Evolution und Held getrennt gezählt: der Ritter stand als Evolution im Deck, als Held nie
+  assert.deepEqual([knight.ev, knight.hero], [{ uses: 1, usage: 0.5, winRate: 1 }, undefined]);
+  assert.equal(meta.cards.find((c) => c.id === 'archers').ev, undefined);
   assert.equal(meta.cards.find((c) => c.id === 'mega-knight').winRate, 0);
   assert.equal(meta.decks.length, 0); // ein Deck braucht mindestens zwei Einsätze
   acc.add(shape.shapeBattles([battle('20261113T190000.000Z', [side('2PP', 'A', DECK_A, 0)], [side('9GG', 'C', DECK_B, 1)])], '2PP', 16));
@@ -838,11 +841,14 @@ test('Meta: je Deck die am häufigsten gespielte Turmtruppe, auch bei den Gegner
   const a = meta.decks.find((d) => d.cards.some((c) => c.id === 'hog-rider'));
   assert.equal(a.tower.name, 'Tower Princess');
   assert.equal(a.tower.icon, 'https://x/Tower Princess.png');
+  // Alle Turmtruppen des Decks mit eigener Bilanz, und die Gesamt-Nutzung wie bei den Karten (3 Kämpfe = 6 Decks)
+  assert.deepEqual(a.towers.map((t) => [t.name, t.uses, t.winRate]), [['Tower Princess', 2, 1], ['Cannoneer', 1, 1]]);
+  assert.deepEqual(meta.towers.map((t) => [t.name, t.uses, t.usage, t.winRate]), [['Dagger Duchess', 3, 0.5, 0], ['Tower Princess', 2, 0.333, 1], ['Cannoneer', 1, 0.167, 1]]);
   const details = acc.details();
   assert.equal(details[a.key].vsDecks[0].tower.name, 'Dagger Duchess');
 });
 
-test('Sammler: Top-100/250/500-Auswertung zählt nur die Kämpfe der Spieler bis zu diesem Platz', async () => {
+test('Sammler: Top-100/200/250/500-Auswertung zählt nur die Kämpfe der Spieler bis zu diesem Platz', async () => {
   const kv = new Map();
   const mem = { getValue: (k) => (kv.has(k) ? { value: kv.get(k) } : null), setValue: (k, v) => kv.set(k, v) };
   // Gültige Tags aus dem Tag-Alphabet; jeder Spieler hat genau einen frischen Ranked-Kampf gegen einen eigenen Gegner
@@ -857,7 +863,7 @@ test('Sammler: Top-100/250/500-Auswertung zählt nur die Kämpfe der Spieler bis
   });
   const all = await crawler.run();
   assert.equal(all.battles, 600);
-  assert.deepEqual([100, 250, 500].map((n) => [crawler.currentTier(n).battles, crawler.currentTier(n).players]), [[100, 100], [250, 250], [500, 500]]);
+  assert.deepEqual([100, 200, 250, 500].map((n) => [crawler.currentTier(n).battles, crawler.currentTier(n).players]), [[100, 100], [200, 200], [250, 250], [500, 500]]);
   assert.equal(crawler.currentTier(1000), null); // die ganze Liste ist die Hauptauswertung
   assert.ok(kv.has('metaTiers'));
 });

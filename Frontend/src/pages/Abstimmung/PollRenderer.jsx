@@ -12,6 +12,7 @@ import {
   Clock
 } from "lucide-react";
 import { Button, Textarea, TwitchLoginButton } from "../../components/ui";
+import { melde } from "../../utils/rueckfrage.js";
 
 // Antwortzeile: das echte Eingabefeld bleibt per sr-only erreichbar (Tab + Leertaste); früher stand hier
 // `hidden`, damit ließ sich ohne Maus gar nicht abstimmen. focus-within zeigt, wo der Fokus gerade ist.
@@ -104,7 +105,7 @@ export default function PollRenderer({ poll: initialPoll, showTitle = true }) {
           setMode("results");
         } else {
           console.error("Fehler beim Abstimmen:", data);
-          alert(data?.error || "Fehler beim Abstimmen");
+          melde(data?.error || "Fehler beim Abstimmen", "fehler");
         }
         return;
       }
@@ -117,7 +118,7 @@ export default function PollRenderer({ poll: initialPoll, showTitle = true }) {
       if (saved) setAnswers(saved);
     } catch (err) {
       console.error("Netzwerkfehler beim Abstimmen:", err);
-      alert("Server nicht erreichbar oder Fehler beim Absenden der Stimme.");
+      melde("Server nicht erreichbar oder Fehler beim Absenden der Stimme.", "fehler");
     }
   };
 
@@ -319,7 +320,7 @@ export default function PollRenderer({ poll: initialPoll, showTitle = true }) {
                             }}
                             className="sr-only"
                           />
-                          <div className={`w-5 h-5 rounded flex items-center justify-center shrink-0 transition-colors ${checked ? 'bg-accent text-white' : 'bg-white/10 text-transparent'}`}>
+                          <div className={`w-5 h-5 rounded flex items-center justify-center shrink-0 transition-colors ${checked ? 'bg-accent text-on-accent' : 'bg-white/10 text-transparent'}`}>
                               <Check size={14} strokeWidth={4} />
                           </div>
                           <span className={`font-medium ${checked ? 'text-white' : 'text-white/60'}`}>{opt}</span>

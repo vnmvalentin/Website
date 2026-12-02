@@ -73,8 +73,8 @@ const SIZES = [[1920, 1080], [2560, 1440], [1366, 768], [1280, 1000]];
         await page.keyboard.press("Escape");
         await wait(200);
         check("Esc führt zurück ins Hauptmenü", (await page.$$(".sm-line")).length === 7);
-        // Einstellungen öffnen sich ohne Leiste
-        await page.click(".sm-foot .sm-quiet");
+        // Einstellungen öffnen sich über den Knopf in der Kopfzeile der Website (seit 20.11.2026)
+        await page.click('header.site button[aria-label="Einstellungen"]');
         await wait(300);
         const settings = await page.evaluate(() => { const d = document.querySelector('[role="dialog"][aria-label="Einstellungen"]'); return !!d && d.getBoundingClientRect().width > 0; });
         check("Einstellungen öffnen sich", settings);

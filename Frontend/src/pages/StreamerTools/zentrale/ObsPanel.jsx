@@ -7,7 +7,7 @@ import { Button } from "../../../components/ui";
 import { loadObsPrefs } from "./useObs";
 import { OBS_TOOLS } from "./obsSetup";
 
-const field = "bg-[#0b0b11] border border-line rounded-md px-3 h-10 text-sm text-white outline-none focus:border-accent";
+const field = "bg-[var(--site-bg)] border border-line rounded-md px-3 h-10 text-sm text-white outline-none focus:border-accent";
 
 /**
  * @param {object} props
@@ -88,7 +88,7 @@ export default function ObsPanel({ t, obs, compact = false }) {
       </div>
       <label className="flex items-center gap-2 text-[13px] text-white/55 cursor-pointer w-fit">
         <input type="checkbox" checked={prefs.remember} onChange={(e) => setPrefs((p) => ({ ...p, remember: e.target.checked }))}
-          className="w-3.5 h-3.5 accent-violet-500" />
+          className="w-3.5 h-3.5 accent-accent" />
         {o.remember}
       </label>
       {obs.phase === "error" && (

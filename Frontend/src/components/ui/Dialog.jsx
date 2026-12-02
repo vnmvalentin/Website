@@ -71,7 +71,8 @@ export default function Dialog({ open, onClose, title, kicker, footer, width = "
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[400] flex items-center justify-center p-4 bg-black/70"
+      // „site“: Farben und Schrift der Website (index.css .site) — das Fenster hängt an <body>, also außerhalb des Layouts
+      className={`fixed inset-0 z-[400] flex items-center justify-center p-4 bg-black/70 ${document.querySelector(".site") ? "site" : ""}`}
       onMouseDown={(e) => { if (e.target === e.currentTarget && dismissible) onClose?.(); }}
     >
       <div
@@ -85,7 +86,7 @@ export default function Dialog({ open, onClose, title, kicker, footer, width = "
         {(title || kicker || dismissible) && (
           <div className="flex items-start justify-between gap-4 px-5 pt-5 shrink-0">
             <div className="min-w-0">
-              {kicker && <p className="text-[11px] font-bold uppercase tracking-wider text-accent-soft">{kicker}</p>}
+              {kicker && <p className="text-xs font-bold uppercase tracking-wider text-accent-soft">{kicker}</p>}
               {title && <h2 id={titleId} className={`font-display text-lg font-bold text-white ${kicker ? "mt-1" : ""}`}>{title}</h2>}
             </div>
             {dismissible && (

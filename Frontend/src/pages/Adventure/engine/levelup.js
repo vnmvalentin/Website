@@ -4,7 +4,7 @@
 // Die allererste Wahl bietet nur Waffen an, damit jeder Lauf mit einer automatischen Waffe beginnt. Ist alles
 // ausgebaut, gibt es Segen: kleine Boni ohne Obergrenze.
 
-import { WEAPONS, WEAPON_IDS, TALENTS, TALENT_IDS, MAX_WEAPONS, MAX_TALENTS, EVOLUTION_OF, EVOLVE_AT, BOONS, BOON_IDS } from "../data/weapons.js";
+import { WEAPONS, WEAPON_IDS, TALENTS, TALENT_IDS, MAX_WEAPONS, MAX_TALENTS, EVOLUTION_OF, EVOLVE_AT, BOONS, BOON_IDS, PACTS, PACT_IDS, MAX_PACTS, PACT_FROM_LEVEL } from "../data/weapons.js";
 import { recalcStats } from "./stats.js";
 import { healPlayer } from "./combat.js";
 import { giveItem } from "./loot.js";
@@ -44,6 +44,11 @@ function candidates(g) {
   if (ownedT.length < MAX_TALENTS) {
     for (const id of TALENT_IDS) if (!p.talents[id]) list.push({ kind: "talent", id, level: 1, w: 1 });
   }
+  // Pakte: ab Stufe PACT_FROM_LEVEL selten dabei, solange Plätze frei sind. Ist sonst nichts mehr auszubauen, sind
+  // sie das ganze Angebot — bevor es Segen gibt.
+  if (p.level >= PACT_FROM_LEVEL && p.pactOrder.length < MAX_PACTS) {
+    for (const id of PACT_IDS) if (!p.pacts[id]) list.push({ kind: "pact", id, level: 1, w: 0.45 });
+  }
   return list;
 }
 
@@ -59,8 +64,15 @@ function rollChoices(g) {
     const { w: _w, ...choice } = pool.splice(idx, 1)[0];
     out.push(choice);
   }
-  // Nichts oder zu wenig mehr auszubauen: mit Segen auffüllen (data/weapons.js BOONS)
-  if (p0.weaponOrder.length) for (const id of BOON_IDS) { if (out.length >= OFFER_SIZE) break; out.push({ kind: "boon", id, level: (p0.boons[id] || 0) + 1 }); }
+  // Nichts oder zu wenig mehr auszubauen: mit Segen auffüllen (data/weapons.js BOONS) — zufällige aus dem Vorrat,
+  // damit auch dann nicht immer dieselben drei Karten daliegen
+  if (p0.weaponOrder.length) {
+    const boons = [...BOON_IDS];
+    while (out.length < OFFER_SIZE && boons.length) {
+      const id = boons.splice(Math.floor(g.rng.next() * boons.length), 1)[0];
+      out.push({ kind: "boon", id, level: (p0.boons[id] || 0) + 1 });
+    }
+  }
   return out;
 }
 
@@ -107,6 +119,11 @@ export function chooseUpgrade(g, index) {
   } else if (c.kind === "talent") {
     if (!p.talents[c.id]) p.talentOrder.push(c.id);
     p.talents[c.id] = c.level;
+  } else if (c.kind === "pact") {
+    if (!p.pacts[c.id]) p.pactOrder.push(c.id);
+    p.pacts[c.id] = 1;
+    g.stats.pacts = p.pactOrder.length;
+    shake(g, 4);
   } else if (c.kind === "boon") {
     p.boons[c.id] = (p.boons[c.id] || 0) + 1;
   } else if (c.kind === "item") {
@@ -121,6 +138,7 @@ export function chooseUpgrade(g, index) {
   g.levelUp = null;
   ring(g, p.x, p.y, 140, "#f0a33c", 0.5);
   if (c.kind === "boon") floatText(g, p.x, p.y - 60, BOONS[c.id].name, BOONS[c.id].color, { size: 18, life: 1.2, jitter: false });
+  if (c.kind === "pact") floatText(g, p.x, p.y - 60, `Pakt: ${PACTS[c.id].name}`, PACTS[c.id].color, { size: 18, life: 1.4, jitter: false });
   if (c.kind === "weapon" || c.kind === "talent" || c.kind === "evolution") {
     const def = c.kind === "talent" ? TALENTS[c.id] : WEAPONS[c.id];
     floatText(g, p.x, p.y - 60, c.level > 1 ? `${def.name} ${c.level}` : def.name, def.color, { size: 18, life: 1.2, jitter: false });

@@ -5,25 +5,21 @@ import { defineMessages } from "../../i18n/core.js";
 
 export const SHELL_TEXT = defineMessages({
   de: {
-    back: "Zu den Streamer-Tools",
     login: "Mit Twitch anmelden",
     loginShort: "Login",
     logout: "Abmelden",
     profile: "Profil öffnen",
-    menu: "Alle Werkzeuge",
-    allTools: "Streamer-Tools",
     home: "Startseite",
+    support: "Unterstützen",
     language: "Sprache",
   },
   en: {
-    back: "Back to streamer tools",
     login: "Log in with Twitch",
     loginShort: "Log in",
     logout: "Log out",
     profile: "Open profile",
-    menu: "All tools",
-    allTools: "Streamer tools",
     home: "Home",
+    support: "Support",
     language: "Language",
   },
 });

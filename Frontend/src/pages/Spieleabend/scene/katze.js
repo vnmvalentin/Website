@@ -295,7 +295,9 @@ export function createKatze({ scene, camera, low = false, sound, weg, kollision,
   }
 
   const tmp = new THREE.Vector3();
+  let da = true; // die Katze gibt es nur im Wohnzimmer (setDa)
   function update(dt, time) {
+    if (!da) return;
     let geht = false;
     if (sprung) {
       sprung.t += dt;
@@ -440,6 +442,14 @@ export function createKatze({ scene, camera, low = false, sound, weg, kollision,
     update,
     dispose,
     teile,
+    /** In diesem Raum da oder nicht (unsichtbar, stumm, nicht anklickbar). */
+    setDa(v) {
+      da = !!v;
+      root.visible = da;
+    },
+    get da() {
+      return da;
+    },
     /** Mitte der Katze (Welt), z. B. für das Fadenkreuz-Ziel und das Hinlaufen zum Streicheln. */
     get position() {
       return pos;

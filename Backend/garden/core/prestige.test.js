@@ -35,7 +35,7 @@ test("setzt Ertrag zurück, behält Sammlung", () => {
     assert.deepEqual(st.inventory, []);
     assert.deepEqual(st.harvestedItems, []);
     assert.deepEqual(st.chestItems, [], "Kiste wird geleert");
-    assert.deepEqual(st.vitrineItems, [], "Vitrine wird geleert");
+    assert.deepEqual(st.vitrineItems, [], "ohne Altar bleibt nichts ausgestellt");
     assert.equal(st.toolInventory.hasShovel, false);
     assert.equal(st.toolInventory.backpackLevel, 0);
     assert.equal(st.inventoryMaxSlots, 50);

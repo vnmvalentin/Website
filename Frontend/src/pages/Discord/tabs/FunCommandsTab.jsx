@@ -26,7 +26,7 @@ function Toggle({ enabled, onToggle, label }) {
             aria-checked={enabled}
             aria-label={label}
             onClick={onToggle}
-            className={`relative w-11 h-6 rounded-full transition-colors duration-200 shrink-0 ${enabled ? 'bg-indigo-500' : 'bg-[#2a2a32]'}`}
+            className={`relative w-11 h-6 rounded-full transition-colors duration-200 shrink-0 ${enabled ? 'bg-accent' : 'bg-white/15'}`}
         >
             <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform duration-200 ${enabled ? 'translate-x-5' : 'translate-x-0'}`} />
         </button>
@@ -87,7 +87,7 @@ export default function FunCommandsTab({ funChannel, setFunChannel, channels, is
                         const text = t.fun.commands[cmd.name];
                         return (
                             <div key={cmd.name} className={`dc-card p-5 flex flex-col gap-3 transition-colors ${
-                                enabled ? 'border-white/5 hover:border-indigo-500/20' : 'border-white/5 opacity-60'
+                                enabled ? 'border-white/5 hover:border-accent/20' : 'border-white/5 opacity-60'
                             }`}>
                                 <div className="flex items-center gap-3">
                                     <span className="text-white/60 shrink-0">{cmd.icon}</span>
@@ -98,7 +98,7 @@ export default function FunCommandsTab({ funChannel, setFunChannel, channels, is
                                     <Toggle enabled={enabled} onToggle={() => toggleCommand(cmd.name)} label={t.fun.toggle(`/${cmd.name}`)} />
                                 </div>
                                 <p className="text-white/50 text-sm flex-1">{text.desc}</p>
-                                <div className="dc-inset p-3 text-xs text-indigo-400 leading-relaxed">{text.usage}</div>
+                                <div className="dc-inset p-3 text-xs text-accent-soft leading-relaxed">{text.usage}</div>
                                 <ul className="text-white/40 text-xs space-y-1">
                                     {text.details.map((d, i) => <li key={i}>• {d}</li>)}
                                 </ul>

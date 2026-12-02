@@ -6,11 +6,10 @@
 // Bot spielt endlos und taugt weder zum Üben noch als Maßstab für die Feldgröße — gemessen
 // wird immer mit diesem hier (Bot gegen Bot: im Median 8 Berührungen und 12 s je Ballwechsel).
 import {
-  COURTS, teamOf, startPos, startYaw, predictLanding, inReach, netTop, ATTACK_ZONE,
-  BALL_RADIUS, BALL_GRAVITATION, NET_RADIUS, HIT_SPEED, BLOBBY_HALF_H,
+  COURTS, teamOf, startPos, startYaw, predictLanding, inReach, netTop, hitLift, hitSpeed, ATTACK_ZONE,
+  BALL_RADIUS, BALL_GRAVITATION, NET_RADIUS, BLOBBY_HALF_H,
 } from "./sim";
 
-const HIT_LIFT = 0.16;   // wie in sim.js: kleiner Auftrieb auf jeden Schlag
 
 // Menschliche Schwächen (in Frames zu 13,3 ms bzw. Feldeinheiten und Bogenmaß)
 const THINK_MIN = 15;          // neu entscheiden alle 200–330 ms
@@ -73,7 +72,8 @@ export function botInput(w, m, rnd = Math.random) {
     m.think = THINK_MIN + Math.floor(rnd() * THINK_SPAN);
     const waiting = w.hover > 0 || w.phase !== "rally";
     const land = waiting ? { x: ball.x, z: ball.z } : predictLanding(ball, w.mode, netTop(w));
-    let mine = !!land && land.x * side > 0;
+    // Seine Hälfte — aber was deutlich hinter der Grundlinie herunterkommt, lässt er ins Aus fliegen
+    let mine = !!land && land.x * side > 0 && (waiting || Math.abs(land.x) < court.L + 45);
     if (mine && w.mode === "2v2") {
       const mate = w.blobs[m.slot <= 2 ? m.slot + 2 : m.slot - 2];
       const own = Math.hypot(land.x - b.x, land.z - b.z);
@@ -140,9 +140,9 @@ export function botInput(w, m, rnd = Math.random) {
         m.pitch = 0.05 + 0.6 * (Math.abs(b.x) / court.L) + (low ? 0.15 : 0) + noise(AIM_PITCH_ERR);
       } else {
         const D = Math.max(120, Math.hypot(m.aimX - ball.x, m.aimZ - ball.z));
-        const theta = launchAngle(ball, m.yaw, D, HIT_SPEED, netTop(w));
+        const theta = launchAngle(ball, m.yaw, D, hitSpeed(w), netTop(w));
         // Der Schlag bekommt in sim.js einen kleinen Auftrieb — den zieht der Bot beim Zielen ab
-        m.pitch = theta - HIT_LIFT * Math.cos(theta) + noise(AIM_PITCH_ERR);
+        m.pitch = theta - hitLift(w, b.y <= BLOBBY_HALF_H * b.s + 0.5) * Math.cos(theta) + noise(AIM_PITCH_ERR);
       }
     }
     m.hc += 1;

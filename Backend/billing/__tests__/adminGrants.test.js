@@ -84,7 +84,72 @@ test("Abo-Vergabe: alte Freischaltungen ohne Namen bleiben lesbar, bezahlte Abos
   await mitServer(async ({ ruf }) => {
     const l = (await ruf("GET", "/abos")).body;
     assert.deepEqual(l.freischaltungen.find((g) => g.twitchId === "900").login, "");
-    assert.deepEqual(l.bezahlt, [{ twitchId: "555", status: "active", bis: 123, gekuendigt: true }]);
+    assert.deepEqual(l.bezahlt, [{ twitchId: "555", name: "", status: "active", bis: 123, gekuendigt: true }]);
   });
   store.removeGrant("900");
+});
+
+// ── seit 26.11.2026: VIP-Pass im Reiter „Abos“, Zahlverlauf der Abos ─────────────────────────────────────────────
+const { isVip } = require("../entitlements");
+
+test("VIP-Pass vergeben und nehmen (plan=vip); das Streamer-Abo bleibt davon unberührt", async () => {
+  await mitServer(async ({ ruf, uhr, hinweise }) => {
+    const r = await ruf("POST", "/abos", { login: "maxi_pro", tage: 90, notiz: "Gewinn", plan: "vip" });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.plan, "vip");
+    assert.deepEqual(r.body.freischaltungen.map((g) => [g.twitchId, g.login, g.bis]), [["4711", "maxi_pro", uhr.t + 90 * TAG]]);
+    assert.deepEqual(hinweise.at(-1), ["4711", uhr.t + 90 * TAG]);
+    assert.deepEqual([isVip("4711", uhr.t), isPremium("4711", uhr.t)], [true, false]);
+    assert.equal((await ruf("GET", "/abos")).body.freischaltungen.some((g) => g.twitchId === "4711"), false, "nicht in der Liste des Streamer-Abos");
+    assert.equal((await ruf("GET", "/abos?plan=vip")).body.freischaltungen.length, 1);
+    const weg = await ruf("DELETE", "/abos/4711?plan=vip");
+    assert.deepEqual(weg.body.freischaltungen, []);
+    assert.equal(isVip("4711", uhr.t), false);
+  });
+});
+
+test("Zahlverlauf: nur der Betreiber; Namen aus dem Konto; Abgleich höchstens alle 5 Minuten, auf Wunsch sofort", async () => {
+  store.saveAboZahlung({ rechnung: "in_z1", twitchId: "4711", plan: "vip", cent: 400, bezahlt: 2000, zahlung: "pi_z1" });
+  store.saveAboZahlung({ rechnung: "in_z2", twitchId: "999", plan: "premium", cent: 400, bezahlt: 1000, zahlung: "pi_z2" });
+  const uhr = { t: Date.UTC(2026, 10, 26) };
+  let abgleiche = 0;
+  let kaputt = false;
+  const app = express();
+  app.use("/abo", createAboAdminRouter({
+    requireAuth: (req, res, next) => { req.twitchId = req.headers["x-wer"] || ""; return next(); },
+    istBetreiber: (req) => req.twitchId === "owner-1",
+    twitchNutzer: async () => null,
+    namen: (id) => (id === "4711" ? { kontoId: "k1", name: "Maxi", twitch: "maxi_pro" } : null),
+    abgleichen: async () => { abgleiche += 1; if (kaputt) throw new Error("Stripe weg"); },
+    now: () => uhr.t,
+  }));
+  const server = http.createServer(app);
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const basis = "http://127.0.0.1:" + server.address().port + "/abo";
+  const ruf = async (pfad, wer = "owner-1") => {
+    const r = await fetch(basis + pfad, { headers: { "x-wer": wer } });
+    return { status: r.status, body: await r.json() };
+  };
+  try {
+    assert.equal((await ruf("/zahlungen", "jemand")).status, 403);
+    const a = await ruf("/zahlungen");
+    assert.equal(a.status, 200);
+    const z1 = a.body.zahlungen.find((z) => z.rechnung === "in_z1");
+    assert.deepEqual([z1.plan, z1.kontoId, z1.name, z1.twitch, z1.betragCent, z1.bezahlt], ["vip", "k1", "Maxi", "maxi_pro", 400, 2000]);
+    assert.equal(a.body.zahlungen.find((z) => z.rechnung === "in_z2").twitch, "");
+    assert.ok(a.body.zahlungen.findIndex((z) => z.rechnung === "in_z1") < a.body.zahlungen.findIndex((z) => z.rechnung === "in_z2"), "neueste zuerst");
+    assert.equal(abgleiche, 1);
+    await ruf("/zahlungen");
+    assert.equal(abgleiche, 1, "innerhalb von 5 Minuten kein zweiter Abgleich");
+    await ruf("/zahlungen?abgleich=1");
+    assert.equal(abgleiche, 2);
+    kaputt = true;
+    uhr.t += 6 * 60 * 1000;
+    const b = await ruf("/zahlungen");
+    assert.equal(abgleiche, 3);
+    assert.match(b.body.abgleich.fehler, /Stripe/);
+    assert.equal(b.body.zahlungen.length >= 2, true, "Gespeichertes kommt trotzdem");
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
 });

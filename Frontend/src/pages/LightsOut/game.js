@@ -27,7 +27,7 @@ import { SYMBOL_IDS, SYMBOL_NAMES } from './symbols';
 import {
   wallTexture, floorTexture, ceilingTexture, lockerTexture,
   doorTexture, writingTexture, creatureViews, sidingTexture, brickTexture, wetFloorTextures,
-  carvingTexture, codeLockTexture, signTexture, paperTexture,
+  carvingTexture, signTexture, paperTexture,
 } from './textures';
 import { fuseParts, makeFuse, batteryParts, makeBattery, makeKey, paperGeometry, buildFuseBox, makeFind } from './items';
 import { createScares } from './scares';
@@ -41,6 +41,7 @@ import { createAudio } from './audio';
 import { loadMonsterKit, buildMonsterModel } from './monsterModel';
 import { createFlashlight } from './viewmodel';
 import { LEVELS } from './levels';
+import { buildCodeLock } from './zahlenschloss';
 
 const S = 2.4; // Kachelgröße in Metern
 const EYE = 1.6;
@@ -132,6 +133,18 @@ function autoQualityName(renderer) {
 }
 
 /**
+ * Grafikstufe für eine Welt außerhalb von createGame (prolog.js): wie dort „auto“ nach dem Grafikchip, und die
+ * Hülle merkt sich die Stufe für die nächste Ebene.
+ * @param {{ renderer: THREE.WebGLRenderer, autoQuality?: string }} host
+ * @param {string} [wish]
+ */
+export function pickQuality(host, wish) {
+  const auto = !wish || wish === 'auto';
+  if (auto && !host.autoQuality) host.autoQuality = autoQualityName(host.renderer);
+  return qualityOf(auto ? host.autoQuality : wish);
+}
+
+/**
  * Zeichenfläche und Ton, die über alle Ebenen bestehen bleiben. Dadurch geht es ohne Bruch von einer Ebene
  * in die nächste: dieselbe Zeigersperre (kein neuer Klick nötig), derselbe Audiokontext.
  * @param {HTMLElement} container
@@ -174,6 +187,50 @@ export function createHost(container) {
  *   autoplay = direkt weiterlaufen (Übergang aus der vorigen Ebene), intro = Anfahrt im Auto (nur Wald)
  * @param {{ onHud:(h:object)=>void, onEnd:(r:object)=>void, onPause:(p:boolean)=>void, onScare:(s:object)=>void }} cb
  */
+/**
+ * Zeiger sperren und melden, wenn es nicht klappt. Der Browser lehnt die Sperre ab, wenn sie kurz nach Esc oder
+ * ohne Fokus auf dem Fenster angefragt wird. Vorher lief das Spiel dann trotzdem weiter: Zeiger sichtbar, kein
+ * Umsehen, und Esc tat nichts mehr (so beim Nutzer nach Esc und Fensterwechsel). Jetzt geht es zurück in die Pause.
+ * Angefragt werden die Rohdaten der Maus (ohne Zeigerbeschleunigung des Systems), wo der Browser das kann.
+ * @param {HTMLElement} canvasEl
+ * @param {() => void} onFail  Sperre abgelehnt oder nach kurzer Frist nicht da
+ */
+export function lockPointer(canvasEl, onFail) {
+  let done = false;
+  let timer = 0;
+  const off = () => {
+    document.removeEventListener('pointerlockerror', fail);
+    document.removeEventListener('pointerlockchange', ok);
+    clearTimeout(timer);
+  };
+  function fail() {
+    if (done) return;
+    done = true;
+    off();
+    if (document.pointerLockElement !== canvasEl) onFail();
+  }
+  function ok() {
+    if (document.pointerLockElement !== canvasEl) return;
+    done = true;
+    off();
+  }
+  if (document.pointerLockElement === canvasEl) return;
+  document.addEventListener('pointerlockerror', fail);
+  document.addEventListener('pointerlockchange', ok);
+  timer = setTimeout(fail, 1000);
+  try {
+    const p = canvasEl.requestPointerLock?.({ unadjustedMovement: true });
+    p?.catch?.((e) => {
+      // Rohdaten nicht unterstützt: gewöhnliche Sperre versuchen
+      if (e?.name !== 'NotSupportedError') { fail(); return; }
+      try { canvasEl.requestPointerLock?.()?.catch?.(fail); } catch { fail(); }
+    });
+  } catch { fail(); }
+}
+
+/** Ein einzelner Maussprung dieser Größe ist kein Umsehen, sondern ein Aussetzer des Browsers bei gesperrtem Zeiger */
+export const MOUSE_SPIKE = 400;
+
 export function createGame(host, opts, cb) {
   const { renderer, container, audio } = host;
   renderer.shadowMap.needsUpdate = true;
@@ -417,14 +474,36 @@ export function createGame(host, opts, cb) {
     houseGeo.translate(0, houseH / 2, 0);
     for (let z = 0; z < size; z++) {
       for (let x = 0; x < size; x++) {
-        // Die Türkachel bekommt auch eine Wand — die Tür hängt davor (sonst klafft neben ihr eine Lücke)
-        if (cellValue(x, z) !== FOREST.HOUSE || !touchesOpen(x, z)) continue;
+        // (die Türkachel bekommt statt des Kastens einen Durchgang, siehe unten)
+        if (cellValue(x, z) !== FOREST.HOUSE || !touchesOpen(x, z) || isDoorTile(x, z)) continue;
         const m = new THREE.Mesh(houseGeo, (x + z) % 3 === 0 ? winMat : houseMat);
         m.position.set(world(x), 0, world(z));
         m.castShadow = true;
         m.receiveShadow = true;
         scene.add(m);
       }
+    }
+    // Türkachel: Fassade links und rechts der Tür, Sturz darüber, dahinter ein kurzer Flur mit Dielen — so sieht
+    // man in ein Haus, wenn die Tür aufschwingt (vorher hing sie vor einer geschlossenen Bretterwand). Die Tür
+    // zeigt im Wald immer nach Süden (exitCell = Kachel südlich davon).
+    {
+      const dx = world(door[0]);
+      const dz = world(door[1]);
+      const tw = S * 0.25; // halbe Türbreite
+      const part = (w, h, d, x, y, z) => {
+        const m = new THREE.Mesh(keep(new THREE.BoxGeometry(w, h, d)), houseMat);
+        m.position.set(x, y, z);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        scene.add(m);
+      };
+      for (const k of [-1, 1]) {
+        part(S / 2 - tw, houseH, 0.2, dx + k * (tw + (S / 2 - tw) / 2), houseH / 2, dz + S / 2 - 0.1);
+        part(0.1, 2.75, S, dx + k * (tw + 0.05), 1.375, dz);
+      }
+      part(tw * 2, houseH - 2.6, 0.2, dx, 2.6 + (houseH - 2.6) / 2, dz + S / 2 - 0.1);
+      part(tw * 2 + 0.2, 0.1, S, dx, 2.7, dz);
+      part(tw * 2 + 0.2, 0.04, S, dx, 0.02, dz);
     }
     wallMat = houseMat;
   } else {
@@ -505,8 +584,10 @@ export function createGame(host, opts, cb) {
   if (garden) doorMesh.visible = false;
   scene.add(doorMesh);
   // Dahinter: Tageslicht (Anstalt/Keller), warmer Hausflur (Wald) bzw. Feld im Morgengrauen (Garten)
+  // (im Wald die Bretterwand am Ende des Hausflurs, vom warmen Licht dort beschienen — eine einfarbige Fläche sah
+  // in der offenen Tür wie Pappe aus)
   const outside = new THREE.Mesh(keep(new THREE.PlaneGeometry(S, Math.min(WALL_H, 4.6))),
-    keep(new THREE.MeshBasicMaterial({ color: forest ? 0x6b4a2a : garden ? 0x3a4662 : 0xdfe8ff, fog: false })));
+    forest ? wallMat : keep(new THREE.MeshBasicMaterial({ color: garden ? 0x3a4662 : 0xdfe8ff, fog: false })));
   outside.position.set(world(door[0]) + doorDir[0] * (S / 2 - 0.05), Math.min(WALL_H, 4.6) / 2, world(door[1]) + doorDir[1] * (S / 2 - 0.05));
   outside.rotation.y = Math.atan2(-doorDir[0], -doorDir[1]);
   outside.visible = false;
@@ -561,10 +642,12 @@ export function createGame(host, opts, cb) {
   if (boardBlock) props.push(boardBlock);
 
   // ── Zahlenschloss (Wald) ────────────────────────────────────────────────
-  // Die Haustür hat neben dem Schlüsselloch ein Zahlenschloss. Auf seinem Schild stehen drei Zeichen in
-  // fester Reihenfolge; dieselben Zeichen sind mit je einer Ziffer in Bäume geritzt — dazu eine vierte
-  // Schnitzerei, deren Zeichen gar nicht auf dem Schloss steht. Wer dreimal falsch tippt, lockt den Beobachter.
+  // Die Haustür hat neben dem Schlüsselloch ein Zahlenschloss (zahlenschloss.js): je Zeichen ein Rad, das man mit
+  // den Pfeilen darüber und darunter dreht, unten ein Riegel, der die Stellung prüft. Dieselben Zeichen sind mit
+  // je einer Ziffer in Bäume geritzt — dazu eine vierte Schnitzerei, deren Zeichen gar nicht auf dem Schloss
+  // steht. Wer den Riegel dreimal bei falscher Stellung zieht, lockt den Beobachter.
   let codeLock = null;
+  let lockView = null;
   const carvings = [];
   if (forest) {
     const ids = [...SYMBOL_IDS];
@@ -575,7 +658,7 @@ export function createGame(host, opts, cb) {
     const order = ids.slice(0, HARD.codeLen);
     const used = ids.slice(0, HARD.codeLen + 1);
     const digits = Object.fromEntries(used.map((id) => [id, Math.floor(rng() * 10)]));
-    codeLock = { order, code: order.map((id) => digits[id]).join(''), entered: '', open: false, active: false, wrong: 0 };
+    codeLock = { order, code: order.map((id) => digits[id]).join(''), digits: order.map(() => 0), open: false, wrong: 0 };
     // Bäume an Wegen, weit genug vom Start und der Tür, untereinander weit auseinander
     const cands = [];
     for (const [k, t] of trunks) {
@@ -638,14 +721,17 @@ export function createGame(host, opts, cb) {
       const r = radiusAt(1.4);
       carvings.push({ id, digit: digits[id], x: c.t.x + Math.sin(phi) * r, z: c.t.z + Math.cos(phi) * r, tx: c.t.x, tz: c.t.z, read: false });
     });
-    // Messingschild am Schloss (Spielerseite der Tür), knapp über Augenhöhe — so verdeckt der Hinweis unter
-    // dem Fadenkreuz es nicht. Matt und dunkel, sonst überstrahlt es im Lichtkegel.
-    const plate = new THREE.Mesh(keep(new THREE.PlaneGeometry(0.42, 0.28)),
-      keep(new THREE.MeshStandardMaterial({ map: keep(codeLockTexture(order)), color: 0x9a9080, roughness: 0.75, metalness: 0.25 })));
-    plate.position.set(0, 0.42, -0.065);
-    plate.rotation.y = Math.PI;
-    doorMesh.add(plate);
+    // Das Schloss sitzt auf der Spielerseite der Tür, die Räder auf Augenhöhe
+    lockView = buildCodeLock({ keep, order });
+    lockView.group.position.set(0, 0.3, -0.065);
+    lockView.group.rotation.y = Math.PI;
+    doorMesh.add(lockView.group);
   }
+  // Haustür im Wald: schwingt an ihrer Angel nach innen auf, sobald sie aufgeschlossen ist (doorSwing 0…1)
+  const doorYaw = Math.atan2(doorDir[0], doorDir[1]);
+  const doorW = S * (forest ? 0.5 : 0.8);
+  const doorHinge = { x: doorBase.x - Math.cos(doorYaw) * (doorW / 2), z: doorBase.z + Math.sin(doorYaw) * (doorW / 2) };
+  let doorSwing = -1;
 
   // ── Gegenstände am Boden ────────────────────────────────────────────────
   // Schraubsicherung, Akku, Bartschlüssel (items.js); mesh ist jeweils eine Gruppe
@@ -1186,6 +1272,15 @@ export function createGame(host, opts, cb) {
       cut: false, crashed: false, slammed: false, creaked: false, woke: false, hinted: false, figure: null, started: false,
     }
     : null;
+  // Seit es den spielbaren Anfang zu Hause gibt (prolog.js), beginnt der Vorspann im Auto (opts.skipTv): Die
+  // Fernsehmeldung entfällt, das Bild bleibt schwarz, bis der Wagen rollt. intro.wait hält die Uhr an, bis die
+  // Welt geladen ist — beim direkten Übergang aus der Wohnung liefe die Fahrt sonst schon hinter der Blende.
+  if (intro && opts.skipTv) {
+    intro.t = INTRO.ride - 1.0;
+    intro.cut = true;
+    intro.skipTv = true;
+    intro.wait = true;
+  }
   /** Lichter, die es nur im Vorspann gibt (Scheinwerfer, Innenlicht) — danach unsichtbar */
   const introLights = forest ? [...forestView.headlights, forestView.phone.glow] : [];
 
@@ -1213,11 +1308,6 @@ export function createGame(host, opts, cb) {
       if (k === ' ' && !e.repeat) { e.preventDefault(); nextSpectate(); }
       return;
     }
-    // Zahlenschloss: Ziffern tippen (Haupt- und Ziffernblock), Rücktaste löscht
-    if (codeLock?.active && !e.repeat) {
-      if (/^[0-9]$/.test(e.key)) { e.preventDefault(); typeDigit(e.key); return; }
-      if (k === 'backspace') { e.preventDefault(); codeLock.entered = codeLock.entered.slice(0, -1); return; }
-    }
     if (k === 'f' && !e.repeat) toggleLight();
     if (k === 'e' && !e.repeat) ePressed = true;
     keys.add(k);
@@ -1225,6 +1315,7 @@ export function createGame(host, opts, cb) {
   const onKeyUp = (e) => keys.delete(e.key.toLowerCase());
   const onMouse = (e) => {
     if (paused || ended || reading || document.pointerLockElement !== canvasEl) return;
+    if (Math.abs(e.movementX) > MOUSE_SPIKE || Math.abs(e.movementY) > MOUSE_SPIKE) return;
     player.yaw -= e.movementX * 0.0022 * sensitivity;
     player.pitch = clamp(player.pitch - e.movementY * 0.0022 * sensitivity, -1.35, 1.35);
     if (player.hidden) {
@@ -1246,10 +1337,22 @@ export function createGame(host, opts, cb) {
     }
   };
   const onBlur = () => keys.clear();
+  // Zahlenschloss: Linksklick drückt den Knopf unter dem Fadenkreuz, das Mausrad dreht das Rad
+  let clickPressed = false;
+  let aimed = null;
+  const onMouseDown = (e) => {
+    if (e.button === 0 && !paused && !ended && !reading && document.pointerLockElement === canvasEl) clickPressed = true;
+  };
+  const onWheel = (e) => {
+    if (paused || ended || reading || aimed?.kind !== 'lock' || aimed.btn.type === 'lever' || !e.deltaY) return;
+    turnWheel(aimed.btn.i, e.deltaY < 0 ? 1 : -1);
+  };
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
   document.addEventListener('mousemove', onMouse);
+  document.addEventListener('mousedown', onMouseDown);
+  document.addEventListener('wheel', onWheel, { passive: true });
   document.addEventListener('pointerlockchange', onLockChange);
 
   function toggleLight() {
@@ -1479,6 +1582,8 @@ export function createGame(host, opts, cb) {
    * Höhe: Was am Boden liegt, muss man ansehen (nach unten schauen), es reicht nicht, davorzustehen und
    * geradeaus zu schauen.
    */
+  const lockAt = new THREE.Vector3();
+  const lockHit = new THREE.Vector3();
   function findInteract() {
     if (player.hidden) return { kind: 'leave', label: 'Spind verlassen' };
     const cp = Math.cos(player.pitch);
@@ -1533,8 +1638,24 @@ export function createGame(host, opts, cb) {
     }
     if (forest) {
       let t;
-      if (!codeLock.open) t = { kind: 'code', label: codeLock.active ? 'Ziffern tippen (0–9) · E: zurücktreten' : 'Zahlenschloss: Code eingeben' };
-      else if (!player.hasKey) t = { kind: 'info', label: 'Das Zahlenschloss ist offen. Fehlt der Schlüssel.' };
+      if (!codeLock.open) {
+        // Blickstrahl mit der Ebene des Schlosses schneiden: Welcher Pfeil (oder der Riegel) liegt unter dem Fadenkreuz?
+        let btn = null;
+        const along = -(vx * doorDir[0] + vz * doorDir[1]);
+        if (along < -0.2) {
+          lockView.group.getWorldPosition(lockAt);
+          const dist = ((lockAt.x - player.x) * -doorDir[0] + (lockAt.z - player.z) * -doorDir[1]) / along;
+          if (dist > 0.25 && dist < 2.1) {
+            lockHit.set(player.x + vx * dist, eyeY + vy * dist, player.z + vz * dist);
+            lockView.group.worldToLocal(lockHit);
+            btn = lockView.hit(lockHit.x, lockHit.y);
+          }
+        }
+        const LOCK_LABEL = { up: 'Rad hochdrehen', down: 'Rad runterdrehen', lever: 'Riegel ziehen' };
+        t = btn
+          ? { kind: 'lock', btn, label: LOCK_LABEL[btn.type] }
+          : { kind: 'info', label: 'Zahlenschloss: Räder mit den Pfeilen stellen, dann den Riegel ziehen' };
+      } else if (!player.hasKey) t = { kind: 'info', label: 'Das Zahlenschloss ist offen. Fehlt der Schlüssel.' };
       else t = { kind: 'houseDoor', label: 'Tür aufschließen' };
       consider(doorBase.x, doorBase.z, 0.3, 2.3, 0.65, t, { los: false });
       if (boardsLeft > 0) {
@@ -1687,16 +1808,19 @@ export function createGame(host, opts, cb) {
       return;
     }
     if (target.kind === 'houseDoor') {
+      // Aufgeschlossen: Die Tür schwingt nach innen auf, dahinter der warme Hausflur. Weiter geht es erst, wenn
+      // man selbst über die Schwelle tritt (update) — vorher war der Wechsel ein Schnitt im Moment des Tastendrucks.
+      if (doorSwing >= 0) return;
       audio?.unlock();
+      audio?.creak(doorBase.x, 1.2, doorBase.z);
       openDoor();
+      doorSwing = 0;
       say('Offen.', 2);
-      escaped();
       return;
     }
-    if (target.kind === 'code') {
-      codeLock.active = !codeLock.active;
-      codeLock.entered = '';
-      audio?.click();
+    if (target.kind === 'lock') {
+      if (target.btn.type === 'lever') pullLever();
+      else turnWheel(target.btn.i, target.btn.type === 'up' ? 1 : -1);
       return;
     }
     if (target.kind === 'carving') {
@@ -1722,32 +1846,37 @@ export function createGame(host, opts, cb) {
   function openCode(by) {
     if (codeLock.open) return;
     codeLock.open = true;
-    codeLock.active = false;
+    lockView.lever(true);
     audio?.unlock();
     if (by === null) sendEvent({ type: 'code' });
     const pre = by === null ? '' : `${peerName(by)}: `;
     say(`${pre}Das Zahlenschloss springt auf.${player.hasKey ? ' Jetzt der Schlüssel.' : ' Fehlt noch der Schlüssel.'}`, 4);
   }
 
-  /** Eine Ziffer am Zahlenschloss. Nach drei Ziffern wird geprüft. */
-  function typeDigit(d) {
+  /** Ein Rad am Zahlenschloss um eine Ziffer weiterdrehen (dir = +1 hoch, −1 runter). */
+  function turnWheel(i, dir) {
     if (!codeLock || codeLock.open) return;
-    codeLock.entered += d;
+    codeLock.digits[i] = (codeLock.digits[i] + dir + 10) % 10;
+    lockView.turn(i, dir);
     audio?.click();
-    if (codeLock.entered.length < codeLock.code.length) return;
-    if (codeLock.entered === codeLock.code) {
+  }
+
+  /** Riegel ziehen: prüft die Stellung der Räder. */
+  function pullLever() {
+    if (!codeLock || codeLock.open) return;
+    if (codeLock.digits.join('') === codeLock.code) {
       openCode(null);
       return;
     }
     codeLock.wrong++;
-    codeLock.entered = '';
+    lockView.lever(false);
     audio?.clunk();
     if (codeLock.wrong % 3 === 0) {
       // Das Rütteln hallt durch den Wald — der Beobachter kommt sofort
       say('Das Rütteln hallt durch den Wald.', 3);
       if (isHost && (monster.state === 'away' || monster.state === 'dormant')) { monster.state = 'away'; monster.awayUntil = time; }
       else sendEvent({ type: 'noise', x: player.x, z: player.z, r: 0, lure: 1 });
-    } else say('Falsch.', 1.6);
+    } else say('Der Riegel bewegt sich nicht.', 2);
   }
 
   /** Garten: Sockel um eine Vierteldrehung weiter; stehen alle richtig, öffnet sich das Tor. by: wie takeItem. */
@@ -2919,6 +3048,11 @@ export function createGame(host, opts, cb) {
   /** So lange vor dem Ausweichen steht die Gestalt plötzlich da (Sekunden) — gerade genug, um zu erschrecken */
   const FIGURE_LEAD = 0.3;
   const tvRoom = intro ? buildTvRoom({ scene, keep, at: [-420, 0, -420] }) : null;
+  // Ohne Fernseher: alle Schritte davor überspringen (sonst liefen ihre Töne beim ersten Bild alle auf einmal)
+  if (intro?.skipTv) {
+    intro.cue = CUES.findIndex(([, kind]) => kind === 'carStart');
+    tvRoom.group.visible = false;
+  }
   const introActive = () => intro && intro.t < INTRO_END;
   let introHudAt = 0;
 
@@ -3088,7 +3222,7 @@ export function createGame(host, opts, cb) {
   // ── Schleife ────────────────────────────────────────────────────────────
   function update(dt) {
     if (introActive()) {
-      updateIntro(dt);
+      if (!intro.wait) updateIntro(dt);
       return;
     }
     time += dt;
@@ -3206,6 +3340,29 @@ export function createGame(host, opts, cb) {
       ePressed = false;
       if (target && !target.hold && target.kind !== 'info') interact(target);
     }
+    // Am Zahlenschloss geht auch der Mausklick
+    if (clickPressed) {
+      clickPressed = false;
+      if (target?.kind === 'lock') interact(target);
+    }
+    aimed = target;
+    if (lockView) {
+      lockView.hover(target?.kind === 'lock' ? target.btn : null);
+      lockView.update(dt);
+    }
+    if (doorSwing >= 0) {
+      doorSwing = Math.min(1, doorSwing + dt * 0.6);
+      const a = doorYaw - (1 - (1 - doorSwing) ** 3) * 1.35;
+      doorMesh.rotation.y = a;
+      doorMesh.position.set(doorHinge.x + Math.cos(a) * (doorW / 2), doorBase.y, doorHinge.z - Math.sin(a) * (doorW / 2));
+      exitLight.intensity = Math.min(3.5, exitLight.intensity + dt * 2.2);
+      // Über die Schwelle = geschafft (zu mehreren: für alle). Die Kachel ist breiter als die Tür: Wer neben der
+      // Öffnung hineinläuft, steht wieder vor der Fassade.
+      if (player.alive && tileOf(player.x) === door[0] && tileOf(player.z) === door[1]) {
+        if (Math.abs(player.x - world(door[0])) > doorW / 2 - 0.2) player.z = world(door[1]) + S / 2 + 0.01;
+        else escaped();
+      }
+    }
     if (target?.hold && keys.has('e')) {
       if (target.kind === 'box') {
         player.hold += dt / 1.1;
@@ -3252,12 +3409,6 @@ export function createGame(host, opts, cb) {
       player.hold = 0;
     }
     if (target?.hut) hutSeen = true;
-    // Vom Zahlenschloss weggegangen bzw. weggeschaut: Eingabe beenden
-    if (codeLock?.active && target?.kind !== 'code') {
-      codeLock.active = false;
-      codeLock.entered = '';
-    }
-
     updateMonster(dt);
     flicker?.update(time, dt, camera.position, monster.state === 'dormant' || monster.state === 'away' ? null : monster);
     if (ended) return;
@@ -3323,7 +3474,6 @@ export function createGame(host, opts, cb) {
         battery: player.battery, stamina: player.stamina, exhausted: player.exhausted, light: player.light,
         goal, sub, prompt: target ? target.label : '', hidden: !!player.hidden, hold: player.hold,
         message: time < message.until ? message.text : '', time, fear, sneaking: keys.has('c'),
-        code: codeLock ? { order: codeLock.order, entered: codeLock.entered, active: codeLock.active, open: codeLock.open } : null,
         notes: carvings.filter((c) => c.read).map((c) => ({ id: c.id, digit: c.digit })),
         team: coop
           ? [{ name: 'Du', alive: player.alive }, ...[...peers.values()].map((p) => ({ name: p.name, alive: p.alive && p.connected, left: !p.connected }))]
@@ -3618,7 +3768,7 @@ export function createGame(host, opts, cb) {
   const readyPromise = Promise.race([
     Promise.all([assets.ready(), loadMonsterKit()]).then(() => new Promise((r) => setTimeout(r, 0))).then(() => warming),
     new Promise((r) => setTimeout(r, 12000)),
-  ]).then(() => true);
+  ]).then(() => { if (intro) intro.wait = false; return true; });
 
   // Mit Vorspann: Hinter dem Startfenster soll nicht schon das Wohnzimmer zu sehen sein — schwarz, bis man startet
   if (intro) cb.onFade?.(true, 'hard');
@@ -3626,7 +3776,8 @@ export function createGame(host, opts, cb) {
   // Übergang aus der vorigen Ebene: die Zeigersperre besteht noch, also direkt weiterspielen
   if (opts.autoplay && document.pointerLockElement === canvasEl) {
     paused = false;
-    audio?.startAmbience(level.theme);
+    // (kommt man aus der Wohnung direkt in die Anfahrt, beginnt die Waldstimmung erst beim Aussteigen)
+    if (!introActive()) audio?.startAmbience(level.theme);
     queueMicrotask(() => cb.onPause?.(false));
   }
 
@@ -3639,17 +3790,21 @@ export function createGame(host, opts, cb) {
       audio?.resume();
       // Während der Anfahrt läuft noch keine Waldstimmung — die kommt, wenn man aussteigt
       if (!introActive()) audio?.startAmbience(level.theme);
-      try {
-        const p = canvasEl.requestPointerLock?.();
-        p?.catch?.(() => {});
-      } catch { /* manche Browser werfen statt abzulehnen */ }
       paused = false;
       last = performance.now();
       cb.onPause?.(false);
+      // (erst danach: Lehnt der Browser sofort ab, muss die Pause das letzte Wort haben)
+      lockPointer(canvasEl, () => {
+        if (ended || paused) return;
+        paused = true;
+        keys.clear();
+        cb.onPause?.(true);
+      });
       // Vorspann: bis hierhin war das Bild schwarz — jetzt langsam einblenden (der Fernseher geht gerade an)
       if (intro && !intro.started) {
         intro.started = true;
-        cb.onFade?.(false, 'slow');
+        // (ohne Fernseher bleibt es schwarz, bis der Wagen rollt — das Aufblenden macht dann der Schritt 'ride')
+        if (!intro.skipTv) cb.onFade?.(false, 'slow');
       }
     },
     /** Löst auf, sobald die Welt geladen und vorgewärmt ist. */
@@ -3682,6 +3837,8 @@ export function createGame(host, opts, cb) {
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('mousemove', onMouse);
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('wheel', onWheel);
       document.removeEventListener('pointerlockchange', onLockChange);
       intro?.engine?.stop();
       intro?.lineNoise?.stop();

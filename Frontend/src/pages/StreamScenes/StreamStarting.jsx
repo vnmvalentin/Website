@@ -15,7 +15,7 @@
 //             ?demo=1         simulierte Chatter zum Ausprobieren (die Tanzfläche füllt sich nach und nach);
 //                             geht auch per Schalter „Testmodus“ im Steuerpult
 //             ?hype=1         Ausraster-Stimmung sofort (zum Testen von Konfetti, Strobo, Feuer)
-//             ?figuren=roboter  die Metall-Roboter mit Profilbild-Kopf statt der Comic-Figuren
+//             ?intro=0        ohne Intro starten (sonst: dunkler Saal, der Streamer läuft auf die Bühne, die Wand geht an)
 //             ?music=9500     ohne Steuerpult: Takt + Song von der YTMusicApp auf diesem Port
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { hasWebGL, fontsReady } from './sceneKit';
@@ -129,7 +129,7 @@ export default function StreamStarting() {
   const chatSide = ['left', 'right'].includes(params.get('chat')) ? params.get('chat') : null;
   const demo = params.get('demo') === '1' || !!settings?.demo;
   const forceHype = params.get('hype') === '1';
-  const figures = params.get('figuren') === 'roboter' ? 'robots' : 'people';
+  const intro = params.get('intro') !== '0';
   const info = useRef({ target: countdownTarget(params), title: (params.get('title') || '').slice(0, 120) });
 
   // Steuerpult: Einstellungen + Befehle live
@@ -147,7 +147,6 @@ export default function StreamStarting() {
         sceneRef.current?.applySettings(st);
       },
       onCommand: (type) => sceneRef.current?.command(type),
-      onLooks: (list) => { for (const c of list) sceneRef.current?.refreshLook?.(c); },
       onError: setLinkError,
     });
     return () => link.stop();
@@ -210,7 +209,7 @@ export default function StreamStarting() {
       }
       if (disposed || !canvasRef.current) return;
       try {
-        sceneRef.current = createPartyScene(canvasRef.current, overlayRef.current, { getInfo, forceHype, figures, onFatal: fatal });
+        sceneRef.current = createPartyScene(canvasRef.current, overlayRef.current, { getInfo, forceHype, intro, onFatal: fatal });
         sceneRef.current.setChannel(channelRef.current);
         if (settingsRef.current) sceneRef.current.applySettings(settingsRef.current);
       } catch (err) {
@@ -232,7 +231,7 @@ export default function StreamStarting() {
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [forceHype, figures]);
+  }, [forceHype, intro]);
 
   // Testmodus: simulierte Chatter (per ?demo=1 oder Schalter im Steuerpult, live ein- und ausschaltbar)
   useEffect(() => {

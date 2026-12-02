@@ -1,5 +1,5 @@
 // stylePresets.js — fertige Farbkombinationen des Win-Challenge-Overlays. Genutzt vom Design-Tab im Editor
-// (WinChallenge.jsx) und von der Overlay-Galerie auf /tools ("Verwenden" → /WinChallenge-Overlay?vorlage=<id>).
+// (WinChallenge.jsx).
 //
 // Der Design-Tab überfordert vor allem deshalb, weil man sechs Farben einzeln treffen muss, bevor irgendetwas gut
 // aussieht — mit einem Klick ist man dagegen sofort an einem brauchbaren Ausgangspunkt.

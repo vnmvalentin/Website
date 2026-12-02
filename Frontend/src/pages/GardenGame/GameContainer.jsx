@@ -23,6 +23,7 @@ import {
 import { HudIcon, TabIcon } from './ui/gameIcons';
 import { MAILBOX_RESKIN_BILD } from './engine/Renderer';
 import { versionedAsset } from './engine/assetVersion';
+import { ladeBild } from './engine/bildLaden';
 import { generatePlotSlots, TILE_SIZE, MAP_CONFIG, getDirtCellWorldPos, STEIN_REIHEN, STEIN_WEG_REIHEN, istSteinfeldWegRow, istWegReihe } from './engine/MapConfig';
 // harvestPlant und getGoldfinderRange stehen bewusst nicht mehr hier: diese
 // Rechnungen macht ab v3.0 der Server (garden/core/economy).
@@ -46,12 +47,13 @@ import Ladebildschirm from './ui/menu/Ladebildschirm';
 import PlantHoverLayer from './ui/PlantHoverLayer';
 import { createHoverStore } from './ui/hoverStore';
 import MailboxModal from './ui/MailboxModal';
+import AquariumFenster, { FremdesAquariumFenster } from './ui/fenster/AquariumFenster';
 import LogbuchModal from './ui/LogbuchModal';
 import SkillTreeModal from './ui/SkillTreeModal';
 import Umkleide from './ui/Umkleide';
 import QuestBoardModal from './ui/QuestBoardModal';
 import GoldShopModal from './ui/GoldShopModal';
-import { SHED_RESKIN_BILD } from './ui/reskins';
+import { SHED_RESKIN_BILD, istPaketLook } from './ui/reskins';
 import { ALLE_SKINS, STANDARD_SKIN, normalisiereSkin } from './ui/wardrobe';
 import { DEKO_KATALOG, DEKO_KATEGORIEN, istBoden } from './ui/deko';
 import useGardenLobby, { letzteWelt, vergissWelt } from './useGardenLobby';
@@ -167,6 +169,8 @@ export default function GameContainer() {
     const [shopRotation, setShopRotation] = useState(null);
     const [shopCountdown, setShopCountdown] = useState(SHOP_ROTATION_MS);
     const [toolShopRotation, setToolShopRotation] = useState(null);
+    /** Werkzeugpreise, wie dieser Spieler sie zahlt ({ id: preis }, Backend core/werkzeug.js preisFuer). */
+    const [werkzeugPreise, setWerkzeugPreise] = useState({});
     const [eggShopRotation, setEggShopRotation] = useState(null);
     const [toolShopCountdown, setToolShopCountdown] = useState(TOOL_EGG_ROTATION_MS);
     const [eggShopCountdown, setEggShopCountdown] = useState(TOOL_EGG_ROTATION_MS);
@@ -219,6 +223,14 @@ export default function GameContainer() {
     // Angeln (06.11., Backend core/angeln.js): Fenster, Fischeimer, Fischbuch, satte Tiere
     const [angelnOffen, setAngelnOffen] = useState(false);
     const [fische, setFische] = useState([]);
+    // Aquarium im Haus (21.11., Backend core/angeln.js): Fische im Becken, offenes Fenster,
+    // und das Becken eines Nachbarn ({ owner, fische }) beim Besuch
+    const [aquarium, setAquarium] = useState([]);
+    const [aquariumOffen, setAquariumOffen] = useState(false);
+    const [aquariumBusy, setAquariumBusy] = useState(false);
+    const [fremdesAquarium, setFremdesAquarium] = useState(null);
+    // Einrichtung des Hauses (22.11., Backend core/haus.js): wo welches Möbel steht
+    const [hausLayout, setHausLayout] = useState({});
     const [fischbuch, setFischbuch] = useState({});
     const [tierFutter, setTierFutter] = useState({});
     useEffect(() => { setzeTierFutter(tierFutter); }, [tierFutter]);
@@ -718,7 +730,7 @@ export default function GameContainer() {
     // Ausgerüstete Gold-Shop-Reskins (core/reskins.js) — EIN Ref für alle vier
     // Kategorien, aus demselben Grund wie playerBadgeRef: der Renderer braucht
     // sie jedes Bild, ohne dafür einen Re-Render auszulösen.
-    const meineReskinsRef = useRef({ shed: null, mailbox: null, werkzeug: null, nameplate: null, hut: null, tierhut: null });
+    const meineReskinsRef = useRef({ shed: null, mailbox: null, werkzeug: null, nameplate: null, hut: null, tierhut: null, tierthema: null });
     const localPlayerNameRef = useRef("Spieler");
     const readyEggsCount = incubator.slots.filter(s => s && Date.now() >= s.hatchAt).length;
     /**
@@ -1058,11 +1070,9 @@ export default function GameContainer() {
     const preloadImage = useCallback((src) => {
         if (!src || preloadedAssetsRef.current.has(src)) return;
         preloadedAssetsRef.current.add(src);
-        const img = new Image();
-        img.decoding = "async";
         // Gleiche URL wie im Renderer, sonst laedt der Vorlader die alte Fassung
         // und der Cache-Buster brächte nichts.
-        img.src = versionedAsset(src);
+        ladeBild(versionedAsset(src)).decoding = "async";
     }, []);
 
     const hydratePlantVisuals = useCallback((plant) => {
@@ -1094,13 +1104,13 @@ export default function GameContainer() {
     const preloadCriticalAssets = useCallback(async (onProgress) => {
         const assetSet = new Set([
             "/garden-assets/common/planted_seed.png",
-            "/garden-assets/atlas/garden_atlas.png",
             "/garden-assets/world/mailbox.png",
             ...Object.values(AREA_IMAGES),
             ...Object.values(TOOL_IMAGE_BY_KEY),
             ...TERRAIN_ASSET_IMAGES,
             ...Object.values(PET_IMAGE_BY_TYPE),
-            ...DECO_SHOP_ITEMS.map((item) => item.image),
+            // ohne die Themen-Pakete aus dem Laden (145 Bilder): die lädt nur, wer sie besitzt, setzt oder im Shop ansieht
+            ...DECO_SHOP_ITEMS.filter((item) => !item.paket).map((item) => item.image),
             ...EGG_SHOP_CATALOGUE.map((item) => item.image), // HINZUGEFÜGT
             ...WARDROBE_SKINS.map((item) => item.skin).filter(Boolean),
             // Feedback 01.09.: "richtig erst wenn alles geladen hat" — vorher liefen
@@ -1115,8 +1125,9 @@ export default function GameContainer() {
             ...SEED_CATALOGUE.flatMap((s) => collectVisualAssetPaths(withVisuals({ seedId: s.id, singleUse: s.singleUse }))),
             // Gold-Shop-Reskins: gehören niemandem hier auf dem eigenen Grundstück,
             // können aber jederzeit bei einem Nachbarn auftauchen.
-            ...Object.values(SHED_RESKIN_BILD),
-            ...Object.values(MAILBOX_RESKIN_BILD),
+            // Die Looks aus den Deko-Paketen bleiben draußen (ui/reskins.js istPaketLook) — sie laden bei Bedarf.
+            ...Object.values(SHED_RESKIN_BILD).filter((p) => !istPaketLook(p)),
+            ...Object.values(MAILBOX_RESKIN_BILD).filter((p) => !istPaketLook(p)),
         ]);
         const enqueueItem = (item) => {
             for (const path of collectVisualAssetPaths(withVisuals(item))) {
@@ -1140,17 +1151,20 @@ export default function GameContainer() {
         onProgress?.(done, total);
 
         await Promise.all(sources.map((src) => new Promise((resolve) => {
-            const img = new Image();
-            img.decoding = "async";
+            let fertig = false;
             const finish = () => {
+                if (fertig) return;
+                fertig = true;
                 preloadedAssetsRef.current.add(src);
                 done += 1;
                 onProgress?.(done, total);
                 resolve();
             };
-            img.onload = finish;
-            img.onerror = finish;
-            img.src = versionedAsset(src);
+            const img = ladeBild(versionedAsset(src), { onload: finish, onerror: finish });
+            img.decoding = "async";
+            // Der Ladebildschirm wartet nicht aufs Nachholen: schon der erste Fehlschlag
+            // zählt als erledigt, das Bild kommt dann im Hintergrund nach.
+            img.addEventListener("error", finish, { once: true });
         })));
     }, [inventory, harvestedItems, plotPlants, decoInventory, decoPlacements]);
 
@@ -1309,6 +1323,18 @@ export default function GameContainer() {
         setzePlayerPosition(area.x, area.y + 150);
     }, [setzePlayerPosition]);
 
+    /** Schnellreise zum Angeln (18.11.): auf den Steg, eine Kachel hinter der Angelstelle. */
+    const teleportToAngelSteg = useCallback(() => {
+        const area = engineRef.current.areas.angeln;
+        if (!area || (!area.x && !area.y)) return;
+        // Auf die Kachelmitte setzen (die Angelstelle selbst liegt zwischen zwei Kacheln);
+        // 1,1 Kacheln Abstand liegen sicher in Reichweite zum Auswerfen (180 px).
+        setzePlayerPosition(
+            (Math.floor(area.x / TILE_SIZE) + 0.5) * TILE_SIZE,
+            (Math.floor(area.y / TILE_SIZE) + 1.5) * TILE_SIZE,
+        );
+    }, [setzePlayerPosition]);
+
     const setShopRotationIfChanged = useCallback((nextRotation) => {
         setShopRotation((prev) => {
             const prevGen = Number(prev?.generatedAt || 0);
@@ -1414,13 +1440,13 @@ export default function GameContainer() {
 
         const assetSet = new Set([
             "/garden-assets/common/planted_seed.png",
-            "/garden-assets/atlas/garden_atlas.png",
             "/garden-assets/world/mailbox.png",
             ...Object.values(AREA_IMAGES),
             ...Object.values(TOOL_IMAGE_BY_KEY),
             ...TERRAIN_ASSET_IMAGES,
             ...Object.values(PET_IMAGE_BY_TYPE),
-            ...DECO_SHOP_ITEMS.map((item) => item.image),
+            // ohne die Themen-Pakete aus dem Laden (145 Bilder): die lädt nur, wer sie besitzt, setzt oder im Shop ansieht
+            ...DECO_SHOP_ITEMS.filter((item) => !item.paket).map((item) => item.image),
             ...EGG_SHOP_CATALOGUE.map((item) => item.image), // HINZUGEFÜGT
             ...WARDROBE_SKINS.map((item) => item.skin).filter(Boolean),
         ]);
@@ -1533,6 +1559,8 @@ export default function GameContainer() {
         if (Array.isArray(saved.chestItems)) setChestItems(hydrateHarvestedItems(saved.chestItems));
         if (Array.isArray(saved.vitrineItems)) setVitrineItems(hydrateHarvestedItems(saved.vitrineItems));
         if (Array.isArray(saved.fische)) setFische(saved.fische);
+        if (Array.isArray(saved.aquarium)) setAquarium(saved.aquarium);
+        if (saved.hausLayout && typeof saved.hausLayout === "object") setHausLayout(saved.hausLayout);
         if (saved.fischbuch && typeof saved.fischbuch === "object") setFischbuch(saved.fischbuch);
         if (saved.tierFutter && typeof saved.tierFutter === "object") setTierFutter(saved.tierFutter);
         if (saved.logbuch && typeof saved.logbuch === "object") setLogbuch(saved.logbuch);
@@ -1690,6 +1718,7 @@ export default function GameContainer() {
                 nameplate: data?.ausgeruestet?.nameplate || null,
                 hut: data?.ausgeruestet?.hut || null,
                 tierhut: data?.ausgeruestet?.tierhut || null,
+                tierthema: data?.ausgeruestet?.tierthema || null,
             };
             // KEIN einmaliges area.shed.image = ... hier — die Positions-Effekte
             // (a.shed.image = AREA_IMAGES.shed, siehe useEffect oben) laufen
@@ -1713,7 +1742,7 @@ export default function GameContainer() {
             } else setImHaus(true);
         };
         // Wer ohne E einfach gegen die Tür läuft, hört sie trotzdem aufgehen
-        engine.tuerTon = () => playSound("open", 0.4);
+        engine.tuerTon = () => playSound("tuer", 0.4);
         return () => { engine.onEintritt = null; engine.tuerTon = null; };
     }, [playSound, plotsRef]);
 
@@ -2101,7 +2130,7 @@ export default function GameContainer() {
         letzterToolKaufAtRef, setEggShopRotation, eggRotationKeyRef, eggShopSeededForGenAtRef,
         eggNextRotationAtRef, setShopCountdown, setToolShopCountdown, setEggShopCountdown,
         ladenOffenRef, shopRotation, shopBootstrapTriedRef, weltUebersteuerung, setWeatherState,
-        playSound, notify,
+        playSound, notify, setWerkzeugPreise,
     });
 
     useWetterUndUhr({
@@ -2181,7 +2210,7 @@ export default function GameContainer() {
         setDecoRotiert, setDecoGespiegelt, editorAktivRef, setEditorAktiv, setSelectedDecoToPlace,
         setVerschiebtGebaeude, toolInventoryRef, setSelectedSeed, setSelectedPetToPlace,
         setSelectedCarryItem, setSelectedTool, setMovingPlantSource, istGartenAdminRef,
-        teleportToMarketArea, teleportToShopArea, teleportToMyFarm,
+        teleportToMarketArea, teleportToShopArea, teleportToMyFarm, teleportToAngelSteg,
     });
 
 
@@ -2244,7 +2273,7 @@ export default function GameContainer() {
             // aber nie mitgeschrieben. handleBuySeed liest harvestedItems fuer die
             // Rucksackgrenze und bekam deshalb immer `undefined` — der volle
             // Ernte-Teil des Rucksacks zaehlte beim Kauf schlicht nicht mit.
-            gold, harvestedItems,
+            gold, harvestedItems, fische,
             inventory, plotPlants, plotExpansions, plotUnlockedCells,
             eggInventory, petInventory, petPlacements, decoInventory, decoPlacements,
             toolInventory, inventoryMaxSlots, incubator, gebaeudeVersatz, logbuch,
@@ -2258,7 +2287,7 @@ export default function GameContainer() {
             tutorialCompleted,
             [ACKERRASTER_MARKE]: ackerRasterMigriert,
         };
-    }, [gold, inventory, plotPlants, plotExpansions, plotUnlockedCells, harvestedItems, eggInventory, petInventory, petPlacements, decoInventory, decoPlacements, toolInventory, inventoryMaxSlots, incubator, gebaeudeVersatz, logbuch, ladenBestand, shopRotation?.generatedAt, toolShopStock, toolShopRotation?.generatedAt, eggShopStock, eggShopRotation?.generatedAt, playerAppearance, tutorialCompleted, ackerRasterMigriert]);
+    }, [gold, inventory, plotPlants, plotExpansions, plotUnlockedCells, harvestedItems, fische, eggInventory, petInventory, petPlacements, decoInventory, decoPlacements, toolInventory, inventoryMaxSlots, incubator, gebaeudeVersatz, logbuch, ladenBestand, shopRotation?.generatedAt, toolShopStock, toolShopRotation?.generatedAt, eggShopStock, eggShopRotation?.generatedAt, playerAppearance, tutorialCompleted, ackerRasterMigriert]);
 
     const { debouncedSave, flushFarmStateToServer } = useSpeichern({
         saveTimeoutRef, flushFarmStateToServerRef, isInitialLoadDoneRef, nurZuschauenRef,
@@ -2275,6 +2304,68 @@ export default function GameContainer() {
         decoPlacements, petPlacements, setDecoPlacements, setPetPlacements, setPlotUnlockedCells,
         setPlotPlants, notify, debouncedSave, ackerRasterMigriert, setAckerRasterMigriert,
     });
+
+    // Aquarium (21.11.): Fisch zwischen Rucksack und Becken umsetzen — rechnet der Server
+    const aquariumUmsetzen = async (aktion, fischId) => {
+        if (aquariumBusy) return;
+        setAquariumBusy(true);
+        try {
+            const data = await apiCall("/action", { method: "POST", body: JSON.stringify({ action: aktion, fischId }) });
+            if (Array.isArray(data?.fische)) setFische(data.fische);
+            if (Array.isArray(data?.aquarium)) setAquarium(data.aquarium);
+            playSound("plant", 0.4);
+        } catch (e) {
+            notify(e?.message || "Das hat nicht geklappt.", "error");
+        } finally {
+            setAquariumBusy(false);
+        }
+    };
+
+    // Möbel im Haus umstellen (22.11.): sofort zeigen, der Server speichert; lehnt er ab, gilt wieder sein Stand
+    const hausStellen = async (id, wohin) => {
+        const vorher = hausLayout;
+        setHausLayout((alt) => {
+            const neu = { ...alt };
+            if (wohin?.standard) delete neu[id];
+            else neu[id] = wohin?.weg ? { weg: true } : { x: wohin.x, y: wohin.y };
+            return neu;
+        });
+        try {
+            const data = await apiCall("/action", { method: "POST", body: JSON.stringify({ action: "hausStellen", id, ...wohin }) });
+            if (data?.hausLayout && typeof data.hausLayout === "object") setHausLayout(data.hausLayout);
+        } catch (e) {
+            setHausLayout(vorher);
+            notify(e?.message || "Das Möbel ließ sich nicht umstellen.", "error");
+        }
+    };
+    const hausLayoutZurueck = async () => {
+        try {
+            const data = await apiCall("/action", { method: "POST", body: JSON.stringify({ action: "hausZurueck" }) });
+            setHausLayout(data?.hausLayout && typeof data.hausLayout === "object" ? data.hausLayout : {});
+        } catch (e) {
+            notify(e?.message || "Zurückstellen hat nicht geklappt.", "error");
+        }
+    };
+    // Gekaufte Möbel aus dem Gold-Shop samt Namen (für das Haus und die Leiste „Im Lager“)
+    // useMemo: eine bei jedem Rendern neue Liste baute den Raum im Haus jedes Mal neu auf (und ließ ein getragenes Möbel fallen)
+    // Galerie im Fischzimmer: gekaufte Wandbilder, die nicht gerade im Wohnraum hängen
+    const wandbildKatalog = goldShopDaten.katalog?.wandbild;
+    const wandbildAn = goldShopDaten.ausgeruestet?.wandbild || null;
+    const hausGalerie = useMemo(
+        () => (wandbildKatalog || []).filter((b) => b.gekauft && b.id !== wandbildAn).map((b) => b.id),
+        [wandbildKatalog, wandbildAn],
+    );
+    const besuchBilder = besuch?.snap?.haus?.bilder;
+    const besuchBildAn = besuch?.snap?.reskins?.wandbild || null;
+    const besuchGalerie = useMemo(
+        () => (Array.isArray(besuchBilder) ? besuchBilder : []).filter((id) => id !== besuchBildAn),
+        [besuchBilder, besuchBildAn],
+    );
+    const hausMoebelKatalog = goldShopDaten.katalog?.moebel;
+    const hausMoebel = useMemo(
+        () => (hausMoebelKatalog || []).filter((m) => m.gekauft).map((m) => ({ id: m.id, name: m.name })),
+        [hausMoebelKatalog],
+    );
 
     // Füttern (06.11., Backend core/angeln.js): Fisch weg, Tier satt
     tierFuetternRef.current = async (pet, fischId) => {
@@ -2325,6 +2416,26 @@ export default function GameContainer() {
         engineRef, setPlotUnlockedCells, setPlotExpansions, debouncedSave, plotPlants, skillStufe,
         setPlotPlants, flushSave, movingPlantSource, setMovingPlantSource,
     });
+
+    /**
+     * Rauschtrank trinken (Backend core/rausch.js): der Server nimmt einen Trank aus dem
+     * Werkzeugkasten und trägt die Wirkung ein — hier kommt nur der neue Stand an.
+     */
+    const trankLaeuftRef = useRef(false);
+    const trinkeRauschTrank = useCallback(async () => {
+        if (trankLaeuftRef.current) return;
+        trankLaeuftRef.current = true;
+        try {
+            const daten = await apiCall("/action", { method: "POST", body: JSON.stringify({ action: "rauschTrank" }) });
+            if (daten?.toolInventory) setzeWerkzeug(daten.toolInventory);
+            if (daten?.ernteRausch) setErnteRausch(daten.ernteRausch);
+            playSound("buy", 0.4);
+        } catch (err) {
+            notify(err?.message || "Der Trank ließ sich nicht trinken.", "error");
+        } finally {
+            trankLaeuftRef.current = false;
+        }
+    }, [apiCall, setzeWerkzeug, playSound, notify]);
 
     const { handleBuyEgg, handleBuyDeco, unlockIncubatorSlot, placeEggInIncubator, collectHatchedEgg } = useEierDekoBrutkasten({
         goldRef, setGold, setGoldGesamt, setEggInventory, setPetInventory, setIncubator,
@@ -2590,7 +2701,8 @@ export default function GameContainer() {
     }, [shopRotation?.seeds, shopFilter, shopSortierung]);
     // Samen und Ernte teilen sich die Rucksackplätze. Ist kein Platz mehr, sperrt
     // der Laden die Zeilen — sonst klickt man weiter ins Leere.
-    const rucksackVoll = (inventory.length + harvestedItems.length) >= inventoryMaxSlots;
+    // Seit 21.11. zählen auch die Fische (Backend core/rucksack.js).
+    const rucksackVoll = (inventory.length + harvestedItems.length + fische.length) >= inventoryMaxSlots;
     const { handleSellAllHarvested, handleStowInspectedPet, handleRenamePet, handleSellInspectedPet } = useVerkauf({
         harvestedItems, apiCall, applyEconomy, playSound, engineRef, notify, sellAllRef,
         selectedPetToPlace, flushSave, setPetInventory, setSelectedPetToPlace, setGold,
@@ -2619,7 +2731,7 @@ export default function GameContainer() {
     const { handleClaimMail, handleSendMail } = usePost({
         setMailBusy, apiCall, setMailboxState, setGold, setGoldGesamt, setInventory,
         setHarvestedItems, setPetInventory, notify, playSound, farmStateRef, flushSave,
-        setSelectedSeed, setSelectedPetToPlace,
+        setSelectedSeed, setSelectedPetToPlace, setFische,
     });
 
     const ensureTwitchSessionForGarden = useCallback(async () => {
@@ -3159,13 +3271,23 @@ export default function GameContainer() {
                     hut={goldShopDaten.ausgeruestet?.hut || null}
                     nacht={Boolean(tagesInfo.nacht)}
                     hatKiste={normalizeToolInventory(toolInventory).hasChest}
-                    hatVitrine={normalizeToolInventory(toolInventory).hasVitrine}
                     vitrineItems={vitrineItems}
+                    hatAnbau={normalizeToolInventory(toolInventory).hasAnbau}
+                    altare={normalizeToolInventory(toolInventory).altare}
+                    wandbild={goldShopDaten.ausgeruestet?.wandbild || null}
+                    galerie={hausGalerie}
+                    layout={hausLayout}
+                    gekaufteMoebel={hausMoebel}
+                    onStellen={hausStellen}
+                    onLayoutZurueck={hausLayoutZurueck}
+                    hatAquarium={normalizeToolInventory(toolInventory).hasAquarium}
+                    aquariumFische={aquarium}
                     eierFertig={readyEggsCount}
-                    pausiert={Boolean(ablageOffen || isTrashOpen || isIncubatorOpen || isBackpackOpen || isShedOpen || activeShop || isMailboxOpen || isWardrobeOpen)}
+                    pausiert={Boolean(ablageOffen || isTrashOpen || isIncubatorOpen || isBackpackOpen || isShedOpen || activeShop || isMailboxOpen || isWardrobeOpen || aquariumOffen)}
                     onOeffnen={(id) => {
                         playSound("open", 0.4);
-                        if (id === "kiste") setAblageOffen("chest");
+                        if (id === "aquarium") setAquariumOffen(true);
+                        else if (id === "kiste") setAblageOffen("chest");
                         else if (id === "vitrine") setAblageOffen("vitrine");
                         else if (id === "muell") setTrashOpen(true);
                         else if (id === "brut") { setIncubatorTargetSlot(null); setIncubatorOpen(true); }
@@ -3189,15 +3311,27 @@ export default function GameContainer() {
                     hut={goldShopDaten.ausgeruestet?.hut || null}
                     nacht={Boolean(tagesInfo.nacht)}
                     hatKiste={besuch.snap?.hasChest === true}
-                    hatVitrine={Boolean(besuch.snap?.vitrine)}
                     vitrineItems={besuchVitrine}
-                    pausiert={Boolean(fremdeVitrine || isBackpackOpen)}
+                    hatAnbau={besuch.snap?.hasAnbau === true}
+                    altare={besuch.snap?.vitrine?.altare || 0}
+                    wandbild={besuch.snap?.reskins?.wandbild || null}
+                    galerie={besuchGalerie}
+                    layout={besuch.snap?.haus?.layout || null}
+                    gekaufteMoebel={besuch.snap?.haus?.moebel || null}
+                    hatAquarium={Boolean(besuch.snap?.aquarium)}
+                    aquariumFische={besuch.snap?.aquarium?.fische || null}
+                    pausiert={Boolean(fremdeVitrine || fremdesAquarium || isBackpackOpen)}
                     onOeffnen={(id) => {
+                        if (id === "aquarium") {
+                            playSound("open", 0.4);
+                            setFremdesAquarium({ owner: besuch.snap?.owner, fische: besuch.snap?.aquarium?.fische || [] });
+                            return;
+                        }
                         if (id !== "vitrine") return;
                         playSound("open", 0.4);
                         setFremdeVitrine({ owner: besuch.snap?.owner, items: besuchVitrine });
                     }}
-                    onVerlassen={() => { setBesuch(null); setFremdeVitrine(null); engineRef.current.austrittWunsch = true; }}
+                    onVerlassen={() => { setBesuch(null); setFremdeVitrine(null); setFremdesAquarium(null); engineRef.current.austrittWunsch = true; }}
                     wirt={besuch.wirt}
                     andereRef={remotePlayersRef}
                     sendeRaum={sendRaum}
@@ -3260,6 +3394,7 @@ export default function GameContainer() {
                     ablageOffen={ablageOffen}
                     chestItems={chestItems}
                     vitrineItems={vitrineItems}
+                    altare={normalizeToolInventory(toolInventory).altare}
                     harvestedItems={harvestedItems}
                     inventory={inventory}
                     eggInventory={eggInventory}
@@ -3271,6 +3406,26 @@ export default function GameContainer() {
                     handleAblage={handleAblage}
                     setEditorAktiv={setEditorAktiv}
                     setVerschiebtGebaeude={setVerschiebtGebaeude}
+                />
+            )}
+
+            {aquariumOffen && (
+                <AquariumFenster
+                    fische={fische}
+                    aquarium={aquarium}
+                    rucksackFrei={inventoryMaxSlots - inventory.length - harvestedItems.length - fische.length}
+                    busy={aquariumBusy}
+                    onRein={(id) => aquariumUmsetzen("aquariumRein", id)}
+                    onRaus={(id) => aquariumUmsetzen("aquariumRaus", id)}
+                    onClose={() => setAquariumOffen(false)}
+                />
+            )}
+
+            {fremdesAquarium && (
+                <FremdesAquariumFenster
+                    owner={fremdesAquarium.owner}
+                    fische={fremdesAquarium.fische}
+                    onClose={() => setFremdesAquarium(null)}
                 />
             )}
 
@@ -3300,6 +3455,7 @@ export default function GameContainer() {
                     seedInventory={inventory}
                     harvestInventory={harvestedItems}
                     petInventory={petInventory}
+                    fischInventory={fische}
                     busy={mailBusy}
                     mode={mailboxMode}
                     recipient={mailboxRecipient}
@@ -3381,6 +3537,8 @@ export default function GameContainer() {
                 setMovingPlantSource={setMovingPlantSource}
                 setItemHoverTooltip={setItemHoverTooltip}
                 ernteRausch={ernteRausch}
+                rauschTraenke={toolInventory.rauschTraenke || 0}
+                onRauschTrank={trinkeRauschTrank}
             />
             {currentInteractable && !activeShop && !isBackpackOpen && !isMarketOpen && !isIncubatorOpen && !isMailboxOpen && !isTrashOpen && !isShedOpen && !angelnOffen && (
                 <button
@@ -3446,6 +3604,7 @@ export default function GameContainer() {
                 teleportToMarketArea={teleportToMarketArea}
                 teleportToShopArea={teleportToShopArea}
                 teleportToMyFarm={teleportToMyFarm}
+                teleportToAngelSteg={teleportToAngelSteg}
             />
 
             {/* ── Bottom-Left: Editor (Feedback 29.08.) ───────────────────────── */}
@@ -3490,6 +3649,7 @@ export default function GameContainer() {
                     toolShopStock={toolShopStock}
                     onBuy={handleBuyTool}
                     onBuyAll={handleBuyToolAll}
+                    werkzeugPreise={werkzeugPreise}
                 />
             )}
             {activeShop === "egg" && (
@@ -3522,6 +3682,7 @@ export default function GameContainer() {
                     eggInventory={eggInventory}
                     petInventory={petInventory}
                     decoInventory={decoInventory}
+                    fische={fische}
                     inventoryFilter={inventoryFilter}
                     inventarSortierung={inventarSortierung}
                     inventoryMaxSlots={inventoryMaxSlots}

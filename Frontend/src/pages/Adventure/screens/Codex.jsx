@@ -8,7 +8,7 @@ import { EQUIPMENT, EQUIPMENT_IDS } from "../data/equipment.js";
 import { ENEMIES, ELITE_AFFIXES } from "../data/enemies.js";
 import { BOSSES } from "../data/bosses.js";
 import { BIOMES, NEUE_WELTEN, ALL_BIOMES } from "../data/biomes.js";
-import { WEAPONS, WEAPON_IDS, TALENTS, TALENT_IDS, MAX_WEAPONS, MAX_TALENTS, EVOLUTION_IDS } from "../data/weapons.js";
+import { WEAPONS, WEAPON_IDS, TALENTS, TALENT_IDS, MAX_WEAPONS, MAX_TALENTS, EVOLUTION_IDS, PACTS, PACT_IDS, MAX_PACTS, PACT_FROM_LEVEL } from "../data/weapons.js";
 import { ItemIcon, EquipmentIcon, UpgradeIcon } from "../ui/icons.jsx";
 import FlatSprite from "../ui/FlatSprite.jsx";
 
@@ -102,7 +102,7 @@ export default function Codex({ profile, onBack }) {
                 );
               })}
             </div>
-            <h2 className="av-label mb-3">Evolutionen · Waffe ab Stufe 5 + passendes Talent · noch dreimal ausbaubar</h2>
+            <h2 className="av-label mb-3">Evolutionen · Waffe ab Stufe 5 + passendes Talent · noch fünfmal ausbaubar</h2>
             <div className="grid sm:grid-cols-2 gap-2 mb-7">
               {EVOLUTION_IDS.map((id) => {
                 const def = WEAPONS[id];
@@ -118,7 +118,7 @@ export default function Codex({ profile, onBack }) {
               })}
             </div>
             <h2 className="av-label mb-3">Talente · bis zu {MAX_TALENTS} gleichzeitig</h2>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 mb-7">
               {TALENT_IDS.map((id) => {
                 const def = TALENTS[id];
                 return (
@@ -127,6 +127,21 @@ export default function Codex({ profile, onBack }) {
                     <div className="min-w-0">
                       <div style={{ color: def.color }}>{def.name} <span className="text-[13px] av-faint">· bis Stufe {def.max}</span></div>
                       <div className="text-[13px] av-dim leading-snug">Pro Stufe: {def.desc(1)}</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <h2 className="av-label mb-3">Pakte · ab Stufe {PACT_FROM_LEVEL} im Angebot, höchstens {MAX_PACTS} je Lauf, jeder hat seinen Preis</h2>
+            <div className="grid sm:grid-cols-2 gap-2">
+              {PACT_IDS.map((id) => {
+                const def = PACTS[id];
+                return (
+                  <div key={id} className="av-slot flex items-center gap-3 px-3 py-2.5">
+                    <UpgradeIcon kind="pact" id={id} size={36} />
+                    <div className="min-w-0">
+                      <div style={{ color: def.color }}>{def.name}</div>
+                      <div className="text-[13px] av-dim leading-snug">{def.desc}</div>
                     </div>
                   </div>
                 );

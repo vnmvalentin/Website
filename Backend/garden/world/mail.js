@@ -15,12 +15,13 @@
 
 const { verkaufswert, GOLD_MAX } = require("../core/economy");
 const zweitkonto = require("./zweitkonto");
+const { rucksackFrei } = require("../core/rucksack");
 
 const MAIL_MAX_ITEMS = 50;              // pro Briefkasten
 const MAIL_MESSAGE_MAX = 200;           // Zeichen
 const MAIL_GOLD_MIN = 1;
 const MAIL_GOLD_MAX = 1_000_000_000_000; // 1 Billion pro Sendung
-const MAIL_MAX_ANHANG = 12;             // Samen + Ernte + Tiere zusammen pro Sendung
+const MAIL_MAX_ANHANG = 12;             // Samen + Ernte + Tiere + Fische zusammen pro Sendung
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_MAX_SENDS = 20;
 
@@ -165,7 +166,7 @@ function sammleIds(einzeln, liste) {
 
 function sendMail(farmStates, {
     fromTwitchId, fromLogin, toLogin, gold, message,
-    seedInstanceId, seedInstanceIds, itemId, itemIds, petId, petIds,
+    seedInstanceId, seedInstanceIds, itemId, itemIds, petId, petIds, fischIds,
 }) {
     const senderState = farmStates.get(String(fromTwitchId));
     if (!senderState) return { ok: false, status: 400, error: "Du hast noch keine Farm." };
@@ -199,7 +200,8 @@ function sendMail(farmStates, {
     const seedIds = sammleIds(seedInstanceId, seedInstanceIds);
     const ernteIds = sammleIds(itemId, itemIds);
     const tierIds = sammleIds(petId, petIds);
-    if (seedIds.length + ernteIds.length + tierIds.length > MAIL_MAX_ANHANG) {
+    const fischListe = sammleIds(null, fischIds);
+    if (seedIds.length + ernteIds.length + tierIds.length + fischListe.length > MAIL_MAX_ANHANG) {
         return { ok: false, status: 400, error: `Höchstens ${MAIL_MAX_ANHANG} Gegenstände pro Sendung.` };
     }
 
@@ -260,7 +262,22 @@ function sendMail(farmStates, {
         });
     }
 
-    if (!goldAmount && !cleanMessage && !seedPayloads.length && !itemPayloads.length && !petPayloads.length) {
+    // Fische (21.11.2026): liegen im serverseitigen Rucksack (core/angeln.js), Herkunft und
+    // Wert sind damit sicher. Der Wert reist mit — er wurde beim Fang vom Server gerechnet
+    // und hängt am Acker des Fängers; beim Empfänger neu gerechnet wäre ein verschenkter
+    // Prachtfisch plötzlich ein paar Münzen wert. Gold lässt sich ohnehin direkt schicken.
+    const eimer = Array.isArray(senderState.fische) ? senderState.fische : [];
+    const fischPayloads = [];
+    for (const id of fischListe) {
+        const fisch = eimer.find((f) => f && String(f.instanceId) === id);
+        if (!fisch) return { ok: false, status: 400, error: "Diesen Fisch hast du nicht im Rucksack." };
+        fischPayloads.push({
+            fischId: fisch.fischId, rarity: fisch.rarity, cm: Number(fisch.cm) || 0, wert: Math.max(0, Math.floor(Number(fisch.wert) || 0)),
+            ...(fisch.variante ? { variante: fisch.variante } : {}), ...(fisch.pracht ? { pracht: true } : {}),
+        });
+    }
+
+    if (!goldAmount && !cleanMessage && !seedPayloads.length && !itemPayloads.length && !petPayloads.length && !fischPayloads.length) {
         return { ok: false, status: 400, error: "Leere Sendung." };
     }
 
@@ -285,6 +302,10 @@ function sendMail(farmStates, {
         const weg = new Set(tierIds);
         senderState.petInventory = tiere.filter((p) => !weg.has(String(p?.id || p?.instanceId)));
     }
+    if (fischListe.length) {
+        const weg = new Set(fischListe);
+        senderState.fische = eimer.filter((f) => !weg.has(String(f?.instanceId)));
+    }
 
     const mail = {
         id: newMailId(),
@@ -295,6 +316,7 @@ function sendMail(farmStates, {
         seeds: seedPayloads,
         items: itemPayloads,
         pets: petPayloads,
+        fische: fischPayloads,
         // Einzelfelder bleiben gesetzt, damit ein noch nicht neu geladener Browser
         // die Sendung wenigstens anzeigt. claimMail liest immer die Listen zuerst.
         seed: seedPayloads[0] || null,
@@ -340,14 +362,13 @@ function claimMail(farmStates, twitchId, mailId) {
     const seeds = anhaenge(mail.seeds, mail.seed);
     const items = anhaenge(mail.items, mail.item);
     const pets = anhaenge(mail.pets, mail.pet);
-    const credited = { gold: 0, seeds: [], items: [], pets: [], seed: null, item: null, pet: null };
+    const fische = anhaenge(mail.fische, null);
+    const credited = { gold: 0, seeds: [], items: [], pets: [], fische: [], seed: null, item: null, pet: null };
 
-    // Rucksackgrenze: Samen und Ernte teilen sich die Plätze. Passt es nicht,
+    // Rucksackgrenze: Samen, Ernte und Fische teilen sich die Plätze. Passt es nicht,
     // bleibt die Sendung liegen — sie darf nicht verfallen.
-    const maxSlots = Math.max(1, Number(state.inventoryMaxSlots) || 50);
-    const belegt = (state.inventory?.length || 0) + (state.harvestedItems?.length || 0);
-    const brauchtPlatz = seeds.length + items.length;
-    if (brauchtPlatz > 0 && belegt + brauchtPlatz > maxSlots) {
+    const brauchtPlatz = seeds.length + items.length + fische.length;
+    if (brauchtPlatz > 0 && brauchtPlatz > rucksackFrei(state)) {
         return {
             ok: false,
             status: 400,
@@ -392,6 +413,12 @@ function claimMail(farmStates, twitchId, mailId) {
         };
         state.harvestedItems = [frucht, ...lager];
         credited.items.push(frucht);
+    }
+    for (const fisch of fische) {
+        if (!fisch.fischId) continue;
+        const stueck = { ...fisch, instanceId: neueAnhangId(), gefangen: Date.now(), geschenkt: true };
+        state.fische = [...(Array.isArray(state.fische) ? state.fische : []), stueck];
+        credited.fische.push(stueck);
     }
     for (const pet of pets) {
         if (!pet.name) continue;

@@ -17,6 +17,7 @@ import { ALL_CARDS, RARITY_COLOR, cardImageUrl } from '../data/cards';
 import trophyIcon from '../../../assets/clashRoyale/ui/trophy.webp';
 import Modal from '../ui/Modal';
 import ChunkyButton from '../ui/ChunkyButton';
+import HubSections from '../clash/HubSections';
 import ArcadeTitle from '../ui/ArcadeTitle';
 import {
   CrFriends, CrTrophy, CrSettings, CrBook, CrUserAdd, CrCards, CrSkull, CrTv, CrCheck, CrRandom,
@@ -874,7 +875,7 @@ export default function NuzlockePage() {
       <div className="min-h-full flex flex-col">
         {/* ── Obere Zeile wie im Hub: zurück zur Website | Einstellungen ──────────── */}
         <div className="shrink-0 flex items-center gap-2 px-3 md:px-6 pt-3 md:pt-5 relative z-20">
-          <Link to="/clash?reiter=minigames" className={`${chipClass} px-3.5`} title="Zurück zur Website">
+          <Link to="/" className={`${chipClass} px-3.5`} title="Zurück zur Website">
             <ArrowLeftToLine size={16} />
             <span className="hidden sm:inline">Zurück zur Website</span>
           </Link>
@@ -954,6 +955,9 @@ export default function NuzlockePage() {
               {tab === 'rules' && <RulesTab />}
             </>
           )}
+
+          {/* Leiste zu den anderen Clash-Royale-Seiten: nur in der Account-Übersicht (und vor dem Login) */}
+          {(!user || (tab === 'accounts' && !detail)) && <HubSections current="nuzlocke" className="mt-6" />}
         </div>
       </div>
 

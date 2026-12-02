@@ -12,7 +12,7 @@ const WEG = [
     "Gold, Level und Fähigkeiten",
     "Freigelegte Felder und Steine",
     "Rucksack-Stufe, Samen und Ernte",
-    "Kiste und Vitrine samt Inhalt",
+    "Kiste samt Inhalt",
     "Schaufel und Werkzeug-Vorräte",
     "Ausgebaute Brutplätze",
 ];
@@ -21,6 +21,7 @@ const BLEIBT = [
     "Tiere und Eier",
     "Deko und Umkleide",
     "Gold-Shop-Käufe",
+    "Haus-Anbau, Fischzimmer, Altäre mit ihren Stücken und die Einrichtung",
     "Wettbewerbs-Siege und Post",
     "Insgesamt gesammeltes Gold",
 ];

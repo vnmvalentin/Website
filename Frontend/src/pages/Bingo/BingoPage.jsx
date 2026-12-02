@@ -7,6 +7,7 @@ import SEO from "../../components/SEO";
 import { TwitchLoginButton } from "../../components/ui";
 import { useLanguage } from "../../i18n/language";
 import { BINGO_TEXTS, bingoErrorText } from "./bingoI18n";
+import { bestaetige } from "../../utils/rueckfrage.js";
 
 export default function BingoPage() {
   const navigate = useNavigate();
@@ -30,6 +31,7 @@ export default function BingoPage() {
   // { key } für eigene Meldungen, { err } für Fehler vom Server — erst beim Anzeigen übersetzt, damit ein
   // Sprachwechsel auch die stehende Meldung umstellt
   const [error, setError] = useState(null);
+  const [grenze, setGrenze] = useState({ limit: 1, hosted: 0 });
 
   const loadThemes = async () => {
     setLoadingThemes(true); setError(null);
@@ -48,6 +50,7 @@ export default function BingoPage() {
     try {
       const json = await getMySessions();
       setMy(json.sessions || []);
+      setGrenze({ limit: Number(json.limit) || 1, hosted: Number(json.hosted) || 0 });
     } catch (e) { setError({ err: e }); } finally { setLoadingMy(false); }
   };
 
@@ -59,7 +62,8 @@ export default function BingoPage() {
     return list;
   }, [themes, t]);
 
-  const sessionLimitReached = user && my.length >= 3;
+  // Eigene Bingos: eines, mit dem Abo fünf — die Zahlen kommen vom Server (GET /my), der beim Anlegen auch prüft
+  const sessionLimitReached = user && grenze.hosted >= grenze.limit;
 
   const startCreate = async () => {
     setError(null);
@@ -86,7 +90,7 @@ export default function BingoPage() {
 
   const doDelete = async (sessionId) => {
     if (!user) return;
-    if (!window.confirm(t.confirmDelete)) return;
+    if (!(await bestaetige({ text: t.confirmDelete, gefaehrlich: true }))) return;
     try { await deleteSession(sessionId); await refreshMy(); } catch (e) { setError({ err: e }); }
   };
 
@@ -185,7 +189,7 @@ export default function BingoPage() {
                     className={`w-full py-4 rounded-lg font-bold text-lg transition-colors ${
                         creating || !selectedThemeId || sessionLimitReached
                         ? "bg-white/5 text-white/20 cursor-not-allowed border border-white/5"
-                        : "bg-accent hover:bg-accent-hover text-white"
+                        : "bg-accent hover:bg-accent-hover text-on-accent"
                     }`}
                 >
                     {creating ? t.creating : sessionLimitReached ? t.limitShort : t.startSession}
@@ -218,7 +222,7 @@ export default function BingoPage() {
       {tab === "my" && (
         <div className="space-y-4">
              <div className="flex justify-between items-center px-2">
-                 <div className="text-sm text-white/50">{t.slots(my.length)}</div>
+                 <div className="text-sm text-white/50">{t.slots(grenze.hosted, grenze.limit)}</div>
                  <button onClick={refreshMy} disabled={loadingMy} className="text-sm text-white/70 hover:text-white underline">{t.refresh}</button>
              </div>
 
@@ -241,7 +245,7 @@ export default function BingoPage() {
                                       {t.remove}
                                   </button>
                               )}
-                              <button onClick={() => navigate(`/Bingo/${s.sessionId}`)} className="px-5 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white font-bold text-sm transition-colors">
+                              <button onClick={() => navigate(`/Bingo/${s.sessionId}`)} className="px-5 py-2 rounded-lg bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm transition-colors">
                                   {t.open}
                               </button>
                           </div>

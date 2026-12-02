@@ -46,7 +46,8 @@
 import * as THREE from "three";
 import { createAvatar } from "../../Worldflip/scene/avatars.js";
 import { normalizeSkin } from "../../Worldflip/skins.js";
-import { BODEN, FENSTER, HINDERNISSE, LICHTSCHALTER, RAUM, REGAL, SOFA, buildRaum, buildStuhl, sofaPlatz, TISCH_R } from "./raum.js";
+import { BODEN, FENSTER, HINDERNISSE, OB, RAUM, REGAL, SOFA, buildRaum, buildStuhl, sofaPlatz, TISCH_R } from "./raum.js";
+import { ORTE, umrechnen } from "./gebaeude.js";
 import { createGesten, RAD } from "./gesten.js";
 import { createKatze } from "./katze.js";
 import { createSchnee, BALL_GEO } from "./schnee.js";
@@ -54,6 +55,9 @@ import { createTaschenlampen, LAMPEN_GEOS } from "./taschenlampen.js";
 import { createVierGewinntSpiel } from "./vierGewinnt3d.js";
 import { createMaednSpiel } from "./maedn3d.js";
 import { createZeichnenSpiel } from "./zeichnen3d.js";
+import { createMemorySpiel } from "./memory3d.js";
+import { createSchiffeSpiel } from "./schiffe3d.js";
+import { createKniffelSpiel } from "./kniffel3d.js";
 import { POSITIONEN, SPIELE, sitzende } from "../spiele.js";
 import * as sound from "../sound.js";
 
@@ -67,7 +71,8 @@ const STEH_Y = BODEN - FIGUR_Y; // Halterhöhe, damit eine stehende Figur auf de
 const KOPF = FIGUR_Y + 2.75 * GROESSE; // über dem Hut: hier hängt das Namensschild (relativ zum Halter)
 const MAX_R = 7.0; // Kamera bleibt vor den Wänden (Zimmer halb 8)
 const MAX_Y = 4.5; // … und unter der Decke
-const LAUF = 2.9; // Schritttempo (Einheiten je Sekunde)
+const LAUF = 3.4; // Schritttempo (Einheiten je Sekunde)
+const RENNEN = 1.55; // mit Umschalt so viel schneller
 const UMWEG_R = 3.95; // Kreis um den Tisch, auf dem man außen herum läuft
 const ORT_MS = 100; // so oft höchstens die eigene Position senden
 const AUGE = 2.25; // Augenhöhe eines stehenden Blobs über dem Boden (Ich-Sicht)
@@ -98,21 +103,34 @@ const winkelLerp = (a, b, k) => {
   if (d < -Math.PI) d += Math.PI * 2;
   return a + d * k;
 };
-const SPIEL_OBJEKTE = { vierGewinnt: createVierGewinntSpiel, maedn: createMaednSpiel, zeichnen: createZeichnenSpiel };
+// Hindernisse und Öffnungen des Raums, in dem man gerade steht (setzt createZimmerSzene; es gibt immer nur eine Szene)
+let hindernisse = HINDERNISSE;
+let oeffnungen = [];
+// der Flur hat keinen Tisch: ein Spielobjekt, das nichts zeigt und nichts annimmt
+const createKeinSpiel = () => ({ group: new THREE.Group(), setze() {}, treffer: () => null, hover() {}, klick: () => null, update() {}, anker: () => null, restZeit: () => 0, dispose() {} });
+
+const SPIEL_OBJEKTE = { vierGewinnt: createVierGewinntSpiel, maedn: createMaednSpiel, zeichnen: createZeichnenSpiel, memory: createMemorySpiel, schiffe: createSchiffeSpiel, kniffel: createKniffelSpiel, flur: createKeinSpiel };
 // Q und E drehen nicht (E benutzt, was im Fadenkreuz liegt); drehen mit Maus oder Pfeiltasten
-const TASTEN = { w: "vor", arrowup: "vor", s: "zurueck", arrowdown: "zurueck", a: "links", d: "rechts", arrowleft: "drehLinks", arrowright: "drehRechts" };
+const TASTEN = { shift: "sprint", w: "vor", arrowup: "vor", s: "zurueck", arrowdown: "zurueck", a: "links", d: "rechts", arrowleft: "drehLinks", arrowright: "drehRechts" };
 // so nah (vom Auge bis zum Ding) muss etwas sein, damit am Fadenkreuz ein Hinweis erscheint und Klick/E es benutzt
-const GREIFWEITE = 3.3;
-const GREIFWEITE_BLOB = 2.8;
+const GREIFWEITE = 4.0;
+const GREIFWEITE_BLOB = 3.3;
+// Zielhilfe: trifft das Fadenkreuz nichts, zählt das nächste Ding in diesem Ring um die Bildmitte (Bruchteil der
+// halben Bildhöhe, gut 2°) — Schalter, Gläser und Katze muss man so nicht auf den Punkt genau anvisieren
+const ZIELHILFE = 0.07;
+const ZIELHILFE_RING = [0, 1, 2, 3, 4, 5].map((i) => [Math.cos((i * Math.PI) / 3), Math.sin((i * Math.PI) / 3)]);
 
 // Kissen für die Kissenschlacht und Federn, die beim Treffer fliegen
 const KISSEN_GEO = new THREE.SphereGeometry(0.34, 18, 12).scale(1, 0.62, 0.32);
+// Dartpfeil: Spitze bei z = −0.17 (steckt in der Scheibe), Flügel hinten
+const DART_SCHAFT_GEO = new THREE.CylinderGeometry(0.012, 0.004, 0.34, 8);
+const DART_FLUEGEL_GEO = new THREE.PlaneGeometry(0.1, 0.12);
 const FEDER_GEO = new THREE.PlaneGeometry(0.07, 0.16);
 const STERN_GEO = new THREE.OctahedronGeometry(0.07, 0);
 
 /** Blob aus Hindernissen und Wänden schieben (gleitet so an Kanten entlang). extra: dicker Bauch braucht mehr Platz. */
 function kollision(x, z, extra = 0) {
-  for (const k of HINDERNISSE.kreise) {
+  for (const k of hindernisse.kreise) {
     let dx = x - k.x;
     let dz = z - k.z;
     let d = Math.hypot(dx, dz);
@@ -127,7 +145,7 @@ function kollision(x, z, extra = 0) {
       z = k.z + (dz / d) * r;
     }
   }
-  for (const r of HINDERNISSE.rechtecke) {
+  for (const r of hindernisse.rechtecke) {
     if (x > r.x0 - extra && x < r.x1 + extra && z > r.z0 - extra && z < r.z1 + extra) {
       const raus = [
         [r.x0 - extra - x, 0],
@@ -139,8 +157,29 @@ function kollision(x, z, extra = 0) {
       z += raus[1];
     }
   }
-  const g = HINDERNISSE.grenze - extra;
-  return [Math.max(-g, Math.min(g, x)), Math.max(-g, Math.min(g, z))];
+  const g = hindernisse.grenze - extra;
+  let cx = Math.max(-g, Math.min(g, x));
+  let cz = Math.max(-g, Math.min(g, z));
+  // in einer Öffnung darf man durch die Wand hinaus (bis knapp dahinter: dort übernimmt der nächste Raum)
+  for (const o of oeffnungen) {
+    const quer = o.wand % 2 === 0; // Wand 0 und 2 laufen entlang x
+    const entlang = quer ? x : z;
+    const frei = o.halb - 0.42;
+    if (Math.abs(entlang - o.pos) > frei + 0.25) continue;
+    const aussen = o.wand < 2 ? -1 : 1; // auf welcher Seite es hinausgeht
+    const tief = (quer ? z : x) * aussen;
+    if (tief <= g) continue; // noch im Raum
+    const q = Math.min(tief, RAUM + 1.2) * aussen;
+    const e = Math.max(o.pos - frei, Math.min(o.pos + frei, entlang));
+    if (quer) {
+      cz = q;
+      cx = e;
+    } else {
+      cx = q;
+      cz = e;
+    }
+  }
+  return [cx, cz];
 }
 
 /** Weg von (x, z) nach (zx, zz): führt die Strecke über den Tisch, geht es außen herum (dicker Bauch: weiter außen). */
@@ -152,8 +191,9 @@ function weg(x, z, zx, zz, extra = 0) {
   const len2 = dx * dx + dz * dz || 1;
   const t = Math.max(0, Math.min(1, -(x * dx + z * dz) / len2));
   const naehe = Math.hypot(x + dx * t, z + dz * t);
-  if (naehe < HINDERNISSE.kreise[0].r + 0.1 + extra) {
-    const umweg = Math.max(UMWEG_R, HINDERNISSE.kreise[0].r + extra + 0.15);
+  // (der Flur hat keinen Tisch — dort ist der Kreis nur ein Punkt und es gibt nichts zu umgehen)
+  if (hindernisse.kreise[0].r > 0.5 && naehe < hindernisse.kreise[0].r + 0.1 + extra) {
+    const umweg = Math.max(UMWEG_R, hindernisse.kreise[0].r + extra + 0.15);
     const a0 = Math.atan2(x, z);
     const a1 = Math.atan2(zx, zz);
     const d = ((a1 - a0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
@@ -190,20 +230,115 @@ export function createZimmerSzene(canvas, opts = {}) {
   let camSofort = true;
   let camFolgt = false;
 
-  const raum = buildRaum({ low, spiele: Object.entries(SPIELE).map(([id, s]) => ({ id, name: s.name })) });
-  scene.add(raum.root);
+  // ── Das Haus: alle Orte (Flur und je Spiel ein Raum) stehen als Gruppen im Gebäude (Grundriss: gebaeude.js). Das
+  // Gebäude wird so hingestellt, dass der Ort, in dem man steht, im Ursprung liegt — alles Weitere rechnet deshalb in
+  // Raumkoordinaten. `raum` ist immer der Raum, in dem man steht; geht man durch eine Öffnung, wechselt er (wechsleOrt).
+  const gebaeude = new THREE.Group();
+  scene.add(gebaeude);
+  const orte = {}; // id -> { id, lage, gruppe, raum, lichter, stuehle }
+  const KARTONS = Object.entries(SPIELE).filter(([, s]) => !s.flur).map(([id, s]) => ({ id, name: s.name }));
+  let hausBereit = false; // ab hier dürfen neu gebaute Orte ihr Spielobjekt gleich hinstellen
+
+  /** Lichter, Fensterblick und Spiegel eines Orts nur, solange man darin steht (sonst zu teuer; Nachbarräume
+   *  bekommen das Raumlicht des eigenen Raums ab). Alle Räume haben dieselben Lichter — der Wechsel kostet nichts. */
+  function ortAktiv(ort, an) {
+    for (const l of ort.lichter) l.visible = an;
+    if (an) ort.raum.licht.lichterSichtbar(ort.raum.licht.an);
+    ort.raum.draussen.visible = an;
+    if (ort.raum.umkleide.spiegel) ort.raum.umkleide.spiegel.visible = an;
+  }
+
+  function stuhlIn(ort, pos, polster) {
+    let s = ort.stuehle.get(pos);
+    if (!s) {
+      const stuhl = buildStuhl(polster, low);
+      stuhl.group.position.copy(richtung(pos)).multiplyScalar(STUHL_R);
+      // direkt über den Winkel: lookAt + Nullsetzen der übrigen Achsen drehte den Stuhl vorne falsch herum
+      stuhl.group.rotation.set(0, zurMitte(pos), 0);
+      stuhl.teile.forEach((t) => {
+        t.userData.stuhlPos = pos;
+      });
+      ort.gruppe.add(stuhl.group);
+      s = { stuhl, polster, wanted: true };
+      ort.stuehle.set(pos, s);
+    }
+    s.stuhl.setPolster(polster);
+    s.wanted = true;
+    return s;
+  }
+
+  /**
+   * Der Spiegel der Garderobe zeichnet das Zimmer in ein eigenes Zwischenbild — dafür braucht jedes Material eine
+   * zweite Fassung. Ohne Vorbereitung entstünden sie alle beim ersten Blick in den Spiegel (über eine halbe Sekunde
+   * Standbild).
+   */
+  function fuerSpiegelVorbereiten(objekt) {
+    const ziel = Object.values(orte).map((o) => o.raum.umkleide.spiegel).find((sp) => sp?.getRenderTarget)?.getRenderTarget();
+    if (!ziel) return;
+    const vorher = renderer.getRenderTarget();
+    try {
+      renderer.setRenderTarget(ziel);
+      renderer.compileAsync(objekt, camera, scene).catch(() => {});
+    } catch {
+      /* dann eben beim ersten Blick */
+    } finally {
+      renderer.setRenderTarget(vorher);
+    }
+  }
+
+  function baueOrt(id) {
+    if (orte[id]) return orte[id];
+    const lage = ORTE[id] || ORTE.flur;
+    const r = buildRaum({ low, spiele: KARTONS, spielId: id, oeffnungen: lage.oeffnungen });
+    const gruppe = new THREE.Group();
+    gruppe.position.set(lage.x, 0, lage.z);
+    gruppe.rotation.y = lage.r;
+    gruppe.add(r.root);
+    gebaeude.add(gruppe);
+    const lichter = [];
+    r.root.traverse((o) => o.isLight && lichter.push(o));
+    // Spiegel der Umkleide sieht auch Ebene 1 (eigener Blob in der Ich-Sicht)
+    r.umkleide.spiegel?.getReflectionCamera?.(camera).layers.enable(SPIEGEL_EBENE);
+    const ort = { id, lage, gruppe, raum: r, lichter, stuehle: new Map() };
+    orte[id] = ort;
+    ortAktiv(ort, false);
+    // Stühle und Spiel stehen schon da, auch wenn man den Raum erst von draußen sieht
+    const spiel = SPIELE[id];
+    if (spiel) spiel.stuehle.forEach((p, i) => stuhlIn(ort, p, spiel.farben[i].hex));
+    if (hausBereit && spiel) spielObjekt(id).setze({ partie: null, sicht: null, meinPlatz: null, farben: spiel.farben.map((f) => f.hex), erstes: true });
+    // Muster (Boden, Tapete, Bilder) gleich zur Grafikkarte schicken: sonst hakt der erste Blick in den Raum
+    gruppe.traverse((o) => {
+      const m = o.material;
+      for (const x of Array.isArray(m) ? m : m ? [m] : []) if (x.map) renderer.initTexture(x.map);
+    });
+    return ort;
+  }
+
+  let aktivOrt = ORTE[opts.spielId] ? opts.spielId : "flur";
+  let raum = baueOrt(aktivOrt).raum;
+  hindernisse = raum.hindernisse;
+  oeffnungen = raum.oeffnungen;
+  // die übrigen Orte entstehen nach und nach in den ersten Bildern (damit das Betreten nicht hakt)
+  const bauReihe = Object.keys(ORTE).filter((id) => id !== aktivOrt);
+  let wechselOffen = null; // { id, bis }: man ist durch eine Öffnung gegangen, der Server hat es noch nicht bestätigt
 
   // Spielobjekte entstehen beim ersten Gebrauch; sichtbar ist nur das des gewählten Spiels
   const spielObjekte = {};
   let aktivId = null;
-  const platzRichtung = (platz) => richtung((SPIELE[aktivId] || SPIELE.vierGewinnt).stuehle[platz] ?? 0);
   function spielObjekt(id) {
     if (!spielObjekte[id]) {
       const fabrik = SPIEL_OBJEKTE[id] || SPIEL_OBJEKTE.vierGewinnt;
-      const o = fabrik({ low, sound, platzRichtung, sende: (a) => opts.onAktion?.(a) });
+      // Richtung der Plätze dieses Spiels (jedes Spiel steht in seinem eigenen Raum)
+      const platzRichtung = (platz) => richtung((SPIELE[id] || SPIELE.vierGewinnt).stuehle[platz] ?? 0);
+      // Klänge nur aus dem Raum, in dem man steht (man hörte sonst jeden Stein aus dem ganzen Haus)
+      // Das Ziel des Proxys ist ein leeres Objekt, nicht das Modul selbst: Im gebauten Paket ist `sound` eingefroren,
+      // und ein Proxy darf für eingefrorene Eigenschaften nichts anderes zurückgeben als das Original — der Browser
+      // warf dann bei jedem Klang einen TypeError (nur live, im Entwicklungsmodus nicht; Fehlerprotokoll 26.11.2026).
+      const leise = new Proxy({}, { get: (_, name) => (typeof sound[name] === "function" ? (...a) => (id === aktivOrt ? sound[name](...a) : undefined) : sound[name]) });
+      const o = fabrik({ low, sound: leise, platzRichtung, sende: (a) => opts.onAktion?.(a) });
       o.groesse = 0.001;
       o.group.scale.setScalar(0.001);
-      scene.add(o.group);
+      baueOrt(id).gruppe.add(o.group);
       spielObjekte[id] = o;
     }
     return spielObjekte[id];
@@ -217,7 +352,7 @@ export function createZimmerSzene(canvas, opts = {}) {
   let meinePos = null; // Tischposition dieses Stuhls (0–7)
   let klickStuehle = new Set();
   const figuren = new Map(); // key -> Figur
-  const stuehle = new Map(); // pos -> { stuhl, polster, wanted }
+  let stuehle = orte[aktivOrt].stuehle; // Stühle des Raums, in dem man steht: pos -> { stuhl, polster, wanted }
   let siegerGezeigt = null;
   let disposed = false;
   let ersteSetzung = true;
@@ -232,14 +367,19 @@ export function createZimmerSzene(canvas, opts = {}) {
   let neigung = -0.18; // Ich-Sicht: Blick nach unten (negativ) oder oben
   let anprobe = null; // Aussehen, das man in der Umkleide gerade anprobiert
   const schub = new THREE.Vector2(); // Rückstoß nach einem Kissenhieb (Einheiten je Sekunde)
+  const gang = new THREE.Vector2(); // eigene Laufgeschwindigkeit (zieht weich an und läuft weich aus)
+  let sperreWieder = false; // die Maus war gefangen, als man sich setzte: nach dem Aufstehen wieder fangen
   let fpHieb = null; // Kissenschwung vor der Kamera (Ich-Sicht)
-  let gesperrt = false; // Maus gefangen (Ich-Sicht am PC)
+  let gesperrt = document.pointerLockElement === canvas; // Maus gefangen (Ich-Sicht am PC; bleibt es über einen Raumwechsel)
   let zielKey = "";
   let chipsAb = 0; // eigene Chips nicht im Dauerfeuer (Server lässt ohnehin nur alle 1,2 s einen zu)
   let sofaAb = 0; // kurz nach Chips/Limo zählt ein Klick aufs Sofa nicht (die Schale steht direkt davor)
   let fadenBild = 0; // Zähler: das Fadenkreuz-Ziel wird nur jedes dritte Bild neu bestimmt
   let bildZeit = 0.008; // geglättete Dauer eines Bildes in Sekunden (steuert, wie oft die Schatten neu berechnet werden)
   let schattenBild = 0;
+  let vorabBilder = 0; // Bilder seit dem ersten Zimmerstand (danach wird die andere Licht-Fassung vorbereitet)
+  let bauBild = 0; // Bilder seit dem Start (jedes dritte baut den nächsten Ort)
+  let blobBereit = false; // der eigene Blob ist für die Grafikkarte vorbereitet (siehe setze)
   const schattenLichter = []; // alle Lichter, die Schatten werfen (einmal nach dem Aufbau gesammelt, siehe unten)
   let gesteAb = 0; // dasselbe für Gesten aus dem Rad
   let schneeAb = 0;
@@ -264,14 +404,14 @@ export function createZimmerSzene(canvas, opts = {}) {
   const fpKissen = new THREE.Mesh(KISSEN_GEO, kissenMat);
   fpKissen.visible = false;
   camera.add(fpKissen);
-  // Spiegel der Umkleide sieht auch Ebene 1 (eigener Blob in der Ich-Sicht)
-  raum.umkleide.spiegel?.getReflectionCamera?.(camera).layers.enable(SPIEGEL_EBENE);
 
   // Gesten, Schneebälle, Taschenlampen, Katze
   const gesten = createGesten({ scene, camera, low });
   const schnee = createSchnee({ scene, low, boden: BODEN, raum: RAUM });
   const lampen = createTaschenlampen({ scene, camera, low });
-  for (const wurzel of [scene, camera]) wurzel.traverse((o) => { if (o.isLight && o.castShadow && !schattenLichter.includes(o)) schattenLichter.push(o); });
+  // Lichter an der Kamera, die Schatten werfen (die eigene Taschenlampe); die des Raums kommen in aktiviere dazu
+  const kameraSchatten = [];
+  camera.traverse((o) => { if (o.isLight && o.castShadow) kameraSchatten.push(o); });
   // Schneeball vor der Kamera (Ich-Sicht), solange man welche hat
   const fpBall = new THREE.Mesh(BALL_GEO, schnee.ballMat);
   fpBall.scale.setScalar(0.28);
@@ -280,15 +420,30 @@ export function createZimmerSzene(canvas, opts = {}) {
   camera.add(fpBall);
   // geteilte Formen und Stoffe: beim Entsorgen einer Figur nicht mit wegwerfen
   const geteilt = new Set([BALL_GEO, ...LAMPEN_GEOS, schnee.ballMat]);
+  // Die Katze wohnt im Wohnzimmer (hängt an dessen Gruppe, rechnet in dessen Koordinaten) und ist von überall zu
+  // sehen. Hören kann man sie nur dort; Wege und Hindernisse sind immer die des Wohnzimmers.
+  const KATZENRAUM = "vierGewinnt";
+  const imKatzenraum = (fn) => {
+    const h = hindernisse;
+    const o = oeffnungen;
+    hindernisse = orte[KATZENRAUM].raum.hindernisse;
+    oeffnungen = [];
+    try {
+      return fn();
+    } finally {
+      hindernisse = h;
+      oeffnungen = o;
+    }
+  };
   const katze = createKatze({
-    scene,
+    scene: baueOrt(KATZENRAUM).gruppe,
     camera,
     low,
     sound,
-    weg,
-    kollision: (x, z) => kollision(x, z),
+    weg: (...a) => imKatzenraum(() => weg(...a)),
+    kollision: (x, z) => imKatzenraum(() => kollision(x, z)),
     stuhlPunkt: (i) => {
-      const spiel = SPIELE[view?.spiel] || SPIELE.vierGewinnt;
+      const spiel = SPIELE[KATZENRAUM];
       const p = spiel.stuehle[i];
       if (p === undefined) return null;
       const d = richtung(p);
@@ -300,34 +455,92 @@ export function createZimmerSzene(canvas, opts = {}) {
       // abstand: vor dem Bauch sitzen, nicht darin
       return { x: f.holder.position.x, z: f.holder.position.z, r: f.holder.rotation.y, abstand: 1.35 + f.bauchR * GROESSE };
     },
-    laut: (p) => lautVon(p),
+    laut: (p) => (aktivOrt === KATZENRAUM ? lautVon(p) : 0.001),
   });
 
+  /** Einen Ort zum Raum machen, in dem man steht: seine Lichter an, das Haus so hinstellen, dass er im Ursprung liegt. */
+  function aktiviere(id) {
+    const alt = orte[aktivOrt];
+    if (alt && alt.id !== id) ortAktiv(alt, false);
+    const ort = baueOrt(id);
+    aktivOrt = id;
+    raum = ort.raum;
+    stuehle = ort.stuehle;
+    hindernisse = raum.hindernisse;
+    oeffnungen = raum.oeffnungen;
+    ortAktiv(ort, true);
+    const { x, z, r } = ort.lage;
+    const c = Math.cos(-r);
+    const s = Math.sin(-r);
+    gebaeude.rotation.y = -r;
+    gebaeude.position.set(-(x * c + z * s), 0, -(-x * s + z * c));
+    schattenLichter.length = 0;
+    for (const l of ort.lichter) if (l.castShadow) schattenLichter.push(l);
+    schattenLichter.push(...kameraSchatten);
+    lampen.setAktiv(!raum.licht.an);
+    vorabBilder = 0;
+  }
+  aktiviere(aktivOrt);
+  hausBereit = true;
+
+  /**
+   * In einen anderen Ort wechseln. zuFuss: man ist durch die Öffnung gegangen — Ort, Blick, Schwung und Kamera werden
+   * umgerechnet, es geht ohne Unterbrechung weiter, und der Server erfährt es (onRaum). Sonst (der Server sagt, man
+   * ist woanders): hinspringen, den Ort setzt der Aufrufer.
+   */
+  function wechsleOrt(id, zuFuss) {
+    if (!ORTE[id] || id === aktivOrt) return;
+    const von = orte[aktivOrt].lage;
+    const nach = ORTE[id];
+    if (zuFuss) {
+      Object.assign(meinOrt, umrechnen(von, nach, meinOrt));
+      for (const v of [camPos, camZiel, camPosSoll, camZielSoll]) {
+        const q = umrechnen(von, nach, { x: v.x, z: v.z });
+        v.x = q.x;
+        v.z = q.z;
+      }
+      const dr = von.r - nach.r;
+      const c = Math.cos(dr);
+      const s = Math.sin(dr);
+      for (const v of [gang, schub]) v.set(v.x * c + v.y * s, -v.x * s + v.y * c);
+    }
+    auto = null;
+    klickStuehle = new Set();
+    meinPlatz = null;
+    meinePos = null;
+    zielKey = "";
+    opts.onZiel?.(null);
+    aktiviere(id);
+    const f = meineFigur();
+    if (f) {
+      // die eigene Figur hängt jetzt am neuen Raum; alle anderen bleiben, wo sie sind
+      f.ortId = id;
+      orte[id].gruppe.add(f.holder);
+      f.holder.position.set(meinOrt.x, STEH_Y, meinOrt.z);
+      f.holder.rotation.set(0, meinOrt.r, 0);
+    }
+    if (zuFuss) {
+      wechselOffen = { id, bis: performance.now() + 2500 };
+      ortOffen = true;
+      opts.onRaum?.(id, { x: Math.round(meinOrt.x * 100) / 100, z: Math.round(meinOrt.z * 100) / 100, r: Math.round(meinOrt.r * 100) / 100 });
+    }
+  }
+
   /** Lautstärke für etwas, das bei p passiert: nah voll, weit weg leiser. */
+  let dartZiel = { x: 0, y: 0 }; // worauf zuletzt gezielt wurde (Anteile des Scheibenradius)
+  const dartPfeile = []; // { pfeil, fluegel, von, nach, t } — t < 1: fliegt noch
+  const dartMetall = new THREE.MeshStandardMaterial({ color: "#b9bec6", metalness: 0.7, roughness: 0.35 });
+  const tmpPan = new THREE.Vector3();
   function lautVon(p) {
     if (!p) return 1;
+    // Raumklang: von links oder rechts, je nachdem, wo es von der Kamera aus passiert
+    tmpPan.copy(p).applyMatrix4(camera.matrixWorldInverse);
+    sound.richtung(Math.max(-0.85, Math.min(0.85, (tmpPan.x / (Math.hypot(tmpPan.x, tmpPan.z) || 1)) * 0.9)));
     return Math.max(0.2, Math.min(1, 1.2 - camera.position.distanceTo(p) / 11));
   }
 
   // ── Stühle ──────────────────────────────────────────────────────────────────────────────
-  function stuhlAn(pos, polster) {
-    let s = stuehle.get(pos);
-    if (!s) {
-      const stuhl = buildStuhl(polster, low);
-      stuhl.group.position.copy(richtung(pos)).multiplyScalar(STUHL_R);
-      // direkt über den Winkel: lookAt + Nullsetzen der übrigen Achsen drehte den Stuhl vorne falsch herum
-      stuhl.group.rotation.set(0, zurMitte(pos), 0);
-      stuhl.teile.forEach((t) => {
-        t.userData.stuhlPos = pos;
-      });
-      scene.add(stuhl.group);
-      s = { stuhl, polster, wanted: true };
-      stuehle.set(pos, s);
-    }
-    s.stuhl.setPolster(polster);
-    s.wanted = true;
-    return s;
-  }
+  const stuhlAn = (pos, polster) => stuhlIn(orte[aktivOrt], pos, polster);
 
   // ── Figuren ─────────────────────────────────────────────────────────────────────────────
   function figurBauen(key, skin, seed) {
@@ -359,7 +572,7 @@ export function createZimmerSzene(canvas, opts = {}) {
 
   function figurEntsorgen(f) {
     gesten.beende(f);
-    scene.remove(f.holder);
+    f.holder.removeFromParent();
     if (f.geste?.chip) scene.remove(f.geste.chip);
     if (f.geste?.glas) scene.remove(f.geste.glas);
     if (f.sterne) scene.remove(f.sterne.gruppe);
@@ -374,7 +587,7 @@ export function createZimmerSzene(canvas, opts = {}) {
   }
 
   /** Figur holen oder bauen; neu gebaute stehen/sitzen gleich am Ziel und fallen von oben herein. */
-  function figur(key, skin, seed, start) {
+  function figur(key, skin, seed, start, ortId = aktivOrt) {
     let f = figuren.get(key);
     const sk = skinKey(skin);
     if (f && f.skin !== sk) {
@@ -404,7 +617,27 @@ export function createZimmerSzene(canvas, opts = {}) {
         f.holder.position.set(start.ort.x, STEH_Y, start.ort.z);
         f.holder.rotation.set(0, start.ort.r, 0);
       }
-      if (!ersteSetzung) sound.plopp();
+      if (!ersteSetzung && ortId === aktivOrt) sound.plopp();
+    }
+    // jede Figur gehört zu einem Raum und hängt an dessen Gruppe (ihre Koordinaten sind Raumkoordinaten); ist sie in
+    // einen anderen Raum gegangen, steht sie jetzt dort
+    if (f.ortId !== ortId) {
+      const umgezogen = f.ortId !== undefined;
+      f.ortId = ortId;
+      (orte[ortId] || orte[aktivOrt]).gruppe.add(f.holder);
+      if (umgezogen) {
+        f.hop = null;
+        f.ziel = null;
+        f.sitz = start.sitz ?? null;
+        f.sofa = null;
+        if (f.sitz !== null) {
+          f.holder.position.copy(richtung(f.sitz)).multiplyScalar(SITZ_R);
+          f.holder.rotation.set(0, zurMitte(f.sitz), 0);
+        } else if (start.ort) {
+          f.holder.position.set(start.ort.x, STEH_Y, start.ort.z);
+          f.holder.rotation.set(0, start.ort.r, 0);
+        }
+      }
     }
     f.wanted = true;
     if (f.weg) {
@@ -420,7 +653,7 @@ export function createZimmerSzene(canvas, opts = {}) {
   function huepfe(f, nach, ryNach) {
     const von = f.holder.position.clone();
     const dist = von.distanceTo(nach);
-    f.hop = { von, nach: nach.clone(), ryVon: f.holder.rotation.y, ryNach, t: 0, dauer: 0.45 + Math.min(0.6, dist * 0.08), hoehe: 0.9 + Math.min(1.2, dist * 0.12) };
+    f.hop = { von, nach: nach.clone(), ryVon: f.holder.rotation.y, ryNach, t: 0, dauer: 0.3 + Math.min(0.4, dist * 0.06), hoehe: 0.9 + Math.min(1.2, dist * 0.12) };
   }
 
   /** Sofaplatz einer Figur ändern (null = steht auf). Hinein plumpst sie, heraus hüpft sie vor das Sofa. */
@@ -434,6 +667,7 @@ export function createZimmerSzene(canvas, opts = {}) {
       f.hop.plumps = true;
       if (istIch) {
         auto = null;
+        if (gesperrt) sperreWieder = true;
         mausFrei();
         sofaZoom = 0;
       }
@@ -472,9 +706,54 @@ export function createZimmerSzene(canvas, opts = {}) {
     }
   }
 
+  /**
+   * Die anderen Räume, wie man sie durch die Öffnungen sieht: wer dort steht oder sitzt (auch Bots) und was auf dem
+   * Tisch liegt. Räume, die noch nicht gebaut sind, kommen dran, sobald sie stehen (frame ruft das dann noch einmal).
+   */
+  function hausSetzen(v, erstes) {
+    for (const [rid, h] of Object.entries(v.haus || {})) {
+      const sp = SPIELE[rid];
+      if (!sp || !orte[rid]) continue;
+      const laeuft = h.phase === "spiel" && h.partie;
+      const besetzung = laeuft ? h.partie.besetzung : h.stuehle.map((id) => ({ person: id, bot: null }));
+      const amStuhl = new Map();
+      besetzung.forEach((b, i) => b.person !== null && amStuhl.set(b.person, i));
+      const sofa = h.sofa || [];
+      for (const p of h.leute) {
+        const stuhl = amStuhl.get(p.id);
+        const sitzPos = stuhl !== undefined ? sp.stuehle[stuhl] : null;
+        const sofaPos = sitzPos === null && sofa.includes(p.id) ? sofa.indexOf(p.id) : null;
+        const f = figur(`p${p.id}`, normalizeSkin(p.skin, p.id), p.id, { sitz: sitzPos, sofa: sofaPos, ort: p.ort || { x: 0, z: 4, r: 0 } }, rid);
+        f.bauch = p.bauch || 0;
+        f.schnee = p.schnee || 0;
+        setzeSofa(f, sofaPos, false);
+        setzeSitz(f, sitzPos, false);
+        if (sitzPos === null && sofaPos === null && p.ort && !f.hop) f.ziel = { ...p.ort };
+        if (typeof p.ort?.n === "number") f.neigung = p.ort.n;
+        f.getrennt = !p.connected;
+      }
+      (h.partie?.besetzung || []).forEach((b, i) => {
+        if (!b.bot) return;
+        if (h.phase !== "spiel" && h.stuehle[i] !== null) return;
+        const f = figur(`b${rid}:${i}:${b.bot.name}`, normalizeSkin(b.bot.skin, i + 3), i + 3, { sitz: sp.stuehle[i] }, rid);
+        setzeSitz(f, sp.stuehle[i], false);
+      });
+      if (!sp.flur) spielObjekt(rid).setze({ partie: h.partie, sicht: h.partie?.sicht || null, meinPlatz: null, farben: sp.farben.map((x) => x.hex), erstes });
+    }
+  }
+
   // ── Zustand übernehmen ──────────────────────────────────────────────────────────────────
   function setze(v, meineId) {
     if (disposed || !v) return;
+    if (v.spiel !== aktivOrt) {
+      // unterwegs durch eine Öffnung: dieser Stand gehört noch zum alten Raum
+      if (wechselOffen && performance.now() < wechselOffen.bis) return;
+      // der Server sagt, man ist woanders (Wiederkommen, gemeinsamer Wechsel): dorthin springen
+      wechsleOrt(v.spiel, false);
+      const p = v.leute.find((x) => x.id === meineId);
+      if (p?.ort) Object.assign(meinOrt, p.ort);
+      camSofort = true;
+    } else if (wechselOffen?.id === v.spiel) wechselOffen = null;
     const erstes = !view;
     ersteSetzung = erstes;
     view = v;
@@ -497,7 +776,7 @@ export function createZimmerSzene(canvas, opts = {}) {
     spiel.stuehle.forEach((p, i) => stuhlAn(p, spiel.farben[i].hex));
     for (const [p, s] of stuehle) {
       if (!s.wanted) {
-        scene.remove(s.stuhl.group);
+        s.stuhl.group.removeFromParent();
         s.stuhl.dispose();
         stuehle.delete(p);
       }
@@ -544,14 +823,22 @@ export function createZimmerSzene(canvas, opts = {}) {
       if (!b.bot) return;
       // im Wartestand nach dem Ende: Bot bleibt sitzen, solange niemand den Stuhl nimmt
       if (v.phase !== "spiel" && v.stuehle[i] !== null) return;
-      const f = figur(`b${i}:${b.bot.name}`, normalizeSkin(b.bot.skin, i + 3), i + 3, { sitz: spiel.stuehle[i] });
+      const f = figur(`b${v.spiel}:${i}:${b.bot.name}`, normalizeSkin(b.bot.skin, i + 3), i + 3, { sitz: spiel.stuehle[i] });
       setzeSitz(f, spiel.stuehle[i], false);
     });
+    hausSetzen(v, erstes);
     for (const f of figuren.values()) {
       if (!f.wanted && !f.weg) {
         f.weg = true;
         f.wegT = 0;
       }
+    }
+
+    // den eigenen Blob gleich vorbereiten: in der Ich-Sicht zeichnet ihn sonst erst der Spiegel der Garderobe zum
+    // ersten Mal, und dieser erste Blick ließe das Bild über eine halbe Sekunde stehen
+    if (!blobBereit && meineFigur()) {
+      blobBereit = true;
+      renderer.compileAsync(meineFigur().holder, camera, scene).catch(() => {});
     }
 
     // eigener Platz (vor dem Spielobjekt: es braucht meinPlatz)
@@ -583,7 +870,7 @@ export function createZimmerSzene(canvas, opts = {}) {
     const figurAmPlatz = (i) => {
       const b = partie?.besetzung[i];
       if (!b) return null;
-      return b.person !== null ? figuren.get(`p${b.person}`) : b.bot ? figuren.get(`b${i}:${b.bot.name}`) : null;
+      return b.person !== null ? figuren.get(`p${b.person}`) : b.bot ? figuren.get(`b${v.spiel}:${i}:${b.bot.name}`) : null;
     };
     for (const f of figuren.values()) {
       f.av.setActive(false);
@@ -619,6 +906,7 @@ export function createZimmerSzene(canvas, opts = {}) {
   function ortVon(id, ort) {
     if (id === ich) return;
     const f = figuren.get(`p${id}`);
+    if (f && ort.raum && f.ortId !== ort.raum) return; // ist gerade in einen anderen Raum gegangen: der nächste Stand stellt sie dorthin
     if (f && f.sitz === null && f.sofa === null) f.ziel = { x: ort.x, z: ort.z, r: ort.r };
     if (f && typeof ort.n === "number") f.neigung = ort.n;
   }
@@ -649,6 +937,16 @@ export function createZimmerSzene(canvas, opts = {}) {
     const f = figuren.get(`p${id}`);
     if (!f || f.weg) return;
     const selbst = id === ich;
+    // Furzkissen und Dart kommen immer vom Server (auch die eigenen): alle sehen und hören dasselbe
+    if (art === "furz") {
+      raum.furz.druecken();
+      sound.furz(lautVon(raum.furz.ort));
+      return;
+    }
+    if (art === "dart") {
+      if (raum.dart && extra.dart) dartWerfen(f, extra.dart);
+      return;
+    }
     const laut = selbst ? 1 : lautVon(f.holder.position);
     if (art === "hau") {
       hiebZeigen(f, extra.ziel);
@@ -721,6 +1019,32 @@ export function createZimmerSzene(canvas, opts = {}) {
     f.bauch = typeof extra.bauch === "number" ? extra.bauch : Math.min(MAX_BAUCH, f.bauch + 1);
     if (extra.platzt) platzen(f);
     else if (f.bauch >= MAX_BAUCH - 8 && Math.random() < 0.45) setTimeout(() => !disposed && sound.ruelpser(), 1500);
+  }
+
+  /** Ein Pfeil fliegt von der Hand des Werfers auf die Scheibe und bleibt dort stecken (die letzten neun bleiben). */
+  function dartWerfen(f, d) {
+    const d0 = raum.dart;
+    const pfeil = new THREE.Group();
+    const schaft = new THREE.Mesh(DART_SCHAFT_GEO, dartMetall);
+    schaft.rotation.x = Math.PI / 2;
+    const fluegel = new THREE.MeshStandardMaterial({ color: f.farbe || "#e23a3a", roughness: 0.6, side: THREE.DoubleSide });
+    for (const rz of [0, Math.PI / 2]) {
+      const fl = new THREE.Mesh(DART_FLUEGEL_GEO, fluegel);
+      fl.position.z = 0.1;
+      fl.rotation.z = rz;
+      pfeil.add(fl);
+    }
+    pfeil.add(schaft);
+    d0.gruppe.add(pfeil);
+    const von = d0.gruppe.worldToLocal(f.holder.position.clone().setY(f.holder.position.y + KOPF - 0.6));
+    const nach = new THREE.Vector3(d.x * d0.radius, d.y * d0.radius, 0.17);
+    pfeil.position.copy(von);
+    dartPfeile.push({ pfeil, fluegel, von, nach, t: 0 });
+    while (dartPfeile.length > 9) {
+      const alt = dartPfeile.shift();
+      d0.gruppe.remove(alt.pfeil);
+      alt.fluegel.dispose();
+    }
   }
 
   /** Geplatzt: die Luft entweicht, der Blob schwirrt wie ein losgelassener Luftballon herum und ist wieder schlank. */
@@ -1021,7 +1345,7 @@ export function createZimmerSzene(canvas, opts = {}) {
     let best = null;
     let bestD = Infinity;
     for (const [key, f] of figuren) {
-      if (!key.startsWith("p") || key === `p${ich}` || f.weg) continue;
+      if (!key.startsWith("p") || key === `p${ich}` || f.weg || f.ortId !== aktivOrt) continue;
       const dx = f.holder.position.x - meinOrt.x;
       const dz = f.holder.position.z - meinOrt.z;
       const d = Math.hypot(dx, dz);
@@ -1113,8 +1437,19 @@ export function createZimmerSzene(canvas, opts = {}) {
     const s = sofaPlatz(frei[0]);
     hinUnd(s.steh.x, s.steh.z, null, () => opts.onSofa?.(frei[0]));
   }
+  /** Zur Tür eines anderen Raums: davor treten, dann geht die ganze Runde hinüber (entscheidet der Gastgeber). */
+  function zurTuer(id) {
+    const t = raum.tueren.liste.find((x) => x.id === id);
+    if (!t || !kannLaufen()) return;
+    // bis knapp hinter die Schwelle laufen (dort wechselt der Raum von selbst), dann noch ein Stück hinein
+    geheNach(t.durch.x, t.durch.z, () => {
+      const vorn = { x: meinOrt.x + Math.sin(meinOrt.r) * 2, z: meinOrt.z + Math.cos(meinOrt.r) * 2 };
+      geheNach(vorn.x, vorn.z);
+    });
+  }
   function zumSchalter() {
-    hinUnd(LICHTSCHALTER.steh.x, LICHTSCHALTER.steh.z, LICHTSCHALTER, () => opts.onLicht?.());
+    const ls = raum.licht.ort;
+    hinUnd(ls.steh.x, ls.steh.z, ls, () => opts.onLicht?.());
   }
   function zumFenster(danach) {
     hinUnd(FENSTER.x, FENSTER.z, { x: FENSTER.x, y: FENSTER.bankY + 0.7, z: -RAUM }, danach);
@@ -1244,9 +1579,11 @@ export function createZimmerSzene(canvas, opts = {}) {
     const f = meineFigur();
     if (!kannLaufen()) {
       if (f) f.geht = 0;
+      gang.set(0, 0);
       return;
     }
     if (anprobe) {
+      gang.set(0, 0);
       // vor dem Spiegel stillhalten
       f.geht = 0;
       f.holder.position.set(meinOrt.x, STEH_Y, meinOrt.z);
@@ -1301,13 +1638,23 @@ export function createZimmerSzene(canvas, opts = {}) {
     }
     const l = Math.hypot(vx, vz);
     // dicke Blobs sind langsamer (ganz dick: nicht mal halb so schnell)
-    const tempo = LAUF * Math.max(0.42, 1 - f.dick * 0.016);
+    const tempo = LAUF * Math.max(0.42, 1 - f.dick * 0.016) * (tasten.has("sprint") && !auto ? RENNEN : 1);
     let nx = meinOrt.x;
     let nz = meinOrt.z;
-    if (l > 0) {
-      nx += (vx / l) * tempo * dt;
-      nz += (vz / l) * tempo * dt;
+    // Tasten: Tempo zieht weich an und läuft weich aus (sonst ruckt der Blob von 0 auf voll). Der Weg zu einem
+    // angeklickten Ziel bleibt direkt, damit er genau ankommt.
+    const sollX = l > 0 ? (vx / l) * tempo : 0;
+    const sollZ = l > 0 ? (vz / l) * tempo : 0;
+    if (auto) gang.set(sollX, sollZ);
+    else {
+      const kg = 1 - Math.exp(-dt * (l > 0 ? 13 : 17));
+      gang.x += (sollX - gang.x) * kg;
+      gang.y += (sollZ - gang.y) * kg;
+      if (l === 0 && gang.lengthSq() < 0.01) gang.set(0, 0);
     }
+    const laeuft = gang.lengthSq() > 0;
+    nx += gang.x * dt;
+    nz += gang.y * dt;
     // Rückstoß nach einem Kissenhieb klingt schnell ab
     const geschubst = schub.lengthSq() > 0.01;
     if (geschubst) {
@@ -1315,7 +1662,7 @@ export function createZimmerSzene(canvas, opts = {}) {
       nz += schub.y * dt;
       schub.multiplyScalar(Math.exp(-dt * 6));
     } else schub.set(0, 0);
-    if (l > 0 || geschubst) {
+    if (laeuft || geschubst) {
       [nx, nz] = kollision(nx, nz, bauchPlatz());
       const bewegt = Math.hypot(nx - meinOrt.x, nz - meinOrt.z);
       // festgelaufen (Hindernis im Weg): Ziel aufgeben
@@ -1328,7 +1675,17 @@ export function createZimmerSzene(canvas, opts = {}) {
       if (l > 0 && !blickBleibt) meinOrt.r = winkelLerp(meinOrt.r, Math.atan2(vx, vz), 1 - Math.exp(-dt * 12));
       ortOffen = true;
     }
-    f.geht = l > 0 ? 1 : 0;
+    f.geht = l > 0 || gang.lengthSq() > 0.6 ? 1 : 0;
+    // über die Schwelle einer Öffnung getreten: man steht jetzt im Raum dahinter
+    if (Math.abs(meinOrt.x) > RAUM || Math.abs(meinOrt.z) > RAUM) {
+      const wand = meinOrt.z < -RAUM ? 0 : meinOrt.x < -RAUM ? 1 : meinOrt.z > RAUM ? 2 : 3;
+      const entlang = wand % 2 === 0 ? meinOrt.x : meinOrt.z;
+      const o = raum.oeffnungen.filter((q) => q.wand === wand).sort((a, b) => Math.abs(a.pos - entlang) - Math.abs(b.pos - entlang))[0];
+      const weiter = auto ? auto.danach : null;
+      if (o) wechsleOrt(o.ziel, true);
+      // angeklickte Öffnung: drinnen noch zwei Schritte weitergehen
+      if (o && weiter) weiter();
+    }
     f.holder.position.set(meinOrt.x, STEH_Y, meinOrt.z);
     f.holder.rotation.set(0, meinOrt.r, 0);
     if (ortOffen && jetzt - ortGesendet >= ORT_MS) {
@@ -1372,9 +1729,15 @@ export function createZimmerSzene(canvas, opts = {}) {
     const r = TASTEN[taste];
     // auf dem Sofa: laufen oder Leertaste heißt aufstehen
     const f = meineFigur();
-    if (f?.sofa !== null && f?.sofa !== undefined && !f.hop && (r || taste === " ") && !e.repeat) {
+    if (f?.sofa !== null && f?.sofa !== undefined && !f.hop && ((r && r !== "sprint") || taste === " ") && !e.repeat) {
       if (taste === " ") e.preventDefault();
       opts.onSofa?.(null);
+      return;
+    }
+    // am Spieltisch (solange keine Partie läuft) genauso: loslaufen oder Leertaste steht auf
+    if (f && f.sitz !== null && !f.hop && view?.phase === "lobby" && ((r && r !== "sprint") || taste === " ") && !e.repeat) {
+      if (taste === " ") e.preventDefault();
+      opts.onStuhl?.(null);
       return;
     }
     if (!r || !kannLaufen() || anprobe) return;
@@ -1497,13 +1860,91 @@ export function createZimmerSzene(canvas, opts = {}) {
   /** Wände und Decke zwischen Kamera und Zimmer ausblenden. */
   function schnitt() {
     const c = camera.position;
-    for (const w of raum.waende) w.gruppe.visible = (c[w.achse] - w.wert) * w.innen > 0.05;
+    // Ich-Sicht: die Kamera sitzt ein Stück vor dem Blob und ist in einer Öffnung schon „hinter der Wand“, bevor man
+    // selbst über die Schwelle tritt — bis dahin bleiben Wand und Nachbarraum stehen (sonst blitzt der leere
+    // Hintergrund durch die Öffnung)
+    const vorlauf = ichSicht() ? 0.7 : 0;
+    for (const w of raum.waende) w.gruppe.visible = (c[w.achse] - w.wert) * w.innen > 0.05 - vorlauf;
     const drunter = c.y < raum.deckeY - 0.05;
     raum.decke.visible = drunter;
     // schaut die Kamera von oben auf den Tisch (Brettspiele, Zeichnen, Laufen), stünde die Hängelampe im Bild;
     // ihr Licht und Schatten bleiben
     raum.lampe.visible = drunter && c.y < 2.85;
+    raum.hochDeko.visible = raum.lampe.visible;
+    // Nachbarn: gezeichnet wird, was man durch eine Öffnung sehen kann — vom Flur aus die Räume, deren Öffnung im Blick
+    // liegt, aus einem Raum heraus der Flur. Steht die Kamera hinter der Wand mit der Öffnung (Blick von oben), bleibt
+    // der Nachbar weg: er stünde sonst zwischen Kamera und Raum.
+    flurSicht = false;
+    camera.getWorldDirection(tmpBlick);
+    const bl = Math.hypot(tmpBlick.x, tmpBlick.z);
+    for (const ort of Object.values(orte)) {
+      if (ort.id === aktivOrt) {
+        ort.gruppe.visible = true;
+        continue;
+      }
+      const o = aktivOrt === "flur" ? raum.oeffnungen.find((q) => q.ziel === ort.id) : ort.id === "flur" ? raum.oeffnungen[0] : null;
+      let sicht = false;
+      if (o) {
+        const quer = o.wand % 2 === 0;
+        const px = quer ? o.pos : (o.wand === 1 ? -RAUM : RAUM);
+        const pz = quer ? (o.wand === 0 ? -RAUM : RAUM) : o.pos;
+        const aussen = o.wand < 2 ? -1 : 1;
+        const hinter = (quer ? c.z : c.x) * aussen > RAUM - 0.05 + vorlauf;
+        const dx = px - c.x;
+        const dz = pz - c.z;
+        const d = Math.hypot(dx, dz);
+        // nah dran immer; sonst muss die Öffnung ungefähr in Blickrichtung liegen (von oben: großzügig)
+        const imBlick = d < 3 || bl < 0.5 || (dx * tmpBlick.x + dz * tmpBlick.z) / (d * bl) > 0.15;
+        sicht = !hinter && imBlick && (!low || d < 11);
+        if (ort.id === "flur") {
+          flurSicht = sicht;
+          eigenX = px;
+          eigenZ = pz;
+          eigenQuer = quer;
+        }
+      }
+      ort.gruppe.visible = sicht;
+    }
+    // aus einem Raum heraus: quer durch den Flur sieht man in jeden Raum, dessen Öffnung sich durch die eigene hindurch
+    // sehen lässt (sonst wäre dort ein Loch mit dem leeren Hintergrund). Gerechnet wird mit den Rändern beider
+    // Öffnungen als Winkel um die Kamera: überlappen die beiden Ausschnitte, ist der Raum zu sehen. Nur die Mitte zu
+    // vergleichen reicht nicht — steht man direkt am eigenen Eingang, ist der Ausschnitt fast 180° breit.
+    if (aktivOrt !== "flur" && flurSicht && !low) {
+      const ax = eigenX - c.x;
+      const az = eigenZ - c.z;
+      const al = Math.hypot(ax, az) || 1;
+      const winkel = (x, z) => Math.atan2(ax * (z - c.z) - az * (x - c.x), ax * (x - c.x) + az * (z - c.z));
+      const e1 = winkel(eigenX - (eigenQuer ? OB / 2 : 0), eigenZ - (eigenQuer ? 0 : OB / 2));
+      const e2 = winkel(eigenX + (eigenQuer ? OB / 2 : 0), eigenZ + (eigenQuer ? 0 : OB / 2));
+      const eMin = Math.min(e1, e2);
+      const eMax = Math.max(e1, e2);
+      for (const q of ORTE.flur.oeffnungen) {
+        const ort = orte[q.ziel];
+        if (!ort || ort.id === aktivOrt) continue;
+        const quer = q.wand % 2 === 0;
+        const mx = quer ? q.pos : (q.wand === 1 ? -RAUM : RAUM);
+        const mz = quer ? (q.wand === 0 ? -RAUM : RAUM) : q.pos;
+        const p = umrechnen(ORTE.flur, orte[aktivOrt].lage, { x: mx, z: mz });
+        const p1 = umrechnen(ORTE.flur, orte[aktivOrt].lage, { x: mx - (quer ? OB / 2 : 0), z: mz - (quer ? 0 : OB / 2) });
+        const p2 = umrechnen(ORTE.flur, orte[aktivOrt].lage, { x: mx + (quer ? OB / 2 : 0), z: mz + (quer ? 0 : OB / 2) });
+        const bx = p.x - c.x;
+        const bz = p.z - c.z;
+        const blg = Math.hypot(bx, bz) || 1;
+        const w1 = winkel(p1.x, p1.z);
+        const w2 = winkel(p2.x, p2.z);
+        // etwas großzügig (0.03): lieber einen Raum zu viel zeichnen als ein Loch zeigen
+        const durch = Math.max(eMin, Math.min(w1, w2)) < Math.min(eMax, Math.max(w1, w2)) + 0.03;
+        // und die Öffnung muss vor der Kamera liegen (von oben: großzügig)
+        const vorn = bl < 0.5 || (bx * tmpBlick.x + bz * tmpBlick.z) / (blg * bl) > 0.15 || (p1.x - c.x) * tmpBlick.x + (p1.z - c.z) * tmpBlick.z > 0 || (p2.x - c.x) * tmpBlick.x + (p2.z - c.z) * tmpBlick.z > 0;
+        ort.gruppe.visible = blg > al && durch && vorn;
+      }
+    }
   }
+  let eigenQuer = true;
+  let flurSicht = false;
+  let eigenX = 0;
+  let eigenZ = 0;
+  const tmpBlick = new THREE.Vector3();
 
   // ── Zeiger ──────────────────────────────────────────────────────────────────────────────
   const ray = new THREE.Raycaster();
@@ -1556,6 +1997,10 @@ export function createZimmerSzene(canvas, opts = {}) {
     if (pausiert) {
       tasten.clear();
       radZu(false);
+      // Ein Fenster, das per E oder Klick aufgeht, braucht den Zeiger: die gefangene Maus freigeben. Beim Menü hat
+      // Esc das schon getan. mausFrei merkt sich, dass die Szene selbst losgelassen hat — sonst öffnete das Loslassen
+      // zusätzlich das Menü.
+      mausFrei();
     }
   }
 
@@ -1573,7 +2018,7 @@ export function createZimmerSzene(canvas, opts = {}) {
 
   function treffer(e) {
     if (e === "mitte") strahlMitte();
-    else strahl(e);
+    else if (e !== "strahl") strahl(e); // "strahl": der Strahl steht schon (Zielhilfe)
     const spielTreffer = aktivesSpiel()?.treffer(ray);
     if (spielTreffer) return { spiel: spielTreffer };
     if (klickStuehle.size) {
@@ -1593,20 +2038,29 @@ export function createZimmerSzene(canvas, opts = {}) {
       const hit = ray.intersectObjects(objekte, rekursiv)[0];
       if (hit) kandidaten.push({ d: hit.distance, t: typeof ergebnis === "function" ? ergebnis(hit) : ergebnis });
     };
-    if (view?.phase === "lobby") pruefe(raum.regal.kartons.map((k) => k.mesh), (h) => ({ karton: h.object.userData.spiel }));
     pruefe(raum.chips.teile, { chips: true });
     pruefe(raum.limo.teile, { limo: true });
-    if (!anprobe) pruefe(katze.teile, { katze: true });
+    if (!anprobe && aktivOrt === KATZENRAUM) pruefe(katze.teile, { katze: true });
     if (kannLaufen() && !anprobe) {
       // ein anderer Blob: Kissen (oder Schneeball, wenn man welche hat)
       const andere = [];
-      for (const [key, f] of figuren) if (key.startsWith("p") && key !== `p${ich}` && !f.weg) andere.push(f.holder);
+      for (const [key, f] of figuren) if (key.startsWith("p") && key !== `p${ich}` && !f.weg && f.ortId === aktivOrt) andere.push(f.holder);
       pruefe(andere, (h) => {
         let o = h.object;
         while (o && o.userData.person === undefined) o = o.parent;
         return o ? (meinSchnee > 0 ? { blob: o.userData.person, schnee: true } : { blob: o.userData.person }) : null;
       }, true);
       pruefe(raum.umkleide.teile, { umkleide: true });
+      pruefe(raum.tueren.teile, (h) => ({ tuer: h.object.userData.tuer }));
+      pruefe(raum.furz.teile, { furz: true });
+      // Dart: gezielt wird mit dem Fadenkreuz (bzw. dem Klick) — der getroffene Punkt der Scheibe ist das Ziel
+      if (raum.dart) {
+        pruefe(raum.dart.teile, (h) => {
+          const l = raum.dart.gruppe.worldToLocal(h.point.clone());
+          dartZiel = { x: Math.round((l.x / raum.dart.radius) * 100) / 100, y: Math.round((l.y / raum.dart.radius) * 100) / 100 };
+          return { dart: true };
+        });
+      }
       if ((view?.sofa || []).includes(null)) pruefe(raum.sofa.teile, { sofa: true });
       pruefe(raum.licht.teile, { licht: true });
       pruefe(raum.fenster.teile, { fenster: true });
@@ -1715,6 +2169,24 @@ export function createZimmerSzene(canvas, opts = {}) {
     runter = null;
     handeln(treffer(e), e.pointerType === "touch");
   }
+  /** Fadenkreuz mit Zielhilfe: trifft die Bildmitte nur Boden oder nichts, gilt das nächste greifbare Ding im Ring. */
+  function trefferFaden() {
+    const mitte = treffer("mitte");
+    if (mitte && !mitte.boden) return mitte;
+    const hoch = ZIELHILFE;
+    const breit = (ZIELHILFE * canvas.clientHeight) / Math.max(1, canvas.clientWidth);
+    let best = null;
+    for (const [x, y] of ZIELHILFE_RING) {
+      ndc.set(x * breit, y * hoch);
+      ray.setFromCamera(ndc, camera);
+      const t = treffer("strahl");
+      if (!t || t.boden || t.spiel || t.d === undefined || (best && best.d <= t.d)) continue;
+      const z = fadenZiel(t);
+      if (z && !z.werfen) best = t;
+    }
+    return best || mitte;
+  }
+
   /**
    * Was Klick oder E bei gefangener Maus täte: ein Ding in Reichweite im Fadenkreuz, ein Blob als Schneeball-Ziel
    * (auch weiter weg), sonst mit Schnee in der Hand { werfen }; null = nichts (kein Hinweis am Fadenkreuz).
@@ -1738,7 +2210,7 @@ export function createZimmerSzene(canvas, opts = {}) {
   /** Klick oder E bei gefangener Maus: das Ding im Fadenkreuz benutzen (ohne Hinlaufen); Schnee in der Hand: werfen. */
   function interagieren(perKlick) {
     if (pausiert) return;
-    const z = fadenZiel(treffer("mitte"));
+    const z = fadenZiel(trefferFaden());
     if (!z) return;
     if (z.werfen) {
       if (perKlick) eigenerWurf(null, "mitte");
@@ -1787,6 +2259,14 @@ export function createZimmerSzene(canvas, opts = {}) {
       if (t.schnee) eigenerWurf(t, null);
       else hauen(t.blob);
     } else if (t.umkleide) zurUmkleide();
+    else if (t.tuer) zurTuer(t.tuer);
+    else if (t.furz) hinUnd(raum.furz.steh.x, raum.furz.steh.z, raum.furz.ort, () => opts.onGeste?.("furz"));
+    else if (t.dart) {
+      const ziel = { ...dartZiel };
+      // per Fadenkreuz: von dort werfen, wo man steht; per Klick aus der Ferne: erst vor die Scheibe treten
+      if (direktModus) opts.onGeste?.("dart", { dart: ziel });
+      else hinUnd(raum.dart.steh.x, raum.dart.steh.z, raum.dart.ort, () => opts.onGeste?.("dart", { dart: ziel }));
+    }
     else if (t.sofa) {
       // gleich nach einem Bissen oder Schluck nicht aufs Sofa: die Schale steht direkt davor, ein knapp verfehlter
       // Klick träfe sonst das Sofa (auch mit Fadenkreuz in Reichweite, wo die Klick-Sperre oben nicht gilt)
@@ -1823,7 +2303,7 @@ export function createZimmerSzene(canvas, opts = {}) {
     if (key === "chips") return out.copy(raum.chips.schale).setY(raum.chips.schale.y + 0.5);
     if (key === "umkleide") return out.copy(raum.umkleide.schild);
     if (key === "sofa") return out.set(SOFA.x, BODEN + 2.7, SOFA.z);
-    if (key === "licht") return out.set(LICHTSCHALTER.x, LICHTSCHALTER.y + 0.45, LICHTSCHALTER.z - 0.1);
+    if (key === "licht") return out.set(raum.licht.ort.x, raum.licht.ort.y + 0.45, raum.licht.ort.z - 0.1);
     if (key === "fenster") return out.set(FENSTER.x, FENSTER.bankY + 2.75, -RAUM + 0.1);
     if (key === "katze") return out.copy(katze.position).setY(katze.position.y + 1.25);
     if (key.startsWith("karton:")) return raum.regal.kartons.find((k) => k.id === key.slice(7))?.mesh.getWorldPosition(out) || null;
@@ -1832,7 +2312,7 @@ export function createZimmerSzene(canvas, opts = {}) {
     if (art === "person" || art === "bot") {
       let f = null;
       if (art === "person") f = figuren.get(`p${id}`);
-      else for (const [k, x] of figuren) if (k.startsWith(`b${id}:`) && !x.weg) f = x;
+      else for (const [k, x] of figuren) if (k.startsWith(`b${aktivOrt}:${id}:`) && !x.weg) f = x;
       if (!f || f.weg) return null;
       return out.copy(f.holder.position).setY(f.holder.position.y + KOPF + f.heben * GROESSE);
     }
@@ -1877,7 +2357,10 @@ export function createZimmerSzene(canvas, opts = {}) {
     steuern(dt, performance.now());
     if (camFolgt) folgeKamera();
     fovSetzen();
-    if (gesperrt && !kannLaufen()) mausFrei();
+    if (gesperrt && !kannLaufen()) {
+      sperreWieder = true;
+      mausFrei();
+    }
     // Kamera gleitet; leichtes Atmen, damit das Zimmer lebt
     const k = camSofort ? 1 : 1 - Math.exp(-dt * (camFolgt ? 4.5 : 2.6));
     camSofort = false;
@@ -1912,7 +2395,7 @@ export function createZimmerSzene(canvas, opts = {}) {
     if (gesperrt && fadenBild === 0) {
       camera.updateMatrixWorld();
       // Hinweis nur für Dinge in Reichweite (sonst bleibt das Fadenkreuz leer)
-      const ziel = fadenZiel(treffer("mitte"));
+      const ziel = fadenZiel(trefferFaden());
       const key = ziel ? JSON.stringify(ziel) : "";
       if (key !== zielKey) {
         zielKey = key;
@@ -1984,10 +2467,17 @@ export function createZimmerSzene(canvas, opts = {}) {
           // aufs Sofa geplumpst: einsinken und federn
           if (h.plumps) {
             f.plumps = 1;
-            sound.plumps(lautVon(f.holder.position));
+            if (f.ortId === aktivOrt) sound.plumps(lautVon(f.holder.position));
           }
           f.hop = null;
-          if (f.key === `p${ich}`) eigeneZeigen();
+          if (f.key === `p${ich}`) {
+            eigeneZeigen();
+            // aufgestanden: die Maus schaut gleich wieder um (ohne Extra-Klick ins Bild)
+            if (sperreWieder && kannLaufen()) {
+              sperreWieder = false;
+              mausFangen();
+            }
+          }
         }
       } else if (f.sitz === null && f.sofa === null && f.key !== `p${ich}` && f.ziel) {
         // fremder Blob: gleitet zur gemeldeten Position
@@ -2078,12 +2568,17 @@ export function createZimmerSzene(canvas, opts = {}) {
         }
       }
       f.av.group.scale.set(sx, sy, sx);
+      // Beine: sitzen, laufen (Schritttempo des Zimmers passt zum Jogging-Clip), sonst stehen
+      if ((f.sitz !== null || f.sofa !== null) && !f.hop) f.av.bewegung("sit");
+      else if (f.geht) f.av.bewegung("jog", { tempo: 1.15 });
+      else f.av.bewegung("idle");
       f.av.update(time, dt);
     }
 
     for (const [id, o] of Object.entries(spielObjekte)) {
-      // Spielwechsel: altes schrumpft weg, neues wächst herein
-      const soll = id === aktivId ? 1 : 0;
+      // jedes Spiel steht in seinem Raum; gerechnet wird nur, was gerade gezeichnet wird
+      const soll = 1;
+      if (id !== aktivId && !orte[id]?.gruppe.visible) continue;
       o.groesse += (soll - o.groesse) * (1 - Math.exp(-dt * 7));
       if (Math.abs(soll - o.groesse) < 0.002) o.groesse = soll;
       const s = Math.max(0.001, o.groesse);
@@ -2110,6 +2605,18 @@ export function createZimmerSzene(canvas, opts = {}) {
       }
     }
     raum.update(dt, time);
+    for (const p of dartPfeile) {
+      if (p.t >= 1) continue;
+      p.t = Math.min(1, p.t + dt / 0.32);
+      p.pfeil.position.lerpVectors(p.von, p.nach, p.t);
+      p.pfeil.position.y += Math.sin(p.t * Math.PI) * 0.25;
+      p.pfeil.lookAt(raum.dart.gruppe.localToWorld(tmpPan.copy(p.von).lerp(p.nach, Math.max(0, p.t - 0.05))));
+      if (p.t >= 1) {
+        // steckt: zeigt gerade aus der Scheibe heraus
+        p.pfeil.rotation.set(0, 0, 0);
+        sound.dart(lautVon(raum.dart.ort));
+      }
+    }
     // Lampe pendelt kaum merklich (Licht und Flackern regelt raum.update)
     raum.lampe.rotation.z = Math.sin(time * 0.5) * 0.012;
     gesten.update(dt);
@@ -2147,10 +2654,46 @@ export function createZimmerSzene(canvas, opts = {}) {
     // zweite bzw. dritte Bild neu berechnet — sie hinken dann ein Bild nach, was man nicht sieht.
     bildZeit += (dt - bildZeit) * 0.05;
     const schattenTakt = bildZeit > 0.03 ? 3 : bildZeit > 0.014 ? 2 : 1;
-    schattenBild = (schattenBild + 1) % schattenTakt;
+    schattenBild = (schattenBild + 1) % 12; // 12 ist durch jeden Takt (1–4) teilbar
     for (const l of schattenLichter) {
-      l.shadow.autoUpdate = schattenTakt === 1;
-      if (schattenTakt > 1 && schattenBild === 0) l.shadow.needsUpdate = true;
+      // das Mondlicht (schattenSelten) steht fest: im Dunkeln läuft sonst ein zweiter voller Schatten-Durchgang je Bild
+      const takt = l.userData.schattenSelten ? 4 : schattenTakt;
+      l.shadow.autoUpdate = takt === 1;
+      if (takt > 1 && schattenBild % takt === 0) l.shadow.needsUpdate = true;
+    }
+
+    // Die andere Licht-Fassung (hell ↔ dunkel) einmal vorbereiten, sobald das Zimmer steht: sonst übersetzt three.js
+    // alle Materialien erst beim ersten Umlegen des Schalters, und das Bild bleibt dabei kurz stehen.
+    if (bauReihe.length) {
+      bauBild += 1;
+      if (bauBild % 3 === 0) {
+        // jeden Raum gleich vorbereiten (Materialien übersetzen), sonst hakt der erste Blick durch eine Öffnung
+        const neu = baueOrt(bauReihe.shift());
+        if (view) hausSetzen(view, true);
+        renderer.compileAsync(neu.gruppe, camera, scene).catch(() => {});
+        // das Haus steht: was die Spiegel zeigen (ihr eigener Raum und der eigene Blob), dafür vorbereiten
+        if (!bauReihe.length) {
+          for (const ort of Object.values(orte)) if (ort.raum.umkleide.spiegel) fuerSpiegelVorbereiten(ort.gruppe);
+          if (meineFigur()) fuerSpiegelVorbereiten(meineFigur().holder);
+        }
+      }
+    }
+    if (view && !bauReihe.length && !orte[aktivOrt].dunkelBereit) {
+      vorabBilder += 1;
+      if (vorabBilder >= 90) {
+        orte[aktivOrt].dunkelBereit = true;
+        const an = raum.licht.an;
+        try {
+          raum.licht.lichterSichtbar(!an);
+          lampen.setAktiv(an);
+          renderer.compileAsync(orte[aktivOrt].gruppe, camera, scene).catch(() => {});
+        } catch {
+          /* dann eben erst beim Umlegen */
+        } finally {
+          raum.licht.lichterSichtbar(an);
+          lampen.setAktiv(!an);
+        }
+      }
     }
 
     renderer.render(scene, camera);
@@ -2175,8 +2718,11 @@ export function createZimmerSzene(canvas, opts = {}) {
     sound.windAn(false);
     for (const f of figuren.values()) figurEntsorgen(f);
     figuren.clear();
-    for (const s of stuehle.values()) s.stuhl.dispose();
-    stuehle.clear();
+    for (const ort of Object.values(orte)) {
+      for (const s of ort.stuehle.values()) s.stuhl.dispose();
+      ort.stuehle.clear();
+      ort.raum.dispose();
+    }
     for (const o of Object.values(spielObjekte)) o.dispose();
     federn.forEach((fe) => fe.material.dispose());
     [kissenMat, federMat, sternMat, limoGlasMat, limoSaftMat].forEach((m) => m.dispose());
@@ -2186,7 +2732,7 @@ export function createZimmerSzene(canvas, opts = {}) {
     lampen.dispose();
     camera.remove(fpBall);
     schnee.dispose();
-    raum.dispose();
+    dartMetall.dispose();
     renderer.dispose();
   }
 
@@ -2225,6 +2771,8 @@ export function createZimmerSzene(canvas, opts = {}) {
     },
     /** Prüfstand: eigener Ort, Chips holen, hinlaufen, hauen, Umkleide */
     _ort: () => ({ ...meinOrt }),
+    /** Prüfstand: der Raum, in dem man steht, welche Orte gerade gezeichnet werden und wo die Kamera ist */
+    _sicht: () => ({ aktiv: aktivOrt, orte: Object.values(orte).filter((o) => o.gruppe.visible).map((o) => o.id), kamera: { x: camera.position.x, z: camera.position.z } }),
     _chips: () => zuDenChips(),
     _limo: () => zurLimo(),
     _sofa: () => zumSofa(),

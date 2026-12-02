@@ -193,12 +193,12 @@ export default function AblageModal({
 
     return (
         <StandFenster
-            titel={istVitrine ? "Vitrine" : "Vorratskiste"}
+            titel={istVitrine ? "Schauplätze" : "Vorratskiste"}
             untertitel={istVitrine
-                ? "Was hier steht, sehen alle in der Welt — ansehen ja, anfassen nein"
+                ? "Auf jedem Altar im Anbau liegt ein Stück — Besucher sehen es in echter Größe und Farbe"
                 : "Lager für Ernte, Samen, Eier, Deko und Tiere — belegt keinen Rucksackplatz"}
             farbe={istVitrine ? "blau" : "gruen"}
-            bild={istVitrine ? "/garden-assets/tools/vitrine.png" : "/garden-assets/tools/kiste.png"}
+            bild={istVitrine ? "/garden-assets/icons/laden/altar.png" : "/garden-assets/tools/kiste.png"}
             onClose={onClose}
             onBack={onBack}
             kopfRechts={<NebenKnopfHolz onClick={onUmstellen} title="Das ganze Haus woanders hinstellen">Haus umstellen</NebenKnopfHolz>}
@@ -218,23 +218,23 @@ export default function AblageModal({
                     Bedienung. Der Server verschiebt, so viel jeweils hineinpasst. */}
                 <div className="flex shrink-0 items-center justify-center gap-2 md:flex-col">
                     <MitteKnopf onClick={onAllesEin} disabled={busy || rucksackGesamt === 0 || voll}
-                        title={voll ? `${istVitrine ? "Vitrine" : "Kiste"} ist voll` : "Alles einlagern"} />
+                        title={voll ? (istVitrine ? "Alle Altäre sind belegt" : "Kiste ist voll") : "Alles einlagern"} />
                     <MitteKnopf onClick={onAllesAus} disabled={busy || inhalt.length === 0} title="Alles herausholen" umgedreht />
                 </div>
                 <Seite
-                    titel={istVitrine ? "Vitrine" : "Kiste"}
+                    titel={istVitrine ? "Auf den Altären" : "Kiste"}
                     hinweis={`${inhalt.length} / ${max}`}
                     gruppen={inhaltGruppen}
                     aktion={onAuslagern}
                     richtung="aus"
                     busy={busy}
                     stil={istVitrine ? "vitrine" : "kiste"}
-                    leerText={istVitrine ? "Noch nichts ausgestellt." : "Die Kiste ist leer."}
+                    leerText={istVitrine ? "Noch nichts ausgestellt. Klick links auf ein Stück, um es auf einen Altar zu legen." : "Die Kiste ist leer."}
                 />
             </div>
             <p className="mt-4 text-[11px] leading-relaxed text-[#e8d7a8]">
                 {istVitrine
-                    ? "Größe, Sonderform und Wetter-Effekt bleiben erhalten — ausgestellt ist genau das, was du geerntet hast."
+                    ? "Größe, Sonderform und Wetter-Effekt bleiben erhalten — ausgestellt ist genau das, was du geerntet hast. Weitere Altäre gibt es im Werkzeugladen."
                     : "Zum Verkaufen musst du die Ernte erst wieder in den Rucksack legen; der Markt nimmt nur, was du dabeihast."}
             </p>
         </StandFenster>
@@ -246,15 +246,15 @@ export function FremdeVitrineModal({ owner, items, onClose }) {
     const s = STIL.vitrine;
     return (
         <StandFenster
-            titel={`Vitrine von ${owner || "unbekannt"}`}
+            titel={`Schauplätze von ${owner || "unbekannt"}`}
             untertitel={items.length ? `${items.length} ausgestellte Stücke` : "Noch nichts ausgestellt"}
             farbe="blau"
-            bild="/garden-assets/tools/vitrine.png"
+            bild="/garden-assets/icons/laden/altar.png"
             onClose={onClose}
         >
             <div className="mt-3 border-[4px] p-3" style={{ borderColor: "#6e4426", background: s.flaeche, boxShadow: `0 4px 0 0 ${HOLZ}` }}>
                 {items.length === 0 ? (
-                    <p className="py-8 text-center text-xs font-bold text-[#3b2516] opacity-75">Diese Vitrine steht noch leer.</p>
+                    <p className="py-8 text-center text-xs font-bold text-[#3b2516] opacity-75">Auf diesen Altären liegt noch nichts.</p>
                 ) : (
                     <div className="grid grid-cols-4 gap-1.5 gap-y-3 sm:grid-cols-6">
                         {items.map((item, i) => (

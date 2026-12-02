@@ -706,7 +706,9 @@ export function OverlayFrame({ st, title, progress, timer, pager, ticker, childr
   const root = {
     position: "relative",
     display: "flex",
-    fontFamily: OVERLAY_FONT,
+    fontFamily: st.fontFamily || OVERLAY_FONT,
+    // Schriften mit nur einer Stärke: der Browser soll keine Fettschrift vortäuschen (verschmiert)
+    ...(st.fontSingle ? { fontSynthesis: "none" } : null),
     color: st.textColor,
     textShadow: st.textShadow,
     "--wc-accent": accent,

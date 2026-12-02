@@ -144,6 +144,19 @@ const KING_PAUSE_MS = 4000;
 // (Frontend/src/pages/Blobby/zier.js); hier wird sie nur geprüft, je Verbindung gemerkt und weitergereicht.
 const cleanZier = (z) => (Number.isInteger(z) && z >= 0 && z <= 15 ? z : 0);
 const zierVon = (game, socketId) => game.zier?.get(socketId) || 0;
+// Weitere Laden-Designs (Frontend/src/pages/Blobby/designs.js): Stoff des Blobs, Ball und Platz — ebenfalls nur
+// kleine Zahlen, die der Server prüft, je Verbindung merkt und mit den Spielern weiterreicht.
+const LOOK_ARTEN = ['stoff', 'ball', 'platz'];
+const cleanDesign = (n) => (Number.isInteger(n) && n >= 0 && n <= 31 ? n : 0);
+const cleanLook = (l) => Object.fromEntries(LOOK_ARTEN.map((art) => [art, cleanDesign(l?.[art])]));
+const lookVon = (game, socketId) => game.look?.get(socketId) || cleanLook(null);
+// Blobby 3D zeigt die Blobs aus Worldflip (Frontend/src/pages/Worldflip/skins.js): Farbe, Hut, Gesicht, Muster,
+// Outfit, Accessoire als kleine Zahlen. Auch hier weiß nur der Browser, was sie bedeuten.
+const SKIN_TEILE = ['c', 'h', 'f', 'm', 'o', 'a'];
+const cleanSkin = (k) => (k && typeof k === 'object'
+  ? Object.fromEntries(SKIN_TEILE.map((t) => [t, Number.isInteger(k[t]) && k[t] >= 0 && k[t] < 64 ? k[t] : 0]))
+  : null);
+const skinVon = (game, socketId) => game.skin?.get(socketId) || null;
 
 const hasRule = (settings, rule) => (settings.party || []).includes(rule);
 const scoreToWin = (settings) => (settings.koenig ? KING_SCORE : SCORE_TO_WIN);
@@ -196,7 +209,8 @@ function sanitizeSettings(raw = {}, prev = defaultSettings()) {
     crossNet: typeof raw.crossNet === "boolean" ? raw.crossNet : prev.crossNet,
     // Mit zwei Bällen lässt sich nicht sinnvoll mitzählen, wer wie oft dran war
     maxTouches: party.includes("doppelball") ? 0 : Number(raw.maxTouches) === 3 ? 3 : 0,   // 0 = unbegrenzt
-    powerups: typeof raw.powerups === "boolean" ? raw.powerups : prev.powerups,
+    // Blobby 3D spielt ohne Powerups (18.11.2026)
+    powerups: field === "beach" ? false : typeof raw.powerups === "boolean" ? raw.powerups : prev.powerups,
     field,
     party,
     koenig,
@@ -834,7 +848,7 @@ function sanitize(game) {
     // rtt/jit werden vom Client gemeldet (bv:rtt) und nur weiterverteilt — beide Seiten
     // sollen die Verbindungsqualität des jeweils anderen sehen.
     players[slot] = p
-      ? { name: p.name, connected: p.connected, rtt: p.rtt ?? null, jit: p.jit ?? null, conn: p.conn ?? 0, zier: p.zier || 0 }
+      ? { name: p.name, connected: p.connected, rtt: p.rtt ?? null, jit: p.jit ?? null, conn: p.conn ?? 0, zier: p.zier || 0, ...cleanLook(p.look), skin: p.skin || null }
       : null;
   }
   return {
@@ -1082,6 +1096,8 @@ function newGame(code, settings) {
     hostSlot: 1,
     players: { 1: null, 2: null, 3: null, 4: null },
     spectators: new Map(),
+    look: new Map(),         // socketId → { stoff, ball, platz } (cleanLook), wie zier
+    skin: new Map(),         // socketId → Worldflip-Blob für Blobby 3D (cleanSkin)
     zier: new Map(),         // socketId → Accessoire (cleanZier), auch für Zuschauer, die später nachrücken
     rematch: { 1: false, 2: false, 3: false, 4: false },
     pendingFinish: 0,
@@ -1138,7 +1154,7 @@ function scheduleKingRotation(game) {
 // Zuschauer auf einen freien Platz setzen (König: der Nächste aus der Warteschlange)
 function promoteSpectator(game, slot, socketId, name, io) {
   game.spectators.delete(socketId);
-  game.players[slot] = { name, connected: true, socketId, disconnectTimer: null, conn: ++connCounter, zier: zierVon(game, socketId) };
+  game.players[slot] = { name, connected: true, socketId, disconnectTimer: null, conn: ++connCounter, zier: zierVon(game, socketId), look: lookVon(game, socketId), skin: skinVon(game, socketId) };
   socketIndex.set(socketId, { code: game.code, role: "player", slot });
   game.world.inputs[slot] = blankInput(game.world.frame);
   io.to(socketId).emit("bv:slot", { slot, spectator: false, reason: "koenig" });
@@ -1226,7 +1242,9 @@ function registerBlobbySocket(socket, io) {
     const code = generateCode();
     const game = newGame(code, settings);
     game.zier.set(socket.id, cleanZier(payload.zier));
-    game.players[1] = { name, connected: true, socketId: socket.id, disconnectTimer: null, conn: ++connCounter, zier: zierVon(game, socket.id) };
+    game.look.set(socket.id, cleanLook(payload.look));
+    game.skin.set(socket.id, cleanSkin(payload.skin));
+    game.players[1] = { name, connected: true, socketId: socket.id, disconnectTimer: null, conn: ++connCounter, zier: zierVon(game, socket.id), look: lookVon(game, socket.id), skin: skinVon(game, socket.id) };
     games.set(code, game);
     socket.join(code);
     socketIndex.set(socket.id, { code, role: "player", slot: 1 });
@@ -1245,6 +1263,8 @@ function registerBlobbySocket(socket, io) {
 
     game.spectators.delete(socket.id);
     game.zier.set(socket.id, cleanZier(payload.zier));
+    game.look.set(socket.id, cleanLook(payload.look));
+    game.skin.set(socket.id, cleanSkin(payload.skin));
     const seats = slotsFor(game.settings);
 
     // Reconnect: derselbe Name hält den Sitzplatz für die Gnadenfrist
@@ -1256,6 +1276,8 @@ function registerBlobbySocket(socket, io) {
         p.socketId = socket.id;
         p.conn = ++connCounter;
         p.zier = zierVon(game, socket.id);
+        p.look = lookVon(game, socket.id);
+        p.skin = skinVon(game, socket.id);
         socket.join(code);
         socketIndex.set(socket.id, { code, role: "player", slot });
         game.world.inputs[slot] = blankInput(game.world.frame);
@@ -1269,7 +1291,7 @@ function registerBlobbySocket(socket, io) {
     const slot = seats.find((s) => !game.players[s]);
 
     if (slot) {
-      game.players[slot] = { name, connected: true, socketId: socket.id, disconnectTimer: null, conn: ++connCounter, zier: zierVon(game, socket.id) };
+      game.players[slot] = { name, connected: true, socketId: socket.id, disconnectTimer: null, conn: ++connCounter, zier: zierVon(game, socket.id), look: lookVon(game, socket.id), skin: skinVon(game, socket.id) };
       socket.join(code);
       socketIndex.set(socket.id, { code, role: "player", slot });
       startIfReady(game, io);
@@ -1466,6 +1488,8 @@ function handleLeave(socket, io, { immediate }) {
   if (entry.role === "spectator") {
     game.spectators.delete(socket.id);
     game.zier?.delete(socket.id);
+    game.look?.delete(socket.id);
+    game.skin?.delete(socket.id);
     broadcastOrCleanup(io, game);
     return;
   }
@@ -1542,7 +1566,7 @@ module.exports = {
   registerBlobbySocket,
   blobbyStats,
   // Nur für Tests: Welt und Raumablauf ohne Netz durchspielen
-  _intern: { newGame, newWorld, stepWorld, sanitizeSettings, snapshot, sanitize, crownKing, rotateKing, freeSlot, games, socketIndex, hasWon, netTopY, PARTY_RULES, KING_SCORE, cleanZier, zierVon, promoteSpectator },
+  _intern: { newGame, newWorld, stepWorld, sanitizeSettings, snapshot, sanitize, crownKing, rotateKing, freeSlot, games, socketIndex, hasWon, netTopY, PARTY_RULES, KING_SCORE, cleanZier, zierVon, cleanLook, lookVon, cleanSkin, skinVon, promoteSpectator },
   // für Tests / den Client-Renderer: dieselben Maße, damit nichts auseinanderläuft
   BLOBBY_CONSTANTS: {
     WORLD_H, GROUND_Y, FIELD_W,

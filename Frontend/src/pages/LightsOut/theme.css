@@ -180,40 +180,10 @@
 }
 .lo-goal i { font-style: normal; font-size: 12px; font-weight: 500; color: rgba(217, 212, 199, 0.6); }
 
-/* Zahlenschloss: gefundene Schnitzereien unter dem Ziel, Eingabefeld unter dem Fadenkreuz */
+/* Zahlenschloss: gefundene Schnitzereien unter dem Ziel (das Schloss selbst hängt als Gegenstand an der Tür) */
 .lo-sym { width: 16px; height: 16px; flex: none; }
 .lo-notes { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 4px; font-size: 13px; color: rgba(217, 212, 199, 0.8); }
 .lo-notes span { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
-.lo-code {
-  position: absolute;
-  top: calc(50% + 78px);
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 16px;
-  pointer-events: none;
-  background: rgba(10, 9, 8, 0.78);
-  border: 1px solid rgba(217, 212, 199, 0.18);
-  border-radius: 4px;
-}
-.lo-code-row { display: flex; gap: 10px; }
-.lo-code-cell {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  width: 52px;
-  padding: 8px 0;
-  border: 1px solid rgba(217, 212, 199, 0.22);
-  border-radius: 3px;
-  color: #d9d4c7;
-}
-.lo-code-cell .lo-sym { width: 24px; height: 24px; }
-.lo-code-cell b { font-size: 22px; font-variant-numeric: tabular-nums; }
-.lo-code small { font-size: 11px; color: rgba(217, 212, 199, 0.5); }
 .lo-time {
   position: absolute;
   top: 18px;
@@ -294,6 +264,16 @@
   pointer-events: none;
   background: repeating-linear-gradient(to bottom, #000 0, #000 7vh, transparent 7vh, transparent 10vh);
   opacity: 0.92;
+}
+
+/* Türspion: runder Ausschnitt in der Bildmitte, am Rand dunkler wie durch eine kleine Linse */
+.lo-peephole {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at center, transparent 0, transparent 17vmin, rgba(0, 0, 0, 0.5) 25vmin, #000 29vmin),
+    #0000;
 }
 
 /* ── Erwischt ─────────────────────────────────────────────────────── */
@@ -616,3 +596,20 @@ button.lo-back { background: transparent; font: inherit; cursor: pointer; }
 .lo-gpu code { font-size: 12px; color: #f0d2c8; }
 .lo-menu-inner.is-center .lo-gpu { max-width: 440px; }
 .lo-gpu-name { font-weight: 600; color: rgba(217, 212, 199, 0.85); }
+
+/* Fundstücke sehen je nach Art anders aus: Foto mit weißem Rand, Prospekt vergilbt mit Bild daneben, Brief in
+   Handschrift auf liniertem Papier, Karton als Packzettel, Postkarten als Stapel */
+.lo-note-bild { display: block; width: 100%; height: auto; margin: 0 0 14px; border-radius: 1px; }
+.lo-note-sheet.is-foto { width: min(620px, 100%); padding: 16px 16px 12px; background: #ece7da; transform: rotate(1.2deg); }
+.lo-note-sheet.is-foto .lo-note-bild { max-height: 56vh; width: auto; max-width: 100%; margin: 0 auto 14px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18); }
+.lo-note-sheet.is-foto p { font-family: 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive; font-size: 16px; line-height: 1.5; color: #2a2620; }
+.lo-note-sheet.is-prospekt { width: min(760px, 100%); background: #cdbf9a; transform: rotate(-0.4deg); display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); column-gap: 22px; align-items: start; }
+.lo-note-sheet.is-prospekt .lo-note-bild { grid-row: 1 / span 3; margin: 0; box-shadow: 2px 0 0 rgba(60, 40, 20, 0.25); }
+.lo-note-sheet.is-prospekt p { font-family: Georgia, 'Times New Roman', serif; font-size: 16px; line-height: 1.55; color: #33271a; }
+.lo-note-sheet.is-prospekt small { grid-column: 2; }
+.lo-note-sheet.is-brief { width: min(600px, 100%); background: repeating-linear-gradient(#e9e4d4 0 31px, #b9c3cc 31px 32px); transform: rotate(-1deg); }
+.lo-note-sheet.is-brief p { font-family: 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive; font-size: 17px; line-height: 32px; color: #1f2a44; }
+.lo-note-sheet.is-karton { background: #b08d62; color: #20170c; transform: rotate(0.5deg); }
+.lo-note-sheet.is-karton b { color: #20170c; }
+.lo-note-sheet.is-karten { background: #e3ddc8; border-left: 10px solid #8a2f24; transform: rotate(0.8deg); }
+@media (max-width: 640px) { .lo-note-sheet.is-prospekt { display: block; } .lo-note-sheet.is-prospekt .lo-note-bild { max-width: 200px; margin: 0 auto 12px; } }

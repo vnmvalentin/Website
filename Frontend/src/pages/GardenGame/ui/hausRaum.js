@@ -7,6 +7,20 @@ export const W = 200;
 export const H = 124;
 export const WAND_UNTEN = 46; // ab hier Fußboden
 export const TUER = { x0: 88, x1: 112 };
+// Anbau (22.11.2026): der Schauraum rechts neben dem Wohnraum, in dem die Altäre stehen. Der Raum ist dann
+// W + ANBAU_W breit; zwischen beiden steht eine Wand mit Durchgang (DURCHGANG = freie Höhe im Boden).
+export const ANBAU_W = 140;
+// Liegt zwischen Mülleimer (hinten) und Bett (vorn): weiter unten verdeckte das Bett den halben Durchgang.
+export const DURCHGANG = { y0: 56, y1: 86 };
+// Fischzimmer (22.11.2026): ein zweiter Anbau LINKS vom Wohnraum, in dem das Aquarium die ganze Rückwand füllt.
+// Er liegt bei negativen x (−LINKS_W … 0) — so bleiben alle bisherigen Plätze im Wohnraum und im rechten Anbau, wo
+// sie sind. DURCHGANG_L = freie Höhe in der linken Trennwand.
+export const LINKS_W = 130;
+export const DURCHGANG_L = { y0: 60, y1: 90 };
+/** So viele Bilder hängen höchstens in der Galerie über dem Aquarium. */
+export const GALERIE_PLAETZE = 4;
+/** Wandbilder aus dem Gold-Shop (Backend core/reskins.js, Kategorie wandbild) — dieselben IDs, hier gemalt. */
+export const WANDBILDER = ["sonnenblumen", "berge", "fisch", "katze", "leuchtturm", "sternennacht", "wappen"];
 
 export function leinwand(w, h) {
     const c = document.createElement("canvas");
@@ -96,26 +110,39 @@ const THEMEN = {
     },
 };
 
-export function zeichneRaum(thema, nacht = false) {
+/**
+ * @param {object} [opts]
+ * @param {boolean} [opts.anbau]  mit Schauraum rechts (ANBAU_W breiter)
+ * @param {string|null} [opts.bild]  Wandbild aus dem Gold-Shop statt des Bilds, das zum Zimmer gehört
+ * @param {boolean} [opts.links]  mit Fischzimmer links (die Fläche wird LINKS_W breiter, x = 0 bleibt der Wohnraum)
+ * @param {string[]} [opts.galerie]  Wandbilder, die im Fischzimmer über dem Aquarium hängen
+ * @param {number} [opts.huelle]  nur ein leerer Raum dieser Breite (Boden, Wand, Seitenwände) — Baustein fürs Fischzimmer
+ */
+export function zeichneRaum(thema, nacht = false, { anbau = false, bild = null, links = false, galerie = [], huelle = 0 } = {}) {
     const T = { ...STANDARD, ...(THEMEN[thema] || {}) };
-    const c = leinwand(W, H);
-    const p = malerFuer(c.getContext("2d"));
+    const B = huelle || (anbau ? W + ANBAU_W : W);
+    const L = links && !huelle ? LINKS_W : 0;
+    const c = leinwand(L + B, H);
+    const g = c.getContext("2d");
+    // Alles Bisherige rechnet ab x = 0 (Wohnraum); das Fischzimmer liegt davor bei negativen x
+    g.translate(L, 0);
+    const p = malerFuer(g);
 
     // Boden
     if (T.boden === "holz") {
         for (let y = WAND_UNTEN, reihe = 0; y < H; y += 6, reihe++) {
-            p(T.diele[reihe % 2], 0, y, W, 6);
-            p(T.dieleLicht, 0, y, W, 1);
-            p(T.fuge, 0, y + 5, W, 1);
-            for (let x = (reihe * 17) % 29; x < W; x += 29 + Math.floor(hash(x, reihe) * 14)) p(T.fuge, x, y, 1, 5);
-            for (let x = 0; x < W; x += 3) if (hash(x, y) < 0.16) p(T.maser, x, y + 2 + (hash(y, x) < 0.5 ? 0 : 1), 2, 1);
+            p(T.diele[reihe % 2], 0, y, B, 6);
+            p(T.dieleLicht, 0, y, B, 1);
+            p(T.fuge, 0, y + 5, B, 1);
+            for (let x = (reihe * 17) % 29; x < B; x += 29 + Math.floor(hash(x, reihe) * 14)) p(T.fuge, x, y, 1, 5);
+            for (let x = 0; x < B; x += 3) if (hash(x, y) < 0.16) p(T.maser, x, y + 2 + (hash(y, x) < 0.5 ? 0 : 1), 2, 1);
         }
     } else {
         // Fliesen, Steinplatten oder Metallplatten: Raster mit Lichtkante und Fuge
         const gr = T.boden === "stein" ? 12 : 10;
         for (let y = WAND_UNTEN, r = 0; y < H; y += gr, r++) {
             const versatz = T.boden === "stein" && r % 2 ? gr / 2 : 0;
-            for (let x = -versatz, s = 0; x < W; x += gr, s++) {
+            for (let x = -versatz, s = 0; x < B; x += gr, s++) {
                 p(T.diele[(r + s) % 2], x, y, gr, gr);
                 p(T.dieleLicht, x, y, gr, 1);
                 p(T.dieleLicht, x, y, 1, gr);
@@ -128,32 +155,33 @@ export function zeichneRaum(thema, nacht = false) {
     }
 
     // Rückwand
-    p(T.balken[0], 0, 0, W, 5);
-    p(T.balken[1], 0, 4, W, 1);
-    p(T.tapete, 0, 5, W, 29);
+    p(T.balken[0], 0, 0, B, 5);
+    p(T.balken[1], 0, 4, B, 1);
+    p(T.tapete, 0, 5, B, 29);
     if (T.wand === "streifen") {
-        for (let x = 0; x < W; x += 8) p(T.streifen, x, 5, 2, 29);
-        for (let x = 4; x < W; x += 8) for (let y = 9; y < 33; y += 7) p(T.tupfen, x + ((y / 7) % 2 ? 1 : 0), y, 1, 1);
+        for (let x = 0; x < B; x += 8) p(T.streifen, x, 5, 2, 29);
+        for (let x = 4; x < B; x += 8) for (let y = 9; y < 33; y += 7) p(T.tupfen, x + ((y / 7) % 2 ? 1 : 0), y, 1, 1);
     } else if (T.wand === "ziegel") {
         for (let y = 5, r = 0; y < 34; y += 5, r++) {
-            p(T.streifen, 0, y + 4, W, 1);
-            for (let x = r % 2 ? 0 : 6; x < W; x += 12) p(T.streifen, x, y, 1, 5);
-            for (let x = 0; x < W; x += 4) if (hash(x, y) < 0.2) p(T.tupfen, x, y + 1, 2, 1);
+            p(T.streifen, 0, y + 4, B, 1);
+            for (let x = r % 2 ? 0 : 6; x < B; x += 12) p(T.streifen, x, y, 1, 5);
+            for (let x = 0; x < B; x += 4) if (hash(x, y) < 0.2) p(T.tupfen, x, y + 1, 2, 1);
         }
     } else if (T.wand === "paneele") {
-        for (let x = 0; x < W; x += 20) { p(T.streifen, x, 5, 1, 29); p(T.tupfen, x + 2, 7, 1, 1); p(T.tupfen, x + 17, 7, 1, 1); p(T.tupfen, x + 2, 31, 1, 1); p(T.tupfen, x + 17, 31, 1, 1); }
-        p(T.streifen, 0, 19, W, 1);
+        for (let x = 0; x < B; x += 20) { p(T.streifen, x, 5, 1, 29); p(T.tupfen, x + 2, 7, 1, 1); p(T.tupfen, x + 17, 7, 1, 1); p(T.tupfen, x + 2, 31, 1, 1); p(T.tupfen, x + 17, 31, 1, 1); }
+        p(T.streifen, 0, 19, B, 1);
     } else if (T.wand === "bretter") {
-        for (let x = 0; x < W; x += 7) { p(T.streifen, x, 5, 1, 29); if (hash(x, 3) < 0.6) p(T.tupfen, x + 3, 8 + Math.floor(hash(3, x) * 20), 1, 2); }
+        for (let x = 0; x < B; x += 7) { p(T.streifen, x, 5, 1, 29); if (hash(x, 3) < 0.6) p(T.tupfen, x + 3, 8 + Math.floor(hash(3, x) * 20), 1, 2); }
     }
-    p(T.leiste, 0, 34, W, 1);
-    p(T.bretter, 0, 35, W, 1);
-    p(T.vertaefelung, 0, 36, W, 8);
-    for (let x = 5; x < W; x += 10) p(T.bretter, x, 36, 1, 8);
-    for (let x = 0; x < W; x += 10) p(T.vertLicht, x + 1, 37, 3, 1);
-    p(T.sockel, 0, 44, W, 2);
-    p("rgba(0,0,0,0.18)", 0, 46, W, 3);
+    p(T.leiste, 0, 34, B, 1);
+    p(T.bretter, 0, 35, B, 1);
+    p(T.vertaefelung, 0, 36, B, 8);
+    for (let x = 5; x < B; x += 10) p(T.bretter, x, 36, 1, 8);
+    for (let x = 0; x < B; x += 10) p(T.vertLicht, x + 1, 37, 3, 1);
+    p(T.sockel, 0, 44, B, 2);
+    p("rgba(0,0,0,0.18)", 0, 46, B, 3);
 
+    if (!huelle) {
     // Fenster mit Vorhängen und Blick nach draußen
     p(T.balken[0], 78, 7, 44, 1);
     p(T.rahmen, 86, 9, 28, 22);
@@ -250,7 +278,57 @@ export function zeichneRaum(thema, nacht = false) {
             p("#ffffff", 141, 18, 1, 1);
         },
     };
-    (schmuck[T.wandbild] || schmuck.landschaft)();
+    // Gekaufte Wandbilder (Gold-Shop): alle in derselben Fläche wie das Bild des Zimmers (x 131–153, y 10–28)
+    const rahmen = (aussen, innen) => { p(aussen, 132, 11, 20, 16); p(innen, 133, 12, 18, 14); };
+    Object.assign(schmuck, {
+        sonnenblumen: () => {
+            rahmen("#8a6a20", "#e0b24a"); p("#bfe3f2", 134, 13, 16, 12); p("#8a5a32", 134, 22, 16, 3);
+            p("#4a78b5", 140, 19, 4, 5); p("#6a98d5", 140, 19, 4, 1);
+            for (const [x, y] of [[137, 14], [141, 13], [145, 15]]) { p("#f2c14e", x, y, 3, 3); p("#f6d68a", x, y, 1, 1); p("#6e4426", x + 1, y + 1, 1, 1); }
+            p("#3f7a35", 138, 17, 1, 3); p("#3f7a35", 142, 16, 1, 3); p("#3f7a35", 146, 18, 1, 2); p("#5f9a43", 139, 18, 1, 1);
+        },
+        berge: () => {
+            rahmen("#4a2f1c", "#8a5a32"); p("#9fd3e6", 134, 13, 16, 7); p("#3a82b8", 134, 20, 16, 5); p("#6ab0d8", 134, 20, 16, 1);
+            for (let i = 0; i < 6; i++) { p("#7d858c", 136 + i, 19 - i, 12 - 2 * i < 1 ? 1 : 12 - 2 * i, 1); }
+            p("#ffffff", 141, 14, 2, 1); p("#ffffff", 140, 15, 4, 1); p("#5d656a", 143, 16, 3, 3);
+            p("#3f7a35", 134, 19, 3, 1); p("#3f7a35", 147, 19, 3, 1); p("#f2d36b", 147, 14, 2, 2);
+        },
+        fisch: () => {
+            // Brett mit präpariertem Fisch
+            for (let y = 13; y < 26; y++) { const e = Math.abs(y - 19) > 4 ? 2 : Math.abs(y - 19) > 2 ? 1 : 0; p("#6e4426", 131 + e, y, 22 - 2 * e, 1); }
+            for (let y = 14; y < 25; y++) { const e = Math.abs(y - 19) > 3 ? 2 : Math.abs(y - 19) > 1 ? 1 : 0; p("#a8743f", 132 + e, y, 20 - 2 * e, 1); }
+            p("#5a8a6a", 137, 17, 10, 5); p("#3f6a4a", 137, 17, 10, 1); p("#cfe0c8", 138, 20, 8, 2); p("#5a8a6a", 147, 18, 2, 3);
+            p("#3f6a4a", 133, 16, 3, 2); p("#3f6a4a", 133, 21, 3, 2); p("#5a8a6a", 135, 18, 2, 3);
+            p("#ffffff", 146, 18, 1, 1); p("#2b1d12", 147, 18, 1, 1); p("#e0b24a", 140, 25, 4, 1);
+        },
+        katze: () => {
+            rahmen("#8a6a20", "#f6d68a"); p("#3a2a4a", 134, 13, 16, 12);
+            p("#e8862a", 138, 17, 8, 7); p("#e8862a", 138, 15, 2, 2); p("#e8862a", 144, 15, 2, 2); p("#f6a85a", 139, 17, 6, 1);
+            p("#ffffff", 140, 21, 4, 3); p("#3f7a35", 139, 19, 2, 1); p("#3f7a35", 143, 19, 2, 1); p("#2b1d12", 140, 19, 1, 1); p("#2b1d12", 144, 19, 1, 1);
+            p("#e85a8a", 141, 21, 2, 1); p("#c8601a", 141, 16, 2, 1);
+        },
+        leuchtturm: () => {
+            rahmen("#d8d0b8", "#ffffff"); p("#bfe3f2", 134, 13, 16, 8); p("#3a82b8", 134, 21, 16, 4); p("#6ab0d8", 136, 22, 3, 1); p("#6ab0d8", 145, 23, 3, 1);
+            p("#ffffff", 140, 15, 4, 8); p("#c8403a", 140, 16, 4, 2); p("#c8403a", 140, 20, 4, 2); p("#3b3b44", 140, 14, 4, 1); p("#f2d36b", 141, 13, 2, 1);
+            p("#7d858c", 138, 23, 8, 2); p("#f6e6a0", 144, 13, 5, 1); p("#f2d36b", 135, 14, 2, 2);
+        },
+        sternennacht: () => {
+            rahmen("#1e1a26", "#3a3248"); p("#1e2a6a", 134, 13, 16, 12);
+            for (let y = 13; y < 22; y++) for (let x = 134; x < 150; x++) { if (Math.sin((x - 134) * 0.9 + (y - 13) * 1.3) > 0.72) p("#3a5ab8", x, y, 1, 1); }
+            for (const [x, y] of [[136, 14], [140, 16], [144, 14], [138, 19], [147, 18]]) { p("#f2d36b", x, y, 1, 1); p("#fff6c4", x, y, 1, 1); }
+            p("#f2d36b", 146, 13, 3, 3); p("#1e2a6a", 147, 13, 2, 2);
+            p("#142040", 134, 22, 16, 3); p("#0c1020", 137, 17, 2, 8); p("#0c1020", 136, 20, 1, 5); p("#f2c14e", 143, 23, 1, 1); p("#f2c14e", 146, 23, 1, 1);
+        },
+        wappen: () => {
+            for (let y = 10; y < 28; y++) { const e = y < 20 ? 0 : Math.ceil((y - 19) * 0.9); p("#8a6a20", 133 + e, y, 18 - 2 * e, 1); }
+            for (let y = 11; y < 27; y++) { const e = y < 20 ? 0 : Math.ceil((y - 19) * 0.9); if (16 - 2 * e > 0) { p("#a8302a", 134 + e, y, Math.ceil((16 - 2 * e) / 2), 1); p("#e0b24a", 134 + e + Math.ceil((16 - 2 * e) / 2), y, Math.floor((16 - 2 * e) / 2), 1); } }
+            p("#f6d68a", 134, 11, 16, 1);
+            // Ähre links, Karotte rechts
+            p("#f2d36b", 137, 13, 1, 7); p("#f2d36b", 136, 14, 1, 1); p("#f2d36b", 138, 15, 1, 1); p("#f2d36b", 136, 16, 1, 1); p("#f2d36b", 138, 17, 1, 1);
+            p("#e8862a", 145, 15, 2, 4); p("#e8862a", 145, 19, 1, 2); p("#3f7a35", 145, 13, 2, 2); p("#3f7a35", 144, 13, 1, 1); p("#3f7a35", 147, 13, 1, 1);
+        },
+    });
+    (schmuck[bild] || schmuck[T.wandbild] || schmuck.landschaft)();
 
     // Teppich
     const [tRand, tFlaeche, tBorte, tMuster, tFransen] = T.teppich;
@@ -267,20 +345,101 @@ export function zeichneRaum(thema, nacht = false) {
     }
     for (let x = 71; x < 129; x += 2) { p(tFransen, x, 71, 1, 1); p(tFransen, x, 98, 1, 1); }
 
+    // Anbau: Trennwand mit Durchgang, Wimpelkette an der Rückwand, Läufer zwischen den beiden Altarreihen
+    if (anbau) {
+        for (const [y, h] of [[0, DURCHGANG.y0], [DURCHGANG.y1, H - DURCHGANG.y1]]) {
+            p(T.seite[0], W - 5, y, 6, h);
+            p(T.seite[1], W - 6, y, 1, h);
+            p(T.seite[1], W + 1, y, 1, h);
+        }
+        // Türsturz und Schwelle
+        p(T.balken[0], W - 6, DURCHGANG.y0 - 2, 8, 2);
+        p(T.balken[1], W - 6, DURCHGANG.y0 - 1, 8, 1);
+        p(T.balken[0], W - 6, DURCHGANG.y1, 8, 2);
+        // Schwelle: zwei schmale Leisten, der Boden läuft durch (eine farbige Fläche sah wie ein Balken aus)
+        p(T.fuge, W - 6, DURCHGANG.y0, 1, DURCHGANG.y1 - DURCHGANG.y0);
+        p(T.fuge, W + 1, DURCHGANG.y0, 1, DURCHGANG.y1 - DURCHGANG.y0);
+        // Wimpelkette
+        p(T.sockel, W + 8, 8, ANBAU_W - 16, 1);
+        for (let x = W + 10, i = 0; x < B - 12; x += 8, i++) {
+            const farbe = [T.vorhang[0], tBorte, T.vorhang[2], tMuster][i % 4];
+            p(farbe, x, 9, 5, 1); p(farbe, x + 1, 10, 3, 1); p(farbe, x + 2, 11, 1, 1);
+        }
+        // Läufer
+        p(tRand, W + 12, 62, ANBAU_W - 26, 16);
+        p(tFlaeche, W + 13, 63, ANBAU_W - 28, 14);
+        p(tBorte, W + 15, 65, ANBAU_W - 32, 1);
+        p(tBorte, W + 15, 74, ANBAU_W - 32, 1);
+        for (let x = W + 20; x < B - 20; x += 8) p(tMuster, x, 69, 4, 2);
+        for (let y = 63; y < 77; y += 2) { p(tFransen, W + 11, y, 1, 1); p(tFransen, B - 14, y, 1, 1); }
+    }
+
+    // Fischzimmer: ein leerer Raum derselben Machart links davor, Durchgang in der Trennwand, Galerie über dem Becken
+    if (links) {
+        const zimmer = zeichneRaum(thema, nacht, { huelle: LINKS_W + 6 });
+        g.drawImage(zimmer, -LINKS_W, 0);
+        // Durchgang: Bodenstück aus dem Zimmer über die Trennwand legen, dazu Sturz und Schwellen
+        const hoch = DURCHGANG_L.y1 - DURCHGANG_L.y0;
+        g.drawImage(zimmer, 30, DURCHGANG_L.y0, 7, hoch, -1, DURCHGANG_L.y0, 7, hoch);
+        p(T.balken[0], -1, DURCHGANG_L.y0 - 2, 8, 2);
+        p(T.balken[1], -1, DURCHGANG_L.y0 - 1, 8, 1);
+        p(T.balken[0], -1, DURCHGANG_L.y1, 8, 2);
+        p(T.fuge, -1, DURCHGANG_L.y0, 1, hoch);
+        p(T.fuge, 6, DURCHGANG_L.y0, 1, hoch);
+        // Galerie: gekaufte Wandbilder nebeneinander, an derselben Höhe wie das Bild im Wohnraum (x 132–152)
+        const bilder = (Array.isArray(galerie) ? galerie : []).filter((id) => schmuck[id]).slice(0, GALERIE_PLAETZE);
+        bilder.forEach((id, i) => {
+            const zielX = -LINKS_W + 10 + i * 30;
+            g.save();
+            g.translate(zielX - 132, 0);
+            schmuck[id]();
+            g.restore();
+        });
+    }
+    }
+
     // Seitenwände und Vorderkante mit Türöffnung
-    p(T.seite[0], 0, 0, 5, H);
-    p(T.seite[1], 5, 0, 1, H);
-    p(T.seite[0], W - 5, 0, 5, H);
-    p(T.seite[1], W - 6, 0, 1, H);
+    if (links) {
+        // linke Wand des Wohnraums = Trennwand zum Fischzimmer: nur ober- und unterhalb des Durchgangs
+        for (const [y, h] of [[0, DURCHGANG_L.y0 - 2], [DURCHGANG_L.y1 + 2, H - DURCHGANG_L.y1 - 2]]) { p(T.seite[0], 0, y, 5, h); p(T.seite[1], 5, y, 1, h); }
+    } else {
+        p(T.seite[0], 0, 0, 5, H);
+        p(T.seite[1], 5, 0, 1, H);
+    }
+    p(T.seite[0], B - 5, 0, 5, H);
+    p(T.seite[1], B - 6, 0, 1, H);
+    if (huelle) {
+        // leerer Raum: Vorderkante ohne Tür
+        p(T.vorne, 0, H - 4, B, 4);
+        p(T.seite[0], 0, H - 5, B, 1);
+        return c;
+    }
     p(T.vorne, 0, H - 4, TUER.x0, 4);
-    p(T.vorne, TUER.x1, H - 4, W - TUER.x1, 4);
+    p(T.vorne, TUER.x1, H - 4, B - TUER.x1, 4);
     p(T.seite[0], 0, H - 5, TUER.x0, 1);
-    p(T.seite[0], TUER.x1, H - 5, W - TUER.x1, 1);
+    p(T.seite[0], TUER.x1, H - 5, B - TUER.x1, 1);
     p(T.matte[0], TUER.x0 + 1, H - 10, TUER.x1 - TUER.x0 - 2, 9);
     for (let x = TUER.x0 + 2; x < TUER.x1 - 2; x += 2) p(T.matte[1], x, H - 9, 1, 7);
     return c;
 }
 
+
+const bildCache = new Map();
+/** Vorschau eines Wandbilds für den Gold-Shop: der Ausschnitt der Wand, an dem es hängt (fünffach). */
+export function bildVorschau(id) {
+    const key = id || "";
+    if (bildCache.has(key)) return bildCache.get(key);
+    if (typeof document === "undefined") return null;
+    const raum = zeichneRaum(null, false, { bild: id });
+    const [x, y, w, h] = [124, 6, 36, 26];
+    const c = leinwand(w * 5, h * 5);
+    const g = c.getContext("2d");
+    g.imageSmoothingEnabled = false;
+    g.drawImage(raum, x, y, w, h, 0, 0, w * 5, h * 5);
+    const url = c.toDataURL("image/png");
+    bildCache.set(key, url);
+    return url;
+}
 
 const vorschauCache = new Map();
 /** Kleines Vorschaubild eines Zimmers (dreifach), z. B. für den Gold-Shop. */

@@ -1,5 +1,6 @@
 // Generische Kategorie-Übersicht: zeigt alle Unterpunkte einer
 // Navigations-Kategorie als große anklickbare Kacheln.
+import { useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { ArrowRight, ExternalLink, Lock } from "lucide-react";
 import { kategorieFuer } from "../../config/navigationEn";
@@ -7,7 +8,9 @@ import { useLanguage } from "../../i18n/language.js";
 import { HUELLE_TEXTE } from "../../components/huelleTexte.js";
 import SEO from "../../components/SEO";
 import TileCard from "../../components/TileCard";
-import { Page, PageHeader } from "../../components/ui";
+import { Page, PageHeader, PageBanner } from "../../components/ui";
+import { kartenFarbe, BANNER_BILD, SPIEL_FILTER } from "../../config/uebersichtLook.js";
+import { kartenBilder } from "../../config/titelbilder.js";
 
 function CategoryCard({ link, openFeedback, t }) {
   const Icon = link.icon;
@@ -87,8 +90,13 @@ export default function CategoryPage({ categoryKey }) {
   const t = HUELLE_TEXTE.dict(lang);
   const category = kategorieFuer(categoryKey, lang);
   const { openFeedback } = useOutletContext() || {};
+  // Filter gibt es nur bei den Spielen (config/uebersichtLook.js SPIEL_FILTER)
+  const [filter, setFilter] = useState("alle");
 
   if (!category) return null;
+  const banner = t.banner?.[categoryKey];
+  const mitFilter = categoryKey === "fun";
+  const sichtbar = category.links.filter((l) => !l.soon && !l.nurSuche && (!mitFilter || filter === "alle" || SPIEL_FILTER[filter]?.includes(l.id)));
 
   return (
     <Page width="wide" className="py-4 md:py-10">
@@ -128,15 +136,30 @@ export default function CategoryPage({ categoryKey }) {
         ]}
       />
 
-      {/* Kopf ohne Symbol-Kasten: wie Startseite und /tools nur Zeile, Überschrift, Beschreibung */}
-      <PageHeader size="hero" kicker={category.tagline} title={category.label} description={category.description} />
+      {/* Kopf: Banner mit Bild, wo es einen gibt (Spiele, Community); sonst Zeile, Überschrift, Beschreibung */}
+      {banner ? (
+        <PageBanner title={banner.titel(category.links.filter((l) => !l.soon).length)} accent={banner.akzent} description={banner.text} image={BANNER_BILD[categoryKey]} />
+      ) : (
+        <PageHeader size="hero" kicker={category.tagline} title={category.label} description={category.description} />
+      )}
+
+      {mitFilter && (
+        <div role="group" aria-label={t.filter.titel} className="flex flex-wrap gap-2 mb-5 md:mb-6">
+          {["alle", "freunde", "allein"].map((f) => (
+            <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}
+              className={`h-9 px-3.5 rounded-md text-sm font-bold transition-colors ${filter === f ? "bg-accent text-on-accent" : "border border-line text-white/75 hover:text-white hover:border-white/30"}`}>
+              {t.filter[f]}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Unterpunkte: Vorschau-Karten (components/TileCard.jsx). Gesperrte bleiben als tote Kachel stehen, noch
           nicht fertige (soon) erscheinen hier gar nicht. */}
       {/* Überschrift nur für Screenreader: die Kacheln tragen h3, darüber stünde sonst direkt die h1 */}
       <h2 className="sr-only">{t.inhaltDesBereichs}</h2>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6">
-        {category.links.filter((l) => !l.soon).map((link, i) => (
+      <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-5 ${banner ? "lg:grid-cols-3 xl:grid-cols-4" : "lg:grid-cols-3"}`}>
+        {sichtbar.map((link, i) => (
           link.locked
             ? <CategoryCard key={link.label} link={link} openFeedback={openFeedback} t={t} />
             : (
@@ -148,8 +171,10 @@ export default function CategoryPage({ categoryKey }) {
                 onClick={link.action === "feedback" ? openFeedback : undefined}
                 title={link.label}
                 text={link.description}
-                images={link.previews || []}
+                images={kartenBilder(link)}
                 icon={link.icon}
+                color={kartenFarbe(link.id)}
+                hoverShow={Boolean(kartenFarbe(link.id))}
               />
             )
         ))}

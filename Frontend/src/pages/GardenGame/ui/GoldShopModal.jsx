@@ -11,7 +11,8 @@ import { GoldTag } from './gardenUi';
 import { StandFenster, StandReiter, Regal, WarenKachel, KaufKnopf } from './laden/Marktstand';
 import { HudIcon, TabIcon } from './gameIcons';
 import { hutVorschau } from '../engine/huete';
-import { raumVorschau } from './hausRaum';
+import { raumVorschau, bildVorschau } from './hausRaum';
+import { moebelVorschau } from './hausMoebel';
 import { versionedAsset } from '../engine/assetVersion';
 import { ladenSichtbar } from '../../../utils/ladenBesitz';
 
@@ -26,9 +27,12 @@ const TAB_META = {
     nameplate: { label: "Namensschild", icon: HudIcon.nameplate },
     hut: { label: "Hüte", icon: HudIcon.wardrobe },
     tierhut: { label: "Tierhüte", icon: TabIcon.pet },
+    tierthema: { label: "Tier-Themen", icon: TabIcon.pet },
     tapete: { label: "Tapeten", icon: HudIcon.shed },
+    wandbild: { label: "Wandbilder", icon: HudIcon.shed },
+    moebel: { label: "Möbel", icon: HudIcon.shed },
 };
-const TAB_REIHENFOLGE = ["shed", "tapete", "hut", "tierhut", "mailbox", "nameplate"];
+const TAB_REIHENFOLGE = ["shed", "tapete", "wandbild", "moebel", "hut", "tierhut", "tierthema", "mailbox", "nameplate"];
 
 /**
  * Zurück zum Standard-Look — fehlte bisher (Feedback 01.09.: "einmal gekauft,
@@ -42,7 +46,9 @@ const STANDARD_EINTRAG = {
     mailbox: { id: null, name: "Standard", price: 0, gekauft: true, image: "/garden-assets/world/mailbox.png" },
     hut: { id: null, name: "Ohne Hut", price: 0, gekauft: true },
     tierhut: { id: null, name: "Ohne Hut", price: 0, gekauft: true },
+    tierthema: { id: null, name: "Normal", price: 0, gekauft: true },
     tapete: { id: null, name: "Wie das Haus", price: 0, gekauft: true },
+    wandbild: { id: null, name: "Wie das Zimmer", price: 0, gekauft: true },
     nameplate: {
         id: null, name: "Standard", price: 0, gekauft: true,
         // Dieselben Farben wie der eigene Nametag ohne Reskin (Renderer.js,
@@ -57,6 +63,21 @@ function Vorschau({ kategorie, eintrag }) {
     if (kategorie === "hut" || kategorie === "tierhut") {
         const url = eintrag.id ? hutVorschau(eintrag.id) : null;
         return url ? <img src={url} alt="" draggable={false} className="h-24 object-contain" style={{ imageRendering: "pixelated" }} /> : <span className="text-xs font-bold text-[#8a7a5a]">—</span>;
+    }
+    // Tier-Themen aus dem Laden (core/reskins.js tierthema): die Kuh im Thema als Beispiel für alle Tiere
+    if (kategorie === "tierthema") {
+        const src = eintrag.id ? `/garden-assets/animals/kuh/${eintrag.id}-1.png` : "/garden-assets/animals/kuh.png";
+        return <img src={versionedAsset(src)} alt="" draggable={false} className="h-24 object-contain" style={{ imageRendering: "pixelated" }} />;
+    }
+    // Möbel (22.11.): Pixelbild aus ui/hausMoebel.js
+    if (kategorie === "moebel") {
+        const url = moebelVorschau(eintrag.id);
+        return url ? <img src={url} alt="" draggable={false} className="max-h-32 object-contain" style={{ imageRendering: "pixelated" }} /> : null;
+    }
+    // Wandbilder (22.11.): der Ausschnitt der Wand, an dem das Bild im Haus hängt (ui/hausRaum.js)
+    if (kategorie === "wandbild") {
+        const url = bildVorschau(eintrag.id);
+        return url ? <img src={url} alt="" draggable={false} className="h-28 object-contain" style={{ imageRendering: "pixelated" }} /> : null;
     }
     if (kategorie === "tapete") {
         const url = raumVorschau(eintrag.id);
@@ -107,6 +128,25 @@ function ReskinKarte({ kategorie, eintrag, ausgeruestet, gold, onKaufen, onAusru
     // Saison-Namensschilder gibt es nur über die Saisonziele (Missionsbrett → Jahreszeit).
     const nurSaison = Boolean(eintrag.saison) && !eintrag.gekauft;
     const ausLaden = Boolean(eintrag.laden) && !eintrag.gekauft;
+    // Möbel werden nicht „angelegt“: gekauft heißt, sie stehen im Haus (dort umstellen oder wegräumen)
+    if (kategorie === "moebel") {
+        return (
+            <WarenKachel
+                gross
+                band={eintrag.gekauft ? { text: "Gekauft", farbe: "#2f6ab0", hell: "#d4e4f4" } : { text: "", farbe: "transparent", hell: "#f8e8b8" }}
+                bild={<Vorschau kategorie={kategorie} eintrag={eintrag} />}
+                name={eintrag.name}
+                text={eintrag.gekauft ? "Steht in deinem Haus — dort über „Umräumen“ verschieben oder wegräumen." : null}
+                preis={eintrag.gekauft ? undefined : eintrag.price}
+                leistbar={leistbar}
+                aktionen={eintrag.gekauft ? null : (
+                    <KaufKnopf onClick={() => onKaufen(kategorie, eintrag.id)} disabled={!leistbar || busy}>
+                        {leistbar ? "Kaufen" : "Zu teuer"}
+                    </KaufKnopf>
+                )}
+            />
+        );
+    }
     if (ausLaden) {
         return (
             <WarenKachel
@@ -114,7 +154,7 @@ function ReskinKarte({ kategorie, eintrag, ausgeruestet, gold, onKaufen, onAusru
                 band={{ text: "Laden", farbe: "#7a4fb0", hell: "#e8dcf4" }}
                 bild={<Vorschau kategorie={kategorie} eintrag={eintrag} />}
                 name={eintrag.name}
-                text="Im Laden der Website, kein Gold. Gilt für dein Konto."
+                text={String(eintrag.laden).startsWith("gf-deko-") ? "Gehört zum Deko-Paket im Laden der Website, kein Gold." : "Im Laden der Website, kein Gold. Gilt für dein Konto."}
                 aktionen={<ZumLaden />}
             />
         );

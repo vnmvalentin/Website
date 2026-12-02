@@ -1,14 +1,7 @@
-// Globaler animierter Hintergrund: dunkle Basis mit langsam driftenden
-// blau-lila Farbflächen (Styles in index.css unter .app-bg).
+// Hintergrund hinter jeder Website-Seite: eine ruhige Fläche in der Grundfarbe (index.css .app-bg). Bis 20.11.2026
+// trieben hier blau-lila Farbwolken.
 export default function AppBackground() {
   return (
-    <div className="app-bg" aria-hidden="true">
-      <div className="app-bg__orb app-bg__orb--1" />
-      <div className="app-bg__orb app-bg__orb--2" />
-      <div className="app-bg__orb app-bg__orb--3" />
-      <div className="app-bg__orb app-bg__orb--4" />
-      <div className="app-bg__stars" />
-      <div className="app-bg__vignette" />
-    </div>
+    <div className="app-bg" aria-hidden="true" />
   );
 }

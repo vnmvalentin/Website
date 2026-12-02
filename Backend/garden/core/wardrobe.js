@@ -75,13 +75,56 @@ const KOSTUEME = [
     { id: "astronaut",  name: "Astronaut", ab: 48 },
 ];
 
+/**
+ * Fellmuster aus dem Laden der Website (Backend/laden/katalog.js, 18.11.2026). Kein Level — tragen darf sie, wer den
+ * Artikel `laden` gekauft hat. Der Besitz steht im Farm-Stand unter reskins.gekauft.fell (core/reskins.js
+ * gleicheLadenAb, beim Laden der Farm abgeglichen). Die Bilder sind aus der Standard-Katze umgerechnet und liegen
+ * neben den Fellfarben unter wardrobe/farmer/. IDs nie umbenennen: Käufe hängen am Artikel.
+ */
+const FELLMUSTER = [
+    { id: "siam", name: "Siam", laden: "gf-fell-siam" },
+    { id: "schneetiger", name: "Schneetiger", laden: "gf-fell-schneetiger" },
+    { id: "kuh", name: "Kuhflecken", laden: "gf-fell-kuh" },
+    { id: "galaxie", name: "Galaxie", laden: "gf-fell-galaxie" },
+    { id: "panda", name: "Panda", laden: "gf-fell-panda" },
+    { id: "fuchs", name: "Fuchs", laden: "gf-fell-fuchs" },
+    { id: "rauch", name: "Rauch", laden: "gf-fell-rauch" },
+    { id: "biene", name: "Biene", laden: "gf-fell-biene" },
+];
+
+/**
+ * Besondere Kostüme aus dem Laden der Website (18.11.2026): gelieferte, fertig gezeichnete Katzen, zugeschnitten mit
+ * Frontend tools/katzenKostueme.cjs. Kein Level — tragen darf sie, wer den Artikel `laden` gekauft hat (Besitz im
+ * Farm-Stand unter reskins.gekauft.kostuem). IDs nie umbenennen: Käufe hängen am Artikel.
+ */
+const LADEN_KOSTUEME = [
+    { id: "drachenritter", name: "Drachenritter", laden: "gf-kostuem-drachenritter" },
+    { id: "waldlaeufer", name: "Waldläufer", laden: "gf-kostuem-waldlaeufer" },
+    { id: "frostsoldat", name: "Frostsoldat", laden: "gf-kostuem-frostsoldat" },
+    { id: "geisterpirat", name: "Geisterpirat", laden: "gf-kostuem-geisterpirat" },
+    { id: "kapitaen", name: "Kapitän", laden: "gf-kostuem-kapitaen" },
+    { id: "pharao", name: "Pharao", laden: "gf-kostuem-pharao" },
+    { id: "samurai", name: "Neon-Samurai", laden: "gf-kostuem-samurai" },
+    { id: "tiefsee", name: "Tiefseewächter", laden: "gf-kostuem-tiefsee" },
+    { id: "cyborg", name: "Cyborg", laden: "gf-kostuem-cyborg" },
+    { id: "schattenninja", name: "Schattenninja", laden: "gf-kostuem-schattenninja" },
+    { id: "sternenmagier", name: "Sternenmagier", laden: "gf-kostuem-sternenmagier" },
+    { id: "hoellenritter", name: "Höllenritter", laden: "gf-kostuem-hoellenritter" },
+    { id: "wikinger", name: "Wikinger", laden: "gf-kostuem-wikinger" },
+    { id: "tueftler", name: "Tüftler", laden: "gf-kostuem-tueftler" },
+    { id: "nekromant", name: "Nekromant", laden: "gf-kostuem-nekromant" },
+    { id: "paladin", name: "Paladin", laden: "gf-kostuem-paladin" },
+];
+
 const FARMER_PFAD = (id) => `${BASIS}/farmer/${id}.png`;
 const SKIN_PFAD = (id) => `${BASIS}/${id}.png`;
 
 /** Alle Skins mit Pfad und Mindestlevel — eine flache Liste für die Prüfung. */
 const ALLE_SKINS = [
     ...FARMER_FARBEN.map((f) => ({ ...f, skin: FARMER_PFAD(f.id), ab: 1, gruppe: "farbe" })),
+    ...FELLMUSTER.map((f) => ({ ...f, skin: FARMER_PFAD(f.id), ab: 1, gruppe: "fell" })),
     ...KOSTUEME.map((k) => ({ ...k, skin: SKIN_PFAD(k.id), gruppe: "kostuem" })),
+    ...LADEN_KOSTUEME.map((k) => ({ ...k, skin: SKIN_PFAD(k.id), ab: 1, gruppe: "ladenkostuem" })),
 ];
 
 const NACH_PFAD = new Map(ALLE_SKINS.map((s) => [s.skin, s]));
@@ -118,15 +161,18 @@ function normalisiereSkin(pfad) {
  * — die Prüfung bleibt bewusst stehen, falls ein künftiger Skin wieder an
  * einer Person hängen soll.
  */
-function istFreigeschaltet(pfad, level, twitchId = null) {
+function istFreigeschaltet(pfad, level, twitchId = null, gekaufteFelle = []) {
     const eintrag = NACH_PFAD.get(normalisiereSkin(pfad));
     if (!eintrag) return false;
+    // Fellmuster und besondere Kostüme aus dem Laden: nur mit Kauf (gekaufteFelle = reskins.gekauft.fell und
+    // .kostuem aus dem Farm-Stand, die IDs überschneiden sich nicht)
+    if (eintrag.laden && !(Array.isArray(gekaufteFelle) && gekaufteFelle.includes(eintrag.id))) return false;
     if (eintrag.nurTwitchId && String(twitchId || "") !== eintrag.nurTwitchId) return false;
     return (Number(level) || 1) >= eintrag.ab;
 }
 
 module.exports = {
-    BASIS, FARMER_FARBEN, KOSTUEME, ALLE_SKINS,
+    BASIS, FARMER_FARBEN, FELLMUSTER, KOSTUEME, LADEN_KOSTUEME, ALLE_SKINS,
     STANDARD_SKIN, normalisiereSkin, istFreigeschaltet,
     ADMIN_TWITCH_ID, istAdminId,
 };

@@ -1,6 +1,8 @@
 // ViewerGamesPage.jsx — /clash/viewer-games: Einstellungen des Chat-Quiz-Overlays (Viewer Games) + OBS-Link und
 // Live-Vorschau. Braucht Twitch-Login: der Bot liest den Chat des angemeldeten Kanals, solange das Overlay offen ist.
 // Speichert jede Änderung sofort (kurz verzögert), die Vorschau zeigt denselben Zustand wie die OBS-Quelle.
+// Die Einstellungen stehen in vier Reitern (Einrichten, Spielmodi, Ablauf, Anzeige & Chat) statt untereinander — so
+// bleibt die Seite kurz und die Vorschau daneben im Blick.
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { Copy, Check, RefreshCw } from 'lucide-react';
 import GameFrame from './GameFrame';
@@ -29,6 +31,7 @@ export default function ViewerGamesPage() {
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [tab, setTab] = useState('setup');
   const saveTimer = useRef(0);
 
   useEffect(() => {
@@ -65,7 +68,7 @@ export default function ViewerGamesPage() {
 
   if (!user) {
     return (
-      <GameFrame title={t.vgTitle} icon={tvImg} seo={seo}>
+      <GameFrame more="viewer-games" title={t.vgTitle} icon={tvImg} seo={seo}>
         <div className="cr-arcade-panel p-6 max-w-xl mx-auto flex flex-col gap-4 text-center">
           <p className="text-white/80 leading-relaxed">{t.vgIntro}</p>
           <ChunkyButton variant="blue" size="lg" icon={TwitchGlyph} onClick={login}>{t.vgLogin}</ChunkyButton>
@@ -74,7 +77,7 @@ export default function ViewerGamesPage() {
     );
   }
   if (!settings) {
-    return <GameFrame title={t.vgTitle} icon={tvImg} seo={seo}><p className="text-center text-white/70">{error || t.connecting}</p></GameFrame>;
+    return <GameFrame more="viewer-games" title={t.vgTitle} icon={tvImg} seo={seo}><p className="text-center text-white/70">{error || t.connecting}</p></GameFrame>;
   }
 
   const modeCard = (m, img, label, text) => {
@@ -92,10 +95,20 @@ export default function ViewerGamesPage() {
   };
 
   return (
-    <GameFrame wide title={t.vgTitle} icon={tvImg} seo={seo}>
+    <GameFrame wide more="viewer-games" title={t.vgTitle} icon={tvImg} seo={seo}>
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px] gap-5 items-start">
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 min-w-0">
+          <div className="cr-tabs cr-tabs--sub max-w-full" role="tablist">
+            {[['setup', t.vgTabSetup], ['modes', t.vgModes], ['flow', t.vgFlow], ['display', t.vgDisplay]].map(([id, label]) => (
+              <button key={id} type="button" role="tab" id={`vg-tab-${id}`} aria-controls="vg-tabpanel" aria-selected={tab === id} onClick={() => setTab(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div id="vg-tabpanel" role="tabpanel" aria-labelledby={`vg-tab-${tab}`} className="flex flex-col gap-4">
           {/* OBS-Link */}
+          {tab === 'setup' && (
           <section className="cr-arcade-panel p-4 flex flex-col gap-3">
             <div className="flex items-center gap-2 font-cr text-lg"><CrTv size={24} /> {t.vgObs}</div>
             <div className="flex gap-2">
@@ -108,9 +121,16 @@ export default function ViewerGamesPage() {
             <p className={`text-xs ${data.chat?.connected ? 'text-[#6adf82]' : 'text-[#ff8384]'}`}>
               {data.chat?.connected ? t.vgChatOk(data.login) : t.vgChatOff}
             </p>
+            <ChunkyButton variant="blue" size="sm" icon={RefreshCw} className="self-start" onClick={async () => {
+              if (!window.confirm(t.vgNewKeyConfirm)) return;
+              const j = await post('new-key');
+              if (j?.overlayKey) setData((d) => ({ ...d, overlayKey: j.overlayKey }));
+            }}>{t.vgNewKey}</ChunkyButton>
           </section>
+          )}
 
           {/* Modi */}
+          {tab === 'modes' && (
           <section className="cr-arcade-panel p-4 flex flex-col gap-3">
             <span className="font-cr text-lg">{t.vgModes}</span>
             {modeCard('pixel', eyeImg, t.pixelTitle, t.vgPixelText)}
@@ -119,8 +139,10 @@ export default function ViewerGamesPage() {
             {modeCard('wordle', scrollImg, t.vgWordleTitle, t.vgWordleText)}
             {settings.modes.length > 1 && <p className="text-xs text-white/55">{t.vgBothModes}</p>}
           </section>
+          )}
 
           {/* Ablauf */}
+          {tab === 'flow' && (
           <section className="cr-arcade-panel p-4 flex flex-col gap-4">
             <span className="font-cr text-lg">{t.vgFlow}</span>
             {settings.modes.includes('stat') && (
@@ -157,8 +179,10 @@ export default function ViewerGamesPage() {
               <Slider value={settings.pauseSeconds} min={3} max={30} onChange={(v) => update({ pauseSeconds: v })} format={(v) => `${v} s`} aria-label={t.vgPause} />
             </SettingRow>
           </section>
+          )}
 
           {/* Anzeige + Chat */}
+          {tab === 'display' && (
           <section className="cr-arcade-panel p-4 flex flex-col gap-4">
             <span className="font-cr text-lg">{t.vgDisplay}</span>
             <SettingRow inline label={t.vgAnnounce} note={t.vgAnnounceNote}>
@@ -177,16 +201,14 @@ export default function ViewerGamesPage() {
               <SegmentedControl value={settings.language} onChange={(v) => update({ language: v })}
                 options={[{ id: 'de', label: 'Deutsch' }, { id: 'en', label: 'English' }]} />
             </SettingRow>
+            <ChunkyButton variant="red" size="sm" className="self-start" onClick={() => { if (window.confirm(t.vgResetConfirm)) post('reset-scores'); }}>{t.vgReset}</ChunkyButton>
           </section>
+          )}
+          </div>
 
+          {/* In jedem Reiter sichtbar: neue Runde starten und der Speicher-Hinweis */}
           <div className="flex flex-wrap items-center gap-2">
             <ChunkyButton variant="gold" size="sm" icon={CrReplay} onClick={() => post('next')}>{t.vgNext}</ChunkyButton>
-            <ChunkyButton variant="red" size="sm" onClick={() => { if (window.confirm(t.vgResetConfirm)) post('reset-scores'); }}>{t.vgReset}</ChunkyButton>
-            <ChunkyButton variant="blue" size="sm" icon={RefreshCw} onClick={async () => {
-              if (!window.confirm(t.vgNewKeyConfirm)) return;
-              const j = await post('new-key');
-              if (j?.overlayKey) setData((d) => ({ ...d, overlayKey: j.overlayKey }));
-            }}>{t.vgNewKey}</ChunkyButton>
             <span className="text-xs text-white/50">{saved ? t.vgSaved : ''}{error ? ` ${error}` : ''}</span>
           </div>
         </div>

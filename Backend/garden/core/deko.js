@@ -11,6 +11,8 @@
 // `ebene: "boden"` markiert Bodenbeläge: sie liegen flach unter allem und belegen
 // das Feld nicht. `licht` beschreibt die Lichtquelle in Weltpixeln (Kachel = 64).
 
+const { DEKO_PAKETE, PAKET_DEKO } = require("./dekoPakete");
+
 const BASIS = "/garden-assets/deco";
 
 const KATEGORIEN = [
@@ -19,6 +21,7 @@ const KATEGORIEN = [
     { id: "nature",   name: "Natur" },
     { id: "social",   name: "Sitzen & Feuer" },
     { id: "objects",  name: "Objekte" },
+    { id: "pakete",   name: "Themen" },
 ];
 
 const LICHT = {
@@ -114,6 +117,8 @@ const DEKO_KATALOG = [
     // Schritt neben der Mitte. Gezeichnet wird unverändert groß — die Größe hängt an
     // max(width, height), und die Höhe bleibt 2.
     { id: "deco_arch",     name: "Holzbogen",     emoji: "🏛️", rarity: "LEGENDARY", price: 2000000, image: `${BASIS}/objects/bogen.png`,                width: 1, height: 2, kategorie: "objects" },
+    // Themen-Pakete aus dem Laden der Website (dekoPakete.js)
+    ...PAKET_DEKO,
 ];
 
 /**
@@ -196,6 +201,6 @@ function alsVorratsstueck(deko) {
 }
 
 module.exports = {
-    BASIS, KATEGORIEN, DEKO_KATALOG, LICHT,
+    BASIS, KATEGORIEN, DEKO_KATALOG, LICHT, DEKO_PAKETE,
     dekoInfo, istBoden, alsVorratsstueck, normalisiereDekoPfad, ALTER_ORDNER,
 };
