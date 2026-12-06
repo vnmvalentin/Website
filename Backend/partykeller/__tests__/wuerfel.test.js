@@ -15,15 +15,19 @@ function aufbau() {
   k.beitreten("s2", { code, name: "Ben", token: "token-2-abcdef" });
   k.beitreten("s3", { code, name: "Cleo", token: "token-3-abcdef" });
   const room = k._rooms.get(code);
+  // (seit Runde 67 schließt nur ein DJ mit VIP-Pass den Würfel: Ben hat ihn, Cleo nicht)
+  room.leute.find((p) => p.id === 2).vip = true;
   return { k, sent, room, vor: (ms) => { t += ms; }, jetzt: () => t };
 }
 
-test("Würfel: der DJ am Pult schließt ihn — Gäste nicht; der Stand geht an alle", () => {
+test("Würfel: der DJ am Pult schließt ihn — nur mit VIP-Pass; Gäste nicht; der Stand geht an alle", () => {
   const { k, room, sent, jetzt } = aufbau();
   assert.equal(k.event("s2", { art: "wuerfel" }).ok, false, "Gast, nicht am Pult");
+  room.party.dj = 3;
+  assert.equal(k.event("s3", { art: "wuerfel" }).error, "Den Illusionswürfel gibt es mit dem VIP-Pass.", "DJ ohne Pass (Runde 67)");
   room.party.dj = 2;
   sent.length = 0;
-  assert.equal(k.event("s2", { art: "wuerfel" }).ok, true, "jeder DJ, ohne Pass");
+  assert.equal(k.event("s2", { art: "wuerfel" }).ok, true, "DJ mit VIP-Pass");
   // random 0,5 → erste Welt der Automatik: Nummer 2
   assert.deepEqual(room.party.wuerfel, { ab: jetzt(), bis: null, welt: -1, weltAb: null, vor: null, start: 2 });
   assert.deepEqual(P.sicht(room.party, room.leute).wuerfel, room.party.wuerfel);

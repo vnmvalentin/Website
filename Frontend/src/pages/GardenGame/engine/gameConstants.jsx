@@ -59,6 +59,8 @@ const COLLISION_RADIUS_BY_AREA_TYPE = {
     // 05.11.: eigene Stände statt Reiter am Missionsbrett
     haendler: 130,
     erntefest: 130,
+    // Hof-Denkmal (Backend core/denkmal.js): 2×2 Kacheln, Sockel etwa 110 breit
+    denkmal: 60,
 };
 // Muss zu START_GOLD in Backend/routes/gardenGameRoutes.js passen — der Browser
 // zeigt den Wert an, bevor der Server das erste Mal antwortet.
@@ -90,6 +92,27 @@ function stelleStaendeAuf(areas, layout) {
         areas[art].x = ort.x;
         areas[art].y = ort.y;
         areas[art].image = AREA_IMAGES[art];
+    }
+    // Dorf-Ausbau (04.12., Backend world/dorf.js): Gebäude auf ihren Bauplätzen (layout.dorf).
+    // Das Ziel für E liegt knapp vor der Mitte der Vorderkante, gesperrt ist der Fußabdruck.
+    for (const [id, ort] of Object.entries(layout?.dorf || {})) {
+        const a = areas[`dorf_${id}`];
+        if (!a) continue;
+        a.x = ort.x;
+        a.fussY = ort.fussY;
+        a.y = ort.fussY + Math.round(TILE_SIZE * 0.6);
+        a.breite = ort.breite;
+        a.tiefe = ort.tiefe;
+    }
+    // Geräte im Dorf (04.12.): die Wettermaschine, gleich aufgestellt wie die Gebäude
+    for (const [id, ort] of Object.entries(layout?.geraete || {})) {
+        const a = areas[id];
+        if (!a) continue;
+        a.x = ort.x;
+        a.fussY = ort.fussY;
+        a.y = ort.fussY + Math.round(TILE_SIZE * 0.6);
+        a.breite = ort.breite;
+        a.tiefe = ort.tiefe;
     }
 }
 const INCUBATOR_UNLOCK_COSTS = [50000, 500000, 5000000, 50000000]; // slots 2–5
@@ -241,6 +264,11 @@ const PET_SLOTS = 3;
 // verstreuten Zahl, falls er später noch einmal wächst oder schrumpft.
 // 06.11.: 4 statt 3 — neben den Ständen auf dem Dorfplatz wirkte das Haus zu klein.
 const SCHUPPEN_KACHELN = 4;
+// Hof-Denkmal (Backend core/denkmal.js): 2×2 Kacheln. Muss zu DENKMAL_KACHELN in
+// Backend/garden/routes/gardenGameRoutes.js passen.
+const DENKMAL_KACHELN = 2;
+/** Kantenlänge des Fußabdrucks je Gebäude in Kacheln. */
+const GEBAEUDE_KACHELN = { shed: SCHUPPEN_KACHELN, denkmal: DENKMAL_KACHELN };
 
 function berechneGebaeudePositionen(slot, versatz) {
     const drawY = slot.isTopRow ? slot.anchorY - MAP_CONFIG.territoryHeight : slot.anchorY;
@@ -258,20 +286,25 @@ function berechneGebaeudePositionen(slot, versatz) {
     const standardY = slot.anchorY + zumWeg * (SCHUPPEN_KACHELN * TILE_SIZE / 2 + 22);
 
     const schuppenPx = SCHUPPEN_KACHELN * TILE_SIZE;
-    if (!versatz?.shed || !Number.isFinite(versatz.shed.tx) || !Number.isFinite(versatz.shed.ty)) {
+    // Ein Gebäude auf seinem Kachel-Versatz: Mitte des Fußabdrucks und Fußpunkt (Unterkante)
+    const aufKachel = (v, kacheln) => {
+        const px = kacheln * TILE_SIZE;
+        const kachelOben = drawY + v.ty * TILE_SIZE;
+        return {
+            x: Math.round(slot.x + v.tx * TILE_SIZE + px / 2),
+            y: Math.round(kachelOben + px / 2),
+            fussY: Math.round(kachelOben + px),
+        };
+    };
+    const gueltig = (v) => Boolean(v) && Number.isFinite(v.tx) && Number.isFinite(v.ty);
+    // Das Hof-Denkmal hat keinen Standardplatz: ohne Versatz steht es (noch) nicht auf dem Hof.
+    const denkmal = gueltig(versatz?.denkmal) ? aufKachel(versatz.denkmal, DENKMAL_KACHELN) : null;
+    if (!gueltig(versatz?.shed)) {
         // Standardplatz: Mittelpunkt vorgegeben, der Fuß sitzt eine halbe
         // Schuppenhöhe darunter (derselbe Bezug wie bei einem Kachel-Versatz).
-        return { shed: { x: rechteMitte, y: standardY, fussY: Math.round(standardY + schuppenPx / 2) } };
+        return { shed: { x: rechteMitte, y: standardY, fussY: Math.round(standardY + schuppenPx / 2) }, denkmal };
     }
-    const v = versatz.shed;
-    const kachelOben = drawY + v.ty * TILE_SIZE;
-    return {
-        shed: {
-            x: Math.round(slot.x + v.tx * TILE_SIZE + schuppenPx / 2),
-            y: Math.round(kachelOben + schuppenPx / 2),
-            fussY: Math.round(kachelOben + schuppenPx),
-        },
-    };
+    return { shed: aufKachel(versatz.shed, SCHUPPEN_KACHELN), denkmal };
 }
 
 /**
@@ -280,15 +313,20 @@ function berechneGebaeudePositionen(slot, versatz) {
  * greift wieder der Standardplatz.
  */
 function normalizeGebaeudeVersatz(roh) {
-    const tx = Number(roh?.shed?.tx);
-    const ty = Number(roh?.shed?.ty);
-    if (!Number.isFinite(tx) || !Number.isFinite(ty)) return { shed: null };
-    // "- (SCHUPPEN_KACHELN - 1)": beide Kacheln des Fußabdrucks müssen im
-    // Grundstück bleiben, nicht nur die obere linke.
-    const maxX = Math.round(MAP_CONFIG.territoryWidth / TILE_SIZE) - SCHUPPEN_KACHELN;
-    const maxY = Math.round(MAP_CONFIG.territoryHeight / TILE_SIZE) - SCHUPPEN_KACHELN;
-    if (tx < 0 || tx > maxX || ty < 0 || ty > maxY) return { shed: null };
-    return { shed: { tx: Math.round(tx), ty: Math.round(ty) } };
+    const eines = (v, kacheln) => {
+        const tx = Number(v?.tx);
+        const ty = Number(v?.ty);
+        if (!Number.isFinite(tx) || !Number.isFinite(ty)) return null;
+        // "- kacheln": der ganze Fußabdruck muss im Grundstück bleiben, nicht nur
+        // die obere linke Kachel.
+        const maxX = Math.round(MAP_CONFIG.territoryWidth / TILE_SIZE) - kacheln;
+        const maxY = Math.round(MAP_CONFIG.territoryHeight / TILE_SIZE) - kacheln;
+        if (tx < 0 || tx > maxX || ty < 0 || ty > maxY) return null;
+        return { tx: Math.round(tx), ty: Math.round(ty) };
+    };
+    const shed = eines(roh?.shed, SCHUPPEN_KACHELN);
+    const denkmal = eines(roh?.denkmal, DENKMAL_KACHELN);
+    return denkmal ? { shed, denkmal } : { shed };
 }
 // Etwas kleiner als INTERACT_DIST (180), aber groß genug, dass der eigene Kasten
 // direkt nach „Meine Farm" ansprechbar ist — dort steht man rund 130 Einheiten entfernt.
@@ -457,6 +495,7 @@ const AREA_IMAGES = {
 /** Beschriftung des umstellbaren Schuppens — Meldungen und Hinweisbanner. */
 const GEBAEUDE_NAMEN = {
     shed: "Schuppen",
+    denkmal: "Denkmal",
 };
 /**
  * Was von einem FREMDEN Grundstück gezeichnet wird: das Haus des Nachbarn. Seit 11.11.
@@ -622,9 +661,15 @@ function hashToUnit(seed) {
     return (h >>> 0) / 4294967295;
 }
 
-function rollWeatherFromRotation(rotationKey) {
+/**
+ * `mondschein`: Zuschlag des Leuchtturms im Dorf, steht in der Rotation (shopRotation.
+ * mondschein). Alle Grenzen rücken um ihn nach unten, er geht also allein von der Sonne
+ * ab. Spiegel von wetterAusRotation im Backend (core/wetterVerlauf.js).
+ */
+function rollWeatherFromRotation(rotationKey, mondschein = 0) {
     const unit = hashToUnit(`weather:${rotationKey}`);
-    return WEATHER_BY_ROLL.find((entry) => unit <= entry.max) || WEATHER_BY_ROLL[0];
+    const zuschlag = Math.max(0, Math.min(0.5, Number(mondschein) || 0));
+    return WEATHER_BY_ROLL.find((entry) => entry.max >= 1 || unit <= entry.max - zuschlag) || WEATHER_BY_ROLL[0];
 }
 
 /**
@@ -705,13 +750,24 @@ function hatTooltip(item) {
  * Grüner Daumen: eine frisch gesetzte Pflanze wächst schneller.
  *
  * Wirkt nur beim PFLANZEN, nicht rückwirkend auf schon stehende — sonst würde ein
- * später gelernter Punkt reihenweise Beete auf einen Schlag reif machen. Die
- * Fruchtstände legt `ensurePerennialFruitingState` erst nach dem Aufbau an; sie
- * erben den verkürzten Zyklus dann von selbst.
+ * später gelernter Punkt reihenweise Beete auf einen Schlag reif machen.
+ *
+ * `fruchtAnteil` verkürzt die Zeit zwischen zwei Früchten einer Staude. Das ist NUR der
+ * Anteil der Sorte (Gold-Medaille + Anlage „Wuchs“), wie auf dem Server
+ * (Backend core/economy.js fruchtZyklusFuer); Grüner Daumen und Wurzelwerk wirken dort
+ * nur aufs Heranwachsen. Früher verkürzte der Browser den Zyklus mit allem, der Server
+ * gar nicht: die ersten Früchte sahen hier reif aus, bevor der Server sie hergab.
+ * Die Fruchtstände legt `ensurePerennialFruitingState` erst nach dem Aufbau an; sie
+ * erben den Zyklus dann von selbst.
  */
-function wachstumBeschleunigen(plant, anteil, now) {
+function wachstumBeschleunigen(plant, anteil, now, fruchtAnteil = 0) {
+    if (!plant) return plant;
+    const fruchtFaktor = 1 - Math.max(0, Math.min(0.5, fruchtAnteil));
+    if (Number.isFinite(plant.fruitCycleMs) && fruchtFaktor < 1) {
+        plant.fruitCycleMs = Math.max(2000, Math.round(plant.fruitCycleMs * fruchtFaktor));
+    }
     const faktor = 1 - Math.max(0, Math.min(0.5, anteil));
-    if (faktor >= 1 || !plant) return plant;
+    if (faktor >= 1) return plant;
     if (Number.isFinite(plant.growthMs)) {
         plant.growthMs = Math.max(3000, Math.round(plant.growthMs * faktor));
     }
@@ -720,9 +776,6 @@ function wachstumBeschleunigen(plant, anteil, now) {
     }
     if (Number.isFinite(plant.structureGrowthMs)) {
         plant.structureGrowthMs = Math.max(2000, Math.round(plant.structureGrowthMs * faktor));
-    }
-    if (Number.isFinite(plant.fruitCycleMs)) {
-        plant.fruitCycleMs = Math.max(2000, Math.round(plant.fruitCycleMs * faktor));
     }
     return plant;
 }
@@ -1161,5 +1214,5 @@ const ShopSeedCard = memo(function ShopSeedCard({ seed, onBuy, onBuyAll, canAffo
 
 
 export {
-    TwitchGlyph, COLLISION_RADIUS_BY_AREA_TYPE, START_GOLD, GIESSKANNE_MINUTEN, GIESSKANNE_MAX_ANTEIL, giesskanneMinuten, HUB_STAENDE, stelleStaendeAuf, INCUBATOR_UNLOCK_COSTS, INTERACT_DIST, FRUEHES_ABBIEGEN_AB, SHOP_ROTATION_MS, TOOL_EGG_ROTATION_MS, TARGET_FPS, MAX_PLOT_EXPANSIONS, ACKERRASTER_MARKE, MUSIK_BASIS, THEME_TRACKS, THEME_STANDARD, PARTY_TRACKS, partyTrack, themeTrack, FARM_SEO, WORLD_BOOT_MIN_MS, WORLD_SLOTS, GARTEN_ADMIN_ID, SHOTGUN_LAUTSTAERKE, SHOTGUN_HAND_ITEM, WORLD_ZOOM, ZOOM_MIN, ZOOM_MAX, ZOOM_SCHRITT, KISTE_MAX, VITRINE_MAX, ALTAR_MAX, PET_SLOTS, SCHUPPEN_KACHELN, berechneGebaeudePositionen, normalizeGebaeudeVersatz, MAILBOX_INTERACT_DIST, CHAT_MAX_LEN, CHAT_FARBEN, ERNTE_WARTESCHLANGE_MAX, RARITAETS_RANG, nachText, KATALOG_NACH_ID, zeitBisErsteErnte, SHOP_SORTIERUNGEN, INVENTAR_SORTIERUNGEN, sortiere, SortierLeiste, DEFAULT_TOOL_INVENTORY, BASE_DIRT_COLS, BASE_DIRT_ROWS, AREA_IMAGES, GEBAEUDE_NAMEN, FREMDE_GEBAEUDE, TOOL_IMAGE_BY_KEY, TOOL_IMAGE_BY_ID, TERRAIN_ASSET_IMAGES, PET_IMAGE_BY_TYPE, WEATHER_BY_ROLL, DEFAULT_RENDER_PROFILE, RENDER_QUALITY_PRESETS, EGG_SHOP_CATALOGUE, DECO_SHOP_ITEMS, WARDROBE_SKINS, PET_EMOJI_BY_TYPE, getPetEmoji, getToolImage, getPetSpriteImage, hashToUnit, rollWeatherFromRotation, getPickaxePrice, STEINFELDER_GESAMT, buildPetPreviewImage, normalizeToolInventory, hatTooltip, wachstumBeschleunigen, freiesAckerfeld, TAB_ID, GERAET_ID, BACKPACK_MAX_LEVEL, BUY_ALL_WERKZEUGE, getBackpackUpgradePrice, normalizePlotUnlockedCells, unlockedCellsFromLegacyExpansions, resolvePlotUnlockedCells, rollPetSpecialType, rollHatchResult, RARITY_COLORS, RarityBadge, withVisuals, hydratePet, hydratePets, hydrateSeed, hydrateSeeds, collectVisualAssetPaths, SeedFacts, ShopSeedCard
+    TwitchGlyph, COLLISION_RADIUS_BY_AREA_TYPE, START_GOLD, GIESSKANNE_MINUTEN, GIESSKANNE_MAX_ANTEIL, giesskanneMinuten, HUB_STAENDE, stelleStaendeAuf, INCUBATOR_UNLOCK_COSTS, INTERACT_DIST, FRUEHES_ABBIEGEN_AB, SHOP_ROTATION_MS, TOOL_EGG_ROTATION_MS, TARGET_FPS, MAX_PLOT_EXPANSIONS, ACKERRASTER_MARKE, MUSIK_BASIS, THEME_TRACKS, THEME_STANDARD, PARTY_TRACKS, partyTrack, themeTrack, FARM_SEO, WORLD_BOOT_MIN_MS, WORLD_SLOTS, GARTEN_ADMIN_ID, SHOTGUN_LAUTSTAERKE, SHOTGUN_HAND_ITEM, WORLD_ZOOM, ZOOM_MIN, ZOOM_MAX, ZOOM_SCHRITT, KISTE_MAX, VITRINE_MAX, ALTAR_MAX, PET_SLOTS, SCHUPPEN_KACHELN, DENKMAL_KACHELN, GEBAEUDE_KACHELN, berechneGebaeudePositionen, normalizeGebaeudeVersatz, MAILBOX_INTERACT_DIST, CHAT_MAX_LEN, CHAT_FARBEN, ERNTE_WARTESCHLANGE_MAX, RARITAETS_RANG, nachText, KATALOG_NACH_ID, zeitBisErsteErnte, SHOP_SORTIERUNGEN, INVENTAR_SORTIERUNGEN, sortiere, SortierLeiste, DEFAULT_TOOL_INVENTORY, BASE_DIRT_COLS, BASE_DIRT_ROWS, AREA_IMAGES, GEBAEUDE_NAMEN, FREMDE_GEBAEUDE, TOOL_IMAGE_BY_KEY, TOOL_IMAGE_BY_ID, TERRAIN_ASSET_IMAGES, PET_IMAGE_BY_TYPE, WEATHER_BY_ROLL, DEFAULT_RENDER_PROFILE, RENDER_QUALITY_PRESETS, EGG_SHOP_CATALOGUE, DECO_SHOP_ITEMS, WARDROBE_SKINS, PET_EMOJI_BY_TYPE, getPetEmoji, getToolImage, getPetSpriteImage, hashToUnit, rollWeatherFromRotation, getPickaxePrice, STEINFELDER_GESAMT, buildPetPreviewImage, normalizeToolInventory, hatTooltip, wachstumBeschleunigen, freiesAckerfeld, TAB_ID, GERAET_ID, BACKPACK_MAX_LEVEL, BUY_ALL_WERKZEUGE, getBackpackUpgradePrice, normalizePlotUnlockedCells, unlockedCellsFromLegacyExpansions, resolvePlotUnlockedCells, rollPetSpecialType, rollHatchResult, RARITY_COLORS, RarityBadge, withVisuals, hydratePet, hydratePets, hydrateSeed, hydrateSeeds, collectVisualAssetPaths, SeedFacts, ShopSeedCard
 };

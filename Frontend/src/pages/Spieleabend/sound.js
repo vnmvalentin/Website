@@ -16,10 +16,15 @@ export function setzeRaumLaut(f) {
 }
 // Einzelne Aufnahmen leiser stellen (Partykeller: Menü → Ton → „Einzelne Töne“): Name der Aufnahme → Faktor 0…1.
 // Was nicht genannt ist, spielt unverändert. Beim Verlassen wieder leeren.
+// (Runde 72: auch Namen erzeugter Klänge — sturm, ufo, glocke — und Aufnahmen, die unter einem anderen Regler laufen:
+// probe(…, { als: "huepfburg" }) — der Kissenschlag der Hüpfburg gehört zum Regler „Hüpfburg“, nicht zum Sofa)
 let einzelLaut = {};
 export function setzeEinzelLaut(karte) {
   einzelLaut = karte && typeof karte === "object" ? karte : {};
 }
+/** Faktor des Reglers für diesen Namen (1, wenn keiner gesetzt ist). Auch für Klänge mit eigenem Ton-Kontext
+ * (Runde 71: die Geisterbahn spielt über den Ton von Lights Out und fragt hier nach „geisterbahn“). */
+export const einzel = (name) => einzelLaut[name] ?? 1;
 let ctx = null;
 let master = null;
 let muted = false;
@@ -162,6 +167,8 @@ const PARTY = {
   donner: ["donner"],
   // seit 30.11.2026: Trillerpfeife beim Verstecken im Dunkeln (CC0, dieselbe Aufnahme wie der Pfiff bei Blobby 3D)
   trillerpfeife: ["trillerpfeife"],
+  // seit 3.12.2026: ein Schuss (dieselbe Aufnahme wie der Schuss in der Farm, zugeschnitten)
+  schuss: ["schuss"],
 };
 /**
  * Glocke oben am Lukas (seit 27.11.2026): angeschlagenes Metall aus vier Teiltönen, die verschieden schnell verklingen.
@@ -171,6 +178,8 @@ export function glocke(laut = 1) {
   const a = audio();
   if (!a) return;
   if (probe("glocke", { laut: 0.7 * laut })) return;
+  laut *= einzel("glocke");
+  if (laut <= 0) return;
   const t = a.currentTime;
   const g = a.createGain();
   g.gain.value = 0.18 * laut * raumLaut;
@@ -195,6 +204,7 @@ export function sturm(an) {
   const a = audio();
   if (!a) return;
   if (an && !sturmQuelle) {
+    if (einzel("sturm") <= 0) return;
     const len = a.sampleRate * 2;
     const buf = a.createBuffer(1, len, a.sampleRate);
     const d = buf.getChannelData(0);
@@ -213,7 +223,7 @@ export function sturm(an) {
     lfo.connect(lg).connect(f.frequency);
     const g = a.createGain();
     g.gain.setValueAtTime(0.0001, a.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.32 * raumLaut, a.currentTime + 2.2);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0001, 0.32 * raumLaut * einzel("sturm")), a.currentTime + 2.2);
     src.connect(f).connect(g).connect(master);
     src.start();
     lfo.start();
@@ -231,7 +241,8 @@ export function sturm(an) {
 /** Ufo (seit 27.11.2026): schwebendes Brummen mit Vibrato, dazu ein steigender Ton (der Strahl). Erzeugt. */
 export function ufo(laut = 1) {
   const a = audio();
-  if (!a) return;
+  laut *= einzel("ufo");
+  if (!a || laut <= 0 || raumLaut <= 0) return;
   const t = a.currentTime;
   const g = a.createGain();
   g.gain.setValueAtTime(0.0001, t);
@@ -273,7 +284,7 @@ let regenQuelle = null;
 export function regen(staerke = 0) {
   const a = audio();
   if (!a) return;
-  const ziel = Math.max(0, Math.min(1, staerke)) * 0.5 * AUFNAHMEN * raumLaut;
+  const ziel = Math.max(0, Math.min(1, staerke)) * 0.5 * AUFNAHMEN * raumLaut * einzel(PARTY.regen[0]);
   if (ziel < 0.002) {
     if (regenQuelle) {
       const q = regenQuelle;
@@ -302,6 +313,11 @@ export function regen(staerke = 0) {
     regenQuelle.ziel = ziel;
     regenQuelle.g.gain.setTargetAtTime(ziel, a.currentTime, 0.5);
   }
+}
+/** Ein Schuss (etwas höher abgespielt: die Aufnahme ist eine Schrotflinte). Bis sie geladen ist: der Knall. */
+export function schuss(laut = 1) {
+  if (!audio()) return;
+  if (!probe(PARTY.schuss[0], { laut: 0.85 * laut, rate: 1.18 * streu(0.08) })) knall(laut * 0.8);
 }
 /** Die Peitsche knallt (beim Hieb, ob sie trifft oder nicht). */
 export function peitsche(laut = 1) {
@@ -418,15 +434,15 @@ export function richtung(pan) {
   });
 }
 
-/** Aufnahme abspielen; false, wenn sie (noch) nicht da ist. */
-function probe(name, { start = 0, ab = 0, dauer = null, laut = 1, rate = 1 } = {}) {
+/** Aufnahme abspielen; false, wenn sie (noch) nicht da ist. als: Name des Reglers, falls nicht der der Aufnahme. */
+function probe(name, { start = 0, ab = 0, dauer = null, laut = 1, rate = 1, als = null } = {}) {
   const a = audio();
   const buf = a && puffer.get(name);
   if (!buf || typeof buf === "string") {
     lade(name);
     return false;
   }
-  laut *= AUFNAHMEN * raumLaut * (einzelLaut[name] ?? 1); // Aufnahmen sind lauter abgemischt als die erzeugten Klänge
+  laut *= AUFNAHMEN * raumLaut * einzel(als ?? name); // Aufnahmen sind lauter abgemischt als die erzeugten Klänge
   const t = a.currentTime + Math.max(0, start);
   const src = a.createBufferSource();
   src.buffer = buf;
@@ -1031,6 +1047,21 @@ export function platsch(laut = 1) {
   for (let i = 0; i < 4; i += 1) knack(a, { start: 0.02 + i * 0.03, freq: 2500 + Math.random() * 3000, laut: 0.25 * laut, dauer: 0.04 });
 }
 
+/**
+ * Hüpfburg (Partykeller, Runde 71): Landung auf dem Luftpolster — ein dumpfer Plumps, je höher man kam, desto tiefer und
+ * lauter (staerke 0 … 1). Aufnahme: der Kissenschlag (CC0, README), tiefer abgespielt — eine freie Aufnahme einer echten
+ * Hüpfburg gab es nicht (Freesound hatte unter CC0 nur einen Synthie-Klang; eine hüpfburg.ogg im Klang-Ordner würde sich
+ * hier anschließen lassen). Erzeugt nur, solange die Aufnahme noch lädt.
+ */
+export function huepfburg(laut = 1, staerke = 0.2) {
+  const a = audio();
+  if (!a || laut <= 0) return;
+  if (probe(zufallAus(PROBEN.kissen), { laut: (0.3 + 0.45 * staerke) * laut, rate: (0.8 - 0.24 * staerke) * streu(0.1), als: "huepfburg" })) return;
+  laut *= einzel("huepfburg");
+  if (laut <= 0) return;
+  stoss(a, { dauer: 0.22, typ: "lowpass", freq: 300, q: 0.8, laut: (0.3 + 0.4 * staerke) * laut });
+}
+
 /** Aufs Sofa geplumpst. */
 export function plumps(laut = 1) {
   const a = audio();
@@ -1102,4 +1133,31 @@ export function schnurren(dauer = 4, laut = 1) {
   g.gain.value = 0.7 * laut;
   src.connect(f).connect(g).connect(master);
   src.start(t);
+}
+
+/**
+ * Bällebad (Partykeller, Runde 69): Plastikbälle klackern durcheinander. staerke 0 … 1: aus dem Sprung mehr und länger
+ * als beim Hineinsteigen. Aufnahmen (CC0, README): das Prasseln eines Würfelwurfs, beim Sprung dazu das Schütteln und ein
+ * weicher Kissen-Plumps — im Browser erzeugte Klänge wirkten auf den Nutzer billig (docs/ARBEITSWEISE-SPIELE.md, Klänge).
+ * Erzeugt nur, solange die Aufnahme noch lädt.
+ */
+export function baellebad(laut = 1, staerke = 0.3) {
+  const a = audio();
+  if (!a || laut <= 0) return;
+  if (probe(zufallAus(PROBEN.wurf), { laut: (0.55 + staerke * 0.45) * laut, rate: streu(0.2) * 1.08, als: "baellebad" })) {
+    if (staerke > 0.5) {
+      probe(zufallAus(PROBEN.schuetteln), { start: 0.06, laut: 0.45 * staerke * laut, rate: streu(0.2), als: "baellebad" });
+      probe(zufallAus(PROBEN.kissen), { laut: 0.35 * staerke * laut, rate: 0.75 + Math.random() * 0.1, als: "baellebad" });
+    }
+    return;
+  }
+  laut *= einzel("baellebad");
+  if (laut <= 0) return;
+  stoss(a, { dauer: 0.2, typ: "lowpass", freq: 380, q: 0.7, laut: (0.45 + staerke * 0.5) * laut });
+  const n = Math.round(9 + staerke * 21);
+  const lang = 0.3 + staerke * 0.5;
+  for (let i = 0; i < n; i += 1) {
+    const start = Math.random() ** 1.7 * lang;
+    knack(a, { start, freq: 1100 + Math.random() * 1700, laut: (0.1 + Math.random() * 0.14) * laut * (1 - (start / lang) * 0.6), dauer: 0.02 + Math.random() * 0.025 });
+  }
 }

@@ -11,6 +11,7 @@
 // und Tanzfläche je 1 cm Luft (durch das Glas sähe man die Stoßflächen sonst flimmern), Kanten 1 cm außen am Glas.
 import * as THREE from "three";
 import { EMPORE, VIP_PFAD, VIP_TANZ } from "../ebenen.js";
+import { verschmelze } from "./verschmelzen.js";
 
 const KACHEL = 0.9;
 const GLAS_D = 0.06; // Dicke der Glasplatten
@@ -161,6 +162,11 @@ export function baueVipTanz({ g, decke = 9.5 }) {
     const z = (P.z0 + P.z1) / 2 + 0.4;
     seil(x, Y + 0.01, z, x, ankerY, 11.45);
   }
+
+  // Leistung (Runde 82): Pfosten, Handläufe, Seile, Halter und Leuchtkanten stehen fest — je Material eine Form statt gut
+  // 60 Einzelteilen (die Fläche hängt über der vorderen Saalhälfte und ist fast von überall im Bild). Glas, Kacheln und
+  // Schriftzug bleiben einzeln (durchsichtig bzw. im Takt umgefärbt).
+  weg.push(...verschmelze(gruppe, (o) => !o.material.transparent));
 
   let alt = -1;
   return {

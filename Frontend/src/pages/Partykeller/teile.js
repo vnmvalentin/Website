@@ -8,7 +8,7 @@
 import { treueAb } from "./treue.js";
 
 export const TEILE = {
-  ding: ["Wunderkerze", "Tröte", "Schaumstoff-Finger", "Luftballon", "Seifenblasen-Pistole", "Fächer", "Konfetti-Kanone", "Kippe", "Sektflasche", "Goldenes Mikrofon", "Geldfächer", "Peitsche", "Handschellen", "Kuschel-Bär", "Kuschel-Hase", "Kuschel-Ente"],
+  ding: ["Wunderkerze", "Tröte", "Schaumstoff-Finger", "Luftballon", "Seifenblasen-Pistole", "Fächer", "Konfetti-Kanone", "Kippe", "Sektflasche", "Goldenes Mikrofon", "Geldfächer", "Peitsche", "Handschellen", "Kuschel-Bär", "Kuschel-Hase", "Kuschel-Ente", "Pistole"],
   brille: ["Regenbogen-Brille", "Lamellen-Brille", "Goldene Sonnenbrille", "Herzbrille", "Sternbrille", "Augenklappe"],
   // (Runde 53: Bandana, Kopfhörer; 12–14 nur als Andenken — BELOHNUNG —; 15–16 Saison-Stücke)
   kopf: ["Partyhut", "Bierhelm", "Hasenohren", "Krone", "Ledermaske", "Cowboyhut", "Teufelshörner", "Heiligenschein", "Sombrero", "Bandana", "Kopfhörer", "Feuerwehrhelm", "Schwesternhaube", "Polizeimütze", "Weihnachtsmütze", "Kürbiskopf", "Goldener Lorbeerkranz", "Diamantkrone"],
@@ -18,7 +18,9 @@ export const TEILE = {
   ruecken: ["Umhang", "Teufelsschwanz", "Katzenschwanz", "Fuchsschwanz", "Königsumhang"],
   // seit dem Abend des 29.11.2026 (Nutzer: lange Haare „allgemein hinzufügen“): für alle, in fünf Farben (HAAR_FARBEN)
   // (Runde 53 dazu: fünf Frisuren — ihre Farbe kommt vom Platz „haarfarbe“, ohne Wahl braun)
-  haare: ["Lange Haare blond", "Lange Haare braun", "Lange Haare schwarz", "Lange Haare rot", "Lange Haare pink", "Zopf", "Dutt", "Irokese", "Afro", "Pony"],
+  // (Runde 72, Nutzer 3.12.2026: „bei manchen bestehenden frisuren gibts die farbe schon voreingestellt und trotzdem kann
+  // man die farbe extra einstellen“ — 11 „Lange Haare“ ohne eigene Farbe; 1–5 stehen nicht mehr in der Auswahl, ALTE_HAARE)
+  haare: ["Lange Haare blond", "Lange Haare braun", "Lange Haare schwarz", "Lange Haare rot", "Lange Haare pink", "Zopf", "Dutt", "Irokese", "Afro", "Pony", "Lange Haare"],
   brust: ["Brüste", "Brüste mit Nippel-Quasten"],
   waesche: ["Unterwäsche", "Tanga"],
   unten: ["Pimmel zum Ankleben"],
@@ -27,6 +29,11 @@ export const TEILE = {
   flitzer: ["Flitzer (nackt mit Balken)"],
   // nur für den Betreiber der Seite (NUR_ADMIN): der Server lässt diesen Platz bei allen anderen leer
   chef: ["Lichtanzug mit Helm", "Discokugel-Kopf", "Goldkönig"],
+  // (Runde 74) das Abzeichen am Namensschild des Betreibers: ohne Wahl rot (LEER_NAME), 1 = Schatten (ui/BetreiberAbzeichen.jsx)
+  abzeichen: ["Schatten"],
+  // (Runde 75) Ganzkörper-Skin des Betreibers (scene/hoellenfuerst.js): deckt die ganze Figur — nurGanz
+  // (Runde 76) 2 = Bass-Titan (scene/bassTitan.js): Chrom-Mech, der selbst die Anlage ist
+  ganz: ["Höllenfürst", "Bass-Titan"],
   // Effekte (Runde 53): je Platz ein Laden-Artikel für alle Farben, im VIP-Pass enthalten (EFFEKT_LADEN, EFFEKT_FARBEN)
   spur: ["Lichtspuren in deiner Farbe", "Lichtspuren türkis", "Lichtspuren pink", "Lichtspuren gold", "Lichtspuren Regenbogen"],
   glitzer: ["Glitzer gold", "Glitzer silber", "Glitzer Regenbogen", "Glitzer in deiner Farbe"],
@@ -65,6 +72,24 @@ Object.assign(TEILE, {
  */
 Object.assign(TEILE, { schulter: ["Hamster", "Frosch", "Katze", "Papagei", "Mini-Drache"] });
 /**
+ * Geschenke vom Betreiber (Runde 69, 3.12.2026 — Nutzer: „Ich kann als Admin bestimmten Leuten ein ganz spezielles
+ * Item/Cosmetic geben, was es so sonst gar nicht zu kriegen gibt … muss extrem cool und einzigartig sein + auffallen“):
+ * eigener Platz „geschenk“. Nicht im Laden, nicht im VIP-Pass, kein Treue-Stück — nur, wenn der Betreiber es im Saal
+ * jemandem schenkt (App „Leute“). Server: Backend/partykeller/geschenke.js GESCHENKE (gleiche Nummern — der Test
+ * vergleicht) und keller.js; gemerkt am Konto, ohne Konto für den Abend. In der Umkleide steht es nur bei denen, die es
+ * haben (view.geschenke). Gebaut in scene/partyGeschenke.js.
+ */
+Object.assign(TEILE, { geschenk: ["Sternenmantel", "Planetenring", "Goldene Schallplatte"] });
+/** Nummer am Platz „geschenk“ → Schlüssel (wie im Server; Reihenfolge nie ändern) */
+export const GESCHENKE = Object.freeze({ 1: "sternenmantel", 2: "planetenring", 3: "schallplatte" });
+/** Fehlt einem dieses Geschenk? geschenke: Set der Schlüssel, die man hat (view.geschenke); der Betreiber hat alle. */
+export const geschenkFehlt = (platz, nr, geschenke, admin = false) => platz === "geschenk" && nr > 0 && !admin && !geschenke?.has?.(GESCHENKE[nr]);
+/** Den eigenen Satz ohne Geschenke, die man nicht (mehr) hat (was der Server ohnehin wegließe). */
+export function nurGeschenkt(teile, geschenke, admin = false) {
+  if (!teile?.geschenk || !geschenkFehlt("geschenk", teile.geschenk, geschenke, admin)) return teile;
+  return { ...teile, geschenk: 0 };
+}
+/**
  * Andenken (Runde 53, GEHEIMNIS — nie ins Update-Log): Kopfstücke, die man nicht kaufen kann. Wer einen Einsatz der Art
  * im Saal erlebt, bekommt das Stück für immer (am Konto, Server: keller.js TEILE_ANDENKEN + partykeller/andenken.js;
  * Gäste ohne Konto für den Abend). In der Auswahl steht es erst, wenn man es hat (versteckt).
@@ -87,12 +112,48 @@ export function nurAndenken(teile, andenken, admin = false) {
  */
 export const PARTNER = Object.freeze({ 9: 10, 10: 9, 11: 12, 12: 11 });
 /** Plätze, die nur der Betreiber der Seite tragen kann (Backend/partykeller/keller.js TEILE_NUR_ADMIN). */
-export const NUR_ADMIN = new Set(["chef"]);
+export const NUR_ADMIN = new Set(["chef", "abzeichen", "ganz"]);
+/** Name der ersten Kachel eines Platzes, wenn sie nicht „Nichts“ heißt (Runde 74: ohne Wahl ist das Abzeichen rot). */
+export const LEER_NAME = { abzeichen: "Rot" };
+/** Art des Betreiber-Abzeichens aus den Sachen (Runde 74): "rot" | "schatten". */
+export const betreiberArt = (teile) => (teile?.abzeichen === 1 ? "schatten" : "rot");
+/**
+ * Sachen einer Person fürs Namensschild und das Menü (Runde 74). Im Saalstand (view.leute[].teile) stehen sie nur so,
+ * wie sie beim letzten vollen Saalstand waren: Wer sich umzieht, schickt pk:status — der Server reicht das an die
+ * anderen weiter (nicht zurück an einen selbst) und schickt keinen neuen Saalstand. So blieb ein Regenbogen-Namensschild
+ * normal, bis zufällig ein voller Saalstand kam. Darum: die eigenen aus dem Satz, den man zuletzt geschickt hat (ich,
+ * meine), die der anderen aus pk:status seit dem letzten Saalstand (neu: id → teile), sonst aus dem Saalstand.
+ */
+export const teileFuerSchild = (p, ich, meine, neu) => (p && p.id === ich && meine) || (p && neu?.[p.id]) || p?.teile || null;
+/**
+ * Ganzkörper-Skin (Runde 75, Platz „ganz“): Er deckt die ganze Figur. Mit ihm zeichnet baueTeile nur noch die Sache in
+ * der Hand, die Effekte und das Abzeichen; alles andere bleibt gewählt und ist nach dem Ablegen wieder da.
+ */
+export const GANZ_BLEIBT = new Set(["ding", "spur", "glitzer", "herzen", "namensfarbe", "aura", "abzeichen", "ganz"]);
+/** Der Satz, wie er mit Ganzkörper-Skin gezeichnet wird (ohne Skin unverändert derselbe Satz). */
+export function nurGanz(teile) {
+  if (!teile?.ganz) return teile;
+  return Object.fromEntries(Object.entries(teile).map(([platz, nr]) => [platz, GANZ_BLEIBT.has(platz) ? nr : 0]));
+}
+/**
+ * Streamer-Modus (eigene Einstellung): Diese Plätze zeichnet die Szene bei niemandem, auch nicht an einem selbst
+ * (scene/saalSzene.js zahm). Die Umkleide markiert sie (Runde 75, Nutzer 3.12.2026: „besser markieren, was in der
+ * Umkleide beim Streamer-Modus verborgen ist und was nicht“). Runde 76 (Nutzer: „den dicken Arsch in den Streamer-Modus
+ * mit verstecken“): auch der Riesen-Hintern. (Der Klaps bleibt möglich — die andere Person trägt ihn ja.)
+ */
+export const STREAMER_OHNE = Object.freeze(["brust", "unten", "po", "kostuem"]);
+export const streamerVerborgen = (platz) => STREAMER_OHNE.includes(platz);
 /**
  * Stücke nur mit VIP-Pass (seit 26.11.2026): ab dieser Nummer je Platz (Backend/partykeller/keller.js TEILE_AB_VIP —
  * gleich halten). Zeichnen kann sie jeder Browser; tragen lässt der Server nur, wer den Pass hat (oder Betreiber ist).
  */
-export const AB_VIP = { ding: 9, brille: 3, kopf: 4, hals: 4 };
+// (Runde 67, Nutzer 2.12.2026: auch Brüste, Pimmel zum Ankleben und Pimmel-Kostüm — der ganze Platz ab Nummer 1)
+export const AB_VIP = { ding: 9, brille: 3, kopf: 4, hals: 4, brust: 1, unten: 1, kostuem: 1 };
+/**
+ * Wie viele Stücke es nur mit VIP-Pass gibt (Plakat im Saal; die Liste des Passes in utils/billingApi.js nennt sie alle —
+ * der Test vergleicht). Mitgezählt sind auch die aus dem roten Zimmer (Peitsche, Handschellen, Ledermaske).
+ */
+export const vipStueckZahl = () => Object.keys(AB_VIP).reduce((n, platz) => n + (TEILE[platz] || []).filter((_, i) => nurVip(platz, i + 1)).length, 0);
 /**
  * Gewinne aus dem Greifautomaten im Spaßraum (Runde 38): Kuscheltiere für die Hand — für jeden, aber nur, wer eins
  * gezogen hat (Backend keller.js TEILE_GEWINN). Gemerkt werden sie wie die Sachen vom Ort nie.
@@ -157,7 +218,8 @@ export const ladenStueck = (platz, nr) => LADEN[platz]?.[nr] || null;
 /** Ist dieses Laden-Stück im VIP-Pass enthalten (Pass-Inhaber tragen es ohne Kauf)? */
 export const imVipPass = (platz, nr) => ladenStueck(platz, nr)?.vip === true;
 /** Ist dieses Stück (Nummer nr am Platz) nur mit VIP-Pass zu tragen? */
-export const nurVip = (platz, nr) => !!AB_VIP[platz] && nr >= AB_VIP[platz] && !(platz === "ding" && GEWINN.has(nr)) && !ladenStueck(platz, nr) && !andenkenVon(platz, nr) && !treueAb(platz, nr);
+// (die Pistole des Türstehers — Runde 70 — ist ein Geheimnis, kein Stück des Passes: nicht mitzählen, nicht nennen)
+export const nurVip = (platz, nr) => !!AB_VIP[platz] && nr >= AB_VIP[platz] && !(platz === "ding" && (GEWINN.has(nr) || GEHEIM_DING.has(nr))) && !ladenStueck(platz, nr) && !andenkenVon(platz, nr) && !treueAb(platz, nr);
 /**
  * Kann man dieses Laden-Stück jetzt kaufen? Saison-Stücke (saison: { von, bis } als "MM-TT", wie im Katalog) nur in ihrem
  * Zeitraum; der Zeitraum darf über den Jahreswechsel gehen. Getragen werden darf Gekauftes immer.
@@ -202,11 +264,23 @@ export const GRUPPEN = [
   { name: "Effekte", plaetze: [["spur", "Lichtspuren"], ["glitzer", "Sprung-Glitzer"], ["herzen", "Kuss-Herzen"], ["namensfarbe", "Namensschild"], ["aura", "Aura"]] },
   // (Runde 59: das Tier vom Preisschalter im Casino — steht hier nur, solange man es trägt: vomOrt)
   { name: "Schulter", plaetze: [["schulter", "Tier"]] },
-  { name: "Nur für dich als Betreiber", nurAdmin: true, plaetze: [["chef", "Outfit"]] },
+  // (Runde 69: Geschenke vom Betreiber — der Reiter steht nur bei denen, die eins haben, und beim Betreiber)
+  { name: "Geschenk", nurGeschenk: true, plaetze: [["geschenk", "Vom Betreiber"]] },
+  { name: "Nur für dich als Betreiber", nurAdmin: true, plaetze: [["ganz", "Ganzkörper"], ["chef", "Outfit"], ["abzeichen", "Abzeichen am Namen"]] },
 ];
 
 /** Farben der langen Haare (Platz „haare“, Nummer − 1) — und der Haarfarben (Platz „haarfarbe“, Nummer − 1; Runde 53: +4) */
 export const HAAR_FARBEN = ["#f0cf72", "#7a4a24", "#1d1a20", "#c2452a", "#ff6fb1", "#f3ead2", "#2f63e8", "#2aa84f", "#8a3fe0"];
+/**
+ * Lange Haare ohne eigene Farbe (Runde 72): Die Farbe kommt nur noch vom Platz „haarfarbe“ (ohne Wahl braun wie bei den
+ * anderen Frisuren). Die alten Stücke 1–5 mit fester Farbe stehen nicht mehr in der Auswahl; sauberTeile macht aus einem
+ * alten Satz „Lange Haare“ mit derselben Farbe (die Haarfarbe gewinnt, wenn eine gewählt war — so sah es auch vorher aus).
+ * Zeichnen können alle Browser die alten Nummern weiter (Figuren im Saal, die sie fest tragen).
+ */
+export const LANGE_HAARE = 11;
+export const ALTE_HAARE = new Set([1, 2, 3, 4, 5]);
+/** Steht dieses Stück nicht mehr in der Auswahl, weil es ersetzt ist? */
+export const ersetzt = (platz, nr) => platz === "haare" && ALTE_HAARE.has(nr);
 /**
  * Farbe von Haaren und Bart: die gewählte Haarfarbe; sonst die Farbe der langen Haare (1–5); sonst braun. So passt der
  * Bart zu den Haaren, ohne dass man zweimal wählt.
@@ -218,8 +292,8 @@ export function haarFarbe(teile) {
 }
 
 /** Sachen in der Hand, die auf „Benutzen“ (Taste F) etwas tun. */
-export const DING = { wunderkerze: 1, troete: 2, finger: 3, ballon: 4, blasen: 5, faecher: 6, kanone: 7, kippe: 8, sekt: 9, mikro: 10, geld: 11, peitsche: 12, handschellen: 13, baer: 14, hase: 15, ente: 16 };
-export const DING_BENUTZBAR = new Set([DING.troete, DING.kanone, DING.kippe, DING.peitsche, DING.handschellen]);
+export const DING = { wunderkerze: 1, troete: 2, finger: 3, ballon: 4, blasen: 5, faecher: 6, kanone: 7, kippe: 8, sekt: 9, mikro: 10, geld: 11, peitsche: 12, handschellen: 13, baer: 14, hase: 15, ente: 16, pistole: 17 };
+export const DING_BENUTZBAR = new Set([DING.troete, DING.kanone, DING.kippe, DING.peitsche, DING.handschellen, DING.pistole]);
 /**
  * Sachen für die Hand, die es in keiner Auswahl gibt — nur an ihrem Ort (seit 27.11.2026, Wunsch des Nutzers): die Kippe
  * am Aschenbecher im Hof, Peitsche und Handschellen am Gestell im roten Zimmer (Backend keller.js DING_ORT prüft den
@@ -233,7 +307,12 @@ export const DING_ORT = new Set([DING.kippe, DING.peitsche, DING.handschellen]);
 export const MASKE = 5;
 export const KOPF_ORT = new Set([MASKE]);
 /** Gibt es diese Sache nur an ihrem Ort oder als Gewinn (nie in der Auswahl, nie gemerkt)? */
-export const nichtWaehlbar = (nr) => DING_ORT.has(nr) || GEWINN.has(nr);
+/**
+ * Die Pistole des Türstehers (Runde 70, GEHEIMNIS „Polizei“): nur, wer ihn mit den Handschellen gefesselt hat und sie
+ * ihm abnimmt (Backend keller.js PISTOLE / steher). Wie die Sachen vom Ort nie in der Auswahl und nie gemerkt.
+ */
+export const GEHEIM_DING = new Set([DING.pistole]);
+export const nichtWaehlbar = (nr) => DING_ORT.has(nr) || GEWINN.has(nr) || GEHEIM_DING.has(nr);
 /** Dasselbe für jeden Platz: Sachen für die Hand und Kopf-Stücke vom Ort. */
 // (Runde 59: die Schulter-Tiere gibt es nur am Preisschalter im Casino)
 export const vomOrt = (platz, nr) => (platz === "ding" ? nichtWaehlbar(nr) : platz === "schulter" ? nr > 0 : platz === "kopf" && KOPF_ORT.has(nr));
@@ -241,7 +320,7 @@ export const vomOrt = (platz, nr) => (platz === "ding" ? nichtWaehlbar(nr) : pla
 export function ohneOrtsDing(teile) {
   if (!teile) return teile;
   let aus = teile;
-  if (DING_ORT.has(teile.ding) || GEWINN.has(teile.ding)) aus = { ...aus, ding: 0 };
+  if (nichtWaehlbar(teile.ding)) aus = { ...aus, ding: 0 };
   if (KOPF_ORT.has(teile.kopf)) aus = { ...aus, kopf: 0 };
   if (teile.schulter) aus = { ...aus, schulter: 0 }; // (Tier aus dem Casino: nur für den Abend)
   return aus;
@@ -252,6 +331,11 @@ export function sauberTeile(roh) {
   const r = roh && typeof roh === "object" ? roh : {};
   const aus = {};
   for (const [platz, liste] of Object.entries(TEILE)) aus[platz] = Number.isInteger(r[platz]) && r[platz] >= 0 && r[platz] <= liste.length ? r[platz] : 0;
+  // (Runde 72: alte lange Haare mit fester Farbe → „Lange Haare“ + Haarfarbe; ALTE_HAARE)
+  if (ALTE_HAARE.has(aus.haare)) {
+    aus.haarfarbe = aus.haarfarbe || aus.haare;
+    aus.haare = LANGE_HAARE;
+  }
   return aus;
 }
 /** Trägt jemand überhaupt etwas? */

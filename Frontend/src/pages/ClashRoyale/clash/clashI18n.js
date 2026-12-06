@@ -87,6 +87,8 @@ const DE = {
   zoomTitle: 'Zoom-Raten', zoomText: 'Ein winziger Ausschnitt, extrem nah herangezoomt. Alle zwei Versuche siehst du etwas mehr.', zoomTag: 'Allein · Tagesrunde',
   pixelTitle: 'Pixel-Raten', pixelText: 'Die ganze Karte — aber so verpixelt, dass man kaum etwas erkennt. Alle zwei Versuche wird sie schärfer.', pixelTag: 'Allein · Tagesrunde',
   colorTitle: 'Farb-Raten', colorText: 'Der Karte fehlt eine Farbe. Misch sie mit drei Reglern aus dem Gedächtnis nach — die Karte färbt sich live mit.', colorTag: 'Allein · Tagesrunde',
+  royallionTitle: 'Royallion',
+  royallionSeo: 'Clash-Royale-Tagesspiel: Nenne zu fünf Fragen rund um Clash Royale die Antwort, die sonst kaum einer nennt. Je seltener die Antwort, desto weiter klettert sie die Trophäenstraße hinauf — mit Serie und Bestenliste.',
 
   // Karten-Wordle
   wordleTitle: 'Karten-Wordle', wordleText: 'Rate eine Karte — jede Eigenschaft zeigt dir, wie nah du dran bist. Elixier, Seltenheit, Leben, Schaden, Erscheinungsjahr …', wordleTag: 'Allein · Tagesrunde',
@@ -256,6 +258,8 @@ const EN = {
   zoomTitle: 'Zoom Guess', zoomText: 'A tiny detail, zoomed in extremely close. Every two guesses you see a bit more.', zoomTag: 'Solo · daily round',
   pixelTitle: 'Pixel Guess', pixelText: 'The whole card — but so pixelated you can barely tell. Every two guesses it gets sharper.', pixelTag: 'Solo · daily round',
   colorTitle: 'Colour Guess', colorText: 'One colour of the card is missing. Mix it back from memory with three sliders — the card recolours live.', colorTag: 'Solo · daily round',
+  royallionTitle: 'Royallion',
+  royallionSeo: 'Clash Royale daily game: for five prompts all about Clash Royale, name the answer hardly anyone else names. The rarer the answer, the further it climbs the trophy road — with streaks and a leaderboard.',
 
   wordleTitle: 'Card Wordle', wordleText: 'Guess a card — every attribute tells you how close you are. Elixir, rarity, hitpoints, damage, release year …', wordleTag: 'Solo · daily round',
   wordleHelp: 'Type any card. Green = match, orange = close, red = off, ▲▼ = the secret card has more or less.',

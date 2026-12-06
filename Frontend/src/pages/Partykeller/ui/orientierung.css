@@ -1,0 +1,71 @@
+/* ui/orientierung.css — Runde 85: Karte, Hilfe, Lied-Verlauf, Orte in der Leute-Liste (Tablet, Variablen --t-* aus
+   Spieleabend/ui/theme.css .pk-tablet) und Foto-Modus, Chat-Zeilen fürs Kommen und Gehen, Erwähnungen (Saal). */
+
+/* ── Karte ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.pk-karte { display: grid; gap: 10px; }
+.pk-karte-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.pk-karte-kopf .pk-t-seg { flex-wrap: wrap; }
+.pk-karte-zoom { display: inline-flex; gap: 4px; }
+.pk-karte-zoom .pk-t-rund { background: var(--t-fl2); color: var(--t-text) !important; }
+.pk-karte-feld { position: relative; }
+.pk-karte-bild { display: block; width: 100%; height: clamp(170px, 46vh, 400px); border-radius: 10px; background: #0d0c11; border: 1px solid var(--t-linie2); touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.pk-karte-bild.zu { opacity: 0.45; }
+.pk-karte-boden { fill: #2d2a36; }
+.pk-karte-moebel { fill: #16141b; }
+.pk-karte-ort circle { stroke: #0d0c11; cursor: pointer; }
+.pk-karte-ort.zu circle { opacity: 0.45; }
+.pk-karte-ort.an circle { stroke: #fff; }
+.pk-karte-ort text, .pk-karte-person text { fill: #f4f2f8; stroke: rgb(8 7 11 / 0.85); paint-order: stroke; font-weight: 700; text-anchor: middle; pointer-events: none; font-family: "DM Sans", system-ui, sans-serif; }
+.pk-karte-person circle { stroke: #0d0c11; }
+.pk-karte-person text { fill: #cfcbd9; font-weight: 600; }
+.pk-karte-ich circle { fill: rgb(255 63 158 / 0.22); stroke: var(--t-akzent); stroke-width: 1.2; }
+.pk-karte-ich path { fill: var(--t-akzent); stroke: #fff; stroke-width: 1.3; stroke-linejoin: round; }
+.pk-karte-vip { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; pointer-events: none; }
+.pk-karte-vip b { font-size: 15px; font-weight: 800; padding: 6px 12px; border-radius: 9px; background: rgb(13 12 17 / 0.85); }
+.pk-karte-vip button { pointer-events: auto; }
+.pk-karte-zeile { margin: 0; font-size: 13px; color: var(--t-dim); line-height: 1.4; }
+.pk-karte-zeile.warn { color: #ffb86b; font-weight: 700; }
+.pk-karte-legende { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--t-dim); }
+.pk-karte-legende span { display: inline-flex; align-items: center; gap: 6px; }
+.pk-karte-legende i { width: 10px; height: 10px; border-radius: 50%; }
+.pk-karte-legende i.pk-karte-legende-ich { border-radius: 2px; background: var(--t-akzent); clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%); }
+.pk-karte-orte ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.pk-karte-orte button { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 5px 11px 5px 9px; border-radius: 999px; background: var(--t-fl2); border: 1px solid var(--t-linie); font-weight: 700; font-size: 13px; }
+.pk-karte-orte button:hover, .pk-karte-orte button.an { background: var(--t-fl3); border-color: var(--t-text); }
+.pk-karte-orte button i { width: 10px; height: 10px; flex: none; border-radius: 50%; }
+.pk-karte-orte button svg { color: #e9b93a; }
+
+/* ── Hilfe ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.pk-hilfe-fest { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 6px; }
+.pk-hilfe-fest .pk-t-leer { flex: 1 1 260px; margin: 0; }
+.pk-hilfe-tasten { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.pk-hilfe-tasten li { display: grid; grid-template-columns: minmax(92px, max-content) 1fr; align-items: baseline; gap: 12px; font-size: 13.5px; line-height: 1.4; }
+.pk-hilfe-tasten kbd { justify-self: start; padding: 2px 8px; border-radius: 6px; background: var(--t-fl2); border: 1px solid var(--t-linie2); border-bottom-width: 2px; font: 700 12.5px/1.5 "DM Sans", system-ui, sans-serif; white-space: nowrap; }
+.pk-hilfe-tasten span { color: var(--t-dim); }
+.pk-hilfe-hinweise { display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
+.pk-hilfe-hinweise li { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 10px; padding: 6px 8px; border-radius: 8px; background: var(--t-fl); font-size: 13.5px; line-height: 1.4; }
+.pk-hilfe-hinweise time { font-size: 12px; color: var(--t-blass); font-variant-numeric: tabular-nums; }
+.pk-hilfe-hinweise small { font-size: 12px; font-weight: 700; color: var(--t-dim); }
+
+/* ── DJ: Lied-Verlauf ──────────────────────────────────────────────────────────────────────────────────────────── */
+.pk-dj-verlauf > .pk-t-label { display: inline-flex; align-items: center; gap: 6px; }
+.pk-dj-verlauf .pk-t-liste { margin-top: 6px; }
+
+/* ── Leute: Ort und Hingehen ───────────────────────────────────────────────────────────────────────────────────── */
+.pk-t-titel small.pk-m-ort { color: var(--t-dim); }
+/* Leute (Handy-Durchgang Runde 85): Name und Ort brauchen Platz — reichen ihn die Knöpfe daneben nicht, rutschen die
+   Knöpfe in die nächste Zeile (am Handy im Hochformat blieb vom Namen sonst nichts übrig) */
+.pk-m-leute > li { flex-wrap: wrap; row-gap: 4px; }
+.pk-m-leute > li > .pk-t-titel { flex: 1 1 150px; }
+
+/* ── Foto-Modus (Taste O): nur das Bild, auf Wunsch mit Namen ───────────────────────────────────────────────────── */
+.sa-stage.pk-foto .sa-hud > :not(.pk-foto-marke) { visibility: hidden !important; }
+.sa-stage.pk-foto:not(.pk-foto-namen) .sa-tags { visibility: hidden; }
+.pk-foto-marke { position: absolute; top: 12px; left: 50%; z-index: 30; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px; background: rgb(14 12 17 / 0.82); border: 1px solid rgb(255 255 255 / 0.16); color: #f4f2f8; font-size: 13px; font-weight: 700; pointer-events: auto; transition: opacity 600ms; }
+.pk-foto-marke.weg { opacity: 0; }
+.pk-foto-marke kbd { padding: 1px 7px; border-radius: 5px; background: rgb(255 255 255 / 0.12); font: inherit; }
+.pk-foto-marke button { padding: 3px 10px; border-radius: 999px; background: #ff3f9e; color: #14060d; font-weight: 800; }
+
+/* ── Chat: Kommen und Gehen, Erwähnungen ───────────────────────────────────────────────────────────────────────── */
+.pk-chat p.pk-chat-system { background: rgb(22 17 19 / 0.6); color: #b9b3c9; font-size: 13px; font-style: italic; }
+.pk-chat p.pk-chat-du { background: rgb(64 18 42 / 0.92); box-shadow: inset 3px 0 0 #ff3f9e; }

@@ -94,6 +94,11 @@ export const PTT_BELEGT = new Set([
   "KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftLeft", "ShiftRight",
   "KeyE", "KeyM", "KeyG", "KeyC", "KeyF", "KeyK", "KeyQ", "KeyL", "KeyV", "KeyB", "KeyX", "Space", "Enter", "Escape", "Tab",
   "Digit1", "Digit2", "Digit3",
+  "KeyO", // (Runde 85: Foto-Modus — eine früher gewählte Push-to-talk-Taste O fällt damit auf T zurück)
+  // (Runde 85, beim Aufschreiben aller Tasten in hilfe.js gefunden: H hinsetzen, R wegstecken/wegkippen, P pfeifen, 4 Klaps,
+  // 1–9 Zettel hinter der Bar — die waren als Push-to-talk wählbar und taten dann beides)
+  "KeyH", "KeyR", "KeyP", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9",
+  "KeyJ", // (Runde 86: Stimm-Rad — eine früher gewählte Push-to-talk-Taste J fällt damit auf T zurück)
 ]);
 const TASTEN_NAMEN = {
   ControlLeft: "Strg links", ControlRight: "Strg rechts", AltLeft: "Alt links", AltRight: "Alt Gr", CapsLock: "Feststell",

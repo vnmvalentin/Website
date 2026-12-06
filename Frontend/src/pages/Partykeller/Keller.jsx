@@ -28,24 +28,32 @@ import { cleanName, getToken, ladeMausTempo, loadPrefs, savePrefs, speichereMaus
 import { merkeAussehen } from "./prefs.js";
 import Umkleide from "../Spieleabend/ui/Umkleide.jsx";
 import TanzRad from "./ui/TanzRad.jsx";
+import StimmRad from "./ui/StimmRad.jsx";
+import { effekt } from "./stimmEffekt.js";
 import LukasMesser from "./ui/LukasMesser.jsx";
 import BarKarte from "./ui/BarKarte.jsx";
+import BudenKarte from "./ui/BudenKarte.jsx";
+import { SPEISEN } from "./festwiese.js";
+import SchichtBon, { SchichtAbrechnung, SchichtKarte } from "./ui/SchichtBon.jsx";
+import { gastVon } from "./mixen.js";
+import { REZEPTE, SCHICHT } from "./schicht.js";
 import { flugJetzt } from "./flug.js";
 import { BAHN, bahnZeiten } from "./achterbahn.js";
 import { KAMERAS } from "./kamera.js";
 import FotoStreifen from "./ui/FotoStreifen.jsx";
 import KritzelWand from "./ui/KritzelWand.jsx";
 import PartyUmkleide from "./ui/PartyUmkleide.jsx";
+import GeschenkKarte from "./ui/GeschenkKarte.jsx";
 import LadenHaus from "./ui/LadenHaus.jsx";
 import CasinoPanel, { CasinoJetons } from "./ui/CasinoPanel.jsx";
 import { imCasino } from "./casino.js";
 import { GETRAENKE, SITZE } from "./bar.js";
 import { MARSH_SPRUCH, aufgabeText } from "./dachSpiele.js";
-import { DING, DING_BENUTZBAR, EFFEKT_FARBEN, MASKE, NUR_ADMIN, TEILE, nichtWaehlbar, nurAndenken, nurBesessen, ohneVip } from "./teile.js";
+import { DING, DING_BENUTZBAR, EFFEKT_FARBEN, MASKE, NUR_ADMIN, TEILE, betreiberArt, nichtWaehlbar, nurAndenken, nurBesessen, nurGeschenkt, ohneVip, teileFuerSchild } from "./teile.js";
 import { useLadenBesitz } from "../../utils/ladenBesitz.js";
 import { ladeToene, sauberToene, speichereToene, tonKarte } from "./toene.js";
 import { KNOEPFE } from "./scene/technik.js";
-import { ladeDropzeit, ladePartyPrefs, ladeShow, ladeTakte, merkeDropzeit, merkeShow, merkeTakt, speicherePartyPrefs } from "./prefs.js";
+import { STREAM_PFAD, ladeDropzeit, ladePartyPrefs, ladePultLook, ladeShow, ladeTakte, merkeDropzeit, merkeShow, merkeTakt, merkeVerdeckt, speicherePartyPrefs, verdeckterCode } from "./prefs.js";
 import { fuegeAn, grundstellung, liedStelle, schrittAus } from "./lichtshow.js";
 import { createTipper } from "./takt.js";
 import KellerMenue from "./ui/KellerMenue.jsx";
@@ -76,10 +84,11 @@ import Sprechfeld from "./ui/Sprechfeld.jsx";
 import KaraokeBild from "./ui/KaraokeBild.jsx";
 import KaraokeWahl from "./ui/KaraokeWahl.jsx";
 import { ZWEI, vertauscht, zweiFuer } from "./zuzweit.js";
-import { SPRUECHE } from "./aussen.js";
+import { SPRUECHE, SPRUECHE_GEFESSELT } from "./aussen.js";
 import { ETAGEN, KABINEN, vipRaumBei } from "./ebenen.js";
 import { nurTreue } from "./treue.js";
 import VipAbzeichen from "./ui/VipAbzeichen.jsx";
+import BetreiberAbzeichen from "./ui/BetreiberAbzeichen.jsx";
 import { RAZZIA_T, SECURITY_T } from "./einsatz.js";
 import AufzugWahl from "./ui/AufzugWahl.jsx";
 import TaxiWahl from "./ui/TaxiWahl.jsx";
@@ -90,12 +99,15 @@ import { createSprachchat, mikroGeraete } from "./sprachchat.js";
 import { filterFuer, pegelAusAnzeige, sendet } from "./sprach.js";
 import MikroKnopf from "./ui/MikroKnopf.jsx";
 import Hotbar from "./ui/Hotbar.jsx";
+import { erwaehnt, hinweisDauer, kommenGehen, merkeHinweis } from "./hilfe.js";
+import "./ui/orientierung.css";
 import * as sound from "../Spieleabend/sound.js";
+import * as geisterKlang from "./geisterKlang.js";
 import { normalizeSkin, skinColor } from "../Worldflip/skins.js";
 
 const istTouch = () => typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
-/** Farbe des Namensschilds (Effekt, Runde 53): Farbwert, "regenbogen" oder null */
-const namensFarbe = (p) => EFFEKT_FARBEN.namensfarbe[(p?.teile?.namensfarbe || 0) - 1] || null;
+/** Farbe des Namensschilds (Effekt, Runde 53) aus den Sachen einer Person (teileFuerSchild): Farbwert, "regenbogen" oder null */
+const namensFarbe = (teile) => EFFEKT_FARBEN.namensfarbe[(teile?.namensfarbe || 0) - 1] || null;
 /** Die eigenen Sachen mit dem Stück, das man gerade anprobiert ({ platz, nr } oder null; Runde 56). */
 const mitProbe = (satz, probe) => (probe ? { ...satz, [probe.platz]: probe.nr } : satz);
 
@@ -104,7 +116,8 @@ const CHAT_ZEIGT_MS = 14000; // so lange steht ein neuer Satz von selbst unten l
 
 export default function Keller() {
   const { code: rawCode } = useParams();
-  const code = rawCode ? String(rawCode).toUpperCase() : null;
+  // (Streamer-Modus: /partykeller/stream steht für den Saal, dessen Code dieser Tab sich gemerkt hat — prefs.js)
+  const code = rawCode === STREAM_PFAD ? verdeckterCode() : rawCode ? String(rawCode).toUpperCase() : null;
   const navigate = useNavigate();
 
   const [view, setView] = useState(null);
@@ -121,6 +134,7 @@ export default function Keller() {
   const [pultOffen, setPultOffen] = useState(false);
   const [menueOffen, setMenueOffen] = useState(false);
   const [radOffen, setRadOffen] = useState(false); // Tänze-Rad
+  const [stimmRadOffen, setStimmRadOffen] = useState(false); // Stimm-Rad (Taste J, Runde 86)
   // Der eigene Tanz. Der Server meldet ihn nur den anderen (pk:geste); im Saalstand steht er erst beim nächsten vollen
   // Stand. Ohne diese Merkstelle hielt das Rad einen für „tanzt nicht“ und sperrte „Aufhören“ (Nutzer 24.11.2026).
   const [meinTanz, setMeinTanz] = useState(null);
@@ -133,6 +147,16 @@ export default function Keller() {
     }
   });
   const [barOffen, setBarOffen] = useState(false); // Karte an der Bar
+  const [budeOffen, setBudeOffen] = useState(false); // Karte an einer Bude der Festwiese (Runde 84): "zuckerwatte" | "crepe" | false
+  // Barkeeper-Schicht (Runde 78, schicht.js): Stand vom Server (wer hinter der Bar steht, Zettel, Stammgäste), ob die
+  // Karte am Tresen offen ist, die Abrechnung nach Feierabend und der eigene offene Zettel (wartet auf sein Getränk)
+  const [schicht, setSchicht] = useState(null);
+  const schichtRef = useRef(null);
+  const [tresenOffen, setTresenOffen] = useState(false); // (seit Runde 82: die Karte am Tresen — weiter mixen oder Feierabend)
+  const [abrechnung, setAbrechnung] = useState(null);
+  const [mixStand, setMixStand] = useState(null); // was im Glas an der Mixstation ist (Runde 82, die Szene meldet es)
+  const [schichtErgebnis, setSchichtErgebnis] = useState(null); // Bewertung des letzten Servierens (im Bon)
+  const ergebnisUhr = useRef(null);
   const [fotoStand, setFotoStand] = useState(null); // Fotobox läuft: { zaehler, nr, blitz }
   const [fotoBild, setFotoBild] = useState(null); // der fertige Streifen (Daten-Adresse)
   const [kritzel, setKritzel] = useState([]); // Kritzelwand im Klo: alle Striche
@@ -160,7 +184,22 @@ export default function Keller() {
   const [chat, setChat] = useState([]);
   const [, setChatTakt] = useState(0); // stößt das Bild an, wenn ein Satz zu alt geworden ist
   const chatNr = useRef(0);
+  // Runde 85: die letzten Hinweise zum Nachlesen (App „Hilfe“), was der Tab-Titel meldet, solange der Tab verborgen ist
+  // (Erwähnung im Chat, DJ dran), Foto-Modus (Taste O) samt Marke oben, zuletzt bestellt („Nochmal“ an der Bar), was
+  // man gerade isst (Symbol in der Leiste)
+  const [hinweisVerlauf, setHinweisVerlauf] = useState([]);
+  const [tabMeldung, setTabMeldung] = useState(null);
+  const [foto, setFoto] = useState(false);
+  const [fotoMarke, setFotoMarke] = useState(true);
+  const fotoUhr = useRef(0);
+  const [letztesGetraenk, setLetztesGetraenk] = useState(null);
+  const [meineSpeise, setMeineSpeise] = useState(null);
   const [sterneFlug, setSterneFlug] = useState(null); // eben vergebene Sterne über dem DJ: { nr, wert, dj }
+  const [geschenkKarte, setGeschenkKarte] = useState(null); // eben vom Betreiber geschenkt (Runde 69): { nr, stueck, grund, dauerhaft, von } — seit Runde 75 ein Fenster, das man schließt
+  // Sachen fürs Namensschild (Runde 74, teile.js teileFuerSchild): der anderen aus pk:status seit dem letzten vollen
+  // Saalstand (id → teile), die eigenen aus dem Satz, den man zuletzt geschickt hat
+  const [teileNeu, setTeileNeu] = useState({});
+  const [meineTeile, setMeineTeile] = useState(null);
   // Lichtshow des DJs (Runde 48, lichtshow.js): laufende Aufnahme ({ nr, id, n } — die Schritte stehen in aufnahmeRef)
   const [aufnahme, setAufnahme] = useState(null);
   const aufnahmeRef = useRef(null);
@@ -235,8 +274,9 @@ export default function Keller() {
   const [tafelOffen, setTafelOffen] = useState(false); // Tafel fürs Verstecken im Dunkeln (Runde 59)
   const [pfiffAb, setPfiffAb] = useState(0); // ab wann man beim Verstecken wieder pfeifen darf (Serverzeit)
   const [taxiListe, setTaxiListe] = useState(null); // offene Partykeller dafür (null = wird geholt)
-  const [vorn, setVorn] = useState(false); // „Mich von vorne ansehen“ fest eingeschaltet (Menü; am Rechner reicht Taste C)
-  const [siehtVorn, setSiehtVorn] = useState(false); // die Kamera schaut gerade von vorn (Taste C oder Menü)
+  // (der Schalter „Mich von vorne ansehen“ im Menü ist seit Runde 80 weg — von vorn nur noch, solange C gehalten wird)
+  const [siehtVorn, setSiehtVorn] = useState(false); // die Kamera schaut gerade von vorn (Taste C)
+  const [meineGeister, setMeineGeister] = useState(null); // die eigene Fahrt in der Geisterbahn { ein, bis } (Serverzeit, Runde 71)
   const [kopiert, setKopiert] = useState(false);
   const [ohne3d, setOhne3d] = useState(false);
   const [mausTempo, setMausTempo] = useState(ladeMausTempo);
@@ -314,7 +354,9 @@ export default function Keller() {
   const hinweis = useCallback((text) => {
     const id = Math.random().toString(36).slice(2);
     setHinweise((h) => [...h.slice(-2), { id, text }]);
-    setTimeout(() => setHinweise((h) => h.filter((x) => x.id !== id)), 3600);
+    setHinweisVerlauf((l) => merkeHinweis(l, text));
+    // (Runde 85: lange Hinweise stehen länger, bis 9 s — vorher alle 3,6 s; hilfe.js hinweisDauer)
+    setTimeout(() => setHinweise((h) => h.filter((x) => x.id !== id)), hinweisDauer(text));
   }, []);
 
   // ── Verbindung ─────────────────────────────────────────────────────────────────────────
@@ -352,7 +394,9 @@ export default function Keller() {
       }
       codeRef.current = res.code;
       setStatus("da");
-      navigateRef.current(`/partykeller/${res.code}`, { replace: true });
+      // (im Streamer-Modus erscheint der neue Code gar nicht erst in der Adresszeile)
+      if (streamerRef.current) merkeVerdeckt(res.code);
+      navigateRef.current(`/partykeller/${streamerRef.current ? STREAM_PFAD : res.code}`, { replace: true });
     });
   }, []);
   // Tür: auf, sobald man im Saal ist und der Club fertig geladen hat; zu bei Startliste, Fehler, Hinauswurf. Eine kurze
@@ -419,8 +463,16 @@ export default function Keller() {
     socket.on("pk:signal", (d) => d && sprachRef.current?.signal(d.von, d.daten));
     socket.on("pk:keller", (v) => {
       if (typeof v?.serverNow === "number") zeitVersatz.current = v.serverNow - Date.now();
+      // Runde 85: wer kam, wer ging — als graue Zeile im Chat (nicht beim ersten Saalstand, nicht nach einem Saalwechsel)
+      const vorher = viewRef.current;
+      if (vorher && v && vorher.code === v.code && vorher.du === v.du && Array.isArray(vorher.leute) && Array.isArray(v.leute)) {
+        const { da, weg } = kommenGehen(new Map(vorher.leute.map((p) => [p.id, p.name])), new Map(v.leute.map((p) => [p.id, p.name])), v.du);
+        cb.current.chatSystem?.(da, weg);
+      }
       viewRef.current = v;
       setView(v);
+      // (ein voller Saalstand trägt die Sachen aller — was pk:status bis hierher brachte, ist darin)
+      setTeileNeu((a) => (Object.keys(a).length ? {} : a));
       // Casino (Runde 59): Stand an die Halle und ans Fenster; die Ziffern der Schilder im Club hängen am Saal
       if (v?.casino) {
         setCasino((alt) => ({ ...(alt || {}), ...v.casino, runden: { ...(alt?.runden || {}), ...Object.fromEntries(Object.entries(v.casino.runden || {}).filter(([, r]) => r)) } }));
@@ -433,6 +485,8 @@ export default function Keller() {
       if (Array.isArray(v?.leute)) setHoerIds(new Set(v.leute.filter((p) => p.hoert).map((p) => p.id)));
       setDurchsageId(Number.isInteger(v?.durchsage) ? v.durchsage : null);
       setMeinDoener(v?.leute.find((p) => p.id === v.du)?.doener || 0);
+      setMeineSpeise(v?.leute.find((p) => p.id === v.du)?.speise || null);
+      if (v && "schicht" in v) cb.current.schichtNeu?.(v.schicht); // (Barkeeper-Schicht: es gilt der neuere Stand)
       setStatus("da");
       // die Kritzelwand steht im Saalstand; einzelne neue Striche kommen danach direkt (pk:kritzel)
       if (Array.isArray(v?.kritzel)) setKritzel((alt) => (alt.length === v.kritzel.length && JSON.stringify(alt[alt.length - 1]) === JSON.stringify(v.kritzel[v.kritzel.length - 1]) ? alt : v.kritzel));
@@ -468,6 +522,9 @@ export default function Keller() {
     });
     // jemand anderes springt (die Bahn rechnet die Szene selbst)
     socket.on("pk:sprung", (s) => s && szeneRef.current?.sprung(s.id, !!s.leicht));
+    socket.on("pk:huepf", (s) => s && szeneRef.current?.huepf(s.id, Number(s.h))); // Hüpfburg mit Schwung (Runde 71)
+    // jemand anderes hat in der Fotobox ausgelöst: die Szene macht die Bilder für die eigene Fotowand mit (Runde 69)
+    socket.on("pk:foto", (f) => f && szeneRef.current?.fremdFoto(f.id, f.name));
     // jemand hat an der Bar getrunken (auch man selbst): die Figur nimmt einen Schluck und schwankt
     socket.on("pk:rausch", (r) => {
       if (!r) return;
@@ -483,10 +540,24 @@ export default function Keller() {
     // Bar und Sofa: Glas bekommen, sich übergeben, Chips, Bemalung (alles geht direkt in die Szene)
     socket.on("pk:glas", (g) => {
       if (!g) return;
-      szeneRef.current?.glas(g.id, g.glas, !!g.neu);
+      // (von: wer es über den Tresen reicht — die Schicht, Runde 78; sonst der Barkeeper)
+      szeneRef.current?.glas(g.id, g.glas, !!g.neu, Number.isInteger(g.von) ? g.von : null);
       if (g.neu) klang(g.id, (l) => sound.einschenken(l));
       if (g.id === viewRef.current?.du) setMeinGlas(g.glas || null);
     });
+    // Barkeeper-Schicht (Runde 78): Stand, einmalige Ereignisse am Tresen (serviert, sauer, was die Schicht gerade tut),
+    // Abrechnung nach Feierabend
+    socket.on("pk:schicht", (st) => {
+      if (st && typeof st.serverNow === "number") zeitVersatz.current = st.serverNow - Date.now();
+      cb.current.schichtNeu?.(st);
+    });
+    socket.on("pk:schichtfx", (d) => {
+      if (!d) return;
+      if (typeof d.serverNow === "number") zeitVersatz.current = d.serverNow - Date.now();
+      szeneRef.current?.schichtFx?.(d);
+      cb.current.schichtFx?.(d);
+    });
+    socket.on("pk:feierabend", (a) => a && cb.current.feierabend?.(a));
     socket.on("pk:kotzen", (k) => {
       if (!k) return;
       if (typeof k.serverNow === "number") zeitVersatz.current = k.serverNow - Date.now();
@@ -514,7 +585,10 @@ export default function Keller() {
       if (!s) return;
       szeneRef.current?.tablet(!!s.tablet, s.id);
       szeneRef.current?.stab(s.stab, s.id);
-      if (s.teile !== undefined) szeneRef.current?.teile(s.teile, s.id);
+      if (s.teile !== undefined) {
+        szeneRef.current?.teile(s.teile, s.id);
+        setTeileNeu((a) => ({ ...a, [s.id]: s.teile })); // (Namensschild: Farbe, Abzeichen — Runde 74)
+      }
     });
     // zwei stoßen an: beide heben ihr Glas, dazu das Klirren
     socket.on("pk:anstossen", (d) => {
@@ -531,7 +605,9 @@ export default function Keller() {
     // jemand benutzt die Sache in seiner Hand (Tröte, Konfetti-Kanone) — kommt auch an einen selbst zurück
     socket.on("pk:ding", (d) => {
       if (!d) return;
-      szeneRef.current?.ding(d.id, d.ding, d.an);
+      szeneRef.current?.ding(d.id, d.ding, d.an, d.zucken);
+      // Geheimnis: der Schuss aus der Pistole des Türstehers — knallt, wenn die Hand oben ist (wer nah steht, zuckt)
+      if (d.ding === DING.pistole) setTimeout(() => klang(d.id, (l) => sound.schuss(l)), 200);
       // Nur die Tröte macht ein Geräusch. Die Konfetti-Kanone ist seit 26.11.2026 still (Nutzer: Töne von Konfetti,
       // Luftballons und den anderen Effekten weg); an der Kippe ziehen war es schon.
       if (d.ding === DING.troete) setTimeout(() => klang(d.id, (l) => sound.troete(l)), 200);
@@ -612,6 +688,8 @@ export default function Keller() {
     // Eishockey in der Eisbar (Runde 60): der Stand des Pucks und der Tore geht in die Szene
     socket.on("pk:eishockey", (m) => m && szeneRef.current?.eishockey(m));
     socket.on("pk:gewinn", (d) => d && cb.current.gewinn?.(Number(d.ding) || 0));
+    // der Server hat einem etwas aus der Hand genommen (die Pistole des Türstehers: Polizei oder er selbst, Runde 70)
+    socket.on("pk:dingWeg", (d) => d && cb.current.dingWeg?.(d));
     socket.on("pk:flipper", (d) => szeneRef.current?.flipperFremd(d));
     // Bierpong: Stand und Würfe gehen in die Szene (der Ball fliegt dort; den Ton gibt es bei der Ankunft)
     socket.on("pk:pong", (d) => szeneRef.current?.pong(d));
@@ -632,11 +710,12 @@ export default function Keller() {
     // Döner von der Bude vor der Tür: in die Hand, abbeißen (macht nüchterner)
     socket.on("pk:doener", (d) => {
       if (!d) return;
-      szeneRef.current?.doener(d.id, d.rest, !!d.biss);
+      szeneRef.current?.doener(d.id, d.rest, !!d.biss, d.speise || null);
       if (d.rausch) szeneRef.current?.nuechtern(d.id, d.rausch);
       if (d.biss) klang(d.id, () => sound.knusper(0.3));
       if (d.id === viewRef.current?.du) {
         setMeinDoener(d.rest);
+        if (d.neu) setMeineSpeise(d.speise || null); // (Runde 85: Symbol in der Leiste)
         if (d.rausch) setMeinRausch({ stufe: d.rausch.stufe, seit: d.rausch.seit });
       }
     });
@@ -658,7 +737,11 @@ export default function Keller() {
     socket.on("pk:sagt", (d) => {
       if (!d || typeof d.text !== "string") return;
       // Verlauf unten links (seit 27.11.2026): Die Blase über dem Kopf sieht nur, wer gerade hinschaut
-      setChat((c) => [...c.slice(-(CHAT_MAX - 1)), { nr: (chatNr.current += 1), id: d.id, text: d.text, t: Date.now() }]);
+      // Runde 85: der eigene Name im Satz → hervorgehoben; ist der Tab verborgen, meldet es der Titel
+      const du = viewRef.current?.du;
+      const mich = d.id !== du && erwaehnt(d.text, viewRef.current?.leute.find((p) => p.id === du)?.name);
+      if (mich && document.hidden) setTabMeldung(`${viewRef.current?.leute.find((p) => p.id === d.id)?.name || "Jemand"} hat dich erwähnt`);
+      setChat((c) => [...c.slice(-(CHAT_MAX - 1)), { nr: (chatNr.current += 1), id: d.id, text: d.text, t: Date.now(), du: mich }]);
       setTimeout(() => setChatTakt((x) => x + 1), CHAT_ZEIGT_MS + 50);
       const nr = Math.random();
       setBlasen((b) => ({ ...b, [d.id]: { text: d.text, nr } }));
@@ -780,7 +863,15 @@ export default function Keller() {
       if (e.art === "geheim") {
         const ich2 = e.id === viewRef.current?.du;
         szeneRef.current?.geheim(e.wer, ich2, 0, e.id);
-        const text = { bar: "Na gut. Aber nur kurz.", tuer: "Das war's. Raus mit dir.", doener: "Mit scharf? Immer, Chef.", hausdrink: "Für Kenner. Geht aufs Haus.", tuerTanz: "Danke. Fünf Minuten Pause." }[e.wer];
+        const text = { bar: "Na gut. Aber nur kurz.", tuer: "Das war's. Raus mit dir.", doener: "Mit scharf? Immer, Chef.", hausdrink: "Für Kenner. Geht aufs Haus.", tuerTanz: "Danke. Fünf Minuten Pause.", tuerFessel: "Ey! Mach die sofort wieder ab!", tuerWaffe: "Finger weg, die gehört mir!" }[e.wer];
+        // Geheimnis „Polizei“ (Runde 70): gefesselt bzw. die Pistole genommen — es klickt, er schimpft
+        if (e.wer === "tuerFessel" || e.wer === "tuerWaffe") {
+          klang(e.id, (l) => sound.klackHart(0.5 * l, e.wer === "tuerFessel" ? 1.3 : 0.9));
+          setSteherSpruch(text);
+          setTimeout(() => setSteherSpruch((s) => (s === text ? null : s)), 4200);
+          if (ich2 && e.wer === "tuerFessel") hinweis("Der Türsteher ist gefesselt. Seine Pistole steckt noch im Holster.");
+          return;
+        }
         if (e.wer === "tuerTanz") szeneRef.current?.geheim("tuerTanz", false, e.ms);
         if (e.wer === "hausdrink") {
           setNpcSpruch((s) => ({ ...s, bar: text }));
@@ -850,6 +941,11 @@ export default function Keller() {
       if (e.art === "bulleAb") return void szeneRef.current?.bulleAb(e.id, Number(e.r) || 0);
       // Festwiese und Aufzug (Runde 59): Riesenrad, Bestenliste der Schießbude, Fahrt im Aufzug, Antwort des Notrufs
       if (e.art === "rad") return void szeneRef.current?.rad(e.id, e);
+      if (e.art === "geister") {
+        // (Runde 71: Geisterbahn — die eigene Fahrt merkt sich auch die Oberfläche: im Wagen keine Knopfleiste)
+        if (e.id === viewRef.current?.du && Number.isFinite(e.ein) && Number.isFinite(e.bis)) setMeineGeister({ ein: e.ein, bis: e.bis });
+        return void szeneRef.current?.geister(e.id, e);
+      }
       if (e.art === "schiessBest") {
         szeneRef.current?.schiessBest(e.liste);
         return;
@@ -896,6 +992,34 @@ export default function Keller() {
         }
         return;
       }
+      // Geschenk vom Betreiber (Runde 69): der Moment für alle (Lichtkegel, Konfetti, Jubel); wer es bekommt, sieht die
+      // große Karte und trägt es gleich (gemerkt wie jede Wahl in der Umkleide — ablegen geht dort)
+      if (e.art === "geschenk") {
+        const stueck = Number(e.stueck) || 0;
+        szeneRef.current?.geschenk(e.id);
+        klang(e.id, (l) => {
+          sound.jubel(l);
+          sound.klatschen(l * 0.6, 10, 0.16, 0.45);
+        });
+        if (e.id === viewRef.current?.du && stueck > 0) {
+          setPartyPrefs((alt) => {
+            const neu = { ...alt, teile: { ...alt.teile, geschenk: stueck } };
+            speicherePartyPrefs(neu);
+            return neu;
+          });
+          queueMicrotask(() => merkeAussehen());
+          // (Runde 75: ein Fenster mittig mit dem Bild der eigenen Figur, dem Grund des Betreibers und „Danke sagen“ —
+          // es bleibt, bis man es schließt)
+          setGeschenkKarte({
+            nr: Date.now(),
+            stueck,
+            grund: typeof e.grund === "string" ? e.grund : "",
+            dauerhaft: typeof e.dauerhaft === "boolean" ? e.dauerhaft : null,
+            von: typeof e.von === "string" ? e.von : "",
+          });
+        }
+        return;
+      }
       // jemand hat den DJ bewertet: kurz Sterne über seinem Kopf (von wem, erfährt niemand)
       if (e.art === "sterne") {
         const wert = Math.max(1, Math.min(5, Math.round(Number(e.wert)) || 0));
@@ -937,6 +1061,19 @@ export default function Keller() {
         if (res && !res.ok && res.error) hinweis(res.error);
       });
     },
+    [hinweis],
+  );
+  /** „Danke sagen“ im Geschenk-Fenster (Runde 75) → true, wenn es beim Betreiber angekommen ist */
+  const dankeSagen = useCallback(
+    () =>
+      new Promise((fertig) => {
+        const s = socketRef.current;
+        if (!s) return fertig(false);
+        s.emit("pk:danke", {}, (res) => {
+          if (res && !res.ok && res.error) hinweis(res.error);
+          fertig(!!res?.ok);
+        });
+      }),
     [hinweis],
   );
 
@@ -991,18 +1128,106 @@ export default function Keller() {
     cb.current.showMerke?.(daten); // (auch die Knöpfe am Pult gehören zur Lichtshow)
     senden("pk:party", daten);
   };
-  // an der Bar: die Karte öffnen (wer noch ein Glas hat, trinkt erst aus)
+  /**
+   * Barkeeper-Schicht (Runde 78): neuer Stand vom Server. Es gilt der neuere — derselbe Stand (angelegt) mit höherer
+   * Nummer, oder eine neue Schicht. Der Saalstand kommt über React später an als pk:schicht und darf nichts zurückdrehen.
+   */
+  cb.current.schichtNeu = (st) => {
+    const alt = schichtRef.current;
+    if (st && alt && alt.code === codeRef.current && st.angelegt === alt.angelegt && st.rev < alt.rev) return;
+    const neu = st ? { ...st, code: codeRef.current } : null;
+    schichtRef.current = neu;
+    setSchicht(neu);
+    szeneRef.current?.schicht?.(neu, zeitVersatz.current);
+    // (neue Zettel: bis Runde 81 ein Hinweis, solange das Mixfenster zu war — seit Runde 82 stehen sie immer im Bon am
+    // Rand, und die Gäste am Tresen zeigen es mit einer Blase)
+  };
+  // stehe ich gerade hinter der Bar? (dann öffnet E am Tresen die Karte der Schicht statt der Bar-Karte)
+  const meineSchicht = !!view && !!schicht?.leute.some((l) => l.id === view.du);
+  const tresenDa = tresenOffen && meineSchicht;
+  // an der Bar: die Karte öffnen (wer noch ein Glas hat, trinkt erst aus) — auf Schicht die Karte „weiter oder Feierabend“
   cb.current.bar = () => {
-    if (meinGlas) hinweis(istTouch() ? "Du hast noch ein Glas — trink erst aus." : "Du hast noch ein Glas — trink erst aus (Taste Q).");
+    if (meineSchicht) setTresenOffen(true);
+    else if (meinGlas) hinweis(istTouch() ? "Du hast noch ein Glas — trink erst aus." : "Du hast noch ein Glas — trink erst aus (Taste Q).");
     else setBarOffen(true);
   };
-  // bestellen: der Server entscheidet (steht man an der Bar, hat man schon genug?)
-  const bestellen = (art) => {
+  // Barkeeper-Schicht (Runde 78): übernehmen, Feierabend, servieren, und was die eigene Figur gerade tut
+  const schichtAn = () => {
+    setBarOffen(false);
+    socketRef.current?.emit("pk:schicht", { art: "an" }, (res) => {
+      if (res?.ok) {
+        // (Runde 82: kein Fenster mehr — man steht mit Blick auf die Mixstation hinter der Bar)
+        szeneRef.current?.mausFangen();
+        hinweis(
+          istTouch()
+            ? "Du stehst hinter der Bar, vor dir die Mixstation. Glas antippen, Finger auf die Flasche halten, dann den Gast antippen."
+            : "Du stehst hinter der Bar, vor dir die Mixstation. Glas anklicken, Flaschen mit gedrückter Maus eingießen, dann den Gast anschauen und klicken.",
+        );
+      } else {
+        if (res?.error) hinweis(res.error);
+        szeneRef.current?.mausFangen();
+      }
+    });
+  };
+  const schichtAus = () => {
+    setTresenOffen(false);
+    socketRef.current?.emit("pk:schicht", { art: "aus" }, (res) => {
+      if (res && !res.ok && res.error) hinweis(res.error);
+    });
+  };
+  const schichtServieren = (nr, drink) =>
+    new Promise((fertig) => {
+      const s = socketRef.current;
+      if (!s?.connected) {
+        fertig({ ok: false, error: "Keine Verbindung — gleich noch mal." });
+        return;
+      }
+      s.timeout(8000).emit("pk:schicht", { art: "servieren", nr, drink }, (err, res) => fertig(err ? { ok: false, error: "Keine Antwort — gleich noch mal." } : res || { ok: false }));
+    });
+  const schichtTut = (was) => {
+    szeneRef.current?.schichtTut?.(was);
+    socketRef.current?.emit("pk:schicht", { art: "tut", was });
+  };
+  cb.current.tut = schichtTut;
+  // Servieren per Fadenkreuz (Runde 82 — die Szene ruft es, wenn man den Gast anschaut und klickt): die Bewertung des
+  // Servers steht danach ein paar Sekunden im Bon
+  cb.current.servieren = async (nr, drink) => {
+    const b = schichtRef.current?.bestellungen.find((x) => x.nr === nr);
+    const res = await schichtServieren(nr, drink);
+    if (res?.ok) {
+      setSchichtErgebnis({ ...res, rezept: b?.rezept, gastNr: b?.gast ?? null, id: Date.now() });
+      clearTimeout(ergebnisUhr.current);
+      ergebnisUhr.current = setTimeout(() => setSchichtErgebnis(null), 4200);
+    }
+    return res;
+  };
+  useEffect(() => () => clearTimeout(ergebnisUhr.current), []);
+  // Feierabend (pk:feierabend — selbst, weggelaufen oder Saal verlassen): Abrechnung zeigen
+  cb.current.feierabend = (a) => {
+    setTresenOffen(false);
+    setSchichtErgebnis(null);
+    if (a.gedient > 0) setAbrechnung(a);
+    else {
+      hinweis("Feierabend.");
+      if (!fensterRef.current) szeneRef.current?.mausFangen();
+    }
+  };
+  // bestellen: der Server entscheidet (steht man an der Bar, hat man schon genug?). sorte: Cocktail-Sorte, wenn
+  // jemand Schicht hat — dann kommt kein Glas sofort, sondern ein Zettel für die Schicht
+  const bestellen = (art, sorte) => {
     setBarOffen(false);
     szeneRef.current?.mausFangen();
-    socketRef.current?.emit("pk:trinken", { art }, (res) => {
-      // (der Server kann etwas anderes herausgeben als bestellt: den Hausdrink für die richtige Bestellfolge)
-      const name = GETRAENKE[res?.glas?.art]?.name || GETRAENKE[art].name;
+    socketRef.current?.emit("pk:trinken", sorte ? { art, sorte } : { art }, (res) => {
+      if (res?.ok) setLetztesGetraenk(sorte ? { art, sorte } : { art }); // (Runde 85: „Nochmal“ an der Bar)
+      if (res?.ok && res.bestellt) {
+        const wer = Array.isArray(res.schicht) ? res.schicht : [];
+        const name = REZEPTE[res.rezept]?.name || GETRAENKE[art].name;
+        hinweis(`Bestellt: ${name}. ${wer.length > 1 ? `${wer.join(" und ")} mixen es dir gleich.` : wer.length ? `${wer[0]} mixt es dir gleich.` : "Kommt gleich."}`);
+        return;
+      }
+      // (der Server kann etwas anderes herausgeben als bestellt: den Hausdrink für die richtige Bestellfolge; seit Runde 84
+      // mixt der Barkeeper der großen Bar die Cocktails der Karte — dann steht ihr Name da)
+      const name = (res?.glas?.sorte && REZEPTE[res.glas.sorte]?.name) || GETRAENKE[res?.glas?.art]?.name || GETRAENKE[art].name;
       if (res?.ok) hinweis(istTouch() ? `${name} für dich. Trink mit dem Knopf „Trinken“.` : `${name} für dich. Trink mit Q.`);
       else if (res?.error) hinweis(res.error);
     });
@@ -1046,6 +1271,24 @@ export default function Keller() {
   };
   cb.current.geld = (nr) => senden("pk:geld", { nr });
   cb.current.doener = (art) => senden("pk:doener", { art });
+  // Buden der Festwiese (Runde 84): an der Theke die Karte (wer noch etwas isst, isst erst auf), dann mit Sorte holen
+  cb.current.bude = (was) => {
+    if (meinDoener > 0) hinweis("Iss erst auf.");
+    else setBudeOffen(was);
+  };
+  const budeHolen = (was, sorte) => {
+    setBudeOffen(false);
+    szeneRef.current?.mausFangen();
+    socketRef.current?.emit("pk:doener", { art: "holen", was, sorte }, (res) => {
+      if (!res?.ok) {
+        if (res?.error) hinweis(res.error);
+        return;
+      }
+      const S = SPEISEN[res.speise?.art];
+      const name = S ? `${S.name} (${S.sorten[res.speise.sorte]?.name || ""})` : "Döner";
+      hinweis(istTouch() ? `${name} für dich. Iss mit dem Knopf „Abbeißen“.` : `${name} für dich. Abbeißen mit B.`);
+    });
+  };
   // Dach (Runde 55): Marshmallow nehmen, ins Feuer halten, herausnehmen, essen; eine Rakete zünden
   cb.current.marsh = (art) => {
     socketRef.current?.emit("pk:marsh", { art }, (res) => {
@@ -1105,6 +1348,16 @@ export default function Keller() {
     socketRef.current?.emit("pk:rad", {}, (res) => {
       if (!res?.ok) return void hinweis(res?.error || "Gerade geht es nicht.");
       if (!res.schon) hinweis(res.platz ? "Du setzt dich dazu — eine Runde Riesenrad." : "Gleich kommt deine Gondel. Wer jetzt noch einsteigt, setzt sich zu dir.");
+    });
+  };
+  // Geisterbahn (Runde 71): an der Kasse E — der Server setzt einen in den nächsten Wagen (zu zweit je Wagen)
+  cb.current.geister = () => {
+    geisterKlang.vorbereiten(); // (lädt die Klänge, solange man noch am Einstieg wartet)
+    socketRef.current?.emit("pk:geister", {}, (res) => {
+      if (!res?.ok) return void hinweis(res?.error || "Gerade geht es nicht.");
+      if (res.schon) return;
+      const warten = Math.max(0, Math.round((res.ein - (Date.now() + zeitVersatz.current)) / 1000));
+      hinweis(res.platz ? "Du sitzt mit im Wagen. Gleich geht es hinunter." : warten > 1 ? `Der nächste Wagen kommt in ${warten} s. Wer jetzt noch einsteigt, sitzt neben dir.` : "Setz dich. Wer jetzt noch einsteigt, sitzt neben dir.");
     });
   };
   cb.current.schiess = () => {
@@ -1167,6 +1420,26 @@ export default function Keller() {
       if (res?.ok) partyPrefsAendern({ teile: { ...partyPrefs.teile, ding: 0 } });
       else if (res?.error) hinweis(res.error);
     });
+  };
+  // GEHEIMNIS „Polizei“ (Runde 70): den Türsteher mit den Handschellen aus dem roten Zimmer fesseln, dann seine Pistole
+  // aus dem Holster nehmen — ein Schuss (F) ruft die Polizei. Der Server prüft alles; die Hand ändert sich erst mit seinem Ja.
+  cb.current.steherFesseln = () => {
+    socketRef.current?.emit("pk:steher", { art: "fesseln" }, (res) => {
+      if (!res?.ok) return void (res?.error && hinweis(res.error));
+      partyPrefsAendern({ teile: { ...partyPrefs.teile, ding: 0 } });
+    });
+  };
+  cb.current.steherWaffe = () => {
+    socketRef.current?.emit("pk:steher", { art: "waffe" }, (res) => {
+      if (!res?.ok || !res.ding) return void (res?.error && hinweis(res.error));
+      partyPrefsAendern({ stab: 0, teile: { ...partyPrefs.teile, ding: res.ding } });
+      hinweis(`Pistole in der Hand · ${istTouch() ? "Knopf" : "F"}: ein Schuss in die Luft`);
+    });
+  };
+  // … und der Server nimmt sie wieder weg (pk:dingWeg)
+  cb.current.dingWeg = (d) => {
+    if (partyPrefs.teile.ding === d.ding) partyPrefsAendern({ teile: { ...partyPrefs.teile, ding: 0 } });
+    if (d.text) hinweis(d.text);
   };
   cb.current.gestell = () => {
     const was = partyPrefs.teile.ding === DING.peitsche ? DING.handschellen : DING.peitsche;
@@ -1318,8 +1591,9 @@ export default function Keller() {
     });
   };
   // der Türsteher sagt seinen Spruch (nur bei einem selbst; er lässt jeden durch)
-  cb.current.steher = (nr) => {
-    const text = SPRUECHE[nr] || SPRUECHE[0];
+  cb.current.steher = (nr, gefesselt) => {
+    const liste = gefesselt ? SPRUECHE_GEFESSELT : SPRUECHE;
+    const text = liste[nr % liste.length] || liste[0];
     setSteherSpruch(text);
     setTimeout(() => setSteherSpruch((s) => (s === text ? null : s)), 4200);
   };
@@ -1386,6 +1660,7 @@ export default function Keller() {
   cb.current.essen = () => senden("pk:essen");
   cb.current.malen = (person) => senden("pk:malen", { person });
   cb.current.tanzRad = () => setRadOffen((o) => !o);
+  cb.current.stimmRad = () => setStimmRadOffen((o) => !o);
   cb.current.rutsch = () => {
     hinweis("Ausgerutscht!");
     sound.ausrutschen();
@@ -1394,6 +1669,7 @@ export default function Keller() {
   // (Handschellen: wer auf dem Bett im roten Zimmer liegt, wird gefragt — hat man ihn selbst gefesselt, macht F ihn los)
   cb.current.ding = () => {
     if (partyPrefs.teile.ding !== DING.handschellen) return void senden("pk:ding");
+    if (szeneRef.current?.amSteher?.()) return void cb.current.steherFesseln(); // (Geheimnis „Polizei“, Runde 70)
     const v = viewRef.current;
     const liegt = v?.leute.find((p) => p.bett && p.connected && p.id !== v.du);
     if (!liegt) return void hinweis("Mit den Handschellen fesselst du jemanden ans Bett im roten Zimmer — erst muss sich jemand hinlegen.");
@@ -1419,13 +1695,16 @@ export default function Keller() {
   // Esc (auf === false): ein offenes Fenster oder das Menü schließen — öffnen tut Esc nichts mehr (Runde 60: Esc gibt nur
   // die Maus frei); M und der Menü-Knopf schalten um (auf undefined), true öffnet
   cb.current.menue = (auf) => {
-    if (pultOffen || radOffen || barOffen || sagOffen || karaokeOffen !== null || aufzugOffen !== null || taxiOffen || tafelOffen) {
+    if (pultOffen || radOffen || stimmRadOffen || barOffen || budeOffen || tresenDa || sagOffen || karaokeOffen !== null || aufzugOffen !== null || taxiOffen || tafelOffen) {
+      setBudeOffen(false);
+      setTresenOffen(false);
       setKaraokeOffen(null);
       setAufzugOffen(null);
       setTaxiOffen(false);
       setTafelOffen(false);
       setPultOffen(false);
       setRadOffen(false);
+      setStimmRadOffen(false);
       setBarOffen(false);
       setSagOffen(false);
       szeneRef.current?.mausFangen(); // gleich wieder umschauen können
@@ -1486,7 +1765,12 @@ export default function Keller() {
         onPult: () => cb.current.pult(),
         onKnopf: (id) => cb.current.knopf(id),
         onTanzRad: () => cb.current.tanzRad(),
+        onStimmRad: () => cb.current.stimmRad(),
         onBar: () => cb.current.bar(),
+        // Mixstation (Runde 82): was im Glas ist, Servieren per Fadenkreuz, was die eigene Figur hinter der Bar tut
+        onMix: (m) => setMixStand(m),
+        onServieren: (nr, drink) => cb.current.servieren(nr, drink),
+        onTut: (was) => cb.current.tut(was),
         onStab: () => cb.current.stab(),
         onSchluck: () => cb.current.schluck(),
         onTrichterWeg: () => cb.current.trichterWeg(),
@@ -1499,6 +1783,8 @@ export default function Keller() {
         onDing: () => cb.current.ding(),
         onHicks: (id) => klang(id, (l) => l > 0.45 && sound.hicks(l * 0.7, true)), // nur, wer nah genug steht; nur die tiefe Aufnahme
         onSprung: (leicht) => socketRef.current?.volatile.emit("pk:sprung", { leicht }),
+        onHuepf: (h) => socketRef.current?.volatile.emit("pk:huepf", { h: Math.round(h * 100) / 100 }),
+        onHuepfLandung: (id, staerke) => klang(id, (l) => sound.huepfburg(l, staerke)),
         onFlug: (was) => cb.current.flug(was),
         // Illusionswürfel (Runde 61): dicht geworden (drin | draussen) oder wieder offen
         onWuerfel: (was) => cb.current.wuerfel(was),
@@ -1510,6 +1796,7 @@ export default function Keller() {
           setBlobSkin(kellerSkin(loadPrefs().skin));
           setKleiderOffen(true);
         },
+        onFotoLos: () => socketRef.current?.emit("pk:foto", {}),
         onFotoStand: (st) => setFotoStand(st),
         onFotoKlick: () => sound.schalter(),
         onFoto: (bild) => setFotoBild(bild),
@@ -1521,6 +1808,7 @@ export default function Keller() {
         onArm: (d) => cb.current.arm(d),
         onSagen: () => setSagOffen(true),
         onDoener: (art) => cb.current.doener(art),
+        onBude: (was) => cb.current.bude(was),
         onMarsh: (art) => cb.current.marsh(art),
         onZuenden: () => cb.current.zuenden(),
         onTeleskop: (an) => setTeleskop(!!an),
@@ -1539,6 +1827,7 @@ export default function Keller() {
         onKreuz: (an) => cb.current.kreuz(an),
         onTaxi: () => cb.current.taxi(),
         onRad: () => cb.current.rad(),
+        onGeister: () => cb.current.geister(),
         onSchiess: () => cb.current.schiess(),
         onSchuss: (punkte) => (punkte ? sound.klackHart(0.8, 1.3) : sound.knall(0.25)),
         onSchiessStand: (st) => setSchiessHud(st),
@@ -1595,6 +1884,7 @@ export default function Keller() {
         onKaraoke: (k) => cb.current.karaoke(k),
         onKabine: (k) => setMeineKabine(k),
         onPlatsch: (id) => klang(id, (l) => sound.platsch(l)),
+        onBaelle: (id, staerke) => klang(id, (l) => sound.baellebad(l, staerke)),
         onKonfetti: () => cb.current.konfetti(),
         onVipNein: (wo) => cb.current.vipNein(wo),
         // Flut: in ein Schwimmtier setzen (nr) oder aussteigen (null) — der Server sagt allen Bescheid (pk:tier)
@@ -1605,7 +1895,9 @@ export default function Keller() {
         onAufzug: (ebene) => cb.current.aufzug(ebene),
         onAufzugRuf: () => cb.current.aufzugRuf(),
         onAussen: (laut) => setAussenLaut(laut),
-        onSteher: (nr) => cb.current.steher(nr),
+        onSteher: (nr, gefesselt) => cb.current.steher(nr, gefesselt),
+        onSteherFesseln: () => cb.current.steherFesseln(),
+        onSteherWaffe: () => cb.current.steherWaffe(),
         onFlasche: () => cb.current.flasche(),
         onPong: (d) => cb.current.pong(d),
         onPongAnkunft: (d) => cb.current.pongAnkunft(d),
@@ -1662,6 +1954,7 @@ export default function Keller() {
     // Effekt mit setPause ins Leere, die Szene nahm Tasten an, und Esc öffnete das Menü über der Frage.
     szene.setPause(fensterRef.current);
     if (viewRef.current) szene.setze(viewRef.current, viewRef.current.du);
+    szene.schicht?.(schichtRef.current, zeitVersatz.current); // (Barkeeper-Schicht, Runde 78)
     szene.kabinenTafel(kabinenRef.current);
     // Prüfstand (nur im Dev-Server)
     if (import.meta.env.DEV) {
@@ -1670,6 +1963,7 @@ export default function Keller() {
       window.__pkPult = () => cb.current.pult();
       window.__pkSprach = () => sprachRef.current?._stand() || null;
       window.__pkKnopf = (id) => cb.current.knopf(id);
+      window.__pkCb = cb.current; // (Handlungen wie aus der Szene: gestell, steherFesseln, ding …)
     }
     return () => {
       szeneRef.current = null;
@@ -1711,8 +2005,31 @@ export default function Keller() {
     szeneRef.current?.setWackeln(partyPrefs.wackeln);
   }, [partyPrefs.wackeln]);
   useEffect(() => {
+    szeneRef.current?.setSichtfeld?.(partyPrefs.sichtfeld); // (Runde 85)
+  }, [partyPrefs.sichtfeld]);
+  useEffect(() => {
     szeneRef.current?.setStreamer(partyPrefs.streamer);
   }, [partyPrefs.streamer]);
+  // Streamer-Modus: Code aus der Adresszeile nehmen (/partykeller/stream, prefs.js STREAM_PFAD) — auch wenn man über
+  // einen Einladungslink kam oder den Modus erst im Saal einschaltet; ausgeschaltet steht der Code wieder dort. Der
+  // Wechsel trennt nichts: Beide Adressen ergeben denselben Code, das Betreten-bei-Adresswechsel bleibt still.
+  const echterCode = status === "da" ? view?.code || null : null;
+  useEffect(() => {
+    if (!echterCode) return;
+    if (partyPrefs.streamer) {
+      merkeVerdeckt(echterCode);
+      if (rawCode !== STREAM_PFAD) navigate(`/partykeller/${STREAM_PFAD}`, { replace: true });
+    } else if (rawCode === STREAM_PFAD) navigate(`/partykeller/${echterCode}`, { replace: true });
+  }, [partyPrefs.streamer, echterCode, rawCode, navigate]);
+  /** In einen anderen Saal (Taxi, Liste): im Streamer-Modus gleich über /partykeller/stream, ohne den Code zu zeigen. */
+  const zuSaal = useCallback(
+    (c) => {
+      if (!streamerRef.current) return navigate(`/partykeller/${c}`);
+      merkeVerdeckt(c);
+      navigate(`/partykeller/${STREAM_PFAD}`);
+    },
+    [navigate],
+  );
   // Pass oder Betreiber: nur dann lässt die Szene einen die Treppe zur Empore hinauf
   // (beim Verstecken im Dunkeln nicht, solange man sucht oder versteckt ist — Nutzer 30.11.2026: nicht in VIP-Bereichen)
   const vsMeine = view ? versteckRolle(view.versteck, view.du) : null;
@@ -1720,9 +2037,6 @@ export default function Keller() {
   useEffect(() => {
     szeneRef.current?.setVip(darfVip);
   }, [darfVip, status]);
-  useEffect(() => {
-    szeneRef.current?.setVorn(vorn);
-  }, [vorn]);
   // ohne laufendes Lied gibt es keinen gemessenen Abstand mehr
   const laeuft = !!party?.video;
   useEffect(() => {
@@ -1732,7 +2046,7 @@ export default function Keller() {
   }, [laeuft]);
   // Menü, Pult, Tänze-Rad oder Umkleide offen: der Saal nimmt keine Tasten an und gibt die Maus frei
   const musikFrage = status === "da" && tuer === "offen" && !!view && !partyPrefs.musik && !partyPrefs.gefragt;
-  const fensterOffen = tuer !== "offen" || menueOffen || pultOffen || radOffen || barOffen || !!umkleide || !!fotoBild || kritzelOffen || kleiderOffen || ladenOffen || !!casinoOffen || musikFrage || sagOffen || karaokeOffen !== null || aufzugOffen !== null || taxiOffen || tafelOffen;
+  const fensterOffen = tuer !== "offen" || menueOffen || pultOffen || radOffen || stimmRadOffen || barOffen || !!budeOffen || tresenDa || !!abrechnung || !!umkleide || !!fotoBild || kritzelOffen || kleiderOffen || ladenOffen || !!casinoOffen || musikFrage || sagOffen || karaokeOffen !== null || aufzugOffen !== null || taxiOffen || tafelOffen || !!geschenkKarte;
   fensterRef.current = fensterOffen;
   useEffect(() => {
     szeneRef.current?.setPause(fensterOffen);
@@ -2028,6 +2342,7 @@ export default function Keller() {
   const teileKey = JSON.stringify(partyPrefs.teile);
   const binAdmin = !!view?.admin; // Betreiber der Seite (sagt der Server)
   const andenkenKey = (view?.andenken || []).join(",");
+  const geschenkeKey = (view?.geschenke || []).join(","); // (Runde 69: Geschenke vom Betreiber)
   useEffect(() => {
     if (status !== "da" || meineId === null) return;
     const teile = JSON.parse(teileKey);
@@ -2037,11 +2352,13 @@ export default function Keller() {
     // sonst ohnehin weg
     // (Andenken an Einsätze — Geheimnis, Runde 53 — trägt nur, wer sie hat: view.andenken)
     // (Treue-Stücke, Runde 60: nur ab ihrem Monat mit VIP-Pass)
-    const satz = nurTreue(nurAndenken(nurBesessen(binVip ? teile : ohneVip(teile), ladenBesitz, binAdmin, binVip), new Set(andenkenKey.split(",")), binAdmin), view?.vip ? vipMonate : 0, binAdmin); // (Effekte: im VIP-Pass enthalten)
+    // (Geschenke vom Betreiber, Runde 69: nur, wem er sie geschenkt hat — view.geschenke)
+    const satz = nurGeschenkt(nurTreue(nurAndenken(nurBesessen(binVip ? teile : ohneVip(teile), ladenBesitz, binAdmin, binVip), new Set(andenkenKey.split(",")), binAdmin), view?.vip ? vipMonate : 0, binAdmin), new Set(geschenkeKey.split(",")), binAdmin); // (Effekte: im VIP-Pass enthalten)
     meinSatz.current = satz;
+    setMeineTeile(satz);
     szeneRef.current?.teile(mitProbe(satz, probeRef.current));
     socketRef.current?.emit("pk:status", { teile: satz });
-  }, [status, meineId, teileKey, binAdmin, binVip, ladenBesitz, andenkenKey, vipMonate, view?.vip]);
+  }, [status, meineId, teileKey, binAdmin, binVip, ladenBesitz, andenkenKey, geschenkeKey, vipMonate, view?.vip]);
   // Töne zu dem, was man selbst gerade tut: hinsetzen (Polster), an die Stange (Quietschen)
   const meinSitz = view?.leute.find((p) => p.id === view.du)?.sitz ?? null;
   const meineStange = !!view?.leute.find((p) => p.id === view.du)?.stange;
@@ -2190,6 +2507,19 @@ export default function Keller() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [status, tempoWahl, hinweis]);
+  // Runde 85: Foto-Modus mit O — Leiste, Chat, Hinweise (und, wenn nicht anders gewählt, die Namensschilder) weg
+  useEffect(() => {
+    if (status !== "da") return undefined;
+    const onKey = (e) => {
+      if (e.code !== "KeyO" || e.repeat || e.ctrlKey || e.metaKey || e.altKey || fensterRef.current) return;
+      const t = e.target;
+      if (t instanceof HTMLElement && (t.closest("input, textarea, select") || t.isContentEditable)) return;
+      e.preventDefault();
+      setFoto((f) => !f);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [status]);
   // Nach dem Betreten (oder Neuladen) das gemerkte Tempo in die Szene und, falls nötig, an den Server
   const tempoGemeldet = useRef(null);
   useEffect(() => {
@@ -2414,6 +2744,19 @@ export default function Keller() {
   // Der DJ merkt sich den Takt je Lied: Wer ein Lied einmal mitgetippt hat, bekommt Tempo und Schlag beim nächsten
   // Auflegen von selbst (außer der Takt ist fest für alle Lieder eingestellt).
   const istDjJetzt = !!party && !!view && party.dj === view.du;
+  // Pult-Look (seit 3.12.2026, VIP): Der Server beginnt bei jedem neuen DJ beim normalen Pult; wer mit Pass ans Pult
+  // tritt, bekommt seine gemerkte Wahl (prefs.js) von selbst. Einmal je Antreten — wählt er im Tablet „Standard“, bleibt das.
+  const lookGeschickt = useRef(false);
+  useEffect(() => {
+    if (!istDjJetzt) {
+      lookGeschickt.current = false;
+      return;
+    }
+    if (lookGeschickt.current || !binVip) return;
+    lookGeschickt.current = true;
+    const look = ladePultLook();
+    if (look !== "standard") senden("pk:party", { art: "pultlook", look });
+  }, [istDjJetzt, binVip, senden]);
   // Dropzeit je Lied: Hat der DJ für dieses Lied schon einmal eine Stelle gemerkt, stellt sein Browser sie beim Start
   // wieder ein; jede Zeit, die er einstellt, wird gemerkt. (Löschen: PartyPult nimmt sie zuerst aus dem Speicher.)
   const dropNr = party?.video?.nr;
@@ -2481,13 +2824,107 @@ export default function Keller() {
     zu(false);
     szeneRef.current?.mausFangen();
   };
-  const ansichtSetzen = (neu) => {
-    szeneRef.current?.setAnsicht(neu);
-    cb.current.ansicht(neu);
+  // Stimm-Rad (Runde 86): Effekt merken und sagen, was jetzt läuft. Das Rad schließt — außer man hört sich gerade
+  // selbst an (dann will man vergleichen).
+  const stimmWahl = (id) => {
+    partyPrefsAendern({ stimmFilter: id });
+    if (mikroTestRef.current) return;
+    weiter(setStimmRadOffen);
+    hinweis(sprachAn ? `Stimm-Effekt: ${effekt(id).name}` : `Stimm-Effekt: ${effekt(id).name} — wirkt, sobald dein Sprachchat an ist`);
   };
+  // ohne VIP-Pass: aus dem Rad direkt ins Menü zur App „VIP“
+  const stimmRadVip = () => {
+    setStimmRadOffen(false);
+    try {
+      sessionStorage.setItem("partykeller.menue", "vip");
+    } catch { /* nicht gemerkt */ }
+    setMenueOffen(true);
+  };
+  // ── Runde 85: Karte, Hingehen, Feststecken, Lied-Verlauf, Foto-Modus, Chat-Zeilen, Tab-Titel ────────────────────
+  // Fragen an die Szene für die Karte und die Leute-Liste (gleich bleibend: die Szene steckt in der Ref)
+  const karteFragen = useRef(null);
+  if (!karteFragen.current) {
+    karteFragen.current = {
+      meinOrt: () => szeneRef.current?.meinOrt?.() || null,
+      leute: () => szeneRef.current?.leuteOrte?.() || [],
+      moebel: (e) => szeneRef.current?.karteMoebel?.(e) || { rechtecke: [], kreise: [] },
+      versteckt: (id) => !!szeneRef.current?.versteckt?.(id),
+    };
+  }
+  // hinlaufen (Karte, „Hingehen“): klappt es, geht das Menü zu — man will zusehen. → { ok, hinweis? }
+  const geheHin = (ziel, name) => {
+    const r = szeneRef.current?.geheZu?.(ziel, { abstand: ziel.abstand || 0 }) || { ok: false, hinweis: "Einen Moment, der Saal lädt noch." };
+    if (r.ok) {
+      weiter(setMenueOffen);
+      hinweis(r.hinweis || (name ? `Unterwegs: ${name}.` : "Unterwegs."));
+    }
+    return r;
+  };
+  // „Ich stecke fest“: zurück an den Eingang
+  const feststecken = () => {
+    const r = szeneRef.current?.rausHelfen?.() || { ok: false };
+    if (r.ok) {
+      weiter(setMenueOffen);
+      hinweis("Du stehst wieder am Eingang.");
+    }
+    return r;
+  };
+  // Lied-Verlauf des Saals (App „DJ“): jetzt = Serverzeit beim Ankommen (die Zeiten im Verlauf sind Serverzeit)
+  const holeVerlauf = useCallback(
+    () =>
+      new Promise((fertig) => {
+        const s = socketRef.current;
+        if (!s?.connected) {
+          fertig(null);
+          return;
+        }
+        const uhr = setTimeout(() => fertig(null), 5000);
+        s.emit("pk:verlauf", {}, (res) => {
+          clearTimeout(uhr);
+          fertig(res ? { ...res, jetzt: serverJetzt() } : null);
+        });
+      }),
+    [serverJetzt],
+  );
+  // Foto-Modus: die Marke oben zeigt sich kurz und verschwindet dann (am Handy holt jedes Tippen sie zurück)
+  const fotoMarkeZeigen = useCallback(() => {
+    setFotoMarke(true);
+    clearTimeout(fotoUhr.current);
+    fotoUhr.current = setTimeout(() => setFotoMarke(false), 2600);
+  }, []);
+  useEffect(() => {
+    if (foto) fotoMarkeZeigen();
+    return () => clearTimeout(fotoUhr.current);
+  }, [foto, fotoMarkeZeigen]);
+  const fotoSchalten = (an) => {
+    setFoto(an);
+    if (an) weiter(setMenueOffen);
+  };
+  // jedes Fenster beendet den Foto-Modus (es läge sonst unsichtbar über dem Bild)
+  useEffect(() => {
+    if (fensterOffen) setFoto(false);
+  }, [fensterOffen]);
+  // Kommen und Gehen: graue Zeilen im Chat (im Streamer-Modus aus wie der ganze Chat)
+  cb.current.chatSystem = (da, weg) => {
+    const zeilen = [...da.map((n) => `${n} ist gekommen.`), ...weg.map((n) => `${n} ist gegangen.`)];
+    if (!zeilen.length) return;
+    const t = Date.now();
+    const neu = zeilen.map((text) => ({ nr: (chatNr.current += 1), id: null, system: true, text, t }));
+    setChat((c) => [...c, ...neu].slice(-CHAT_MAX));
+    setTimeout(() => setChatTakt((x) => x + 1), CHAT_ZEIGT_MS + 50);
+  };
+  // der Tab ist wieder sichtbar: der Titel wird wieder normal
+  useEffect(() => {
+    const sichtbar = () => {
+      if (!document.hidden) setTabMeldung(null);
+    };
+    document.addEventListener("visibilitychange", sichtbar);
+    return () => document.removeEventListener("visibilitychange", sichtbar);
+  }, []);
 
   // ── Abgeleitetes ───────────────────────────────────────────────────────────────────────
   const ich = view?.du ?? null;
+  const schildTeile = (p) => teileFuerSchild(p, ich, meineTeile, teileNeu);
   // (djWartet: die Verbindung des DJs ist kurz weg, das Pult wartet noch auf ihn — Runde 48)
   const djDa = !!party && !!view && (party.djWartet || view.leute.some((p) => p.id === party.dj && p.connected));
   const istDj = djDa && party.dj === ich;
@@ -2495,7 +2932,10 @@ export default function Keller() {
   const inSchlange = !!party && (party.schlange || []).some((x) => x.id === ich);
   const warInSchlange = useRef(false);
   useEffect(() => {
-    if (warInSchlange.current && !inSchlange && istDj) hinweis("Du bist dran! Das Pult gehört dir — deine vorgemerkten Lieder stehen in der Playlist.");
+    if (warInSchlange.current && !inSchlange && istDj) {
+      hinweis("Du bist dran! Das Pult gehört dir — deine vorgemerkten Lieder stehen in der Playlist.");
+      if (document.hidden) setTabMeldung("Du bist dran am DJ-Pult"); // (Runde 85)
+    }
     warInSchlange.current = inSchlange;
   }, [inSchlange, istDj, hinweis]);
   const link = view ? `${window.location.origin}/partykeller/${view.code}` : "";
@@ -2509,11 +2949,17 @@ export default function Keller() {
       setKopiert(true);
       setTimeout(() => setKopiert(false), 1800);
     } catch {
-      hinweis(`Link: ${link}`);
+      // (im Streamer-Modus nie den Link ins Bild schreiben)
+      hinweis(streamerRef.current ? "Kopieren ging nicht. Schalte kurz den Streamer-Modus aus, dann steht der Link im Menü unter „Leute“." : `Link: ${link}`);
     }
   };
   const zielText = fadenZiel?.knopf
     ? KNOEPFE.find((k) => k.id === fadenZiel.knopf)?.name || null
+    : fadenZiel?.mix ? fadenZiel.text
+    : fadenZiel?.servieren !== undefined ? (() => {
+      const b = schicht?.bestellungen.find((x) => x.nr === fadenZiel.servieren);
+      return b ? `Servieren: ${REZEPTE[b.rezept]?.name || "Getränk"} für ${gastVon(schicht, view?.leute || [], b)}` : "Servieren";
+    })()
     : fadenZiel?.geld ? `${view?.leute.find((p) => p.stange === fadenZiel.geld)?.name || "Der Person an der Stange"} einen Schein zuwerfen`
     : fadenZiel?.arm !== undefined ? "Armdrücken"
     : fadenZiel?.doener ? "Döner holen"
@@ -2528,10 +2974,14 @@ export default function Keller() {
     : fadenZiel?.casino ? { roulette: "Roulette", rad: "Glücksrad", rennen: "Pferderennen: wetten", bj: "Blackjack", schalter: "Preisschalter", tresor: "Tresor" }[fadenZiel.casino] || "Casino"
     : fadenZiel?.automat !== undefined && fadenZiel !== null ? "Am Automaten ziehen (5 Jetons)"
     : fadenZiel?.steherKippe ? "Dem Türsteher die Kippe geben"
+    : fadenZiel?.steherFessel ? "Dem Türsteher Handschellen anlegen"
+    : fadenZiel?.steherWaffe ? "Pistole aus dem Holster nehmen"
     : fadenZiel?.kaugummi ? "Kaugummi ziehen"
     : fadenZiel?.taxi ? "Taxi: in einen anderen Partykeller"
+    : fadenZiel?.bude ? `${SPEISEN[fadenZiel.bude]?.name || "Essen"} holen`
     : fadenZiel?.wiesenbar ? "Bierstand: selbst zapfen"
     : fadenZiel?.rad ? "Riesenrad: eine Runde fahren"
+    : fadenZiel?.geister ? "Geisterbahn: einsteigen"
     : fadenZiel?.schiess ? "Schießbude: zehn Schuss"
     : fadenZiel?.rutsche ? "Rutsche: hinunter in den Pool"
     : fadenZiel?.lukas ? "Hau den Lukas: Hammer nehmen"
@@ -2554,7 +3004,7 @@ export default function Keller() {
     : fadenZiel?.bar3 ? "Getränk bestellen"
     : fadenZiel?.kippe ? "Kippe nehmen"
     : fadenZiel?.pult ? (istDj ? "Tablet öffnen" : djDa ? "Musik wünschen oder als DJ anstellen" : "Als DJ anmelden")
-    : fadenZiel?.bar ? "Getränk bestellen"
+    : fadenZiel?.bar ? (meineSchicht ? "Weiter mixen oder Feierabend" : "Getränk bestellen")
     : fadenZiel?.sofa !== undefined ? "Hinsetzen"
     : fadenZiel?.klo ? { wand: "An die Wand kritzeln", becken: "Gesicht waschen", schuessel: "In die Schüssel übergeben" }[fadenZiel.klo] || null
     : fadenZiel?.umkleide ? "Umziehen"
@@ -2577,6 +3027,22 @@ export default function Keller() {
   const amTisch = meineFigur?.hockey === 0 || meineFigur?.hockey === 1;
   const amArm = meineFigur?.arm === 0 || meineFigur?.arm === 1;
   const amGeraet = meineFigur?.geraet?.art || (darts ? "darts" : null); // Spaßraum: "darts" | "greifer" | "kicker"
+  // im Wagen der Geisterbahn (ab dem Einsteigen bis zum Ausstieg): keine Knöpfe im Bild, nur das Dunkel (Runde 71).
+  // Die Fahrt kommt mit pk:partyfx (meineGeister); der Saalstand kennt sie nur nach dem Betreten (Neuladen mitten in der
+  // Fahrt) und wird währenddessen nicht neu geschickt — darum beides, und je Ende geprüft
+  const fahrtJetzt = meineGeister || meineFigur?.geister || null;
+  const serverMs = Date.now() + zeitVersatz.current;
+  const inGeisterbahn = !!fahrtJetzt && serverMs >= fahrtJetzt.ein && serverMs < fahrtJetzt.bis;
+  // (einmal neu zeichnen beim Einsteigen und beim Ausstieg — dazwischen ändert sich am Saalstand nichts)
+  const [, setGeisterTakt] = useState(0);
+  const fahrtEin = fahrtJetzt?.ein ?? null;
+  const fahrtBis = fahrtJetzt?.bis ?? null;
+  useEffect(() => {
+    if (fahrtEin === null || fahrtBis === null) return undefined;
+    const jetzt = Date.now() + zeitVersatz.current;
+    const uhren = [fahrtEin, fahrtBis].filter((t) => t > jetzt).map((t) => setTimeout(() => setGeisterTakt((n) => n + 1), t - jetzt + 50));
+    return () => uhren.forEach((u) => clearTimeout(u));
+  }, [fahrtEin, fahrtBis]);
   // jemand im Fadenkreuz, mit dem man eine Geste machen kann (Tasten 1 bis 3)
   const zielPerson = fadenZiel?.person !== undefined ? view?.leute.find((p) => p.id === fadenZiel.person) || null : null;
   const katerNamen = kater && view ? vertauscht(view.leute) : null;
@@ -2625,7 +3091,7 @@ export default function Keller() {
     // (Nutzer 26.11.2026 — vorher eine lange Zeile „Q: trinken · B: abbeißen · G: Tänze · …“)
   }
   // Hotbar: am Rechner, sobald die Maus gefangen ist — nicht am Airhockey-Tisch und beim Armdrücken (dort zählt nur das Spiel)
-  const hotbarDa = !!view && !fensterOffen && gesperrt && !schlaf && !istTouch() && !amTisch && !amArm && !amGeraet;
+  const hotbarDa = !!view && !fensterOffen && gesperrt && !schlaf && !istTouch() && !amTisch && !amArm && !amGeraet && !inGeisterbahn;
   const dingArt = dingBenutzbar ? Object.keys(DING).find((k) => DING[k] === partyPrefs.teile.ding) : null;
 
   const tagRef = (key) => (el) => {
@@ -2633,7 +3099,8 @@ export default function Keller() {
     else tagRefs.current.delete(key);
   };
 
-  const seo = <SEO {...KELLER_SEO} jsonLd={spielJsonLd()} />;
+  // (Runde 85: bei verborgenem Tab steht vorn, was los ist — „Anna hat dich erwähnt“, „Du bist dran am DJ-Pult“)
+  const seo = <SEO {...KELLER_SEO} title={tabMeldung ? `${tabMeldung} · ${KELLER_SEO.title}` : KELLER_SEO.title} jsonLd={spielJsonLd()} />;
 
   if (ohne3d) {
     return (
@@ -2648,7 +3115,7 @@ export default function Keller() {
   }
 
   return (
-    <div className="sa-stage sa-steht">
+    <div className={`sa-stage sa-steht${foto ? " pk-foto" : ""}${foto && partyPrefs.fotoNamen ? " pk-foto-namen" : ""}`} onPointerDownCapture={foto ? fotoMarkeZeigen : undefined}>
       {seo}
       {/* hinter dem Spielbild: hier liegen die YouTube-Player; an der LED-Wand ist das Spielbild durchsichtig */}
       {wandMoeglich.current && <div className="pk-videowand" ref={setWandEl} aria-hidden="true" />}
@@ -2663,12 +3130,13 @@ export default function Keller() {
               {sterneFlug && sterneFlug.dj === p.id && <div key={sterneFlug.nr} className="pk-sterneflug" aria-label={`${sterneFlug.wert} Sterne für den DJ`}>{"★".repeat(sterneFlug.wert)}</div>}
               {blasen[p.id] && !partyPrefs.streamer && <div className="pk-blase">{blasen[p.id].text}</div>}
               {/* farbiges Namensschild (Effekt, Runde 53): Rahmen und Name in der gewählten Farbe */}
-              <div className={`sa-name${p.connected ? "" : " sa-off"}${namensFarbe(p) ? (namensFarbe(p) === "regenbogen" ? " pk-name-farbe pk-name-regenbogen" : " pk-name-farbe") : ""}`} style={namensFarbe(p) && namensFarbe(p) !== "regenbogen" ? { "--pk-name": namensFarbe(p) } : undefined}>
+              <div className={`sa-name${p.connected ? "" : " sa-off"}${namensFarbe(schildTeile(p)) ? (namensFarbe(schildTeile(p)) === "regenbogen" ? " pk-name-farbe pk-name-regenbogen" : " pk-name-farbe") : ""}`} style={namensFarbe(schildTeile(p)) && namensFarbe(schildTeile(p)) !== "regenbogen" ? { "--pk-name": namensFarbe(schildTeile(p)) } : undefined}>
                 <span className="sa-chip" style={{ background: skinColor(normalizeSkin(p.skin, p.id)) }} />
                 {/* Kater-Brille: bei den anderen steht der Name des Nächsten */}
                 <span>{katerNamen && p.id !== ich ? katerNamen.get(p.id) : p.name}</span>
                 {p.id === ich && <small>du</small>}
-                {p.admin && <small>Betreiber</small>}
+                {/* Betreiber (Runde 74): Abzeichen in Rot oder Schatten — gewählt in der Umkleide */}
+                {p.admin && <BetreiberAbzeichen art={betreiberArt(schildTeile(p))} />}
                 {/* VIP mit Stufe nach Monaten (Runde 60): das Abzeichen wechselt mit der Stufe */}
                 {p.vip && !p.admin && <small className="pk-vip pk-vip-stufe"><VipAbzeichen stufe={p.vipStufe || 1} gross={15} /><span>VIP</span></small>}
                 {p.pass && !p.admin && <small>Pass</small>}
@@ -2702,12 +3170,23 @@ export default function Keller() {
       </div>
 
       <div className="sa-hud">
+        {/* Runde 85: Foto-Modus — nur diese Marke bleibt, kurz (am Handy mit Knopf zum Beenden) */}
+        {foto && (
+          <div className={`pk-foto-marke${fotoMarke ? "" : " weg"}`} role="status">
+            <span>Foto-Modus</span>
+            {istTouch() ? (
+              <button type="button" onClick={() => setFoto(false)}>Foto-Modus aus</button>
+            ) : (
+              <span><kbd>O</kbd> zurück</span>
+            )}
+          </div>
+        )}
         {/* Leiste oben links: nur noch am Handy (seit Runde 53, Nutzer 29.11.2026: „oben links das Menü könnte man
             entfernen, da man dort eh nicht wirklich zugreifen kann außer mit zweimal Esc“) — am Rechner öffnet M das Menü,
             Saal-Code und Einladen stehen dort im ersten Reiter „Leute“, die Tänze in der Leiste unten (G) */}
         {view && istTouch() && (
           <div className="sa-panel sa-roombar">
-            <span className="sa-code" title={view.oeffentlich ? "Öffentlich: steht in der Liste, jeder kann dazukommen" : "Nur mit Link"}>{view.code}</span>
+            <span className="sa-code" title={view.oeffentlich ? "Öffentlich: steht in der Liste, jeder kann dazukommen" : "Nur mit Link"}>{partyPrefs.streamer ? "•••••" : view.code}</span>
             <button type="button" className="sa-btn sa-btn-sm" onClick={einladen} title="Link kopieren">
               {kopiert ? <Check size={14} /> : <Link2 size={14} />}<span>{kopiert ? "Kopiert" : "Einladen"}</span>
             </button>
@@ -2717,6 +3196,11 @@ export default function Keller() {
             <button type="button" className="sa-btn sa-btn-sm sa-btn-ghost" onClick={() => setRadOffen((o) => !o)} title="Tänze (Taste G)" aria-expanded={radOffen}>
               <Music size={14} /><span>Tänze</span>
             </button>
+            {sprachAn && (
+              <button type="button" className="sa-btn sa-btn-sm sa-btn-ghost" onClick={() => setStimmRadOffen((o) => !o)} aria-expanded={stimmRadOffen}>
+                <Mic size={14} /><span>Stimme</span>
+              </button>
+            )}
             <span className="sa-sep" aria-hidden="true" />
             <span className="inline-flex items-center gap-1.5 px-1 text-sm text-[var(--sa-dim)]" title={`Im Partykeller (höchstens ${view.max})`}>
               <Users size={14} />{view.leute.length}/{view.max}
@@ -2740,12 +3224,15 @@ export default function Keller() {
           <Hotbar
             glas={meinGlas}
             doener={meinDoener}
+            speise={meineSpeise}
             ding={dingArt ? { art: dingArt, name: TEILE.ding[partyPrefs.teile.ding - 1] } : null}
             uebel={rauschJetzt(meinRausch, Date.now() + zeitVersatz.current) >= 3}
             dj={istDj}
             sagt={sagt}
             stab={partyPrefs.stab ? STAEBE[partyPrefs.stab - 1] : null}
             haltung={meineFigur?.haltung || null}
+            schicht={meineSchicht}
+            stimme={effekt(filterFuer(partyPrefs.stimmFilter, binVip))}
           />
         )}
 
@@ -2826,6 +3313,7 @@ export default function Keller() {
         {casinoOffen && view && (
           <CasinoPanel
             spiel={casinoOffen}
+            touch={istTouch()}
             casino={casino}
             du={view.du}
             leute={view.leute}
@@ -2876,7 +3364,7 @@ export default function Keller() {
             hier={view.code}
             onFahren={(code) => {
               setTaxiOffen(false);
-              navigate(`/partykeller/${code}`);
+              zuSaal(code);
             }}
             onUebersicht={() => {
               setTaxiOffen(false);
@@ -2962,6 +3450,20 @@ export default function Keller() {
           />
         )}
 
+        {stimmRadOffen && view && (
+          <StimmRad
+            klein={istTouch()}
+            aktuell={partyPrefs.stimmFilter}
+            vip={binVip}
+            sprachAn={sprachAn}
+            test={mikroTest}
+            onWahl={stimmWahl}
+            onVip={stimmRadVip}
+            onSprach={() => sprachSchalten(true)}
+            onTest={mikroTestSchalten}
+            onZu={() => weiter(setStimmRadOffen)}
+          />
+        )}
         {radOffen && view && <TanzRad klein={istTouch()} aktuell={meinTanz} tempo={meinTempo} onTempo={tempoWahl} onWahl={tanzen} onVorschau={(id) => szeneRef.current?.tanzVorschau(id)} kreis={kreisStand} onKreis={kreisKnopf} onZu={() => weiter(setRadOffen)} haltung={meineFigur?.haltung || null} onHaltung={(art) => { cb.current.haltung(art); weiter(setRadOffen); }} />}
         {kleiderOffen && view && (
           <PartyUmkleide
@@ -2973,6 +3475,7 @@ export default function Keller() {
             skin={blobSkin}
             onBlob={blobSetzen}
             andenken={new Set(view.andenken || [])}
+            geschenke={new Set(view.geschenke || [])}
             onOutfit={outfitAnziehen}
             start={umkleideStart}
             onProbe={anprobieren}
@@ -3012,7 +3515,27 @@ export default function Keller() {
           </div>
         )}
 
-        {barOffen && view && <BarKarte ort={szeneRef.current?.aufWiese?.() ? "wiese" : szeneRef.current?.inEisbar?.() ? "eis" : null} onWahl={bestellen} onZu={() => weiter(setBarOffen)} />}
+        {barOffen && view && (() => {
+          // an der großen Bar (nicht Bar 2/3, Eisbar, Festwiese): wer Schicht hat, Cocktail-Sorten, „Schicht übernehmen“
+          const sz = szeneRef.current;
+          const ort = sz?.aufWiese?.() ? "wiese" : sz?.inEisbar?.() ? "eis" : null;
+          const amTresen = !ort && (typeof sz?.anSchichtBar === "function" ? sz.anSchichtBar() : true);
+          const namen = (schicht?.leute || []).map((l) => view.leute.find((p) => p.id === l.id)?.name).filter(Boolean);
+          return <BarKarte ort={ort} letztes={letztesGetraenk} onWahl={bestellen} onZu={() => weiter(setBarOffen)} tresen={amTresen ? { namen, frei: (schicht?.leute.length || 0) < SCHICHT.max, onSchicht: schichtAn } : null} />;
+        })()}
+        {budeOffen && view && <BudenKarte was={budeOffen} onWahl={(sorte) => budeHolen(budeOffen, sorte)} onZu={() => weiter(setBudeOffen)} />}
+        {tresenDa && view && (
+          <SchichtKarte gedient={schicht?.leute.find((l) => l.id === view.du)?.gedient || 0} onWeiter={() => weiter(setTresenOffen)} onFeierabend={schichtAus} />
+        )}
+        {abrechnung && (
+          <SchichtAbrechnung
+            a={abrechnung}
+            onZu={() => {
+              setAbrechnung(null);
+              szeneRef.current?.mausFangen();
+            }}
+          />
+        )}
         {fotoStand && (
           <div className={`pk-foto-lauf${fotoStand.blitz ? " pk-foto-blitz" : ""}`} aria-live="polite">
             {fotoStand.zaehler !== null && <b>{fotoStand.zaehler}</b>}
@@ -3074,9 +3597,11 @@ export default function Keller() {
           return (
             <div className="pk-chat" aria-live="polite" aria-label="Chat">
               {zeilen.map((z) => {
+                // Runde 85: Kommen und Gehen grau, ohne Namen davor
+                if (z.system) return <p key={z.nr} className="pk-chat-system">{z.text}</p>;
                 const p = view.leute.find((q) => q.id === z.id);
                 return (
-                  <p key={z.nr}>
+                  <p key={z.nr} className={z.du ? "pk-chat-du" : undefined}>
                     <b style={{ color: p ? skinColor(normalizeSkin(p.skin, p.id)) : undefined }}>{z.id === view.du ? "Du" : p?.name || "Jemand"}</b>
                     <span>{z.text}</span>
                   </p>
@@ -3190,6 +3715,7 @@ export default function Keller() {
         {menueOffen && view && (
           <KellerMenue
             view={view}
+            teileVon={schildTeile}
             verbunden={status === "da"}
             balken={szeneRef.current?.netzBalken?.() ?? 3}
             djId={party?.dj ?? null}
@@ -3210,10 +3736,6 @@ export default function Keller() {
             onMausTempo={mausTempoAendern}
             partyPrefs={partyPrefs}
             onPartyPrefs={partyPrefsAendern}
-            ansicht={ansicht}
-            onAnsicht={ansichtSetzen}
-            vorn={vorn}
-            onVorn={setVorn}
             rausch={rauschJetzt(meinRausch, serverJetzt())}
             onUmziehen={umziehen}
             onName={nameAendern}
@@ -3239,6 +3761,18 @@ export default function Keller() {
             onSprachStumm={setSprachStumm}
             onStimmLaut={stimmLautAendern}
             onZu={() => weiter(setMenueOffen)}
+            karte={karteFragen.current}
+            onGehe={geheHin}
+            onFeststecken={feststecken}
+            hinweisVerlauf={hinweisVerlauf}
+            handy={istTouch()}
+            holeVerlauf={holeVerlauf}
+            foto={foto}
+            onFoto={fotoSchalten}
+            onStimmRad={() => {
+              setMenueOffen(false);
+              setStimmRadOffen(true);
+            }}
           />
         )}
 
@@ -3265,6 +3799,24 @@ export default function Keller() {
           </div>
         )}
 
+        {/* Geschenk vom Betreiber (Runde 69): nur bei der Person, die es bekommt — seit Runde 75 ein Fenster mittig */}
+        {geschenkKarte && (
+          <GeschenkKarte
+            key={geschenkKarte.nr}
+            stueck={geschenkKarte.stueck}
+            grund={geschenkKarte.grund}
+            dauerhaft={geschenkKarte.dauerhaft}
+            von={geschenkKarte.von}
+            szene={szeneRef.current}
+            onZu={() => weiter(() => setGeschenkKarte(null))}
+            onDanke={dankeSagen}
+          />
+        )}
+
+        {/* Bon der Barkeeper-Schicht (Runde 82): Bestellungen und Rezept am linken Rand, solange man hinter der Bar steht */}
+        {meineSchicht && view && !fensterOffen && (
+          <SchichtBon schicht={schicht} ich={view.du} leute={view.leute} jetzt={serverJetzt} mix={mixStand} ergebnis={schichtErgebnis} touch={istTouch()} tastenAn onErgebnisZu={() => setSchichtErgebnis(null)} />
+        )}
         <div className="sa-toasts">
           {hinweise.map((h) => (
             <div key={h.id} className="sa-panel sa-toast">{h.text}</div>
@@ -3287,7 +3839,7 @@ export default function Keller() {
             name={startName}
             weg={tuer === "geht"}
             infoPfad={INFO_PFAD}
-            onRein={(c) => navigate(`/partykeller/${c}`)}
+            onRein={zuSaal}
             onOeffnen={oeffnen}
             onName={startNameAendern}
             onNochmal={() => {

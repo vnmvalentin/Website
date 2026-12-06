@@ -1,10 +1,10 @@
 // Home.jsx — die Startseite. Bewusst aufgeräumt (20.11.2026): Kopf mit einem Satz in Ich-Form und zwei Knöpfen, rechts
-// ein großes Spielbild, das alle paar Sekunden wechselt (HeldBilder); darunter „Am meisten besucht“ mit vier Karten
+// ein großes Spielbild (HeldBild, seit 4.12.2026 fest der Partykeller statt wechselnder Spiele); darunter „Am meisten besucht“ mit vier Karten
 // (dieselbe TileCard wie auf den Übersichten) und eine ruhige Zeile zu Social Media und Setup. Mehr nicht: Stream,
 // Tagesaufgaben, „Neu seit deinem letzten Besuch“, „Zuletzt besucht“ und das Text-Verzeichnis standen hier bis
 // 20.11.2026 und sind auf Wunsch entfallen (der Stream ist über „Live“ in der Kopfzeile erreichbar, Updates über die
 // Glocke). Texte DE/EN in startseiteTexte.js.
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import SEO from "../../components/SEO";
 import { Share2, MonitorSmartphone, ArrowRight, Gamepad2 } from "lucide-react";
@@ -84,7 +84,7 @@ const SETUP_HARDWARE = [
 // „Am meisten besucht": welche vier Karten dort stehen, legt der Betreiber im Admin-Reiter „Startseite“ fest
 // (utils/startseiteBeliebt.js, ohne Auswahl die Vorgabe dort). Bild und Ziel kommen aus navigation.js (id); Titel und
 // Text stehen für die Vorgabe kürzer in startseiteTexte.js (featured), sonst gelten Name und Beschreibung der Seite.
-const HELD_WECHSEL_MS = 3500; // so lange steht ein Spielbild im Kopf
+const HELD_SPIEL = "partykeller"; // das Spiel im Kopf (id aus navigation.js); Zettel-Text: startseiteTexte.js heldZettel
 
 const ABOUT = [
   { view: "social", icon: Share2, title: "social", text: "socialText" },
@@ -188,39 +188,20 @@ function HardwareContent({ t }) {
   );
 }
 
-const bildQuelle = (p) => (typeof p === "string" ? p : p.src);
-
 /**
- * Wechselnde Spielbilder im Kopf der Startseite: alle paar Sekunden das nächste Spiel, der Zettel nennt es, ein Klick
- * öffnet es. Hält an, solange der Zeiger darauf steht oder „Bewegung reduzieren“ in den Einstellungen der Website
- * gewählt ist (nicht die Vorgabe des Betriebssystems — der Wechsel ist Inhalt, kein Effekt).
+ * Das Spiel im Kopf der Startseite: ein festes Bild (HELD_SPIEL), der Zettel sagt in einem Satz, was es ist, ein Klick
+ * öffnet es. Bis 4.12.2026 wechselten hier alle Spiele alle paar Sekunden.
  */
-function HeldBilder({ lang, t, className = "" }) {
-  const spiele = useMemo(() => showcaseLinksFuer(lang).filter((l) => l.category === "fun" && l.previews?.length), [lang]);
-  const [i, setI] = useState(0);
-  const [halt, setHalt] = useState(false);
-  const n = spiele.length;
-  useEffect(() => {
-    if (halt || n < 2) return undefined;
-    const uhr = setInterval(() => {
-      if (document.documentElement.dataset.bewegung === "reduziert") return;
-      setI((x) => (x + 1) % n);
-    }, HELD_WECHSEL_MS);
-    return () => clearInterval(uhr);
-  }, [halt, n]);
-  if (!n) return null;
-  const jetzt = spiele[i % n];
-  // Davor und danach bleiben im Baum: das alte blendet aus, das nächste ist schon geladen
-  const sichtbar = [...new Map([spiele[(i - 1 + n) % n], jetzt, spiele[(i + 1) % n]].map((s) => [s.id, s])).values()];
+function HeldBild({ lang, t, className = "" }) {
+  const spiel = useMemo(() => showcaseLinksFuer(lang).find((l) => l.id === HELD_SPIEL), [lang]);
+  if (!spiel) return null;
+  const bild = kartenBilder(spiel, lang)[0];
   return (
-    <Link to={jetzt.to} aria-label={t.heldBild(jetzt.label)} className={`group relative block ${className}`}
-      onMouseEnter={() => setHalt(true)} onMouseLeave={() => setHalt(false)} onFocus={() => setHalt(true)} onBlur={() => setHalt(false)}>
-      <span className="heldbild relative block aspect-[16/10] overflow-hidden rounded-lg bg-surface shadow-2xl shadow-black/50">
-        {sichtbar.map((s) => (
-          <img key={s.id} src={bildQuelle(s.previews[0])} alt="" draggable={false} className={s.id === jetzt.id ? "is-on" : ""} />
-        ))}
+    <Link to={spiel.to} aria-label={t.heldBild(spiel.label)} className={`group relative block ${className}`}>
+      <span className="relative block aspect-[16/10] overflow-hidden rounded-lg bg-surface shadow-2xl shadow-black/50">
+        {bild && <img src={bild.src} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />}
       </span>
-      <span className="absolute -bottom-4 left-5 -rotate-3 rounded-md bg-accent-2 px-3.5 py-2 text-base font-bold text-on-accent-2" aria-hidden="true">{jetzt.label}</span>
+      <span className="absolute -bottom-4 right-5 rotate-2 rounded-md bg-accent-2 px-3.5 py-2 text-base font-bold text-on-accent-2" aria-hidden="true">{t.heldZettel}</span>
     </Link>
   );
 }
@@ -239,7 +220,7 @@ function Featured({ t, lang }) {
       <SectionHeading id="home-featured" title={t.beliebt} />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5">
         {cards.map((c, i) => (
-          <TileCard key={c.link.id} index={i} to={c.link.to} title={c.title} text={c.text} images={kartenBilder(c.link)} icon={c.link.icon}
+          <TileCard key={c.link.id} index={i} to={c.link.to} title={c.title} text={c.text} images={kartenBilder(c.link, lang)} icon={c.link.icon}
             color={kartenFarbe(c.link.id)} hoverShow={Boolean(kartenFarbe(c.link.id))} />
         ))}
       </div>
@@ -330,7 +311,7 @@ export default function Home() {
               <Button to="/tools" size="lg" variant="secondary">{t.toolsFuerStreamer}</Button>
             </div>
           </div>
-          <HeldBilder lang={lang} t={t} className="w-full lg:rotate-[1.5deg] mb-4" />
+          <HeldBild lang={lang} t={t} className="w-full lg:rotate-[1.5deg] mb-4" />
         </header>
 
         <Featured t={t} lang={lang} />

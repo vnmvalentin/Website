@@ -17,6 +17,7 @@
 // Gezeichnet wird alles mit einem Zeichenaufruf für die Strahlen (Instanzen, additiv, Farbe je Strahl — Schwarz ist
 // unsichtbar) und einem für die Schiene am Boden. Keine neuen Lichter.
 import * as THREE from "three";
+import { strahlMaterial } from "./nebelBank.js";
 
 const STAEBE = 64; // Gitterstäbe rund um die Fläche
 const FAECHER = 2; // Scanner
@@ -31,12 +32,13 @@ const glatt = (x) => {
 };
 
 /**
- * @param {{ gruppe: THREE.Group, low: boolean, flaeche: { x0, x1, z0, z1 }, hoehe: number }} o
- *   flaeche: die Tanzfläche (um sie herum steht der Käfig); hoehe: Deckenhöhe des Saals
+ * @param {{ gruppe: THREE.Group, low: boolean, flaeche: { x0, x1, z0, z1 }, hoehe: number, nebelU?: object }} o
+ *   flaeche: die Tanzfläche (um sie herum steht der Käfig); hoehe: Deckenhöhe des Saals; nebelU: die Nebel-Uniforms
+ *   (nebelBank.js) — dann leuchten die Strahlen in der Nebelbank auf (Runde 77)
  * → { start(uhr), update(dt, uhr, kick, farbeA, farbeB, nebel, oben), aktiv, spaeter, dispose }
  *   uhr: { spielt, takt, zeit } — läuft Musik, zählt der Takt der Technik, sonst die Zeit der Szene
  */
-export function baueLaserKaefig({ gruppe, low, flaeche, hoehe }) {
+export function baueLaserKaefig({ gruppe, low, flaeche, hoehe, nebelU = null }) {
   const cx = (flaeche.x0 + flaeche.x1) / 2;
   const cz = (flaeche.z0 + flaeche.z1) / 2;
   // eine Ellipse knapp außerhalb der Kacheln: die Schiene steht dort, wo niemand tanzt, aber jeder davor
@@ -50,7 +52,7 @@ export function baueLaserKaefig({ gruppe, low, flaeche, hoehe }) {
   // (dünner als die Laser an der LED-Wand: wer im Käfig steht, hat Strahlen dicht vor der Kamera — dicke wurden dort
   // zu breiten Bändern)
   const geo = new THREE.CylinderGeometry(0.016, 0.022, 1, 5, 1, true).translate(0, 0.5, 0);
-  const mat = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const mat = nebelU ? strahlMaterial(nebelU, { hell: 0.95, imNebel: 1.1 }) : new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const strahlen = new THREE.InstancedMesh(geo, mat, n);
   strahlen.frustumCulled = false;
   strahlen.visible = false;
@@ -214,7 +216,8 @@ export function baueLaserKaefig({ gruppe, low, flaeche, hoehe }) {
       }
       strahlen.instanceMatrix.needsUpdate = true;
       if (strahlen.instanceColor) strahlen.instanceColor.needsUpdate = true;
-      mat.opacity = Math.min(1, 0.75 + 0.25 * kick);
+      if (mat.uniforms) mat.uniforms.uHell.value = Math.min(1, 0.75 + 0.25 * kick);
+      else mat.opacity = Math.min(1, 0.75 + 0.25 * kick);
     },
     /** Teile, die erst beim Auslösen sichtbar werden (zum Vorab-Übersetzen). */
     spaeter: [strahlen, schiene],

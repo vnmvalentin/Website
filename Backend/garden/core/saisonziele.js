@@ -15,12 +15,15 @@ const TYP = {
     SAISON_ERNTE: "saisonErnte",   // Saisonsorten ernten
     STOERER: "stoerer",            // Käfer/Unkraut fangen
     NACHFRAGE: "nachfrage",        // gefragte Sorten verkaufen (Stückzahl)
-    RIESE: "riese",                // Frucht ab Größe 95 ernten
+    RIESE: "riese",                // Frucht ab Größe RIESE_AB ernten
     SONDERFORM: "sonderform",      // Golden oder Rainbow ernten
     RAUSCH: "rausch",              // mit vollem Ernte-Rausch ernten
 };
 
-const RIESE_AB = 95;
+// Seit der neuen Größenkurve (04.12.2026, core/groesse.js) ist 95 rund 500-mal
+// seltener als vorher (1 von ~14.000 statt 1 von 27 Ernten). 75 trifft wieder
+// etwa jede 22. Ernte: das Saisonziel bleibt so schaffbar wie vorher.
+const RIESE_AB = 75;
 
 /** Ziele je Saison — für 1 h Spielzeit am Tag in einer Woche gut schaffbar. */
 const ZIELE = {

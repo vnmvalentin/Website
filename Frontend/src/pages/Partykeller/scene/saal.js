@@ -25,6 +25,7 @@ import { baueHaengeLampen } from "./tischLicht.js";
 import { STANGE } from "../tanzen.js";
 import { FLASCHEN } from "../bar.js";
 import { FOTOBOX, UMKLEIDE } from "../fotobox.js";
+import { FOTOWAND, WAND_PX, maleFotowand } from "../fotowand.js";
 import { BECKEN, KABINEN_ZAHL, KLO, PISSOIRS, SCHUESSELN, WAND, maleAlle, maleWand } from "../klo.js";
 import { MOEBEL_HOCH, SAAL_ECKEN } from "../moebel.js";
 import { baueHockey } from "./hockey3d.js";
@@ -36,11 +37,15 @@ import { baueAnbau } from "./anbau3d.js";
 import { TUER_ANBAU } from "../anbau.js";
 import { baueAchterbahn } from "./achterbahn3d.js";
 import { FESTWIESE_HINDERNISSE } from "../festwiese.js";
+import { GEISTER, GEISTER_HINDERNISSE } from "../geisterbahn.js";
+import { baueGeisterbahn } from "./geisterbahn3d.js";
 import { baueRutsche } from "./rutsche3d.js";
 import { baueSpassraum } from "./spassraum3d.js";
 import { TOR, halleBei } from "../achterbahn.js";
-import { SPASS_FENSTER, TUER_EINGANG, TUER_HOF } from "../aussen.js";
+import { NOTAUSGANG, SPASS_FENSTER, TUER_EINGANG, TUER_HOF } from "../aussen.js";
+import { baueNotausgang } from "./notausgang3d.js";
 import { DACH, EMPORE, KAEFIGE, VIP_RAEUME, kaefigHoch, kaefigSchacht, vipTuerZ } from "../ebenen.js";
+import { SCHICHT } from "../schicht.js";
 import { baueArmTisch, baueGeld } from "./zweiDinge.js";
 import { plakatListe, plakatTabelle } from "./vipPlakat.js";
 import { schachtRechteck } from "../aufzug.js";
@@ -227,8 +232,9 @@ export function baueSaal({ low = false } = {}) {
   // der Höhe der Empore zu den VIP-Räumen im Anbau (scene/vipRaeume.js). Loch: { a, b, y0 = 0, hoch } (hoch = Oberkante).
   const vipLoecher = VIP_RAEUME.raeume.map((r) => ({ a: -(vipTuerZ(r) + VIP_RAEUME.tuerB / 2), b: -(vipTuerZ(r) - VIP_RAEUME.tuerB / 2), y0: EMPORE.hoch, hoch: EMPORE.hoch + VIP_RAEUME.tuerH }));
   for (const [w, x, z, ry, m, tueren] of [
-    // Rückwand: seit 27.11.2026 mit dem Tor der Achterbahn hinter der LED-Wand (die Platten baut scene/achterbahn3d.js)
-    [HX * 2, 0, -HZ, 0, wandMat, [{ a: -TOR.x, b: TOR.x, hoch: TOR.hoch }]],
+    // Rückwand: seit 27.11.2026 mit dem Tor der Achterbahn hinter der LED-Wand (die Platten baut scene/achterbahn3d.js),
+    // seit Runde 81 mit dem Notausgang hinten rechts (scene/notausgang3d.js; die Wand steht ungedreht: a/b = Welt-x)
+    [HX * 2, 0, -HZ, 0, wandMat, [{ a: -TOR.x, b: TOR.x, hoch: TOR.hoch }, { a: NOTAUSGANG.x0, b: NOTAUSGANG.x1, hoch: NOTAUSGANG.hoch }]],
     [HX * 2, 0, HZ, Math.PI, wandMat, [{ a: -TE.x1, b: -TE.x0, hoch: TE.hoch }]],
     // (seit 27.11.2026 auch die Fensterfront zum Spaßraum über den Sitzecken — aussen.js SPASS_FENSTER)
     [HZ * 2, -HX, 0, Math.PI / 2, wandMatKurz, [{ a: -THo.z1, b: -THo.z0, hoch: THo.hoch }, ...vipLoecher, { a: -SPASS_FENSTER.z1, b: -SPASS_FENSTER.z0, y0: SPASS_FENSTER.y0, hoch: SPASS_FENSTER.y1 }]],
@@ -264,8 +270,9 @@ export function baueSaal({ low = false } = {}) {
   const dach = baueDach({ root, hoch, low, halbX: HX, halbZ: HZ, hoehe: H });
   // Sockelleiste, die schwach leuchtet: gibt dem dunklen Raum einen Umriss
   const sockel = leucht({ color: "#3a1a4a" });
-  // (hinten links und rechts vom Tor der Achterbahn)
-  for (const s of [-1, 1]) kasten(HX - TOR.x, 0.06, 0.05, sockel, (s * (HX + TOR.x)) / 2, 0.12, -HZ + 0.03).castShadow = false;
+  // (hinten links und rechts vom Tor der Achterbahn; rechts seit Runde 81 in zwei Stücken — dazwischen der Notausgang)
+  kasten(HX - TOR.x, 0.06, 0.05, sockel, -(HX + TOR.x) / 2, 0.12, -HZ + 0.03).castShadow = false;
+  for (const [a, b] of [[TOR.x, NOTAUSGANG.x0], [NOTAUSGANG.x1, HX]]) kasten(b - a, 0.06, 0.05, sockel, (a + b) / 2, 0.12, -HZ + 0.03).castShadow = false;
   kasten(HX * 2, 0.06, 0.05, sockel, 0, 0.12, HZ - 0.03).castShadow = false;
   kasten(0.05, 0.06, HZ * 2, sockel, -HX + 0.03, 0.12, 0).castShadow = false;
   // (rechts in Stücken: an der Tür zum WC und an der zum Anbau — Runde 59 — lief sie sonst quer über die Schwelle)
@@ -284,7 +291,9 @@ export function baueSaal({ low = false } = {}) {
   rechtecke.push(...technik.rechtecke);
   // Achterbahn: Schiene durch die Stadt, Röhre, Unterwasser-Halle, Tor in der Rückwand, Fahrgestell (eigenes Bauteil)
   const bahn3d = baueAchterbahn({ root, low, wandMat, halbX: HX, halbZ: HZ, hoehe: H, zugTeile: technik.zugTeile });
-  bahn3d.feld.wiese.setInfoTex(technik.infoTex); // (Runde 60: Bildschirm der Bühne auf der Festwiese — Lied und DJ)
+  // (Runde 60: Bildschirm der Bühne auf der Festwiese — Lied und DJ; seit 3.12.2026 das Kamerabild aus dem Saal mit Lied
+  // und DJ als Zeile darunter, das Bild setzt saalSzene.js kameraSchritt)
+  bahn3d.feld.wiese.setTafeln({ info: technik.infoTex, band: technik.bandTex, schild: technik.kamera.schild });
   // Airhockey-Tisch vorn rechts (eigenes Bauteil)
   const hockey = baueHockey({ root, low, hoehe: H });
   rechtecke.push(hockey.hindernis);
@@ -297,6 +306,8 @@ export function baueSaal({ low = false } = {}) {
   const geld = baueGeld({ root });
   // Draußen: Fassade, Türen, Gehweg mit Dönerbude, Raucherhof (eigenes Bauteil)
   const aussen = baueAussen({ root, low, hoehe: H });
+  // Notausgang hinten rechts zur Festwiese (Runde 81, eigenes Bauteil): Zarge, Tür, Schild, Lampe, Plattenweg
+  const notausgang = baueNotausgang({ root, low });
   // Rutsche vom Dach in den Pool (Runde 37, eigenes Bauteil; Bahn: ../rutsche.js)
   const rutsche = baueRutsche({ root, low });
   kreise.push(...rutsche.hindernisse.kreise);
@@ -309,6 +320,10 @@ export function baueSaal({ low = false } = {}) {
   // Festwiese (seit Runde 60 hinter dem Club): Bühne, Buden, Garnituren, Riesenrad-Bühne, Masten (../festwiese.js)
   rechtecke.push(...FESTWIESE_HINDERNISSE.rechtecke);
   kreise.push(...FESTWIESE_HINDERNISSE.kreise);
+  // Geisterbahn auf der Festwiese (Runde 71, eigenes Bauteil; Fahrt und Plätze: ../geisterbahn.js): Haus, Gleis, Kasse,
+  // dazu die Fassade, die an beiden Seiten 40 cm über das Haus hinausragt
+  const geister = baueGeisterbahn({ root, low });
+  rechtecke.push(...GEISTER_HINDERNISSE.rechtecke, { x0: GEISTER.haus.x0 - 0.4, x1: GEISTER.haus.x1 + 0.4, z0: GEISTER.haus.z1 - 0.15, z1: GEISTER.haus.z1 });
   // Oben: Gogo-Käfige, VIP-Empore mit Treppe, Aufzug und Dachterrasse (eigenes Bauteil)
   // Die Käfige hängen in einer eigenen Gruppe: Unten in der Halle wird der ganze Saal ausgeblendet (huelle) — sie nicht.
   const kaefigRoot = new THREE.Group();
@@ -369,10 +384,14 @@ export function baueSaal({ low = false } = {}) {
   const m4 = new THREE.Matrix4();
   const farbe = new THREE.Color();
   let nr = 0;
+  // (Runde 82: auf dem unteren Brett stehen über jeder Mixstation deren Gläser — scene/mixstation3d.js; dort keine
+  // Flaschen)
+  const glaeserFrei = (z) => SCHICHT.plaetze.some((p) => Math.abs(z - p.z) < 0.95);
   for (const y of [1.9, 2.75]) {
     kasten(0.34, 0.06, barL - 0.6, holz, HX - 0.22, y, barM).castShadow = false;
     for (let i = 0; i < FL / 2; i += 1) {
       const z = BAR.z0 + 0.5 + i * ((barL - 1) / (FL / 2 - 1));
+      if (y === 1.9 && glaeserFrei(z)) continue;
       flaschen.setMatrixAt(nr, m4.makeTranslation(HX - 0.22, y + 0.24, z));
       haelse.setMatrixAt(nr, m4.makeTranslation(HX - 0.22, y + 0.53, z));
       farbe.set(flaschenFarben[Math.floor(rnd() * flaschenFarben.length)]);
@@ -381,6 +400,8 @@ export function baueSaal({ low = false } = {}) {
       nr += 1;
     }
   }
+  flaschen.count = nr;
+  haelse.count = nr;
   root.add(flaschen, haelse);
   kasten(0.06, 2.1, barL - 0.4, leucht({ color: "#2a1238" }), HX - 0.05, 2.35, barM).castShadow = false;
   const kuehlM = mat({ color: "#22232a", metalness: 0.5, roughness: 0.4 });
@@ -389,6 +410,8 @@ export function baueSaal({ low = false } = {}) {
     kasten(0.02, 0.8, 2.1, leucht({ color: "#bfe8ff" }), HX - 0.76, 0.6, z).castShadow = false;
   }
   rechtecke.push({ x0: HX - 0.8, x1: HX, z0: BAR.z0, z1: BAR.z1 });
+  // (Runde 82: darüber die Arbeitsplatte der Mixstationen — scene/mixstation3d.js RUECKBAR — ragt bis x 18,95 vor)
+  rechtecke.push({ x0: 18.95, x1: HX, z0: -3.45, z1: 3.35 });
   // Gläser auf dem Tresen
   const glasM = mat({ color: "#ffffff", transparent: true, opacity: 0.3, roughness: 0.05 });
   const saftM = [mat({ color: "#e8a92a", roughness: 0.3 }), mat({ color: "#e2437a", roughness: 0.3 }), mat({ color: "#3fc7a0", roughness: 0.3 })];
@@ -516,9 +539,10 @@ export function baueSaal({ low = false } = {}) {
   // Geblieben ist nur der Tisch fürs Armdrücken am Ende der Bar, scene/zweiDinge.js)
 
   // ── Kisten der Technik neben der Bühne ──
+  // (rechts standen bis Runde 81 zwei weitere bei x 14,4 und 15,9 — dort ist jetzt der Notausgang zur Festwiese)
   const caseM = mat({ color: "#1a1a20", roughness: 0.6 });
   const caseKante = mat({ color: "#8b8f99", metalness: 0.8, roughness: 0.35 });
-  for (const [x, z, w, h] of [[-14.2, -12.4, 1.6, 0.9], [-15.6, -11.2, 1.1, 1.3], [14.4, -12.3, 1.8, 1.0], [15.9, -11.4, 1.0, 0.7]]) {
+  for (const [x, z, w, h] of [[-14.2, -12.4, 1.6, 0.9], [-15.6, -11.2, 1.1, 1.3]]) {
     kasten(w, h, 0.9, caseM, x, h / 2, z);
     kasten(w + 0.04, 0.05, 0.94, caseKante, x, h, z).castShadow = false;
     kasten(w + 0.04, 0.05, 0.94, caseKante, x, 0.025, z).castShadow = false;
@@ -544,13 +568,36 @@ export function baueSaal({ low = false } = {}) {
     kreise.push({ x, z: p.position.z, r: 0.45 });
   }
   const rahmenM = mat({ color: "#0c0c10", roughness: 0.6 });
-  [5.6, 7.4, 9.2, 11.0].forEach((x, i) => {
+  // (bei x 7,4 und 9,2 hingen bis Runde 69 zwei weitere Konzertplakate — dort hängt jetzt die Fotowand)
+  [[5.6, 0], [11.0, 3]].forEach(([x, i]) => {
     kasten(1.5, 2.1, 0.05, rahmenM, x, 2.3, HZ - 0.05).castShadow = false;
     // das erste (der Tür am nächsten) wirbt für den VIP-Pass, die anderen sind Konzertplakate
     const p = teil(new THREE.PlaneGeometry(1.36, 1.96), leucht(i === 0 ? { map: tex(600, 840, plakatListe), color: "#d8d8e0" } : { map: tex(160, 230, plakat(31 + i * 7)), color: "#9a9aa8" }), x, 2.3, HZ - 0.09);
     p.rotation.y = Math.PI;
     p.castShadow = false;
   });
+  // Fotowand (Runde 69, ../fotowand.js): rechts neben der Tür zwischen VIP-Plakat und Konzertplakat, die Streifen des
+  // Abends auf Kork. Das Bild malt fotowand.haenge(liste) neu, sobald ein Streifen dazukommt; Rahmen und Bild liegen
+  // wie bei den Plakaten. (Links neben der Tür hängt die Tafel fürs Verstecken — dort war sie zuerst geplant.)
+  const FW = FOTOWAND;
+  kasten(FW.breit + 0.1, FW.hoch + 0.1, 0.05, rahmenM, FW.x, FW.y, HZ - 0.05).castShadow = false;
+  const fwC = document.createElement("canvas");
+  fwC.width = WAND_PX.b;
+  fwC.height = WAND_PX.h;
+  const fwCtx = fwC.getContext("2d");
+  maleFotowand(fwCtx, []);
+  const fwTex = new THREE.CanvasTexture(fwC);
+  fwTex.colorSpace = THREE.SRGBColorSpace;
+  fwTex.anisotropy = 4;
+  texs.push(fwTex);
+  const fwBild = teil(new THREE.PlaneGeometry(FW.breit, FW.hoch), leucht({ map: fwTex, color: "#d0d0d8" }), FW.x, FW.y, HZ - 0.09);
+  fwBild.rotation.y = Math.PI;
+  fwBild.castShadow = false;
+  const fwSchrift = leuchtschrift("FOTOWAND", "#f2e21b", 1.9);
+  fwSchrift.mesh.rotation.y = Math.PI;
+  fwSchrift.mesh.position.set(FW.x, FW.y + FW.hoch / 2 + 0.3, HZ - 0.06);
+  root.add(fwSchrift.mesh);
+  schilder.push(fwSchrift);
   // VIP-Plakate mit der Tabelle „Frei – VIP“ (Nutzer 26.11.2026): rechts neben der Tür zum WC und links beim Hof.
   // Eine Textur für beide; [x der Wand, z, Blickrichtung].
   const vipTex = tex(600, 840, plakatTabelle);
@@ -893,6 +940,7 @@ export function baueSaal({ low = false } = {}) {
   function update(dt, time, ctx) {
     technik.update(dt, time, ctx);
     aussen.update(dt, time, ctx.tueren, ctx.spassTuer);
+    notausgang.update(dt, !!ctx.notausgang);
     // Leistung (26.11.2026): Die Geräte im Spaßraum und der Bulle kosten gut 300 Zeichenaufrufe — und wurden auch vom
     // Saal aus hinter der Wand gezeichnet. Zu sehen sind sie nur westlich der Saalwand (Hof, Spaßraum), durch die offene
     // Hoftür und von weit oben (Dach, Rutsche, Flug). Wände, Decke und Dach des Spaßraums bleiben immer.
@@ -917,8 +965,13 @@ export function baueSaal({ low = false } = {}) {
     const k = ctx.kamera;
     const unterWasser = !!(bahn && bahn.unterwegs && k && halleBei([k.x, k.y, k.z]));
     // (ctx.himmelFest: Prüfstand — der Himmel steht wie bis Runde 58 fest um den Saal)
-    dach.update(dt, time, dachFl, ctx.punktMass, technik.spielt ? technik.kick : 0, technik.spielt ? technik.takt : null, !!ctx.aussen || aussen.offen[0] > 0.02 || aussen.offen[1] > 0.02 || !!(bahn && (bahn.tor > 0.001 || bahn.unterwegs) && !unterWasser), ctx.himmelFest ? null : ctx.kamera || null);
+    dach.update(dt, time, dachFl, ctx.punktMass, technik.spielt ? technik.kick : 0, technik.spielt ? technik.takt : null, !!ctx.aussen || aussen.offen[0] > 0.02 || aussen.offen[1] > 0.02 || notausgang.offen > 0.02 || !!(bahn && (bahn.tor > 0.001 || bahn.unterwegs) && !unterWasser), ctx.himmelFest ? null : ctx.kamera || null);
+    // (3.12.2026: die LED-Tanzfläche der Festwiese läuft im Takt des Saals)
+    bahn3d.feld.wiese.musik(technik.spielt, technik.takt, technik.kick, technik.farben);
     bahn3d.update(dt, time, { bahn, sichtbar: dach.draussenAn, kamera: ctx.kamera || null, uhr: ctx.uhr ?? null });
+    // Geisterbahn (Runde 71): wie die Festwiese nur, wenn draußen gezeichnet wird — oder man selbst im Wagen sitzt
+    geister.gruppe.visible = dach.draussenAn || !!ctx.geister;
+    if (geister.gruppe.visible) geister.update(dt, time, ctx.uhr ?? Date.now(), { kamera: ctx.kameraObj || null, mein: ctx.geister || null, drin: !!ctx.geister && !!ctx.kameraObj && geister.imHaus(ctx.kameraObj.position) });
     unterwelt.update(dt, time, { fl: ctx.flug || null, kick: technik.spielt ? technik.kick : 0.12, bass: technik.bass, kameraY: ctx.kameraY || 0, daempfen: !!ctx.daempfen, schlag: technik.spielt ? technik.takt : null, dropIn: technik.dropIn, ausblenden: unterWasser });
     hockey.update(dt);
     geld.update(dt);
@@ -996,6 +1049,7 @@ export function baueSaal({ low = false } = {}) {
 
   function dispose() {
     bahn3d.dispose();
+    geister.dispose();
     rutsche.dispose();
     spass.dispose();
     technik.dispose();
@@ -1006,6 +1060,7 @@ export function baueSaal({ low = false } = {}) {
     pong.dispose();
     arm.dispose();
     aussen.dispose();
+    notausgang.dispose();
     oben.dispose();
     keller.dispose();
     anbau.dispose();
@@ -1046,6 +1101,13 @@ export function baueSaal({ low = false } = {}) {
     umkleide: { teile: [ukZiel] },
     /** Fotobox: Ziele fürs Fadenkreuz (Kamera und Rückwand der Kabine). */
     fotobox: { teile: fotoZiele },
+    /** Fotowand im Eingang (../fotowand.js): haenge(liste) malt sie mit diesen Streifen neu (neuester zuerst). */
+    fotowand: {
+      haenge: (liste) => {
+        maleFotowand(fwCtx, liste);
+        fwTex.needsUpdate = true;
+      },
+    },
     /** Flaschendrehen: Ziele fürs Fadenkreuz (userData.ecke) und die Flaschen selbst (rotation.y = Winkel). */
     flaschen: { teile: flaschenZiele, gruppen: flaschenTeile },
     /** Stange: Ziel fürs Fadenkreuz. */
@@ -1058,10 +1120,14 @@ export function baueSaal({ low = false } = {}) {
     arm,
     /** Draußen (scene/aussen3d.js): ziele.doener, offen = [Eingang, Hoftür]. */
     aussen,
+    /** Notausgang zur Festwiese (Runde 81, scene/notausgang3d.js): offen 0 … 1. */
+    notausgang,
     /** Rutsche vom Dach in den Pool: ziel = unsichtbarer Kasten an der Treppe (E). */
     rutsche,
     /** Festwiese (Runde 59, scene/festwiese3d.js): ziele (rad, schiess, taxi), zielReihen, schiessRunde, treffer, bestenliste. */
     wiese: bahn3d.feld.wiese,
+    /** Geisterbahn (Runde 71, scene/geisterbahn3d.js): ziele.kasse, update, kameraDrin, imHaus, vorRender, nachRender, wackeln. */
+    geister,
     /** Spaßraum: ziele.bulle (E), update(lage des Bullen), bestenliste(liste). */
     spass,
     /** Der echte Spiegel über den Waschbecken im WC (null im Sparmodus): die Szene schaltet ihn nur ein, wenn man dort steht. */

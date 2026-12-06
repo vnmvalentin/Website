@@ -91,9 +91,10 @@ test("Events: mit VIP-Pass nur als DJ am Pult — Abfahrt, Lichtgewitter und Üb
 
 test("VIP-Stücke: ab der VIP-Nummer nur mit Pass (oder als Betreiber), alles davor für alle", () => {
   for (const [platz, ab] of Object.entries(K.TEILE_AB_VIP)) {
-    assert.ok(ab > 1 && ab <= K.TEILE[platz], platz);
+    // (seit Runde 67 auch ganze Plätze ab Nummer 1: Brüste, Pimmel, Pimmel-Kostüm — dann gibt es kein freies Stück davor)
+    assert.ok(ab >= 1 && ab <= K.TEILE[platz], platz);
     assert.equal(K.sauberTeile({ [platz]: ab }, false, false)[platz], 0, `${platz} ohne Pass`);
-    assert.equal(K.sauberTeile({ [platz]: ab - 1 }, false, false)[platz], ab - 1, `${platz}: das Stück davor ist frei`);
+    if (ab > 1) assert.equal(K.sauberTeile({ [platz]: ab - 1 }, false, false)[platz], ab - 1, `${platz}: das Stück davor ist frei`);
     // (das letzte VIP-Stück: dahinter hängen seit 29.11.2026 die Laden-Stücke, die der Pass nicht freischaltet, und seit
     // Runde 53 die Andenken)
     let letztes = K.TEILE[platz];

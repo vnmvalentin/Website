@@ -1,0 +1,88 @@
+/* ui/geschenke.css — Geschenke vom Betreiber (Runde 69): Auswahl in der App „Leute“ (ui/GeschenkWahl.jsx), die Karte
+   für die beschenkte Person (ui/GeschenkKarte.jsx) und die kleinen Bilder der drei Stücke. */
+
+/* Leute-Liste: die Auswahl klappt unter der Person auf (die Zeile bricht dafür um) */
+.pk-t-liste li.pk-gs-offen { flex-wrap: wrap; background: var(--t-fl); }
+.pk-gs-wahl { flex: 1 0 100%; display: grid; gap: 8px; padding: 6px 2px 4px; }
+.pk-gs-hinweis { margin: 0; font-size: 12px; color: var(--t-dim); }
+.pk-gs-stuecke { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.pk-gs-stueck { display: grid; justify-items: center; gap: 5px; padding: 8px 6px; border: 1px solid var(--t-linie); border-radius: 10px; background: var(--t-fl2); text-align: center; }
+.pk-gs-stueck.da { border-color: #e9b93a; }
+.pk-gs-stueck b { font-size: 13px; line-height: 1.2; }
+.pk-gs-stueck .pk-t-btn { width: 100%; justify-content: center; }
+@media (max-width: 560px) { .pk-gs-stuecke { grid-template-columns: minmax(0, 1fr); } }
+
+/* Umkleide, Reiter „Geschenk“: goldener Rand (gewählt: wie jede Kachel in der Akzentfarbe) */
+.pk-uk-kachel.geschenk { border-color: rgb(233 185 58 / 0.7); color: #ffd86b; }
+.pk-uk-kachel.geschenk.an { border-color: var(--t-akzent); }
+
+/* Bilder der Stücke (nur Formen und Farben, kein Bildchen nötig) */
+.pk-gs-bild { display: block; flex: none; width: 46px; height: 46px; border-radius: 50%; }
+.pk-gs-bild.pk-gs-gross { width: 76px; height: 76px; }
+.pk-gs-sternenmantel {
+  border-radius: 46% 46% 12% 12%;
+  background:
+    radial-gradient(circle at 30% 30%, #fff 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 68% 22%, #bff 0 1px, transparent 2px),
+    radial-gradient(circle at 55% 55%, #fff 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 24% 70%, #fcf 0 1px, transparent 2px),
+    radial-gradient(ellipse at 60% 45%, rgb(140 30 160 / 0.75), transparent 60%),
+    radial-gradient(ellipse at 30% 60%, rgb(20 140 200 / 0.6), transparent 55%),
+    linear-gradient(#0a0a24, #160632);
+  box-shadow: inset 0 -6px 0 #f0b43a;
+}
+.pk-gs-planetenring {
+  background:
+    radial-gradient(circle at 86% 24%, #8ff4ff 0 3px, transparent 4px),
+    radial-gradient(circle at 14% 76%, #ff8a3a 0 3.5px, transparent 4.5px),
+    radial-gradient(ellipse 48% 15% at 50% 52%, transparent 62%, #ff9e5a 64%, #f06ad8 76%, #6fdcff 88%, transparent 90%),
+    radial-gradient(circle at 50% 50%, #2a1d4a 0 30%, transparent 31%);
+}
+.pk-gs-schallplatte {
+  background:
+    radial-gradient(circle, #120612 0 4%, #3a1060 5% 30%, #f2c14e 31% 33%, transparent 34%),
+    repeating-radial-gradient(circle, #f6cf5a 0 2px, #c89220 2px 3px),
+    #e9b93a;
+  box-shadow: 0 0 0 2px #b8861b;
+}
+
+/* Fenster für die beschenkte Person (Runde 75 — vorher eine flache Karte oben, Runde 69): mittig, mit dem Bild der
+   eigenen Figur samt Geschenk (saalSzene.js portraet), dem Grund des Betreibers und „Danke sagen“. Der Hintergrund
+   dunkelt etwas ab; die Musik und die Szene laufen weiter. */
+.sa-rad.pk-gs-fenster-hinter { z-index: 40; background: rgb(8 5 12 / 0.55); padding: 16px; }
+.pk-gs-fenster {
+  position: relative; width: min(430px, calc(100vw - 32px)); max-height: calc(100% - 32px); overflow-y: auto;
+  display: grid; justify-items: center; gap: 10px; padding: 18px 20px 20px; text-align: center;
+  /* (Zeilen nie kleiner als ihr Inhalt: sonst schrumpfte bei wenig Höhe die Zeile der Bühne, und das Bild lag über dem
+     Namen — Prüfstand Runde 75; reicht die Höhe nicht, scrollt das Fenster) */
+  grid-auto-rows: max-content;
+  border: 2px solid #e9b93a; border-radius: 18px; background: rgb(14 10 22 / 0.97); color: #f1f1f5;
+  /* (nur das Erscheinen ist Animation — im Sparmodus springt sie sofort ans Ende) */
+  animation: pk-gs-auf 0.5s ease-out both;
+}
+@keyframes pk-gs-auf {
+  0% { opacity: 0; transform: scale(0.88); }
+  65% { opacity: 1; transform: scale(1.02); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.pk-gs-zu { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: rgb(241 241 245 / 0.7); }
+.pk-gs-zu:hover { background: rgb(255 255 255 / 0.08); color: #fff; }
+.pk-gs-von { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #e9b93a; }
+/* Bühne: das Live-Bild in einem goldenen Rahmen; bis es da ist, das gemalte Zeichen des Stücks in der Mitte */
+/* (so groß, wie die Höhe des Fensters es zulässt: 300 px ab gut 750 px Bildhöhe, nie unter 150 px) */
+.pk-gs-buehne { position: relative; width: clamp(150px, calc(100dvh - 460px), 300px); max-width: 100%; aspect-ratio: 1; border-radius: 14px; overflow: hidden; border: 1px solid rgb(233 185 58 / 0.6); background: radial-gradient(circle at 50% 42%, #2a1d4a, #0c0814 70%); }
+.pk-gs-live { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pk-gs-buehne > .pk-gs-bild { position: absolute; left: 50%; top: 50%; translate: -50% -50%; transition: opacity 0.4s; }
+.pk-gs-buehne.da > .pk-gs-bild { opacity: 0; }
+.pk-gs-name { font-size: 28px; line-height: 1.1; color: #ffd86b; }
+/* Warum: was der Betreiber dazugeschrieben hat, als Zitat mit Namen */
+.pk-gs-warum { margin: 0; display: grid; gap: 4px; width: 100%; padding: 10px 14px; border-radius: 12px; background: rgb(233 185 58 / 0.1); border-left: 3px solid #e9b93a; text-align: left; }
+.pk-gs-warum blockquote { margin: 0; font-size: 15px; line-height: 1.4; color: #fff6dc; overflow-wrap: anywhere; }
+.pk-gs-warum figcaption { font-size: 12px; font-weight: 700; color: #e9b93a; }
+.pk-gs-was { margin: 0; font-size: 14px; line-height: 1.4; color: rgb(241 241 245 / 0.86); }
+.pk-gs-klein { font-size: 12px; line-height: 1.4; color: rgb(241 241 245 / 0.62); }
+.pk-gs-knoepfe { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
+@media (max-height: 640px) { .pk-gs-name { font-size: 22px; } }
+/* (Runde 75) Feld „Warum?“ in der Auswahl des Betreibers */
+.pk-gs-grund { display: grid; gap: 4px; }
+.pk-gs-grund > span { font-size: 12px; color: var(--t-dim); }

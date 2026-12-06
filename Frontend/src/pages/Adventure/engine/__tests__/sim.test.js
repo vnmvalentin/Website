@@ -22,7 +22,7 @@ import { CREATURES } from "../../render/flat/creatures.js";
 import { priceOf, updateInteract } from "../interact.js";
 import { SKINS } from "../../data/skins.js";
 import { PIXEL_ICONS, PALETTE } from "../../ui/pixelIcons.js";
-import { grantXp, dropXp, XP_MAX, XP_WAIT } from "../loot.js";
+import { grantXp, dropXp, XP_MAX, XP_WAIT, spawnItem, spawnEquipment, KISTE_AUF } from "../loot.js";
 import { chooseUpgrade, rerollOffer, openLevelUp } from "../levelup.js";
 import { spawnEnemy, CONTACT_GATE } from "../enemies.js";
 import { stageMult } from "../difficulty.js";
@@ -31,6 +31,8 @@ import { recalcStats, xpToNext } from "../stats.js";
 import { CURVE_STEP, summarizeTimeline } from "../timeline.js";
 import { spawnBoss } from "../bosses/index.js";
 import { spawnPlayerBullet, updateProjectiles } from "../projectiles.js";
+import { updateWeapons } from "../weapons.js";
+import { KLINGE_R } from "../procs.js";
 
 const require = createRequire(import.meta.url);
 const progression = require("../../../../../../Backend/adventure/progression.js");
@@ -228,6 +230,49 @@ test("Schreine: Schicksal öffnet eine Item-Wahl, Würfel tauscht hoch, Opfer ko
   g.curse = false;
   const normal = spawnEnemy(g, "goblin", p.x + 500, p.y, {});
   assert.ok(cursed.maxHp > normal.maxHp);
+});
+
+test("Würfelschrein: der zweite Wurf kostet mehr, und abgebucht wird genau die Zahl über dem Schrein", () => {
+  const g = createGame({ kitId: "default", seed: 12 });
+  const p = g.player;
+  p.gold = 1e6;
+  const dice = g.interactables.find((x) => x.type === "diceShrine");
+  const wuerfeln = () => {
+    p.items = { schleifstein: 1 }; p.itemOrder = ["schleifstein"];
+    p.x = dice.x; p.y = dice.y + 20;
+    const gold0 = p.gold;
+    stepGame(g, TICK, { ...idle(g), pressed: { interact: true } });
+    return gold0 - p.gold;
+  };
+  // priceOf ist auch die Zahl über dem Schrein (render/renderer.js)
+  const preis1 = priceOf(g, dice);
+  assert.equal(wuerfeln(), preis1);
+  const preis2 = priceOf(g, dice);
+  assert.ok(preis2 > preis1, `zweiter Wurf ${preis2} nicht teurer als ${preis1}`);
+  assert.equal(wuerfeln(), preis2, "abgebucht wird etwas anderes als angezeigt");
+});
+
+test("Kreisende Waffen auf eigenen Bahnen: Klingen innen, Feuerkugeln, Kriegsrad außen — mit Abstand", () => {
+  const g = createGame({ kitId: "default", seed: 3 });
+  const p = g.player;
+  g.enemies = [];
+  const ruesten = (weapons, klingen = 0) => {
+    p.weapons = { ...weapons }; p.weaponOrder = Object.keys(weapons); p.weaponState = {};
+    p.items.orbitalklinge = klingen;
+    updateWeapons(g, TICK);
+  };
+  const bahn = (id) => { const o = p.weaponState[id].orbs[0]; return Math.hypot(o.x - p.x, o.y - p.y); };
+  // Feuerkugeln Stufe 8 (180) und Kriegsrad Stufe 2 (185) lagen fast auf demselben Kreis
+  ruesten({ feuerkugeln: 8, kriegsrad: 2 });
+  assert.ok(bahn("kriegsrad") - bahn("feuerkugeln") >= 60, `Kriegsrad ${bahn("kriegsrad")} zu nah an den Feuerkugeln ${bahn("feuerkugeln")}`);
+  // allein behält jede Waffe ihren Radius aus den Stufen
+  ruesten({ kriegsrad: 2 });
+  assert.equal(Math.round(bahn("kriegsrad")), Math.round(WEAPONS.kriegsrad.levels[1].r * p.stats.area));
+  // Feuerkugeln Stufe 1 (105) rücken neben den Orbitalklingen nach außen
+  ruesten({ feuerkugeln: 1 }, 2);
+  assert.ok(bahn("feuerkugeln") - KLINGE_R >= 50, `Feuerkugeln ${bahn("feuerkugeln")} zu nah an den Klingen`);
+  ruesten({ sonnenkranz: 6, kriegsrad: 1 }, 1);
+  assert.ok(bahn("kriegsrad") - bahn("sonnenkranz") >= 60, "Kriegsrad zu nah am Sonnenkranz");
 });
 
 test("Raumgitter: findet dieselben Gegner wie die Suche über alle, auch Bosse und nach Bewegung", () => {
@@ -649,25 +694,55 @@ test("Touch-Stick: input.move lenkt stufenlos in jede Richtung, ohne Stick gelte
   assert.ok(p.x < x1, "Tasten wirken ohne Stick nicht mehr");
 });
 
-test("Kisten geben das Item sofort; nur die Ausrüstungstruhe legt ihren Inhalt ab", () => {
+test("Kisten springen auf, der Inhalt fliegt zum Helden; Ausrüstung nur in einen leeren Platz", () => {
   const g = createGame({ kitId: "default", seed: 77 });
   const p = g.player;
   p.gold = 1e9;
+  p.buffs.invuln = 1e9;
   const open = (type) => {
     const o = g.interactables.find((x) => x.type === type && !x.used);
     p.x = o.x + 30; p.y = o.y;
     updateInteract(g, { pressed: { interact: true } });
     return o;
   };
+  const wait = (s) => {
+    for (let i = 0; i < s / TICK; i++) {
+      g.enemies = [];
+      stepGame(g, TICK, { held: {}, pressed: {}, aimX: p.x + 100, aimY: p.y });
+      botChoose(g);
+      g.events.length = 0;
+    }
+  };
   const items = () => Object.values(p.items).reduce((a, n) => a + n, 0);
   const before = items();
-  assert.ok(open("chest").used);
-  assert.equal(items(), before + 1, "Kiste hat nichts gegeben");
-  assert.ok(open("bigChest").used);
-  assert.equal(items(), before + 2, "Große Kiste hat nichts gegeben");
-  assert.ok(!g.pickups.some((k) => k.type === "item"), "Item liegt am Boden");
+  const chest = open("chest");
+  assert.ok(chest.used && chest.openedAt === g.time);
+  wait(KISTE_AUF * 0.8);
+  assert.equal(items(), before, "die Kiste rüttelt noch, das Item darf noch nicht da sein");
+  wait(2);
+  assert.equal(items(), before + 1, "Item aus der Kiste ist nicht angekommen");
+  open("bigChest");
+  wait(2.5);
+  assert.equal(items(), before + 2, "Item aus der großen Kiste ist nicht angekommen");
+  assert.ok(!g.pickups.some((k) => k.type === "item"), "Item liegt noch am Boden");
+
+  // Boss-Beute weit weg fliegt ebenso zum Helden
+  spawnItem(g, p.x + 900, p.y + 400, "schleifstein");
+  wait(3);
+  assert.equal(items(), before + 3, "Beute aus der Ferne ist nicht angekommen");
+
+  // leerer Platz: die Ausrüstung fliegt und wird angelegt
+  p.equipment = null;
   open("equipChest");
-  assert.ok(g.pickups.some((k) => k.type === "equipment"), "Ausrüstung muss am Boden liegen");
+  wait(2.5);
+  assert.ok(p.equipment, "Ausrüstung wurde nicht angelegt");
+  // belegter Platz: sie bleibt liegen, aufnehmen heißt tauschen (E)
+  const had = p.equipment;
+  const other = Object.keys(EQUIPMENT).find((id) => id !== had);
+  spawnEquipment(g, p.x + 120, p.y, other);
+  wait(2);
+  assert.equal(p.equipment, had, "Ausrüstung hat ungefragt getauscht");
+  assert.ok(g.pickups.some((k) => k.type === "equipment" && k.id === other && !k.fliegt), "Ausrüstung muss liegen bleiben");
 });
 
 test("Neue Waffen: jede Grundwaffe und jede Evolution feuert und trifft", () => {

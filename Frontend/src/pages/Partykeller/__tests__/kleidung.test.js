@@ -26,8 +26,8 @@ test("neue Plätze wie am Server; Haarfarbe und Bart für alle, alles andere aus
     // (Treue-Stücke — Runde 60, treue.js — gibt es nur über die Monate mit VIP-Pass, nicht im Laden)
     for (let nr = 1; nr <= TEILE[platz].length; nr += 1) assert.ok(ladenStueck(platz, nr) || treueAb(platz, nr), `${platz} ${nr} im Laden`);
   }
-  // Frisuren 6–10 frei, lange Haare unverändert
-  for (let nr = 1; nr <= 10; nr += 1) assert.equal(server.sauberTeile({ haare: nr }).haare, nr);
+  // Frisuren frei; der Server lässt auch die alten langen Haare 1–5 durch (Browser mit altem Stand — Runde 72)
+  for (let nr = 1; nr <= TEILE.haare.length; nr += 1) assert.equal(server.sauberTeile({ haare: nr }).haare, nr);
 });
 
 test("Haar- und Bartfarbe: gewählte Haarfarbe vor der Farbe der langen Haare, sonst braun", () => {

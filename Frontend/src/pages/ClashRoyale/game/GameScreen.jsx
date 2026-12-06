@@ -48,7 +48,7 @@ const MODE_VIEWS = {
       auctionState: s.auctionState,
       revealState: s.auctionReveal,
       myBid: s.myBid,
-      onBid: a.auctionBid,
+      onBid: a.auctionSelect,
       showElixirProp: s.lobbyData?.showElixir,
       motherWitchVisit: s.motherWitchVisit,
       onMotherWitchRespond: a.motherWitchRespond,

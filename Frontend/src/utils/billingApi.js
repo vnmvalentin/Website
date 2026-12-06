@@ -63,8 +63,9 @@ export const VIP_INCLUDES = [
   "VIP-Lounge: die Empore über der Bar und die Fläche über den Sofas — mit Whirlpool, Automatenraum, rotem Zimmer und einer eigenen gläsernen Tanzfläche",
   "Spaßraum im Hof: mechanischer Bulle, Darts, Kicker, Greifautomat und Flipper",
   "DJ-Schlange: du stellst dich vorn an",
-  "Als DJ: die Fahrt in den Keller, Lichtgewitter und Überladung auslösen",
-  "Acht VIP-Stücke: Sektflasche, goldenes Mikrofon, Geldfächer, goldene Sonnenbrille, Krone, Goldkette, Peitsche, Handschellen",
+  // (Runde 67, 2.12.2026: Illusionswürfel dazu; Achterbahn, Kippboden, Tornado und Flut waren schon VIP, fehlten hier aber)
+  "Als DJ: Illusionswürfel, Fahrt in den Keller, Achterbahn, Kippboden, Tornado, Flut, Lichtgewitter und Überladung auslösen",
+  "13 VIP-Stücke: Sektflasche, goldenes Mikrofon, Geldfächer, goldene Sonnenbrille, Krone, Goldkette, Peitsche, Handschellen, Ledermaske, Brüste (auch mit Nippel-Quasten), Pimmel zum Ankleben und das aufblasbare Pimmel-Kostüm",
   "Musiksammlung: 100 Favoriten statt 20 und 10 Ordner statt 3",
   "Sprachchat: fünf Stimm-Effekte (Telefon, Megafon, Roboter, Hall, Unter Wasser)",
   // (Runde 53: die Effekte gibt es sonst einzeln für Kronkorken oder Geld — Backend/laden/katalogPartykeller.js vip: true)
@@ -77,8 +78,8 @@ export const VIP_INCLUDES_EN = [
   "VIP lounge: the gallery above the bar and the area above the sofas — with whirlpool, slot machine room, red room and a glass dance floor of its own",
   "Fun room in the yard: mechanical bull, darts, table football, claw machine and pinball",
   "DJ queue: you join at the front",
-  "As DJ: trigger the ride down into the cellar, the light storm and the overload",
-  "Eight VIP items: champagne bottle, golden microphone, money fan, golden sunglasses, crown, gold chain, whip, handcuffs",
+  "As DJ: trigger the illusion cube, the ride down into the cellar, the roller coaster, the tilting floor, the tornado, the flood, the light storm and the overload",
+  "13 VIP items: champagne bottle, golden microphone, money fan, golden sunglasses, crown, gold chain, whip, handcuffs, leather mask, breasts (also with nipple tassels), stick-on penis and the inflatable penis costume",
   "Music collection: 100 favourites instead of 20 and 10 folders instead of 3",
   "Voice chat: five voice effects (phone, megaphone, robot, reverb, underwater)",
   "Five effects in every colour: light footprints, glitter when jumping, kiss hearts, coloured name tag and aura",

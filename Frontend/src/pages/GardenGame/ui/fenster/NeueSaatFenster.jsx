@@ -22,6 +22,7 @@ const BLEIBT = [
     "Deko und Umkleide",
     "Gold-Shop-Käufe",
     "Haus-Anbau, Fischzimmer, Altäre mit ihren Stücken und die Einrichtung",
+    "Hof-Denkmal",
     "Wettbewerbs-Siege und Post",
     "Insgesamt gesammeltes Gold",
 ];

@@ -8,7 +8,7 @@
 // Die Karte tickt sich selbst im Sekundentakt. Vorher hing die Restzeit daran, dass die Maus
 // sich bewegt (jede Bewegung rendert GameContainer neu) — stand die Maus still, fror der
 // Countdown ein. Jetzt rendert sich nur diese Karte neu.
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Clock } from 'lucide-react';
 import { HudIcon, SpecialIcon } from './gameIcons';
 import {
@@ -21,14 +21,52 @@ import {
     STATUS_EFFECT_LABELS,
     wetterListe,
     wetterBoost,
+    SEED_CATALOGUE,
 } from '../engine/PlantSystem';
 import { formatDuration, statusEffectIcon } from './gardenTokens';
 import { PergamentKarte, PAbschnitt, PZeile, PBalken } from './pergament';
 import { HOLZ, RAR_FARBE, RAR_NAME, TON } from './pergamentFarben';
 import { SpecialItemIcon } from './ItemIcon';
 import { formatGroesse, groesseAusNorm } from './groesse';
+import { meisterStand, meisterZaehler } from './meisterschaft';
+import { GENETIK_ANLAGEN, genetikErbgut, genetikNaechste, genetikStufe } from './genetik';
+import { Medaille, ErbgutIcon } from './MeisterMedaille';
+import { STUFE_LOOK, ANLAGE_LOOK, anlageWirkung } from './meisterLook';
 
 const CARD_WIDTH = 268;
+const KATALOG = new Map(SEED_CATALOGUE.map((s) => [s.id, s]));
+
+/**
+ * Anlagen (Genetik, Backend core/genetik.js), mit denen DIESE Pflanze wächst.
+ * Einmalernte: Wuchs und Größe stehen beim Pflanzen fest, sie kommen aus `plant.anlagen`
+ * (core/genetik.js beimPflanzen); fehlt das Feld, wurde sie ohne beide gesetzt.
+ * Staude: jede nachwachsende Frucht nimmt den Stand der Sorte von jetzt
+ * (core/economy.js fruchtZyklusFuer), also gilt alles wie bei der Sorte.
+ * Ertrag und Wetterliebe wirken immer mit dem aktuellen Stand der Sorte.
+ * null = nichts zu zeigen (Sorte ohne Medaille und ohne Anlagen).
+ */
+function anlagenDerPflanze(plant, eintrag, logbuchEintrag) {
+    const art = KATALOG.get(plant?.seedId);
+    if (!art) return null;
+    const stand = meisterStand(art, meisterZaehler(logbuchEintrag));
+    const fest = plant.singleUse === false ? eintrag : plant.anlagen;
+    const stufen = {
+        wuchs: genetikStufe(fest, "wuchs"),
+        groesse: genetikStufe(fest, "groesse"),
+        ertrag: genetikStufe(eintrag, "ertrag"),
+        wetter: genetikStufe(eintrag, "wetter"),
+    };
+    if (!stand.stufe && !Object.values(stufen).some(Boolean)) return null;
+    // Stand der Sorte jetzt: so wüchse eine neu gesetzte Pflanze
+    const neu = { wuchs: genetikStufe(eintrag, "wuchs"), groesse: genetikStufe(eintrag, "groesse") };
+    const erbgut = genetikErbgut(art, stand.ernten, eintrag);
+    return {
+        stand,
+        stufen,
+        neuAnders: neu.wuchs !== stufen.wuchs || neu.groesse !== stufen.groesse ? neu : null,
+        erbgutReicht: GENETIK_ANLAGEN.some((a) => genetikNaechste(eintrag, a.id, stand.stufe, erbgut).grund === null),
+    };
+}
 
 function sizeFromNorm(norm) {
     return Math.max(1, Math.round(1 + 49 * Math.max(0, Math.min(1, Number(norm) || 0))));
@@ -74,8 +112,16 @@ function timeToNext(plant, now) {
  *   (GET /api/garden/skills), damit die Karte die Formel nicht spiegeln muss —
  *   vergeben wird die XP ausschliesslich serverseitig.
  */
-export default function PlantHoverCard({ getPlant, plantKey, x, y, owner = null, xpJeSorte = null }) {
+export default function PlantHoverCard({ getPlant, plantKey, x, y, owner = null, xpJeSorte = null, genetik = null, logbuch = null }) {
     const [now, setNow] = useState(() => Date.now());
+    // Echte Höhe der Karte, damit sie am unteren Rand nicht aus dem Bild läuft
+    // (mit den Anlagen ist sie je nach Pflanze unterschiedlich hoch)
+    const kartenRef = useRef(null);
+    const [hoehe, setHoehe] = useState(340);
+    useLayoutEffect(() => {
+        const h = kartenRef.current?.offsetHeight;
+        if (h && Math.abs(h - hoehe) > 4) setHoehe(h);
+    }, [hoehe, now, plantKey, genetik, logbuch]);
     useEffect(() => {
         const timer = setInterval(() => setNow(Date.now()), 1000);
         return () => clearInterval(timer);
@@ -121,6 +167,10 @@ export default function PlantHoverCard({ getPlant, plantKey, x, y, owner = null,
     // Nur zeigen, was der Server auch wirklich gutschreibt. Fehlt die Tabelle (noch
     // nicht geladen), bleibt die Zeile weg statt eine Zahl zu raten.
     const xpProErnte = xpJeSorte?.[plant.seedId] || 0;
+    // Nur auf dem eigenen Acker: die Anlagen fremder Höfe kennt der Browser nicht.
+    const anlagen = owner ? null : anlagenDerPflanze(plant, genetik?.[plant.seedId], logbuch?.[plant.seedId]);
+    const ohneListe = plant.singleUse || data.inStructure || data.slots.length === 0;
+    const mitVeredelung = Boolean(data.special || data.statusEffects.length > 0);
 
     const iconSrc = plant.singleUse
         ? (plant.growthImage || plant.harvestImage || plant.image)
@@ -133,15 +183,15 @@ export default function PlantHoverCard({ getPlant, plantKey, x, y, owner = null,
     let top = y + 16;
     if (left + CARD_WIDTH > viewportW - 8) left = x - CARD_WIDTH - 16;
     if (left < 8) left = 8;
-    if (top > viewportH - 320) top = Math.max(8, viewportH - 340);
+    if (top + hoehe > viewportH - 8) top = Math.max(8, viewportH - hoehe - 8);
 
     const StatusIcon = statusEffectIcon(data.statusEffect);
 
     return (
         // Holz-und-Pergament-Look (06.11.), Seltenheit als Band oben
+        <div ref={kartenRef} className="pointer-events-none absolute z-50" style={{ left, top, width: CARD_WIDTH }}>
         <PergamentKarte
-            className="pointer-events-none absolute z-50 overflow-hidden"
-            style={{ left, top, width: CARD_WIDTH }}
+            className="overflow-hidden"
             band={RAR_FARBE[data.rarity] || RAR_FARBE.COMMON}
         >
             {/* Kopf */}
@@ -201,7 +251,7 @@ export default function PlantHoverCard({ getPlant, plantKey, x, y, owner = null,
             </PAbschnitt>
 
             {/* Werte */}
-            <PAbschnitt letzter={!(data.special || data.statusEffects.length > 0) && (plant.singleUse || data.inStructure || data.slots.length === 0)}>
+            <PAbschnitt letzter={!mitVeredelung && !anlagen && ohneListe}>
                 {plant.singleUse ? (
                     <>
                         <PZeile icon={HudIcon.gold} label="Verkaufswert" value={`${data.singleValue.toLocaleString("de-DE")} Gold`} ton="gold" />
@@ -223,8 +273,8 @@ export default function PlantHoverCard({ getPlant, plantKey, x, y, owner = null,
             </PAbschnitt>
 
             {/* Veredelungen — nur zeigen, wenn es wirklich welche gibt */}
-            {(data.special || data.statusEffects.length > 0) && (
-                <PAbschnitt className="space-y-1" letzter={plant.singleUse || data.inStructure || data.slots.length === 0}>
+            {mitVeredelung && (
+                <PAbschnitt className="space-y-1" letzter={!anlagen && ohneListe}>
                     {data.special === "Golden" && (
                         <div className="flex items-center justify-between text-[11px]">
                             <span className={`flex items-center gap-1.5 font-bold ${TON.gold}`}><SpecialIcon.golden size={12} /> Golden</span>
@@ -258,6 +308,9 @@ export default function PlantHoverCard({ getPlant, plantKey, x, y, owner = null,
                     )}
                 </PAbschnitt>
             )}
+
+            {/* Anlagen der Sorte (Genetik): womit diese Pflanze wächst */}
+            {anlagen && <AnlagenAbschnitt anlagen={anlagen} staude={plant.singleUse === false} letzter={ohneListe} />}
 
             {/* Fruchtstände einzeln — nur bei Dauerträgern, die schon tragen */}
             {!plant.singleUse && !data.inStructure && data.slots.length > 0 && (
@@ -306,5 +359,52 @@ export default function PlantHoverCard({ getPlant, plantKey, x, y, owner = null,
                 </div>
             )}
         </PergamentKarte>
+        </div>
+    );
+}
+
+/** Abschnitt „Anlagen“ der Infokarte: Medaille der Sorte, verbesserte Anlagen, Hinweise. */
+function AnlagenAbschnitt({ anlagen, staude, letzter }) {
+    const { stand, stufen, neuAnders, erbgutReicht } = anlagen;
+    const verbessert = GENETIK_ANLAGEN.filter((a) => stufen[a.id] > 0);
+    return (
+        <PAbschnitt letzter={letzter}>
+            <div className="mb-1 flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#8a5a32]">Anlagen</span>
+                {stand.stufe > 0 && (
+                    <span className="flex items-center gap-1 text-[11px] font-bold" style={{ color: STUFE_LOOK[stand.stufe].text }}>
+                        <Medaille stufe={stand.stufe} px={1} scheibe /> {STUFE_LOOK[stand.stufe].name}
+                    </span>
+                )}
+            </div>
+            {verbessert.length === 0 ? (
+                <div className="text-[11px] text-[#8a7a5a]">Noch keine Anlage verbessert.</div>
+            ) : verbessert.map((a) => {
+                const { Icon } = ANLAGE_LOOK[a.id];
+                const stufe = stufen[a.id];
+                return (
+                    <div key={a.id} className="flex items-center justify-between gap-2 py-0.5 text-[11px]">
+                        <span className="flex shrink-0 items-center gap-1.5 text-[#6e4426]">
+                            <Icon size={12} className="shrink-0" />
+                            {a.name} <b className="tabular-nums text-[#3b2516]">{stufe}</b>
+                        </span>
+                        <span className="min-w-0 truncate text-right font-bold text-[#3b2516]">
+                            {anlageWirkung(a.id, stufe, { medaille: stand.stufe, eintrag: { groesse: stufe }, staude, kurz: true })}
+                        </span>
+                    </div>
+                );
+            })}
+            {/* Wuchs und Größe standen beim Pflanzen fest; die Sorte ist inzwischen weiter */}
+            {neuAnders && (
+                <div className="mt-1 text-[11px] leading-snug text-[#8a7a5a]">
+                    Neu gepflanzt: Wuchs {neuAnders.wuchs} · Größe {neuAnders.groesse}
+                </div>
+            )}
+            {erbgutReicht && (
+                <div className="mt-1 flex items-center gap-1.5 text-[11px] font-bold text-[#2f6b2c]">
+                    <ErbgutIcon size={12} /> Erbgut reicht für eine Stufe, im Logbuch
+                </div>
+            )}
+        </PAbschnitt>
     );
 }

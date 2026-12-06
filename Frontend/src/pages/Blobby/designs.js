@@ -7,6 +7,9 @@
 //
 // Wer sieht was? Den Stoff trägt der eigene Blob, alle im Raum sehen ihn. Ball und Platz gibt es nur einmal im Bild:
 // Man sieht immer die eigene Wahl; wer keine getroffen hat, sieht die des ersten Spielers, der eine hat (gezeigt()).
+//
+// Seit 4.12.2026 verkauft der Laden nur noch Ball und Platz (für Blobby 3D). Die Stoffe stehen dort unter AUSGELAUFEN:
+// Wer einen hat, wählt ihn in Blobby Volley weiter und trägt dasselbe Muster am Blob (Worldflip/skins.js LADEN_MUSTER).
 import { ladenBesitzSofort } from "../../utils/spielstand.js";
 
 export const ARTEN = Object.freeze({

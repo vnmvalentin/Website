@@ -7,6 +7,7 @@
 import { FAVORITEN_FREI, FAVORITEN_MAX, ORDNER_FREI, ORDNER_VIP } from "../kontoStand.js";
 import { VIP_PRICE } from "../../../utils/billingApi.js";
 import { STUFEN } from "../treue.js";
+import { vipStueckZahl } from "../teile.js";
 
 const GOLD = "#f2c24a";
 const PINK = "#ff3f9e";
@@ -87,10 +88,11 @@ export function plakatTabelle(c, w, h) {
     ["DJ-Schlange", "hinten", "vorn"],
     ["Lounge, Pool, Automaten", "–", "✓"],
     ["Spaßraum: Bulle, Spiele", "–", "✓"],
-    ["Fahrt in den Keller", "–", "✓"],
+    // (Runde 67: Würfel dazu; Achterbahn, Kippboden, Tornado, Flut waren schon VIP)
+    ["Würfel, Keller, Achterbahn …", "–", "✓"],
     ["Gewitter, Überladung", "–", "✓"],
     ["Stimm-Effekte", "–", "5"],
-    ["VIP-Stücke", "–", "8"],
+    ["VIP-Stücke", "–", String(vipStueckZahl())],
     // (Runde 53: die Effekte gibt es ohne Pass einzeln zu kaufen)
     ["Effekte: Spuren, Aura …", "kaufen", "✓"],
     // (Runde 60: das Abzeichen am Namen steigt mit den Monaten — acht Stufen, treue.js STUFEN)
@@ -147,9 +149,9 @@ export function plakatListe(c, w, h) {
     "Lounge, Whirlpool, Automaten",
     "Spaßraum: Bulle, Darts, Flipper",
     "Vorn in die DJ-Schlange",
-    "Als DJ: Fahrt in den Keller",
+    "Als DJ: Würfel, Keller, Achterbahn …",
     "Lichtgewitter und Überladung",
-    "Krone, Goldkette, Sektflasche …",
+    "Krone, Goldkette, Spaßteile …",
     `${FAVORITEN_MAX} Favoriten, ${ORDNER_VIP} Ordner`,
     "5 Stimm-Effekte im Sprachchat",
     "Lichtspuren, Aura, Glitzer …",

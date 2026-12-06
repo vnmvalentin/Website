@@ -12,6 +12,8 @@ import { baueTeile } from "./partyTeile.js";
 import { baueWaffe, uniformAn } from "./uniform.js";
 import { sauberTeile } from "../teile.js";
 import { STANGE } from "../tanzen.js";
+import { stangenStand, stangenTempo } from "../stangenTanz.js";
+import { greifeStange, ladeStangenTanz, stangenHalter } from "./stangenTanz3d.js";
 import { KAEFIG, KAEFIGE } from "../ebenen.js";
 import { LOSE } from "../absturz.js";
 import { EINSATZ_TUER, RAUSWURF_ZIEL, RAZZIA_KAMERA, RAZZIA_POLIZEI, RAZZIA_T, RAZZIA_WAGEN, SANI_LAUF, SANI_WEG, SECURITY_T, razziaPhase, zwischen } from "../einsatz.js";
@@ -353,7 +355,10 @@ export function baueEinsatz({ scene, groesse, fuss, onKonfetti, streamer = false
           const sani = einsatzArt === "sanitaeter";
           const rein = [pz.reihe, EINSATZ_TUER.aussen, EINSATZ_TUER.innen, ...(sani ? SANI_WEG : []), st];
           const laufBis = T.sturm[1] + (sani ? SANI_LAUF : 0);
-          const buehne = pz.buehne.art === "stange" ? { x: (pz.buehne.nr ? -1 : 1) * STANGE.x, z: STANGE.z + 1.4 } : { x: KAEFIGE[pz.buehne.nr].x, z: KAEFIGE[pz.buehne.nr].z };
+          // (an der Stange: dorthin, wo die Kür beginnt — scene/stangenTanz3d.js)
+          const anStange = pz.buehne.art === "stange";
+          const stangeX = (pz.buehne.nr ? -1 : 1) * STANGE.x;
+          const buehne = anStange ? stangenHalter(stangenStand(0), stangeX, STANGE.z, !!pz.buehne.nr, groesse * p.stripper.gross) : { x: KAEFIGE[pz.buehne.nr].x, z: KAEFIGE[pz.buehne.nr].z };
           // aussteigen, wenn der Wagen steht (in der Zwischensequenz), bis zum Enthüllen in Uniform
           const aussteigen = T.anfahrt[1] - 2.5;
           const uniformDa = sek >= aussteigen && sek < T.enthuellen[0];
@@ -405,32 +410,47 @@ export function baueEinsatz({ scene, groesse, fuss, onKonfetti, streamer = false
               setzeFigur(p.stripper, st.x, Math.sin(q * Math.PI) * 0.6, st.z, q * Math.PI * 2, "idle");
             } else if (sek < tanzAb) {
               // zur Stange bzw. in den Käfig
+              if (anStange) ladeStangenTanz();
+              p.stangeZaehl = 0;
+              p.stangeLetzt = null;
               const q = glatt(klemm((sek - T.enthuellen[0] - 0.8) / (tanzAb - T.enthuellen[0] - 0.8)));
               const o = aufWeg([st, buehne], q);
               const hoch = pz.buehne.art === "kaefig" && q > 0.92 ? KAEFIG.hoch * klemm((q - 0.92) / 0.08) : 0;
               setzeFigur(p.stripper, o.x, hoch, o.z, o.r, "jog", { tempo: 1.4 });
             } else if (sek < T.abgang[0]) {
-              // tanzen: an der Stange im Kreis (wie die Gäste), im Käfig auf dem Podest
-              if (pz.buehne.art === "stange") {
-                const sx = (pz.buehne.nr ? -1 : 1) * STANGE.x;
-                const sp = pz.buehne.nr ? -1 : 1;
-                const w = time * 0.85 + i;
-                setzeFigur(p.stripper, sx + sp * Math.sin(w) * 0.56, STANGE.podestH + Math.max(0, Math.sin(time * 0.3 + i)) * 1.0, STANGE.z + Math.cos(w) * 0.56, sp * (w + Math.PI / 2), "jog", { tempo: 0.45 });
-                p.stripper.holder.rotation.z = sp * 0.32;
+              // tanzen: an der Stange die Kür (wie die Gäste — ../stangenTanz.js; beide Stangen zugleich, gespiegelt),
+              // im Käfig auf dem Podest
+              if (anStange) {
+                p.stangeZaehl = (p.stangeZaehl || 0) + dt * stangenTempo(bpm, takt !== null);
+                const stand = stangenStand(p.stangeZaehl);
+                const h = stangenHalter(stand, stangeX, STANGE.z, !!pz.buehne.nr, groesse * p.stripper.gross);
+                setzeFigur(p.stripper, h.x, STANGE.podestH + h.hoch, h.z, h.r, h.clip, { fade: 0, takt: stand.b });
+                greifeStange(p.stripper.av, p.stripper.holder, stand, stangeX, STANGE.z, !!pz.buehne.nr, STANGE.podestH + h.hoch);
+                p.stangeLetzt = { x: h.x, z: h.z, hoch: STANGE.podestH + h.hoch };
               } else setzeFigur(p.stripper, buehne.x, KAEFIG.hoch, buehne.z, 0, i % 2 ? "twerk" : "shuffle", { fade: 0.3, bpm: takt === null ? 0 : bpm, takt: takt === null ? null : takt + i });
             } else {
-              // abgehen: zurück zu den Wagen
-              const q = klemm((sek - T.abgang[0]) / 3.4);
-              const o = aufWeg([buehne, EINSATZ_TUER.innen, EINSATZ_TUER.aussen, { x: ausWagen.x, z: 20.6 }, ausWagen], q);
-              setzeFigur(p.stripper, o.x, 0, o.z, o.r, "jog", { tempo: 1.3 });
+              // abgehen: zurück zu den Wagen (wer gerade oben an der Stange hing, rutscht erst hinunter)
+              const von = p.stangeLetzt || buehne;
+              const runter = von.hoch ? von.hoch * (1 - glatt(klemm((sek - T.abgang[0]) / 0.6))) : 0;
+              const warte = von.hoch ? 0.5 : 0;
+              const q = klemm((sek - T.abgang[0] - warte) / (3.4 - warte));
+              // die Hände lassen die Stange los (sonst blieben die Arme dorthin ausgestreckt)
+              p.stripper.av.hands[0].position.set(-0.5, 0.98, 0.5);
+              p.stripper.av.hands[1].position.set(0.5, 0.98, 0.5);
+              const o = aufWeg([von, EINSATZ_TUER.innen, EINSATZ_TUER.aussen, { x: ausWagen.x, z: 20.6 }, ausWagen], q);
+              setzeFigur(p.stripper, o.x, runter, o.z, o.r, runter > 0.02 ? "idle" : "jog", { tempo: 1.3 });
             }
-            p.teile.update?.(time, dt, { kick: 0, geht: true, tanzt: true, twerk: false });
           }
           if (p.uniform.holder.visible) {
             p.uniform.av.update(time, dt);
             p.uniformTeile?.update?.(time, dt, { kick: 0, geht: false });
           }
-          if (p.stripper.holder.visible) p.stripper.av.update(time, dt);
+          // (erst die Figur, dann ihre Teile — wie im Saal: sonst lagen Haare und Schmuck ein Bild hinter dem Körper und
+          // die langen Haare stachen beim Tanzen in ihn hinein, Runde 70)
+          if (p.stripper.holder.visible) {
+            p.stripper.av.update(time, dt);
+            p.teile.update?.(time, dt, { kick: 0, geht: true, tanzt: true, twerk: false });
+          }
         });
         if (sek >= T.enthuellen[0] && !konfettiGezeigt) {
           konfettiGezeigt = true;

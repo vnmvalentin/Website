@@ -105,6 +105,11 @@ function initGardenFarmsStore() {
             data TEXT NOT NULL,
             updated_at INTEGER NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS garden_welt (
+            key TEXT PRIMARY KEY,
+            data TEXT NOT NULL,
+            updated_at INTEGER NOT NULL
+        );
     `);
     migrateFromLegacyJsonIfEmpty();
     loadMapFromDb();
@@ -205,6 +210,26 @@ const _backupTimer = setInterval(runRollingBackup, 30 * 60 * 1000);
 if (typeof _backupTimer.unref === "function") _backupTimer.unref();
 
 // ==========================================
+// Weltwerte: was der ganzen Welt gehört statt einem Spieler (Dorf-Ausbau,
+// world/dorf.js). Eine Zeile je Schlüssel, als JSON.
+
+/**
+ * Gibt den gespeicherten Wert zurück, `null`, wenn es ihn noch nicht gibt, und
+ * `undefined`, solange die Datenbank nicht offen ist — der Aufrufer darf dann
+ * nichts speichern, sonst überschriebe er den echten Stand mit einem leeren.
+ */
+function ladeWeltwert(key) {
+    if (!_db) return undefined;
+    const row = _db.prepare("SELECT data FROM garden_welt WHERE key = ?").get(String(key));
+    return row ? JSON.parse(row.data) : null;
+}
+
+function speichereWeltwert(key, wert) {
+    if (!_db) throw new Error("Datenbank noch nicht offen");
+    _db.prepare("INSERT INTO garden_welt (key, data, updated_at) VALUES (?, ?, ?) " +
+        "ON CONFLICT(key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at")
+        .run(String(key), JSON.stringify(wert), Date.now());
+}
 
 module.exports = {
     farmStates,
@@ -216,4 +241,6 @@ module.exports = {
     getDbPath: () => DB_PATH,
     registerActiveFarmStatesMap,
     saveAllFarmsOnExit,
+    ladeWeltwert,
+    speichereWeltwert,
 };

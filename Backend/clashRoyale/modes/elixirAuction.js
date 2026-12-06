@@ -2,10 +2,16 @@
 // Jede Runde werden Karten versteigert: alle bieten verdeckt, der Höchstbietende bekommt
 // die Karte, Verlierer erhalten einen Trostpreis. Optional besucht die Mutterhexe einen
 // zufälligen Spieler und bietet ihm eine Fähigkeit an.
+//
+// Gebote sind seit 4.12.2026 eine AUSWAHL, kein Festlegen: Karte und Elixier lassen sich in
+// beliebiger Reihenfolge wählen und bis zum Ablauf der Uhr ändern (Nutzerwunsch: „ohne
+// einzuloggen“). Gewertet wird, was beim Ablauf gewählt ist. Damit niemand die volle Zeit
+// absitzen muss, springt die Uhr auf ALL_CHOSEN_S Sekunden, sobald alle eine Karte gewählt
+// haben — in dieser Zeit kann noch jeder umentscheiden.
 
 const { ALL_CARDS, getCardPool } = require('../core/cards');
 const { lobbies, shuffle, sanitizeLobby } = require('../core/lobbies');
-const { clearTurnTimer, startTurnTimer } = require('../core/timers');
+const { clearTurnTimer, startTurnTimer, emitTimerTick } = require('../core/timers');
 const { notifyDraftComplete } = require('../core/streamerFeed');
 const { registerMode } = require('../core/registry');
 const { emitClashError } = require('../core/errors');
@@ -14,6 +20,9 @@ const { emitClashError } = require('../core/errors');
 const MOTHER_WITCH_ROUND_MIN = 2;
 const MOTHER_WITCH_ROUND_MAX = 7;
 const MOTHER_WITCH_CHANCE = 0.3;
+
+// Haben alle eine Karte gewählt, bleibt nur noch so viel Zeit zum Umentscheiden
+const ALL_CHOSEN_S = 5;
 
 const MOTHER_WITCH_ABILITIES = [
   {
@@ -100,10 +109,13 @@ function buildAuctionState(lobby, bidsVisible = false, viewerId = null) {
     // Spieler noch alles hat.
     startElixir: lobby.startElixir ?? 100,
     // In der letzten Runde ist übriges Elixier wertlos — der Server setzt jedes Gebot
-    // automatisch auf das gesamte Restguthaben (siehe clash:auction:bid). Der Client
+    // automatisch auf das gesamte Restguthaben (siehe clash:auction:select). Der Client
     // blendet den Regler dann aus und schreibt es hin.
     finalRound: isFinalAuctionRound(g),
     finished: g.finished,
+    // Die eigene, noch änderbare Auswahl — damit sie ein Neuladen oder Wiederverbinden übersteht.
+    // Nur für den Fragenden; was andere gewählt haben, bleibt bis zur Auflösung verdeckt.
+    myBid: viewerId && g.phase === 'bidding' ? (g.bids[viewerId] || null) : null,
     motherWitchMine,
     players: lobby.players.map(p => ({
       id: p.id, name: p.name, color: p.color, avatar: p.avatar || '',
@@ -112,6 +124,26 @@ function buildAuctionState(lobby, bidsVisible = false, viewerId = null) {
     })),
     ...(bidsVisible ? { bids: g.bids } : {}),
   };
+}
+
+// Wer muss gewählt haben, damit die Uhr verkürzt wird: alle aktiven, verbundenen Spieler
+const choosingPlayers = (lobby) => lobby.players.filter(p => !p.isSpectator && !p.disconnected);
+
+/**
+ * Haben alle eine Karte gewählt, läuft die Uhr nur noch ALL_CHOSEN_S Sekunden. Kein sofortiges
+ * Auflösen mehr: die Auswahl ist nicht verbindlich, jeder soll noch umentscheiden können.
+ * Bleibt die Uhr verkürzt, wenn danach jemand seine Wahl zurücknimmt — sonst ließe sich die
+ * Runde durch Hin- und Herklicken endlos strecken.
+ */
+function maybeShortenTimer(lobby, io) {
+  const g = lobby.game;
+  if (!g || g.phase !== 'bidding' || !g.timerInterval) return;
+  const players = choosingPlayers(lobby);
+  if (!players.length || !players.every(p => g.bids[p.id])) return;
+  if (g.timerRemaining > ALL_CHOSEN_S) {
+    g.timerRemaining = ALL_CHOSEN_S;
+    emitTimerTick(lobby, io);
+  }
 }
 
 // Sendet jedem Spieler seine individuelle Sicht der Runde (relevant bei aktivem Mutterhexen-Effekt)
@@ -234,6 +266,16 @@ function resolveAuction(lobby, io) {
     if (!g.bids[p.id]) g.bids[p.id] = { cardIndex: -1, amount: 0 };
   });
 
+  // Erst jetzt wird die Auswahl verbindlich: Gebot auf das tatsächliche Guthaben begrenzen (ein
+  // Mutterhexen-Handel kann es seit der Wahl gesenkt haben); in der letzten Runde zählt alles.
+  const finalRound = isFinalAuctionRound(g);
+  lobby.players.forEach(p => {
+    const bid = g.bids[p.id];
+    if (!bid || p.isSpectator) return;
+    const elixir = p.elixir ?? 100;
+    bid.amount = bid.cardIndex < 0 ? 0 : finalRound ? elixir : Math.max(0, Math.min(elixir, bid.amount));
+  });
+
   // Aggregate bids per card — "Halbierte Einsätze" lässt Gegner-Gebote nur halb zählen
   const cardBids = Object.fromEntries(g.currentCards.map((_, i) => [i, []]));
   Object.entries(g.bids).forEach(([pid, bid]) => {
@@ -347,6 +389,47 @@ function endAuctionGame(lobby, io) {
   notifyDraftComplete(lobby, io);
 }
 
+// Nur die ANZAHL der Spieler mit Auswahl geht an alle — welche Karte und wie viel, bleibt verdeckt
+function emitBidCount(lobby, io) {
+  io.to(lobby.code).emit('clash:auctionBidUpdate', {
+    pendingBidCount: Object.keys(lobby.game.bids).length,
+    totalPlayers: lobby.players.length,
+  });
+}
+
+/**
+ * Auswahl eines Spielers: Karte und Gebot, jederzeit änderbar. cardIndex -1 nimmt die Wahl zurück.
+ * Das Gebot wird hier schon begrenzt (damit die Anzeige stimmt) und beim Auflösen noch einmal,
+ * weil sich das Guthaben bis dahin ändern kann.
+ */
+function selectBid(socket, io, { code, cardIndex, amount } = {}) {
+  const lobby = lobbies.get(code);
+  const g = lobby?.game;
+  if (!g || g.type !== 'auction' || g.phase !== 'bidding') return;
+  const player = lobby.players.find(p => p.id === socket.id);
+  if (!player || player.isSpectator) return;
+  const idx = Number(cardIndex);
+  if (!Number.isInteger(idx) || idx < -1 || idx >= g.currentCards.length) return;
+
+  const countBefore = Object.keys(g.bids).length;
+  if (idx === -1) {
+    delete g.bids[socket.id];
+  } else {
+    // Champion-Limit: max 2 Champions pro Deck
+    const card = g.currentCards[idx];
+    const champCount = (player.deck || []).filter(c => c.isChampion).length;
+    if (card?.isChampion && champCount >= 2) return emitClashError(socket, 'championLimitBid');
+    // Letzte Runde: Elixier zu sparen bringt nichts mehr, wer weniger bietet verschenkt die Karte.
+    // Deshalb gilt automatisch das gesamte Restguthaben — serverseitig erzwungen.
+    const myElixir = player.elixir ?? 100;
+    const safeAmount = isFinalAuctionRound(g) ? myElixir : Math.max(0, Math.min(myElixir, Math.round(Number(amount) || 0)));
+    g.bids[socket.id] = { cardIndex: idx, amount: safeAmount };
+  }
+  // Ändert jemand nur Karte oder Betrag, erfahren die anderen davon nichts
+  if (Object.keys(g.bids).length !== countBefore) emitBidCount(lobby, io);
+  maybeShortenTimer(lobby, io);
+}
+
 // Auktion und Bingo teilen sich cardsPerRound — das Feld gehört deshalb zur
 // Lobby-Grundausstattung und nicht in die settings eines einzelnen Modus.
 registerMode({
@@ -386,74 +469,25 @@ registerMode({
     if (mw?.activeEffect?.exemptPlayerId === oldId) mw.activeEffect.exemptPlayerId = newId;
   },
   onTimerExpire: (lobby, io) => resolveAuction(lobby, io),
+  // Wer geht, verbindet sich neu oder Zuschauer wird: Die übrigen haben vielleicht schon alle
+  // gewählt — dann läuft auch für sie nur noch die kurze Restzeit.
   onPlayerLeft: (lobby, io, playerId) => {
     const g = lobby.game;
     if (g.phase !== 'bidding') return;
-    delete g.bids[playerId]; // sein Gebot zählt nicht mehr
-    const activePlayers = lobby.players.filter(p => !p.isSpectator);
-    if (Object.keys(g.bids).length >= activePlayers.length) {
-      clearTurnTimer(lobby);
-      resolveAuction(lobby, io);
-    }
+    delete g.bids[playerId]; // seine Wahl zählt nicht mehr
+    emitBidCount(lobby, io);
+    maybeShortenTimer(lobby, io);
   },
-  onPlayerDisconnected: (lobby, io) => {
-    const g = lobby.game;
-    const bidCount = Object.keys(g.bids || {}).length;
-    const activeCount = lobby.players.filter(p => !p.isSpectator && !p.disconnected).length;
-    if (g.phase === 'bidding' && bidCount >= activeCount) {
-      clearTurnTimer(lobby);
-      resolveAuction(lobby, io);
-    }
-  },
-  // Wird jemand zum Zuschauer, haben die verbliebenen Aktiven vielleicht schon alle geboten
+  onPlayerDisconnected: (lobby, io) => maybeShortenTimer(lobby, io),
   onSpectatorChanged: (lobby, io) => {
-    const g = lobby.game;
-    if (g?.phase !== 'bidding') return;
-    const activePlayers = lobby.players.filter(p => !p.isSpectator);
-    if (Object.keys(g.bids).length >= activePlayers.length) {
-      clearTurnTimer(lobby);
-      resolveAuction(lobby, io);
-    }
+    if (lobby.game?.phase !== 'bidding') return;
+    maybeShortenTimer(lobby, io);
   },
   socketHandlers: {
-    'clash:auction:bid': ({ socket, io }, { code, cardIndex, amount }) => {
-      const lobby = lobbies.get(code);
-      if (!lobby?.game || lobby.game.type !== 'auction' || lobby.game.phase !== 'bidding') return;
-      const player = lobby.players.find(p => p.id === socket.id);
-      if (!player || player.isSpectator || lobby.game.bids[socket.id]) return; // already bid or spectator
-      // Letzte Runde: Elixier zu sparen bringt nichts mehr, wer weniger bietet verschenkt
-      // die Karte. Statt alle zum Regler-Vollziehen zu zwingen, gilt hier automatisch das
-      // gesamte Restguthaben — die Runde entscheidet damit rein danach, wer noch was übrig
-      // hat. Serverseitig erzwungen, damit ein manipulierter Client nicht doch niedriger bietet.
-      const myElixir = player.elixir ?? 100;
-      const safeAmount = isFinalAuctionRound(lobby.game)
-        ? myElixir
-        : Math.max(0, Math.min(myElixir, Number(amount) || 0));
-      const safeIdx = Number(cardIndex);
-      if (safeIdx < -1 || safeIdx >= lobby.game.currentCards.length) return;
-
-      // Champion-Limit: max 2 Champions pro Deck
-      if (safeIdx >= 0) {
-        const biddingCard  = lobby.game.currentCards[safeIdx];
-        const champCount   = (player.deck || []).filter(c => c.isChampion).length;
-        if (biddingCard?.isChampion && champCount >= 2) {
-          return emitClashError(socket, 'championLimitBid');
-        }
-      }
-
-      lobby.game.bids[socket.id] = { cardIndex: safeIdx, amount: safeAmount };
-      // Notify everyone (without revealing what was bid)
-      io.to(code).emit('clash:auctionBidUpdate', {
-        pendingBidCount: Object.keys(lobby.game.bids).length,
-        totalPlayers: lobby.players.length,
-      });
-      // Auto-reveal if all active players have bid
-      const activePlayers = lobby.players.filter(p => !p.isSpectator);
-      if (Object.keys(lobby.game.bids).length >= activePlayers.length) {
-        clearTurnTimer(lobby);
-        resolveAuction(lobby, io);
-      }
-    },
+    // Auswahl setzen, ändern oder zurücknehmen (cardIndex -1). Beliebig oft bis zum Ablauf der Uhr.
+    'clash:auction:select': ({ socket, io }, payload) => selectBid(socket, io, payload),
+    // Alter Name aus der Zeit des festen Gebots — ein noch offener Tab nach dem Deploy schickt ihn
+    'clash:auction:bid': ({ socket, io }, payload) => selectBid(socket, io, payload),
 
     'clash:motherWitch:respond': ({ socket, io }, { code, accept }) => {
       const lobby = lobbies.get(code);

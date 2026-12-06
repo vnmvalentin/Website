@@ -44,5 +44,7 @@ export function zufallsOutfit(teile, darf, zufall = Math.random) {
       aus[platz] = !moeglich.length || zufall() < (ZUFALL_LEER[platz] ?? 0.5) ? 0 : moeglich[Math.floor(zufall() * moeglich.length) % moeglich.length];
     }
   }
+  // (Runde 75: der Ganzkörper-Skin des Betreibers deckte das gewürfelte Outfit ganz zu — „Zufall“ legt ihn ab)
+  if (aus.ganz) aus.ganz = 0;
   return aus;
 }

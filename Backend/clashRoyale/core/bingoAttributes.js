@@ -43,7 +43,7 @@ const BINGO_CARD_ATTRS = {
   'minion-horde':      ['cost_high', 'type_troop',    'move_air',    'range_ranged',  'swarm',  'rarity_common', 'gender_none',   'speed_fast', 'has_evo', 'target_ground_air'],
   'rascals':           ['cost_high', 'type_troop',    'move_ground', 'range_melee','range_ranged',  'swarm',  'rarity_common', 'gender_male', 'gender_female',  'speed_medium', 'target_ground_air'],
   'royal-giant':       ['cost_high', 'type_troop',    'move_ground', 'range_ranged',  'single', 'rarity_common', 'gender_male',   'speed_slow', 'target_buildings', 'has_evo', 'target_ground'],
-  'elite-barbarians':  ['cost_high', 'type_troop',    'move_ground', 'range_melee',  'swarm',  'rarity_common', 'gender_male',   'speed_fast', 'target_ground'],
+  'elite-barbarians':  ['cost_high', 'type_troop',    'move_ground', 'range_melee',  'swarm',  'rarity_common', 'gender_male',   'speed_fast', 'has_evo', 'target_ground'],
   'royal-recruits':    ['cost_high', 'type_troop',    'move_ground', 'range_melee',  'swarm',  'rarity_common', 'gender_male', 'speed_medium', 'has_evo', 'target_ground'],
 
   // ── Rares ─────────────────────────────────────────────────────────────────
@@ -70,7 +70,7 @@ const BINGO_CARD_ATTRS = {
   'zappies':           ['cost_mid',  'type_troop',    'move_ground', 'range_ranged', 'swarm',  'rarity_rare', 'gender_none',   'speed_medium', 'target_ground_air'],
   'furnace':           ['cost_mid',  'type_troop',    'move_ground', 'range_ranged', 'single', 'rarity_rare', 'gender_none', 'speed_medium', 'has_evo', 'target_ground_air'],
   'goblin-demolisher': ['cost_mid',  'type_troop',    'move_ground', 'range_ranged', 'single', 'rarity_rare', 'gender_male',   'speed_medium', 'target_buildings', 'splash', 'target_ground'],
-  'giant':             ['cost_high', 'type_troop',    'move_ground', 'range_melee',  'single', 'rarity_rare', 'gender_male',   'speed_slow', 'target_buildings', 'target_ground'],
+  'giant':             ['cost_high', 'type_troop',    'move_ground', 'range_melee',  'single', 'rarity_rare', 'gender_male',   'speed_slow', 'has_evo', 'target_buildings', 'target_ground'],
   'wizard':            ['cost_high', 'type_troop',    'move_ground', 'range_ranged', 'single', 'rarity_rare', 'gender_male',   'speed_medium', 'splash', 'has_evo', 'target_ground_air'],
   'inferno-tower':     ['cost_high', 'type_building', 'rarity_rare', 'target_ground_air'],
   'royal-hogs':        ['cost_high', 'type_troop',    'move_ground', 'range_melee',  'swarm',  'rarity_rare', 'gender_none',   'speed_very_fast', 'target_buildings', 'has_evo', 'target_ground'],
@@ -80,7 +80,7 @@ const BINGO_CARD_ATTRS = {
   'three-musketeers':  ['cost_high', 'type_troop',    'move_ground', 'range_ranged', 'swarm',  'rarity_rare', 'gender_female', 'speed_medium', 'target_ground_air'],
 
   // ── Epics ─────────────────────────────────────────────────────────────────
-  'mirror':            ['cost_low',  'type_spell',    'rarity_epic'],
+  'mirror':            ['cost_low',  'type_spell',    'rarity_epic', 'has_evo'],
   'barbarian-barrel':  ['cost_low',  'type_spell',    'splash', 'rarity_epic', 'target_ground'],
   'wall-breakers':     ['cost_low',  'type_troop',    'move_ground', 'range_melee',  'swarm',  'rarity_epic', 'gender_none',   'speed_very_fast', 'target_buildings', 'splash', 'has_evo', 'target_ground_air'],
   'rage':              ['cost_low',  'type_spell',    'rarity_epic' ,  'splash', 'target_ground_air'],
@@ -100,7 +100,7 @@ const BINGO_CARD_ATTRS = {
   'hunter':            ['cost_mid',  'type_troop',    'move_ground', 'range_ranged', 'single', 'rarity_epic', 'gender_male',   'speed_medium', 'has_evo', 'target_ground_air'],
   'goblin-drill':      ['cost_mid',  'type_building', 'rarity_epic', 'swarm', 'has_evo', 'target_ground'],
   'witch':             ['cost_high', 'type_troop',    'move_ground', 'range_ranged', 'single', 'swarm', 'rarity_epic', 'gender_female', 'speed_medium', 'splash', 'has_evo', 'target_ground_air'],
-  'balloon':           ['cost_high', 'type_troop',    'move_air',    'range_melee',  'single', 'rarity_epic', 'gender_none',   'speed_slow', 'target_buildings', 'splash', 'target_ground'],
+  'balloon':           ['cost_high', 'type_troop',    'move_air',    'range_melee',  'single', 'rarity_epic', 'gender_none',   'speed_medium', 'target_buildings', 'splash', 'target_ground'],
   'prince':            ['cost_high', 'type_troop',    'move_ground', 'range_melee',  'single', 'rarity_epic', 'gender_male',   'speed_medium', 'target_ground'],
   'electro-dragon':    ['cost_high', 'type_troop',    'move_air',    'range_ranged', 'single', 'rarity_epic', 'gender_none',   'speed_medium', 'has_evo', 'target_ground_air'],
   'bowler':            ['cost_high', 'type_troop',    'move_ground', 'range_ranged', 'single', 'rarity_epic', 'gender_male',   'speed_slow', 'splash', 'target_ground'],
@@ -111,7 +111,7 @@ const BINGO_CARD_ATTRS = {
   'goblin-giant':      ['cost_high', 'type_troop',    'move_ground', 'range_melee',  'swarm', 'single', 'rarity_epic', 'gender_male',   'speed_medium', 'target_buildings', 'has_evo', 'target_ground_air'],
   'x-bow':             ['cost_high', 'type_building', 'range_ranged', 'rarity_epic', 'target_ground'],
   'pekka':             ['cost_high', 'type_troop',    'move_ground', 'range_melee',  'single', 'rarity_epic', 'gender_female',   'speed_slow', 'has_evo', 'target_ground'],
-  'electro-giant':     ['cost_high', 'type_troop',    'move_ground', 'range_melee',  'single', 'rarity_epic', 'gender_male',   'speed_slow', 'target_buildings', 'target_ground_air'],
+  'electro-giant':     ['cost_high', 'type_troop',    'move_ground', 'range_melee',  'single', 'rarity_epic', 'gender_male',   'speed_slow', 'has_evo', 'target_buildings', 'target_ground_air'],
   'golem':             ['cost_high', 'type_troop',    'move_ground', 'range_melee',  'single', 'swarm', 'rarity_epic', 'gender_none',   'speed_slow', 'target_buildings', 'target_ground'],
 
   // ── Legendaries ───────────────────────────────────────────────────────────

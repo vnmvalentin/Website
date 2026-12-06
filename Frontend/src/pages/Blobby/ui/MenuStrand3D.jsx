@@ -28,8 +28,10 @@ function standVon(w) {
  * @param {object} skin   eigener Blob ({ c, h, f, m, o, a })
  * @param {object} wahl   { ball, platz } aus dem Laden
  * @param {() => void} onOhne3D  3D ließ sich nicht starten
+ * @param {number} [schauX]  wie weit rechts der Bildmitte der eigene Blob schwebt (Ball noch 140 weiter) — schmale Kästen
+ *                           wie die Anprobe im Laden brauchen weniger, sonst liegt der Ball außerhalb
  */
-export default function MenuStrand3D({ className = "", focus = 0.5, skin = null, wahl = null, onOhne3D, drehbar = false }) {
+export default function MenuStrand3D({ className = "", focus = 0.5, skin = null, wahl = null, onOhne3D, drehbar = false, schauX = 270 }) {
   // Mit der Maus gedreht (Ziehen rechts neben dem Menü); solange niemand zieht, schaut der Blob leicht zur Seite
   const drehRef = useRef(0.35);
   const wrapRef = useRef(null);
@@ -69,7 +71,7 @@ export default function MenuStrand3D({ className = "", focus = 0.5, skin = null,
       drei.render(standVon(welt), {
         slots: SLOTS, names: {}, skins: { 1: s, 2: gegner }, ev: welt.ev, ball: w?.ball || 0, platz: w?.platz || 0, dt,
         kamera: { pos: [seit, 290, W + 600], at: [seit, 140, 0] },
-        schau: { skin: s, x: seit + 270, z: W + 120, mass: 2.0, schwebt: true, ball: true, dreh: drehbar ? drehRef.current : undefined },
+        schau: { skin: s, x: seit + schauX, z: W + 120, mass: 2.0, schwebt: true, ball: true, dreh: drehbar ? drehRef.current : undefined },
       });
     };
     zeichneRef.current = () => { zeichne(); zeichne(); };
@@ -134,7 +136,7 @@ export default function MenuStrand3D({ className = "", focus = 0.5, skin = null,
       zeichneRef.current = null;
       drei.dispose();
     };
-  }, [focus, drehbar]);
+  }, [focus, drehbar, schauX]);
 
   return (
     <div ref={wrapRef} className={className} aria-hidden="true">

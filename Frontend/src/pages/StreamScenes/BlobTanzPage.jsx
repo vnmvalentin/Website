@@ -21,7 +21,7 @@ import { loadPrefs, savePrefs } from '../Spieleabend/prefs.js';
 import { SKIN_ACCESSOIRES, SKIN_COLORS, SKIN_FACES, SKIN_HATS, SKIN_MUSTER, SKIN_OUTFITS, farbeErlaubt, normalizeSkin, waehlbareAccessoires, waehlbareHuete, waehlbareMuster, waehlbareOutfits } from '../Worldflip/skins.js';
 import { partykellerKonto } from '../Partykeller/konto.js';
 import { ladePartyPrefs, merkeAussehen, speicherePartyPrefs } from '../Partykeller/prefs.js';
-import { GRUPPEN, HAAR_FARBEN, TEILE, versteckt, vomOrt } from '../Partykeller/teile.js';
+import { GRUPPEN, HAAR_FARBEN, TEILE, ersetzt, versteckt, vomOrt } from '../Partykeller/teile.js';
 import { stueckStand, zufallsOutfit } from '../Partykeller/umkleide.js';
 import { NIE_IM_STREAM } from './blobFigure';
 import { PREVIEW_DANCES } from './blobPreview';
@@ -117,7 +117,7 @@ export default function BlobTanzPage() {
 
   const stand = (platz, nr) => stueckStand(platz, nr, { besitz, vip: vip.aktiv, admin: false, monate: vip.monate });
   // Andenken an Einsätze und Sachen, die es nur an ihrem Ort im Partykeller gibt, stehen hier nicht zur Wahl
-  const zeigen = (platz, nr) => !versteckt(platz, nr, null) && !vomOrt(platz, nr);
+  const zeigen = (platz, nr) => !ersetzt(platz, nr) && !versteckt(platz, nr, null) && !vomOrt(platz, nr);
   const darf = (platz, nr) => zeigen(platz, nr) && stand(platz, nr).art === 'frei';
 
   const setzeTeile = (teile) => {

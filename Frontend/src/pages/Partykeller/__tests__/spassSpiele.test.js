@@ -88,7 +88,7 @@ test("Darts: das Ziel wackelt nüchtern wenig, betrunken viel", () => {
 
 test("Kuscheltiere: für jeden (nicht nur mit Pass), nie zur Auswahl, nie gemerkt", () => {
   assert.deepEqual([...GEWINN], [DING.baer, DING.hase, DING.ente]);
-  assert.equal(TEILE.ding.length, 16, "Backend keller.js TEILE.ding gleich halten");
+  assert.equal(TEILE.ding.length, 17, "Backend keller.js TEILE.ding gleich halten (17 = Pistole, Runde 70)");
   for (const nr of GEWINN) {
     assert.equal(nurVip("ding", nr), false);
     assert.equal(nichtWaehlbar(nr), true);

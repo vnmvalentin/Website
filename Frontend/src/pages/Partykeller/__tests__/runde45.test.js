@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { KABINEN, KELLER_HINDERNISSE, OBEN, UG, EBENE, anKabinenTuer, begrenzeOben } from "../ebenen.js";
 import { AUFZUG_HALTE, schachtRechteck, vorTuer, zuWelt } from "../aufzug.js";
-import { LUKAS, hammerLage, HAMMER_STIEL, klotzHoehe, lukasKraft } from "../lukas.js";
-import { HUEPFBURG, aufPolster, huepfHoehe, huepfWaende } from "../huepfburg.js";
+import { LUKAS, hammerLage, HAMMER_STIEL, klotzHoehe, lukasKraft, lukasWelt } from "../lukas.js";
+import { HUEPFBURG, HUEPFEN, aufPolster, huepfHoehe, huepfWaende } from "../huepfburg.js";
 import { SPASS } from "../aussen.js";
 import { TORNADO, tornadoBahn, tornadoStaerke } from "../tornado.js";
 import { FLUT, FLUT_DAUER, SCHWIMMTIERE, flutPegel, tierLage } from "../flut.js";
@@ -61,7 +61,7 @@ test("Runde 62: Der Aufzug öffnet in die freie Lobby — wer aussteigt, steht n
 });
 
 test("Hau den Lukas: Kraftmesser und Maße wie am Server; der Hammer trifft das Kissen", () => {
-  for (const k of ["x", "z", "nah", "best", "pauseMs", "glocke"]) assert.equal(LUKAS[k], serverKeller.LUKAS[k], k);
+  for (const k of ["x", "z", "blick", "nah", "best", "pauseMs", "glocke"]) assert.equal(LUKAS[k], serverKeller.LUKAS[k], k);
   assert.deepEqual(LUKAS.steh, serverKeller.LUKAS.steh);
   for (let s = 0; s < 20; s += 1) for (let ms = 0; ms < 3000; ms += 37) assert.equal(lukasKraft(ms, s), serverKeller.lukasKraft(ms, s));
   // Kopf des Hammers beim Treffer: über dem Kissen (Mitte 0,64 m, 24 cm Halbmesser), 1,94 m vor dem Stehplatz
@@ -69,10 +69,21 @@ test("Hau den Lukas: Kraftmesser und Maße wie am Server; der Hammer trifft das 
   const FUSS = 0.55;
   const h = hammerLage(1);
   const kopf = { x: (h.griff[0] + h.richtung[0] * HAMMER_STIEL) * GROESSE, y: FUSS + (h.griff[1] + h.richtung[1] * HAMMER_STIEL) * GROESSE, z: (h.griff[2] + h.richtung[2] * HAMMER_STIEL) * GROESSE };
-  // (man steht mit Blick zur Rückwand, r = π: vorn ist −z, rechts der Figur ist +x der Welt)
-  assert.ok(Math.abs(LUKAS.steh.x - kopf.x - LUKAS.x) < 0.2, `x ${LUKAS.steh.x - kopf.x}`);
-  assert.ok(Math.abs(LUKAS.steh.z - kopf.z - LUKAS.z) < 0.2, `z ${LUKAS.steh.z - kopf.z}`);
+  // (die Figur schaut nach LUKAS.blick: ihr +z zeigt nach (sin r, cos r), ihr +x nach (cos r, −sin r) — seit Runde 73
+  // an der linken Wand, r = −π/2; vorher r = π)
+  const r = LUKAS.blick;
+  const wx = LUKAS.steh.x + kopf.x * Math.cos(r) + kopf.z * Math.sin(r);
+  const wz = LUKAS.steh.z - kopf.x * Math.sin(r) + kopf.z * Math.cos(r);
+  assert.ok(Math.abs(wx - LUKAS.x) < 0.2, `x ${wx}`);
+  assert.ok(Math.abs(wz - LUKAS.z) < 0.2, `z ${wz}`);
+  // der Stehplatz liegt im ungedrehten Bau 1,94 m vor der Schlagfläche
+  const st = lukasWelt(-0.06, 1.94);
+  assert.ok(Math.abs(st.x - LUKAS.steh.x) < 0.01 && Math.abs(st.z - LUKAS.steh.z) < 0.01, JSON.stringify(st));
   assert.ok(LUKAS.steh.z < SPASS.stufen - 0.4, "vor den Stufen zum Hof");
+  // im Spaßraum, der Sockel (bis 0,925 m hinter der Schlagfläche) nicht in der Wand
+  assert.ok(lukasWelt(0, -0.925).x > SPASS.x0 + 0.02, "Abstand zur Wand");
+  // nicht in der Wurfbahn der zweiten Dartscheibe (z −5,6): Sockel bis 0,65 m seitlich
+  assert.ok(Math.min(lukasWelt(0.65, 0).z, lukasWelt(-0.65, 0).z) > -5.6 + 1.2, "neben der Wurfbahn");
   assert.ok(kopf.y > 0.7 && kopf.y < 1.0, `Höhe ${kopf.y}`);
   // Klotz: steigt bis zur Kraft, fällt zurück
   assert.equal(klotzHoehe(0, 80).h, 0);
@@ -86,7 +97,8 @@ test("Hüpfburg: Polster nur innen, Wände mit Öffnung (seit Runde 46 im Hof: r
   assert.equal(aufPolster(H.x1 + 1, 0), false);
   const offen = (H.eingang.z0 + H.eingang.z1) / 2;
   assert.ok(!huepfWaende().some((r) => H.x1 + 0.2 > r.x0 && H.x1 + 0.2 < r.x1 && offen > r.z0 && offen < r.z1), "die Öffnung ist frei");
-  for (let t = 0; t < 3; t += 0.05) assert.ok(huepfHoehe(t, 3) >= 0 && huepfHoehe(t, 3) <= 0.85 + 1e-9);
+  // (seit Runde 71 sinkt man beim Landen ein: kurz unter der Oberfläche, höchstens so tief wie HUEPFEN.tief)
+  for (let t = 0; t < 3; t += 0.05) assert.ok(huepfHoehe(t, 3) >= -HUEPFEN.tief[1] - 1e-9 && huepfHoehe(t, 3) <= HUEPFEN.basis + 1e-9);
 });
 
 test("Tornado: packt, dreht ohne Sprung, wirft hinaus und landet auf der Tanzfläche", () => {

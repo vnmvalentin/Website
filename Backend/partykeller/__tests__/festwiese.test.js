@@ -40,7 +40,8 @@ test("Wiese: zu Fuß vom Gehweg durch Weg und Gasse auf den Platz — jeder Schr
   // Saal, Anbau (bis x 44), Hof und Spaßraum sind keine Wiese; hinter dem Tor der Achterbahn (x ±8) auch nicht
   for (const [x, z] of [[19, -13], [30, 0], [43.5, 3], [25, 10], [-30, 8], [-30, -5], [0, -20], [-20, -30]]) assert.notEqual(aussen.zoneBei(x, z), "festwiese", `${x} | ${z}`);
   // durch die Rückwand kommt man nicht: wer aus dem Saal nach hinten will, bleibt an der Wand
-  assert.equal(aussen.begehbar(15, -14.2).z, -13.4);
+  // (seit Runde 81 liegt bei x 15,25–16,75 der Notausgang — geprüft wird deshalb ein Stück weiter links, runde81.test.js)
+  assert.equal(aussen.begehbar(13, -14.2).z, -13.4);
   // der Platz endet am Zaun zur Achterbahn (x 9,5): dahinter wird man zurückgeschoben
   assert.equal(aussen.begehbar(8.9, -30).x, 9.5);
 });
@@ -155,9 +156,14 @@ test("Werte wie im Browser (festwiese.js, feld.js, aussen.js)", async () => {
   for (const k of ["nah", "schuss", "sek", "best"]) assert.equal(W.SCHIESSBUDE[k], F.SCHIESSBUDE[k], k);
   assert.equal(W.SCHIESS_MAX, F.SCHIESS_MAX);
   for (const n of ["festwiese", "wieseGasse", "wieseWeg"]) assert.deepEqual(aussen.FLAECHEN.find((f) => f.name === n), AF.FLAECHEN.find((f) => f.name === n), n);
-  // Musik: an den Boxen laut, mit dem Abstand leiser, am Weg wie auf der Straße — nie lauter als im Saal
-  assert.ok(Math.abs(AF.musikFaktor(F.BUEHNE.x, F.BUEHNE.z - 1) - F.WIESE_LAUT.boxen) < 0.03);
+  // Musik (seit 3.12.2026): auf der Tanzfläche vor den Boxen so laut wie im Saal, im Umkreis noch lange laut, mit dem
+  // Abstand leiser, am Weg wie auf der Straße — nie lauter als im Saal
+  const T = F.WIESE_TANZ;
+  for (const [x, z] of [[T.x0, T.z0], [T.x1, T.z1], [(T.x0 + T.x1) / 2, (T.z0 + T.z1) / 2], [F.BUEHNE.x, F.BUEHNE.z - 1]]) assert.equal(AF.musikFaktor(x, z), 1, `Tanzfläche ${x} | ${z}`);
+  assert.ok(AF.musikFaktor(27, -40) > 0.7, "13 m hinter der Tanzfläche noch fast so laut wie drin");
   assert.ok(AF.musikFaktor(27, -30) < AF.musikFaktor(27, -20));
+  assert.ok(AF.musikFaktor(27, -50) < AF.musikFaktor(27, -40));
+  for (let x = 10; x <= 61; x += 3) for (let z = -61; z <= 20; z += 3) if (F.aufWiese(x, z)) assert.ok(AF.musikFaktor(x, z) <= 1 && AF.musikFaktor(x, z) >= F.WIESE_LAUT.fern, `${x} | ${z}`);
   assert.equal(AF.musikFaktor(30, 17.5), F.WIESE_LAUT.fern);
   assert.ok(AF.musikFaktor(43, -37) > F.WIESE_LAUT.fern, "am Riesenrad hört man die Boxen noch");
   // Tor, Theke, Ankunft und Ausstieg liegen auf der Wiese und in keinem Hindernis

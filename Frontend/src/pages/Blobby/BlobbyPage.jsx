@@ -5,7 +5,7 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { io } from "socket.io-client";
-import { Volleyball, ArrowRight, Users, Loader2, ChevronDown, Keyboard, RotateCcw, Box, PanelTop } from "lucide-react";
+import { Volleyball, ArrowRight, Users, Loader2, ChevronDown, Keyboard, RotateCcw, Box } from "lucide-react";
 import SEO from "../../components/SEO";
 import BlobbySettings from "./BlobbySettings";
 import MenuBeach from "./ui/MenuBeach.jsx";
@@ -61,6 +61,8 @@ const eigeneWahl = () => ({ zier: eigeneZier(), ...eigenerLook() });
 // den Laden — aber nur, solange der Laden für Besucher sichtbar ist. Ohne Kauf und ohne sichtbaren Laden fehlt der
 // Abschnitt ganz. Die Wahl zeigt sofort der linke Blob am Strand hinter dem Menü (onChange → MenuBeach).
 // drei: in Blobby 3D gelten nur Ball und Platz — die Figur ist dort der Blob aus Worldflip (BlobWahl).
+// Stoffe und Accessoires verkauft der Laden seit 4.12.2026 nicht mehr (Backend/laden/katalog.js AUSGELAUFEN): Wer sie hat,
+// wählt sie hier weiter; der Hinweis auf den Laden zählt nur noch Ball und Platz.
 function AussehenWahl({ wahl, onChange, drei = false, offen = true }) {
   const besitz = useLadenBesitz("blobby");
   useEffect(() => { onChange(eigeneWahl()); }, [besitz, onChange]);
@@ -72,7 +74,7 @@ function AussehenWahl({ wahl, onChange, drei = false, offen = true }) {
     })),
   ].map((z) => ({ ...z, waehlbar: z.liste.map((_, i) => i).filter(z.erlaubt) }));
   const sichtbar = zeilen.filter((z) => z.waehlbar.length > 1);
-  const fehlt = zeilen.some((z) => z.liste.some((e) => e.laden && !besitz.has(e.laden)));
+  const fehlt = zeilen.some((z) => (z.id === "ball" || z.id === "platz") && z.liste.some((e) => e.laden && !besitz.has(e.laden)));
   const hinweis = fehlt && ladenSichtbar();
   if (!sichtbar.length && !hinweis) return null;
   return (
@@ -101,7 +103,7 @@ function AussehenWahl({ wahl, onChange, drei = false, offen = true }) {
       )}
       {hinweis && (
         <p className="text-xs bv-dim mt-1.5">
-          {drei ? "Andere Bälle und Plätze" : "Stoffe für deinen Blob, andere Bälle und Plätze"} gibt es im <Link to="/laden#designs-blobby" className="underline underline-offset-2">Laden</Link>.
+          Andere Bälle und Plätze gibt es im <Link to="/laden#designs-blobby" className="underline underline-offset-2">Laden</Link>.
         </p>
       )}
     </div>
@@ -330,13 +332,12 @@ export default function BlobbyPage() {
               {joinError && <p className="text-sm bv-bad mt-2" role="alert">{joinError}</p>}
             </form>
 
+            {/* Aus Blobby 3D führt kein Knopf mehr zu Blobby Volley: das 2D-Spiel ist seit 4.12.2026 ausgeblendet (navigation.js) */}
             <div className="grid grid-cols-2 gap-3">
-              <button type="button" onClick={openHelp} className="bv-btn bv-btn-ghost justify-start" title={drei ? "Tasten, Punkte, Aus." : "Tasten, Punkte, Powerups."}>
+              <button type="button" onClick={openHelp} className={`bv-btn bv-btn-ghost justify-start ${drei ? "col-span-2" : ""}`} title={drei ? "Tasten, Punkte, Aus." : "Tasten, Punkte, Powerups."}>
                 <Keyboard size={16} /> Steuerung &amp; Regeln
               </button>
-              {drei
-                ? <Link to="/blobby" className="bv-btn bv-btn-ghost justify-start" title="Das klassische Spiel von der Seite, mit Partyregeln und König des Strandes."><PanelTop size={16} /> Blobby Volley</Link>
-                : <Link to="/blobby-3d" className="bv-btn bv-btn-ghost justify-start" title="Volleyball in 3D mit Blick von hinten, mit deinem Blob aus Worldflip."><Box size={16} /> Blobby 3D</Link>}
+              {!drei && <Link to="/blobby-3d" className="bv-btn bv-btn-ghost justify-start" title="Volleyball in 3D mit Blick von hinten, mit deinem Blob aus Worldflip."><Box size={16} /> Blobby 3D</Link>}
             </div>
           </div>
         </div>

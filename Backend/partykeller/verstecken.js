@@ -30,9 +30,12 @@ const VERSTECK = {
   suchMs: 4 * 60 * 1000,
   endeMs: 20 * 1000,
   offenMs: 10 * 60 * 1000,
-  sichtNah: 14,
-  finden: { weit: 10, winkel: 0.3, ms: 600 },
-  pruefen: { weit: 13, winkel: 0.8 },
+  // (Runde 70: Die Taschenlampe leuchtet jetzt durch den Saal — Frontend verstecken.js LAMPE; gefunden wird bis 16 m
+  // statt 10, nachgerechnet bis 19 statt 13; Orte gibt es bis 23 m statt 14 — so weit fällt noch sichtbar Licht hin,
+  // dahinter ist es unter einem Viertel von 15 m)
+  sichtNah: 23,
+  finden: { weit: 16, winkel: 0.3, ms: 600 },
+  pruefen: { weit: 19, winkel: 0.8 },
   pfiffMs: 20 * 1000,
   sucher: { x: -5.6, z: 13.05, r: 0 },
   plaetze: [12.0, 11.0].flatMap((z) => [-6.6, -5.4, -4.2, -3.0, -1.8, -0.6, 0.6, 1.8].map((x) => ({ x, z, r: Math.PI }))),

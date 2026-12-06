@@ -101,6 +101,26 @@ export function ladeBlobRave() {
   return ravePromise;
 }
 
+const posenPromises = new Map();
+/**
+ * Weitere aus Posen errechnete Bewegungen dazuholen (wie die Rave-Tänze, aber aus einem Spiel — Partykeller: Tanz an
+ * der Stange). laden() liefert (als Promise) eine Funktion Skelett → Map(Name → Clip); sie läuft einmal je schluessel.
+ * Bis die Clips da sind, steht der Blob in der Ruhelage; danach startet bewegung() sie von selbst.
+ */
+export function ladeBlobPosen(schluessel, laden) {
+  if (!posenPromises.has(schluessel)) {
+    posenPromises.set(schluessel, ladeBlobKit()
+      .then(() => ladeAlles())
+      .then(() => laden())
+      .then((bauen) => {
+        if (!kit || !vollRest) return;
+        for (const [name, clip] of bauen(vollRest)) if (!kit.clips.has(name)) kit.clips.set(name, clip);
+      })
+      .catch((err) => console.warn('[blob] Bewegungen fehlgeschlagen:', schluessel, err)));
+  }
+  return posenPromises.get(schluessel);
+}
+
 /**
  * Bewegungen der Blobs laden: erst die kleine Kern-Datei, fehlt sie, gleich die große. Liefert { clips, rest } oder
  * null, wenn nichts zu holen ist — dann stehen die Blobs in der Ruhelage.

@@ -577,6 +577,167 @@ const NEUE = {
         b.umriss(UMRISS);
         return b;
     } },
+    // Bistrostuhl (04.12.): von Hand neu gezeichnet — das aufgeräumte Bild hatte zerfallene, ungleich
+    // dicke Beine (schon das Original war an den Beinen zerstückelt). Schwarzes Metallgestell,
+    // Rattan-Geflecht in Lehne und Sitz, Licht von oben links. Die Zeichnung reicht von der ersten bis
+    // zur letzten Zeile (43): Eine 1×1-Deko ist 0,9 Kachel = 43 Spielpunkte hoch, so trifft jeder
+    // Bildpunkt genau einen Spielpunkt — bei 41 Zeilen würden zwei doppelt und die Beine wieder
+    // ungleich. Ohne Umriss: das Gestell ist selbst dunkel.
+    chair: { ordner: "social", zeichne() {
+        const b = new Bild(27, 43);
+        const M = { k: "#1b181e", m: "#36323b", h: "#6e6874", d: "#8a5a2e", r: "#c68d4c", l: "#e6bb7a", w: "#f6dba6" };
+        // 2 Punkte breites Rohr: links Licht, rechts Schatten
+        const rohr = (x0, y0, x1, y1) => {
+            const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+            for (let i = 0; i <= n; i++) {
+                const x = Math.round(x0 + ((x1 - x0) * i) / n), y = Math.round(y0 + ((y1 - y0) * i) / n);
+                b.px(x, y, M.h);
+                b.px(x + 1, y, M.k);
+            }
+        };
+        const geflecht = (x, y) => ((Math.floor(x / 2) + y) % 2 ? M.l : M.r);
+        // hintere Beine: Füße höher als vorne, weil weiter hinten
+        rohr(7, 27, 6, 37);
+        rohr(18, 27, 19, 37);
+        // Lehne: zwei Pfosten, oben gebogener Rahmen, Geflecht dazwischen
+        rohr(7, 2, 7, 21);
+        rohr(18, 2, 18, 21);
+        b.linie(9, 1, 17, 1, M.k);
+        b.rect(11, 0, 5, 1, M.k);
+        b.rect(11, 1, 5, 1, M.h);
+        b.px(9, 2, M.k);
+        b.px(17, 2, M.k);
+        for (let y = 2; y <= 15; y++) {
+            for (let x = 9; x <= 17; x++) {
+                if (y === 2 && (x === 9 || x === 17)) continue;
+                const rand = x === 9 || x === 17 || y === 15;
+                b.px(x, y, rand ? M.d : y <= 3 && x >= 10 && x <= 13 ? M.w : geflecht(x, y));
+            }
+        }
+        b.linie(9, 16, 17, 16, M.k);
+        // Sitz: Ellipse von schräg oben, Metallring außen (vorne dunkler), Geflecht innen
+        const cx = 13, cy = 22, rx = 11.5, ry = 4.4;
+        for (let y = 16; y <= 28; y++) {
+            for (let x = 0; x < 27; x++) {
+                if (((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 > 1) continue;
+                if (((x + 0.5 - cx) / (rx - 1.4)) ** 2 + ((y + 0.5 - cy) / (ry - 1.2)) ** 2 > 1) {
+                    b.px(x, y, y + 0.5 < cy ? M.m : M.k);
+                    continue;
+                }
+                const glanz = x < cx - 2 && y < cy && (x + y) % 3 === 0;
+                b.px(x, y, glanz ? M.w : y + 0.5 > cy + ry - 2.2 ? M.d : geflecht(x, y));
+            }
+        }
+        // Zarge: dünnes Metallband unter dem Sitz
+        for (let x = 3; x <= 23; x++) {
+            const e = ((x + 0.5 - cx) / rx) ** 2;
+            if (e > 1) continue;
+            const unten = Math.round(cy + ry * Math.sqrt(1 - e));
+            b.px(x, unten, M.m);
+            b.px(x, unten + 1, M.k);
+        }
+        // Ring zwischen den Beinen (vorderer Bogen)
+        for (let x = 4; x <= 22; x++) {
+            const t = (x - 13) / 9.5;
+            const y = Math.round(34 + 1.8 * Math.sqrt(Math.max(0, 1 - t * t)));
+            b.px(x, y, M.m);
+            b.px(x, y - 1, M.h);
+        }
+        // vordere Beine bis ganz unten, leicht nach außen
+        rohr(4, 25, 2, 42);
+        rohr(21, 25, 23, 42);
+        return b;
+    } },
+    // Gartenbank (04.12.): von Hand neu — das aufgeräumte Bild war aus 29 Punkten auf 43 gestreckt,
+    // dabei wurden Latten und Gestell ungleich dick. Grüne Holzlatten vor einem schwarzen Gussgestell,
+    // Licht von oben links. 43 Punkte breit = genau eine Kachel-Deko, jeder Bildpunkt ein Spielpunkt.
+    bank: { ordner: "social", zeichne() {
+        const b = new Bild(43, 36);
+        const G = { w: "#b4e39a", h: "#82c568", m: "#5da54c", d: "#3e7d39", s: "#29572b" };
+        const E = { k: "#1b181e", m: "#36323b", h: "#6e6874" };
+        // Guss, 2 Punkte breit: links Licht, rechts Schatten
+        const guss = (pts) => { for (const [x, y] of pts) { b.px(x, y, E.h); b.px(x + 1, y, E.k); } };
+        const senkrecht = (x, y0, y1) => { const p = []; for (let y = y0; y <= y1; y++) p.push([x, y]); return p; };
+        // hinten: Lehnenpfosten bis zum hinteren Fuß (der steht höher, weil weiter weg)
+        guss(senkrecht(4, 1, 31));
+        guss(senkrecht(37, 1, 31));
+        b.rect(4, 0, 2, 1, E.m);
+        b.rect(37, 0, 2, 1, E.m);
+        b.rect(3, 32, 3, 1, E.k);
+        b.rect(37, 32, 3, 1, E.k);
+        // Lehne: vier Latten vor den Pfosten, oben hell, unten dunkel; die Fugen bleiben frei
+        for (let i = 0; i < 4; i++) {
+            const y = 2 + i * 4;
+            for (let x = 3; x <= 39; x++) {
+                const ende = x === 3 || x === 39;
+                b.px(x, y, ende ? G.m : i < 2 && x >= 6 && x <= 13 ? G.w : G.h);
+                b.px(x, y + 1, ende ? G.d : G.m);
+                b.px(x, y + 2, ende ? G.s : G.d);
+            }
+        }
+        // Sitz von schräg oben: zwei Latten mit dunkler Fuge, vorne die Stirnseite
+        for (let x = 1; x <= 41; x++) {
+            const ende = x === 1 || x === 41;
+            for (const y of [18, 22]) {
+                b.px(x, y, ende ? G.m : x >= 4 && x <= 12 ? G.w : G.h);
+                b.px(x, y + 1, ende ? G.m : G.h);
+                b.px(x, y + 2, ende ? G.d : G.m);
+            }
+            b.px(x, 21, G.s);
+            b.px(x, 25, ende ? G.s : G.d);
+            b.px(x, 26, G.s);
+        }
+        // Armlehnen: vom Lehnenpfosten schräg nach vorn auf das vordere Bein, vorne eingerollt
+        guss([[5, 11], [4, 12], [3, 13], [2, 14], [1, 15]]);
+        guss([[36, 11], [37, 12], [38, 13], [39, 14], [40, 15]]);
+        b.px(0, 15, E.k); b.px(0, 16, E.k); b.px(0, 14, E.m);
+        b.px(42, 15, E.k); b.px(42, 16, E.k); b.px(42, 14, E.m);
+        // vordere Beine bis zum Boden, unten ein breiter Fuß
+        guss(senkrecht(1, 16, 33));
+        guss(senkrecht(40, 16, 33));
+        b.rect(0, 34, 4, 1, E.k); b.px(1, 34, E.h); b.rect(0, 35, 3, 1, E.k);
+        b.rect(39, 34, 4, 1, E.k); b.px(40, 34, E.h); b.rect(40, 35, 3, 1, E.k);
+        return b;
+    } },
+    // Liegestuhl (04.12.): von Hand neu — das aufgeräumte Bild war aus 29 Punkten auf 43 gestreckt.
+    // Gerechnet aus einem kleinen Raummodell (d = nach vorn, w = Breite, z = Höhe), schräg von vorn
+    // rechts gesehen: je Seite zwei gekreuzte Holmen (das X des Liegestuhls), oben die Lehnenstange,
+    // vorne die Sitzstange, dazwischen hängt rot-weiß gestreifter Stoff durch. 43 Zeilen hoch.
+    lawnchair: { ordner: "social", zeichne() {
+        const b = new Bild(44, 46);
+        const H = { l: "#d08f4f", d: "#7a4a25" };
+        const S = { r: "#dd4a3f", rd: "#a9322b", w: "#f6f0e4", wd: "#d3c5b1" };
+        const B = 15, s = 0.975;
+        const p = (d, w, z) => [Math.round(3 + s * (0.85 * d + 0.75 * w)), Math.round(38 + s * (-z + 0.3 * d - 0.4 * w))];
+        // Holz, 2 Punkte dick: steile Stangen links hell/rechts dunkel, flache oben hell/unten dunkel
+        const stab = ([x0, y0], [x1, y1]) => {
+            const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+            const steil = Math.abs(y1 - y0) > Math.abs(x1 - x0);
+            for (let i = 0; i <= n; i++) {
+                const x = Math.round(x0 + ((x1 - x0) * i) / n), y = Math.round(y0 + ((y1 - y0) * i) / n);
+                b.px(x, y, H.l);
+                if (steil) b.px(x + 1, y, H.d); else b.px(x, y + 1, H.d);
+            }
+        };
+        const seite = (w) => {
+            stab(p(0, w, 32), p(20, w, 0));   // Lehnenholm bis zum vorderen Fuß
+            stab(p(0, w, 0), p(27, w, 14));   // hinterer Fuß bis zur Sitzstange
+        };
+        seite(B);
+        stab(p(0, 0, 32), p(0, B, 32));
+        // Stoff: von der Lehnenstange zur Sitzstange, in der Mitte durchhängend; 5 Streifen längs
+        for (let t = 0; t <= 1; t += 1 / 400) {
+            for (let u = 0.7; u <= B - 0.7; u += 0.04) {
+                const [x, y] = p(27 * t, u, 32 - 18 * t - 6 * Math.sin(Math.PI * t));
+                const rot = Math.floor(((u - 0.7) / (B - 1.4)) * 5) % 2 === 0;
+                const schatten = t < 0.05 || t > 0.93 || u < 1.5 || u > B - 1.5;
+                b.px(x, y, rot ? (schatten ? S.rd : S.r) : schatten ? S.wd : S.w);
+            }
+        }
+        stab(p(27, 0, 14), p(27, B, 14));
+        seite(0);
+        return b;
+    } },
 };
 
 // ── Kiste und Vitrine (06.11.) — Bilder für den Werkzeug-Shop, wie die Möbel im Haus ──

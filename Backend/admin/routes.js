@@ -9,6 +9,8 @@ const {
     notifyAdminUpdate, notifyPlotChanged, istOnline, weltUebersicht, notifyWelt,
 } = require("../garden/world/lobby");
 const ereignisse = require("../garden/world/ereignisse");
+const wettbewerb = require("../garden/world/wettbewerb");
+const { SEED_CATALOGUE } = require("../garden/core/catalogue");
 const analytics = require("../analytics/analyticsStore");
 const { discordUebersicht } = require("./discordUebersicht");
 const { dataPath } = require("../lib/dataDir");
@@ -288,12 +290,25 @@ module.exports = function createAdminRouter({
     res.json({ ...welt, info });
   });
 
+  // Reiter „Wettbewerb“ im Admin-Menü: laufende Woche, Sorte, Rangliste mit Erntezeiten
+  // (die Zeit entscheidet Gleichstände, deshalb muss der Admin sie sehen).
+  function wettbewerbAnsicht() {
+    const woche = wettbewerb.wocheVon();
+    const sorte = wettbewerb.sorteVon(woche.index);
+    return {
+      woche: woche.index, beginn: woche.beginn, ende: woche.ende, sorte,
+      sorteName: SEED_CATALOGUE.find((s) => s.id === sorte)?.name || sorte,
+      rangliste: wettbewerb.rangliste(farmStates, woche.index).slice(0, 20)
+        .map((e, i) => ({ platz: i + 1, userId: e.userId, name: e.name, groesse: e.groesse, at: e.at })),
+    };
+  }
+
   // GET /api/admin/garden/user/:userId  — full state for one player
   router.get("/garden/user/:userId", (req, res) => {
     const uid = String(req.params.userId);
     const state = farmStates.get(uid);
     if (!state) return res.status(404).json({ error: "Nicht gefunden" });
-    res.json({ userId: uid, state, online: istOnline(uid) });
+    res.json({ userId: uid, state, online: istOnline(uid), wettbewerb: wettbewerbAnsicht() });
   });
 
   // PUT /api/admin/garden/user/:userId  — patch specific fields (gold, etc.)
@@ -347,7 +362,7 @@ module.exports = function createAdminRouter({
     // Momentaufnahme muss also auch ohne Zutun des Besitzers neu raus.
     notifyPlotChanged(uid);
     console.log(`[Garden-Admin] ${uid}: ${ergebnis.info}`);
-    res.json({ success: true, info: ergebnis.info, state: entwurf, online: erreicht });
+    res.json({ success: true, info: ergebnis.info, state: entwurf, online: erreicht, wettbewerb: wettbewerbAnsicht() });
   });
 
   return router;

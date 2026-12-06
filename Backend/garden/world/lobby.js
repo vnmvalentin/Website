@@ -339,6 +339,9 @@ function buildPlotSnapshot(twitchId) {
         // Einrichtung: wo die Möbel stehen und welche gekauften Möbel dazugehören (core/haus.js)
         haus: require("../core/haus").ansicht(state),
         gebaeudeVersatz: state.gebaeudeVersatz || null,
+        // Hof-Denkmal (core/denkmal.js): Stufe und Frucht, erst wenn gebaut. Wo es steht,
+        // sagt gebaeudeVersatz.denkmal direkt darüber.
+        denkmal: require("../core/denkmal").fuerBesucher(state),
         // Kosmetische Reskins (Schuppen/Briefkasten/Nameplate) sind fürs GANZE
         // Grundstück sichtbar — Nachbarn sehen das gerade ausgerüstete Stück
         // genauso wie den Standard-Look, ohne dessen Bilder liegt es beim
@@ -1031,9 +1034,41 @@ function notifyWelt(welt) {
     return true;
 }
 
+/** Stand des Dorf-Ausbaus (world/dorf.js kurzStand) an ALLE: Gerüst, Stufen, Wirkung. */
+function notifyDorf(stand) {
+    if (!ioRef || !stand) return false;
+    ioRef.emit("garden:dorf", stand);
+    return true;
+}
+
+/**
+ * Eine Nachricht des Spiels (kein Spieler) in den Weltchat ALLER Welten, z. B. wer
+ * Wetter für alle bestellt hat (world/goenner.js). `system: true` zeigt der Browser
+ * ohne Absender-Knopf an; twitchId und slotIndex bleiben leer.
+ */
+function meldeImChatAnAlle(text) {
+    if (!ioRef) return false;
+    const sauber = String(text || "").slice(0, 300);
+    if (!sauber) return false;
+    const nachricht = {
+        id: `system-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        twitchId: null,
+        from: null,
+        slotIndex: null,
+        system: true,
+        text: sauber,
+        color: null,
+        at: Date.now(),
+    };
+    for (const code of worlds.keys()) ioRef.to(roomName(code)).emit("garden:chat", nachricht);
+    return true;
+}
+
 module.exports = {
     notifyVeredelt,
     notifyWelt,
+    notifyDorf,
+    meldeImChatAnAlle,
     registerGardenSocket,
     notifyPlotChanged,
     notifyMail,

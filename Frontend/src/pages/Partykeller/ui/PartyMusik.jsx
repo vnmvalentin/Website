@@ -336,7 +336,10 @@ export default function PartyMusik({ video, wechsel = null, blende = 0, naechste
             }
           }
         }
-        const v = spur.pauseBei !== null || soll < 0 ? 0 : Math.round(Math.max(0, Math.min(1, s.laut)) * anteil(d.nr, s.video, s.wechsel, jetzt) * 100);
+        // (Runde 72: ganz leise — 1 % beim Hörer mal Regler des DJs — wurde auf 0 gerundet und war still; was über einem
+        // Zwanzigstel liegt, bleibt bei mindestens 1, das Leiseste, was YouTube kann)
+        const roh = spur.pauseBei !== null || soll < 0 ? 0 : Math.max(0, Math.min(1, s.laut)) * anteil(d.nr, s.video, s.wechsel, jetzt) * 100;
+        const v = roh > 0.05 ? Math.max(1, Math.round(roh)) : 0;
         if (v !== d.laut) {
           d.laut = v;
           d.p.setVolume(v);

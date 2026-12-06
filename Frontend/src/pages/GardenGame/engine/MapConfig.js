@@ -213,6 +213,40 @@ const STANDORTE_KACHEL = {
     // geangelt wird jetzt im Teich selbst, der Schwimmer landet im Wasser davor.
     angeln: [71, 54.4],
 };
+/**
+ * Dorf-Ausbau (04.12., Backend world/dorf.js): Bauplätze der vier Gemeinschaftsgebäude.
+ * `fuss` = Kacheln, die das Gebäude belegt (einschließlich, nicht begehbar); gezeichnet
+ * wird mittig auf der Unterkante. `frei` = dort keine Büsche und Laternen, weil das Bild
+ * über den Fußabdruck hinaus nach oben ragt. Mühle am Westende der Straße, Gewächshaus
+ * und Markthalle im Park links und rechts des Wegs zum oberen Mittelgrundstück,
+ * Leuchtturm am Ostufer des Teichs oben rechts.
+ */
+export const DORF_BAUPLAETZE = {
+    muehle: { fuss: { x0: 7, x1: 9, y0: 45, y1: 46 }, frei: { x0: 6, x1: 10, y0: 40, y1: 47 } },
+    gewaechshaus: { fuss: { x0: 60, x1: 65, y0: 39, y1: 40 }, frei: { x0: 59, x1: 66, y0: 34, y1: 42 } },
+    markthalle: { fuss: { x0: 75, x1: 80, y0: 39, y1: 40 }, frei: { x0: 74, x1: 81, y0: 34, y1: 42 } },
+    leuchtturm: { fuss: { x0: 125, x1: 127, y0: 13, y1: 14 }, frei: { x0: 124, x1: 128, y0: 7, y1: 15 } },
+};
+/**
+ * Geräte im Dorf (04.12.), gleiche Form wie DORF_BAUPLAETZE, aber ohne Stufen: die
+ * Wettermaschine (engine/wettermaschineBild.js), an der man Wetter für alle bestellt.
+ * Steht im Park unten rechts am Dorfteich, zwischen Rundweg und Händler.
+ */
+export const DORF_GERAETE = {
+    wettermaschine: { fuss: { x0: 77, x1: 79, y0: 64, y1: 65 }, frei: { x0: 76, x1: 81, y0: 60, y1: 66 } },
+};
+const DORF_PLAETZE = [...Object.values(DORF_BAUPLAETZE), ...Object.values(DORF_GERAETE)];
+const imRechteck = (r, x, y) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
+const imDorfFrei = (x, y) => DORF_PLAETZE.some((p) => imRechteck(p.frei, x, y));
+const imDorfBau = (x, y) => DORF_PLAETZE.some((p) => imRechteck(p.fuss, x, y));
+/** Fußpunkt (Mitte der Unterkante) und Größe eines Platzes in Weltpixeln. */
+const platzInWelt = (p) => ({
+    x: ((p.fuss.x0 + p.fuss.x1 + 1) / 2) * TILE_SIZE,
+    fussY: (p.fuss.y1 + 1) * TILE_SIZE,
+    breite: (p.fuss.x1 - p.fuss.x0 + 1) * TILE_SIZE,
+    tiefe: (p.fuss.y1 - p.fuss.y0 + 1) * TILE_SIZE,
+});
+
 /** Startpunkt: zwischen dem Schild des oberen Mittelgrundstücks und dem Teich. */
 const START_KACHEL = [70.5, 41.5];
 
@@ -290,7 +324,7 @@ function baueBoden(plaetze) {
     const busche = [];
     for (let y = DORFPLATZ.y0 + 1; y < DORFPLATZ.y1; y++) {
         for (let x = DORFPLATZ.x0 + 1; x < DORFPLATZ.x1; x++) {
-            if (boden[y * W + x] !== BODEN.WIESE || weltHash(x, y, 61) > 0.09) continue;
+            if (boden[y * W + x] !== BODEN.WIESE || weltHash(x, y, 61) > 0.09 || imDorfFrei(x, y)) continue;
             let frei = true;
             for (let dy = -1; dy <= 1 && frei; dy++) for (let dx = -1; dx <= 1; dx++) {
                 if (boden[(y + dy) * W + x + dx] !== BODEN.WIESE) { frei = false; break; }
@@ -338,7 +372,7 @@ function setzeWegLaternen(boden, W, H, plaetze = []) {
             }
             // Vor jedem Grundstück stehen mittig Namensschild und Briefkasten — dort keine Laterne
             const vorSchild = plaetze.some((p) => Math.abs(x + 0.5 - (p.kx + GRUNDSTUECK_KX / 2)) < 4.5 && Math.abs(y + 0.5 - (p.oben ? p.ky + GRUNDSTUECK_KY : p.ky)) < 3);
-            if (!ok || vorSchild || standNah(x, y)) continue;
+            if (!ok || vorSchild || standNah(x, y) || imDorfFrei(x, y)) continue;
             let amGrundstueck = false;
             for (let dy = -1; dy <= 1 && !amGrundstueck; dy++) for (let dx = -1; dx <= 1; dx++) {
                 const n = art(x + dx, y + dy);
@@ -394,13 +428,17 @@ export function generatePlotSlots(playerCount = 6) {
         kachelnY: H,
         /** Bodenart der Kachel (BODEN), außerhalb der Welt Wald. */
         bodenAn: (kx, ky) => (kx < 0 || ky < 0 || kx >= W || ky >= H) ? BODEN.WALD : boden[ky * W + kx],
-        /** Darf man diese Kachel betreten? Wald, Wasser und Büsche nicht, alles andere schon. */
+        /** Darf man diese Kachel betreten? Wald, Wasser, Büsche, Dorfgebäude und -geräte nicht, alles andere schon. */
         begehbar: (kx, ky) => {
             if (kx < 0 || ky < 0 || kx >= W || ky >= H) return false;
             const art = boden[ky * W + kx];
-            return art !== BODEN.WALD && art !== BODEN.WASSER && art !== BODEN.BUSCH;
+            return art !== BODEN.WALD && art !== BODEN.WASSER && art !== BODEN.BUSCH && !imDorfBau(kx, ky);
         },
         standorte,
+        // Dorf-Ausbau: Mitte der Unterkante (Fußpunkt) und Größe des Fußabdrucks in Weltpixeln
+        dorf: Object.fromEntries(Object.entries(DORF_BAUPLAETZE).map(([id, p]) => [id, platzInWelt(p)])),
+        // Geräte im Dorf (Wettermaschine): dieselben Angaben
+        geraete: Object.fromEntries(Object.entries(DORF_GERAETE).map(([id, p]) => [id, platzInWelt(p)])),
         teiche: TEICHE.map((t) => ({ ...t })),
         // Für den Renderer: der Rundweg wird als glatte Ellipse gemalt, Kies in
         // diesen Rechtecken (Standflächen, Straße) bleibt kachelweise.
@@ -479,6 +517,23 @@ export function ackerZelleAusKachel(slot, tileX, tileY) {
 /** Liegt diese Grundstueckskachel auf bepflanzbarem Acker? */
 export function kachelIstAcker(slot, tileX, tileY) {
     return ackerZelleAusKachel(slot, tileX, tileY) !== null;
+}
+
+/**
+ * Liegt diese Grundstueckskachel irgendwo auf der Ackerflaeche, die Steinfelder
+ * eingeschlossen (die werden spaeter zu Acker)? Fuer das Hof-Denkmal, das dort nie
+ * stehen soll — kachelIstAcker kennt nur den Grund-Acker.
+ */
+export function kachelIstAckerFlaeche(slot, tileX, tileY) {
+    const { baseDirtWidth, baseDirtHeight, territoryHeight } = MAP_CONFIG;
+    const drawY = slot.isTopRow ? slot.anchorY - territoryHeight : slot.anchorY;
+    const { dirtX, dirtY } = getBaseDirtBounds(slot);
+    const wx = slot.x + (tileX + 0.5) * TILE_SIZE;
+    const wy = drawY + (tileY + 0.5) * TILE_SIZE;
+    if (wx < dirtX || wx >= dirtX + baseDirtWidth) return false;
+    const oben = slot.isTopRow ? dirtY - EXTRA_ROWS * TILE_SIZE : dirtY;
+    const unten = slot.isTopRow ? dirtY + baseDirtHeight : dirtY + baseDirtHeight + EXTRA_ROWS * TILE_SIZE;
+    return wy >= oben && wy < unten;
 }
 
 function getUnlockedSet(slot) {

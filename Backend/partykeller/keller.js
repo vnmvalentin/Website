@@ -19,12 +19,15 @@ const billardRegeln = require("./billard"); // (Runde 59: Billardtisch im Anbau 
 const eishockeyRegeln = require("./eishockey"); // (Runde 60: Eishockey auf der Eisfläche der Eisbar)
 const aussen = require("./aussen");
 const festwiese = require("./festwiese"); // (Runde 59: Festwiese per Taxi — Riesenrad, Schießbude)
+const geisterbahn = require("./geisterbahn"); // (Runde 71: Geisterbahn auf der Festwiese)
 const aufzugRegeln = require("./aufzug"); // (Runde 59: der Aufzug fährt wirklich)
 const dach = require("./dachSpiele"); // Dachterrasse (Runde 55): Flaschendreh-Runde, Feuerschale, Raketen
 const verstecken = require("./verstecken"); // Verstecken im Dunkeln (Runde 59): Tafel, Sucher, Taschenlampe, Pfeifen
 const { sauberText, lallen } = require("./lallen");
 const casinoRegeln = require("./casino");
 const treue = require("./treue"); // VIP-Stufen nach Monaten und ihre Stücke (Runde 60)
+const geschenkRegeln = require("./geschenke"); // Geschenke vom Betreiber (Runde 69): Stücke, die es nur von ihm gibt
+const schichtRegeln = require("./schicht"); // Barkeeper-Schicht an der großen Bar (Runde 78): Zettel, Stammgäste, Trinkgeld
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // ohne I/O/0/1
 const LISTE_ZEIGT = 40; // so viele Säle nennt die Startseite höchstens
@@ -198,18 +201,32 @@ const STAB_MAX = 9;
 // (seit dem Abend des 29.11.2026 dazu: haare — lange Haare in fünf Farben, für alle)
 // (Runde 53: Augenklappe, Bandana, Kopfhörer, drei Andenken, zwei Saison-Mützen, zwei Schwänze, fünf Frisuren)
 // (Runde 59: schulter — Tiere vom Preisschalter im Casino, nur wer es dort gekauft hat: casino.js teilePruefen)
-const TEILE = { ding: 16, brille: 6, kopf: 18, hals: 7, arm: 2, brust: 2, waesche: 2, unten: 1, po: 1, kostuem: 1, flitzer: 1, chef: 3, ruecken: 5, haare: 10, schulter: 5 };
+// (Runde 70: ding 17 = Pistole des Türstehers — nur über das Geheimnis „Polizei“, PISTOLE unten)
+// (Runde 72: haare 11 = „Lange Haare“ ohne eigene Farbe — die alten 1–5 wählt die Seite nicht mehr, durchgelassen werden sie
+// weiter: Browser mit altem Stand schicken sie noch)
+const TEILE = { ding: 17, brille: 6, kopf: 18, hals: 7, arm: 2, brust: 2, waesche: 2, unten: 1, po: 1, kostuem: 1, flitzer: 1, chef: 3, abzeichen: 1, ganz: 2, ruecken: 5, haare: 11, schulter: 5 };
 // Kleidung (Runde 53; Frontend: teile.js — Plätze und Zahl gleich halten). haarfarbe und bart für alle, der Rest aus dem
 // Laden (TEILE_LADEN).
 const TEILE_KLEIDUNG = { haarfarbe: 9, bart: 3, gesicht: 5, ohr: 5, oberteil: 12, jacke: 3, handschuhe: 3, schmuck: 3, tattoo: 2, guertel: 3, fluegel: 5, beine: 6, struempfe: 2, schuhe: 11 };
 Object.assign(TEILE, TEILE_KLEIDUNG);
+// Geschenke vom Betreiber (Runde 69, geschenke.js; Frontend: teile.js GESCHENKE — gleich halten): den Platz „geschenk“
+// trägt nur, wer das Stück vom Betreiber bekommen hat (p.geschenke) — und der Betreiber selbst. Zu kaufen gibt es sie nie.
+const TEILE_GESCHENK = geschenkRegeln.GESCHENKE;
+// (Runde 75) Grund, den der Betreiber beim Schenken dazuschreiben kann (Zeichen), und wie lange „Danke sagen“ danach geht
+const GRUND_MAX = 140;
+const DANK_MS = 10 * 60_000;
+Object.assign(TEILE, { geschenk: Object.keys(TEILE_GESCHENK).length });
 // Andenken (Runde 53, GEHEIMNIS): Kopfstücke, die man nicht kaufen kann — wer einen Einsatz dieser Art im Saal erlebt,
 // bekommt das Stück (p.andenken; mit Konto für immer: andenken.js). Frontend: teile.js ANDENKEN — gleich halten.
 const TEILE_ANDENKEN = { kopf: { 12: "feuerwehr", 13: "sanitaeter", 14: "polizei" } };
-const TEILE_NUR_ADMIN = new Set(["chef"]);
+// (Runde 74: abzeichen — das Abzeichen am Namensschild des Betreibers, 0 = rot, 1 = Schatten)
+// (Runde 75: ganz — Ganzkörper-Skin des Betreibers, 1 = Höllenfürst, seit Runde 76 2 = Bass-Titan; ersetzt an der Figur alle Kleidung)
+const TEILE_NUR_ADMIN = new Set(["chef", "abzeichen", "ganz"]);
 // Stücke nur mit VIP-Pass (seit 26.11.2026): ab dieser Nummer je Platz (Frontend: teile.js AB_VIP — gleich halten).
 // ding: Sektflasche, goldenes Mikrofon, Geldfächer, Peitsche, Handschellen; brille: goldene Sonnenbrille; kopf: Krone; hals: Goldkette.
-const TEILE_AB_VIP = { ding: 9, brille: 3, kopf: 4, hals: 4 };
+// Seit Runde 67 (Nutzer 2.12.2026) auch die Spaßteile ganz: brust (Brüste, mit Nippel-Quasten), unten (Pimmel zum
+// Ankleben), kostuem (aufblasbares Pimmel-Kostüm) — der ganze Platz ab Nummer 1.
+const TEILE_AB_VIP = { ding: 9, brille: 3, kopf: 4, hals: 4, brust: 1, unten: 1, kostuem: 1 };
 // Gewinne aus dem Greifautomaten (Runde 38; Frontend: teile.js GEWINN): Kuscheltiere für die Hand — für jeden, nicht nur
 // mit Pass, aber nur, wer eins gezogen hat (p.genommen wie bei DING_ORT).
 const TEILE_GEWINN = new Set([14, 15, 16]);
@@ -310,6 +327,22 @@ const SANI_VOR_MS = 5000;
 const LOSE = { x0: 13.48, x1: 14.74, kante: -6.9, nah: 0.45, landung: -8.3, blick: -0.78 };
 const ABSTURZ_MS = 1150;
 const EINSATZ_PAUSE_MS = 30 * 60 * 1000; // (Nutzer 29.11.2026, abends: „zwischen diesen Events 30 min Pause“)
+//   polizei auch als Geheimnis (Runde 70, 3.12.2026 — Nutzer: „den Security Guard mit den Handschellen aus dem roten
+//               Raum fesseln und dann seine Waffe entnehmen und ein mal schießen -> Polizei kommt“): mit den
+//               Handschellen in der Hand am Türsteher E → er steht mit den Händen auf dem Rücken da (room.tuerFessel,
+//               die Handschellen bleiben an ihm); noch einmal E → man zieht ihm die Pistole aus dem Holster (PISTOLE, nur
+//               so zu bekommen, nie gemerkt); F → EIN Schuss in die Luft, SCHUSS_VOR_MS später kommt die Polizei (derselbe
+//               Einsatz wie die Razzia des Betreibers, samt Andenken). Wenn sie hereinstürmt, ist der Türsteher frei und
+//               die Pistole weg. Schießt niemand, befreit er sich nach TUER_FESSEL_MS selbst und nimmt sie zurück.
+const PISTOLE = 17;
+const TUER_FESSEL_MS = 2 * 60 * 1000;
+const SCHUSS_VOR_MS = 6000;
+// so lange nach dem Start des Einsatzes stürmen die Polizisten herein (Frontend einsatz.js RAZZIA_T.sturm[0] — der Test
+// vergleicht): dann ist der Türsteher wieder frei und die Pistole weg
+const TUER_FREI_NACH_MS = 8000;
+// Ohne Polizei (Pause zwischen Einsätzen, Verstecken läuft): nach dem Schuss so lange, dann befreit er sich
+const TUER_FREI_OHNE_MS = 15000;
+const SCHUSS_ZUCK = 12; // wer so nah (Meter, gleiche Ebene) beim Schuss steht, zuckt zusammen
 // Brennbar: die beiden Sofas jeder Sitzecke an der linken Saalwand (Frontend moebel.js SAAL_ECKEN, scene/saal.js)
 const BRENNBAR = [-6.6, -0.4, 5.8].flatMap((z) => [{ x: -19.3, z }, { x: -17.0, z: z - 2.2 }]);
 const BRENNBAR_NAH = 2.4;
@@ -346,8 +379,9 @@ const BULLE = { x: -29.5, z: -7.5, matte: 2.6, nah: 3.4, maxS: 600, best: 5 };
 // Hau den Lukas (seit 27.11.2026, Frontend lukas.js LUKAS/lukasKraft — gleich halten): Schlagfläche, Stehplatz, Reichweite,
 // Plätze auf der Tafel, Ruhe des Kraftmessers nach einem Schlag, ab welcher Kraft die Glocke klingelt; spaet: so weit
 // zurück glaubt der Server einen Schlag (der Browser sagt, wann er zugeschlagen hat — Verzögerung im Netz)
-// (frei vorn rechts vor den Flippern; man schaut zur Rückwand, r = π)
-const LUKAS = { x: -24.0, z: -2.35, steh: { x: -24.06, z: -0.41 }, nah: 2.4, best: 8, pauseMs: 1800, glocke: 99, spaet: 450 };
+// (seit Runde 73 an der linken Wand vor der zweiten Dartscheibe, der Turm zur Wand; blick: Blickrichtung r mit dem Hammer,
+// −π/2 = zur Wand — vorher frei vorn rechts vor den Flippern mit r = π)
+const LUKAS = { x: -37.03, z: -3.1, blick: -Math.PI / 2, steh: { x: -35.09, z: -3.04 }, nah: 2.4, best: 8, pauseMs: 1800, glocke: 99, spaet: 450 };
 /** Kraftmesser (Frontend lukas.js lukasKraft — gleich halten): pendelt dreieckig 0…100, 0,9–1,3 s je Schwingung. */
 function lukasKraft(ms, seed) {
   if (!(ms >= 0)) return 0;
@@ -384,6 +418,15 @@ const FALL_MS = 1500;
 // Springen (Leertaste): frühestens so lange nach dem letzten Absprung. Schwebt die Tanzfläche über dem Dach, ist der
 // Sprung „leicht“ (wenig Schwerkraft) — die Bahn rechnet jeder Browser selbst (Frontend: scene/saalSzene.js SPRUNG).
 const SPRUNG_MS = 300;
+// Hüpfburg im Hof (Runde 71, Nutzer: „Hüpfburg … wirklich bouncy“): Mit Schwung (Leertaste) hüpft man von Mal zu Mal
+// höher; die Höhe jedes Hüpfers über der Grundhöhe meldet der eigene Browser (pk:huepf), der Server reicht sie weiter.
+// Polster wie HUEPFBURG in Frontend/src/pages/Partykeller/huepfburg.js (Test vergleicht), mit etwas Rand für Verzug;
+// max wie HUEPFEN.max dort. Nicht öfter als alle ms (ein Hüpfer dauert mindestens 0,8 s).
+const HUEPFBURG = { x0: -42.2, x1: -36.2, z0: 14.6, z1: 19.0, rand: 0.6, max: 4.5, ms: 250 };
+// Fotobox (Runde 69, pk:foto): Kabine wie FOTOBOX in Frontend/src/pages/Partykeller/fotobox.js (x ± breit/2, z0…z1);
+// ein Ablauf dauert dort FOTO_S ≈ 9,1 s — so lange löst dieselbe Person nicht noch einmal für die Fotowand aus
+const FOTO_KABINE = { x0: -15.2, x1: -11.2, z0: 11.4, z1: 13.85 };
+const FOTO_PAUSE_MS = 9000;
 // Gogo-Käfige bei „Dach auf“: ab so lange nach dem Auslösen gelten sie als abgehoben (dann ist das Dach offen und die
 // Tanzfläche hebt ab — Frontend: flug.js FLUG.steigen[0])
 const KAEFIG_AB_MS = 8000;
@@ -447,11 +490,16 @@ const UEBERLADUNG_VORLAUF_MS = 700; // so viel später geht bei allen zugleich d
  */
 // andenken: Set der Andenken, die die Person hat (TEILE_ANDENKEN — nur die darf sie tragen; der Betreiber alle)
 // monate: Monate mit VIP-Pass (treue.js TEILE_TREUE — Treue-Stücke gibt es erst ab ihrem Monat und nur mit laufendem Pass)
-function sauberTeile(roh, admin = false, vip = false, besitz = null, andenken = null, monate = 0) {
+// geschenke: Set der Geschenke vom Betreiber, die die Person hat (TEILE_GESCHENK — Runde 69; der Betreiber alle)
+function sauberTeile(roh, admin = false, vip = false, besitz = null, andenken = null, monate = 0, geschenke = null) {
   const r = roh && typeof roh === "object" ? roh : {};
   const aus = {};
   for (const [platz, max] of Object.entries(TEILE)) {
     const nr = Number.isInteger(r[platz]) && r[platz] >= 0 && r[platz] <= max && (admin || !TEILE_NUR_ADMIN.has(platz)) ? r[platz] : 0;
+    if (platz === "geschenk") {
+      aus[platz] = nr && (admin || geschenke?.has?.(TEILE_GESCHENK[nr])) ? nr : 0;
+      continue;
+    }
     const treueAb = treue.treueAb(platz, nr);
     if (treueAb) {
       aus[platz] = admin || (vip && monate >= treueAb) ? nr : 0;
@@ -500,7 +548,10 @@ const KK_MINUTE_MS = 60_000;
 const KK_AKTIV_MS = 3 * 60_000;
 
 // andenkenSpeicher: Andenken je Konto über den Abend hinaus (andenken.js) oder null — dann nur für den Abend
-function createKeller({ send, now = Date.now, random = Math.random, sprachZugang = () => null, wertungen = null, ortBuendelMs = 0, spielzeit = null, andenkenSpeicher = null }) {
+// geschenkeSpeicher: Geschenke vom Betreiber je Konto (geschenke.js, Runde 69) oder null — dann nur für den Abend
+// trinkgeld: (kontoId, menge) → { gutgeschrieben, stand } — Trinkgeld der Barkeeper-Schicht als Kronkorken (Runde 78);
+//   ohne zählt es nur als Punkte für die Abrechnung
+function createKeller({ send, now = Date.now, random = Math.random, sprachZugang = () => null, wertungen = null, ortBuendelMs = 0, spielzeit = null, andenkenSpeicher = null, geschenkeSpeicher = null, trinkgeld = null }) {
   const rooms = new Map(); // code -> room
   const sockets = new Map(); // socketId -> { code, token }
 
@@ -527,7 +578,7 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
     return room ? { room, person: personVon(room, e.token) } : null;
   }
 
-  const oeffentlich = (x) => ({ id: x.id, name: x.name, skin: x.skin, connected: x.connected, admin: !!x.admin, pass: !!x.pass, vip: !!x.vip, vipStufe: x.vip ? treue.stufeVon(x.vipMonate) || 1 : 0, ort: x.ort, tablet: x.tablet, stab: x.stab, rausch: x.rausch, tanz: x.tanz, tanzTempo: x.tanzTempo, glas: x.glas, sitz: x.sitz, bauch: x.bauch, gemalt: x.gemalt, teile: x.teile, folgt: x.folgt, stange: x.stange, hockey: x.hockey, geraet: x.geraet, arm: x.arm, kuss: x.kuss, doener: x.doener, marsh: x.marsh ? { roest: x.marsh.roest, halt: x.marsh.halt } : null, sprach: !!x.sprach && !x.hoert, hoert: !!x.hoert, bett: !!x.bett, kreuz: !!x.kreuz, haltung: x.haltung || null, tier: Number.isInteger(x.tier) ? x.tier : null, fessel: x.fessel && x.fessel.bis > now() ? { von: x.fessel.von, bis: x.fessel.bis } : null, bulle: x.bulle ? { ab: x.bulle.ab, seed: x.bulle.seed } : null, rad: x.rad && x.rad.bis > now() ? { ...x.rad } : null });
+  const oeffentlich = (x) => ({ id: x.id, name: x.name, skin: x.skin, connected: x.connected, admin: !!x.admin, pass: !!x.pass, vip: !!x.vip, vipStufe: x.vip ? treue.stufeVon(x.vipMonate) || 1 : 0, ort: x.ort, tablet: x.tablet, stab: x.stab, rausch: x.rausch, tanz: x.tanz, tanzTempo: x.tanzTempo, glas: x.glas, sitz: x.sitz, bauch: x.bauch, gemalt: x.gemalt, teile: x.teile, folgt: x.folgt, stange: x.stange, hockey: x.hockey, geraet: x.geraet, arm: x.arm, kuss: x.kuss, doener: x.doener, speise: x.doener && x.speise ? { ...x.speise } : null, marsh: x.marsh ? { roest: x.marsh.roest, halt: x.marsh.halt } : null, sprach: !!x.sprach && !x.hoert, hoert: !!x.hoert, bett: !!x.bett, kreuz: !!x.kreuz, haltung: x.haltung || null, tier: Number.isInteger(x.tier) ? x.tier : null, fessel: x.fessel && x.fessel.bis > now() ? { von: x.fessel.von, bis: x.fessel.bis } : null, bulle: x.bulle ? { ab: x.bulle.ab, seed: x.bulle.seed } : null, rad: x.rad && x.rad.bis > now() ? { ...x.rad } : null, geister: x.geister && x.geister.bis > now() ? { ...x.geister } : null });
   const verbunden = (room) => room.leute.filter((p) => p.connected && p.socketId);
 
   function sichtFuer(room, person) {
@@ -542,6 +593,9 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
       vip: !!person.vip, // VIP-Pass am Konto: Lounge, vorn in die DJ-Schlange, Abfahrt als DJ, VIP-Stücke
       vipMonate: person.vip ? person.vipMonate || 1 : 0, // nur für einen selbst: Monate mit Pass (die anderen sehen nur die Stufe)
       andenken: [...(person.andenken || [])], // Andenken an Einsätze (GEHEIMNIS): erst dann stehen sie in der Auswahl
+      geschenke: [...(person.geschenke || [])], // Geschenke vom Betreiber (Runde 69): nur dann stehen sie in der Umkleide
+      // (nur für den Betreiber: wer welches Geschenk hat und ob es am Konto bleibt — für die Auswahl in „Leute“)
+      geschenkeVon: person.admin ? Object.fromEntries(room.leute.map((q) => [q.id, { stuecke: [...(q.geschenke || [])], konto: room.kontoVon.has(q.id) }])) : null,
       max: MAX_LEUTE,
       oeffentlich: room.oeffentlich,
       // (Verstecken im Dunkeln: der Sucher bekommt Orte von Versteckten nur aus der Nähe — verstecken.js ortFuer)
@@ -571,6 +625,9 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
       schiessBest: room.schiessBest || [], // Schießbude auf der Festwiese (Runde 59): die besten Runden ({ name, punkte })
       casino: casino.sicht(room, person), // Casino (Runde 59): eigene Jetons, Tiere, laufende Runden, Blackjack-Tisch
       versteck: verstecken.sicht(room.versteck), // Verstecken im Dunkeln (Runde 59): Tafel, Phase, Rollen, Ergebnis
+      // Geheimnis „Polizei“ (Runde 70): steht der Türsteher gefesselt da, ist sein Holster noch voll? (auch für später Kommende)
+      tuer: tuerFessel(room) ? { gefesselt: true, waffe: room.tuerFessel.waffe === null, bis: room.tuerFessel.bis } : null,
+      schicht: schichtDienst.sicht(room), // Barkeeper-Schicht (Runde 78): wer hinter der Bar steht, Zettel, Stammgäste
       serverNow: now(),
     };
   }
@@ -584,6 +641,31 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
   }
   // Casino (Runde 59): Jetons, Tischspiele, Blackjack, Preisschalter, Tresor — eigene Datei casino.js
   const casino = casinoRegeln.createCasino({ send, now, random, verbunden: (room) => verbunden(room), hinweis: (room, text) => hinweis(room, text), lebt: (room) => rooms.has(room.code), ortMelden: (room, p) => ortMelden(room, p) });
+  /**
+   * Ein Glas in die Hand (Barkeeper-Schicht, Runde 78): wie beim Bestellen an alle (pk:glas); von = wer es über den
+   * Tresen reicht (ID der Schicht, null = der Barkeeper). Der Hausdrink zeigt sich wie beim Bestellen allen.
+   */
+  function gibGlas(room, p, glas, von = null) {
+    p.glas = { ...glas, rest: GETRAENKE[glas.art].schlucke };
+    for (const q of verbunden(room)) send(q.socketId, "pk:glas", { id: p.id, glas: p.glas, neu: true, von });
+    if (glas.art === "haus") for (const q of verbunden(room)) send(q.socketId, "pk:partyfx", { art: "geheim", wer: "hausdrink", id: p.id });
+  }
+  // Barkeeper-Schicht (Runde 78): eigene Datei schicht.js
+  const schichtDienst = schichtRegeln.createSchicht({
+    send,
+    now,
+    random,
+    verbunden: (room) => verbunden(room),
+    hinweis: (room, text) => hinweis(room, text),
+    lebt: (room) => rooms.get(room.code) === room,
+    ortMelden: (room, p) => ortMelden(room, p),
+    sendenAlle: (room) => senden(room),
+    kontoVon: (room, p) => room.kontoVon.get(p.id) || null,
+    trinkgeld: (konto, menge) => (trinkgeld ? trinkgeld(konto, menge) : null),
+    gibGlas,
+    rauschVon: (p) => rauschJetzt(p.rausch, now()),
+    kannGlas: (p) => p.connected && !p.glas,
+  });
   /**
    * Abgeschlossene DJ-Wertungen am Konto merken (party.js legt sie in party.fertig ab). Das Konto steht in
    * room.kontoVon — die Person selbst kann den Saal schon verlassen haben.
@@ -659,7 +741,7 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
     room.naechsteId += 1;
     return {
       id: room.naechsteId, token, socketId, connected: true, timer: null, gesteAb: 0, wunschAb: 0, trinkAb: 0,
-      schluckAb: 0, kotzAb: 0, essAb: 0, malAb: 0, dingAb: 0, sprungAb: 0,
+      schluckAb: 0, kotzAb: 0, essAb: 0, malAb: 0, dingAb: 0, sprungAb: 0, huepfAb: 0,
       admin: false, // Betreiber der Seite (sagt die Anmeldung hinter dem Socket, nie der Browser)
       pass: false, // Pass vom Betreiber: darf die großen Events auslösen (bleibt, solange man im Saal ist)
       vip: false, // VIP-Pass (sagt die Anmeldung hinter dem Socket, nie der Browser)
@@ -670,7 +752,8 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
       geraet: null, // an einem Gerät im Spaßraum: { art: "greifer" } | { art: "kicker", seite } | { art: "flipper", nr }
       flipperAb: 0,
       dartAb: 0,
-      doener: 0, // Bisse, die vom Döner in der Hand noch übrig sind (0 = keiner)
+      doener: 0, // Bisse, die vom Essen in der Hand noch übrig sind (0 = keins) — Döner oder, was speise sagt
+      speise: null, // was man isst, wenn es kein Döner ist (Runde 84, Buden der Festwiese): { art: "zuckerwatte" | "crepe", sorte }
       marsh: null, // Marshmallow am Spieß (Dach, Runde 55): { roest: Sekunden über dem Feuer, halt: seit wann gerade (Serverzeit) | null }
       raketeAb: 0, // ab wann diese Person wieder eine Rakete zünden darf
       sprach: false, // Sprachchat: Mikrofon an (die anderen verbinden sich dann mit einem)
@@ -686,7 +769,9 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
       fessel: null, // { von, bis, ruettel }: ans Bett gefesselt (von = wer die Handschellen hat)
       ruettelAb: 0,
       zweiAb: 0, geldAb: 0, sagAb: 0,
-      glas: null, // { art, rest }: Glas in der Hand mit so vielen Schlucken darin
+      glas: null, // { art, rest, sorte?, mal? }: Glas in der Hand mit so vielen Schlucken darin (sorte: Cocktail der Schicht, mal: stärker/schwächer gemixt)
+      schicht: null, // Barkeeper-Schicht (Runde 78): { slot, seit, gedient, … } — steht hinter der Bar
+      bestellung: null, // Nummer des eigenen Zettels bei der Schicht (wartet auf sein Getränk)
       sitz: null, // Nummer des Sitzplatzes (SITZE)
       bauch: null, // { stufe, seit, schnell }: dick von Chips
       gemalt: [], // Motive, die einem im Schlaf ins Gesicht gemalt wurden
@@ -725,6 +810,7 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
     geraetAb(room, person);
     if (room.versteck) versteckAussteigen(room, person); // (Verstecken im Dunkeln: wer geht, steigt aus)
     casino.verlassen(room, person); // (Casino, Runde 59: vom Blackjack-Tisch; die Jetons gehen mit)
+    schichtDienst.verlassen(room, person); // (Runde 78: Feierabend hinter der Bar, eigener Zettel weg)
     partyRaum.verlaesst(room.party, person.id, room.leute);
     if (warHost && hostVon(room)) hinweis(room, `${hostVon(room).name} ist jetzt Gastgeber.`);
   }
@@ -754,6 +840,7 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
     treueLaden(room.leute[0], ctx);
     room.leute[0].besitz = besitzAus(ctx);
     andenkenLaden(room.leute[0], ctx);
+    geschenkeLaden(room.leute[0], ctx);
     if (ctx.kontoId) room.kontoVon.set(room.leute[0].id, String(ctx.kontoId));
     rooms.set(code, room);
     sockets.set(socketId, { code, token });
@@ -793,7 +880,8 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
       if (ctx.kontoId) room.kontoVon.set(bekannt.id, String(ctx.kontoId));
       bekannt.besitz = besitzAus(ctx);
       andenkenLaden(bekannt, ctx);
-      bekannt.teile = casino.teilePruefen(bekannt, sauberTeile(bekannt.teile, bekannt.admin, bekannt.vip, bekannt.besitz, bekannt.andenken, bekannt.vipMonate));
+      geschenkeLaden(bekannt, ctx);
+      bekannt.teile = casino.teilePruefen(bekannt, sauberTeile(bekannt.teile, bekannt.admin, bekannt.vip, bekannt.besitz, bekannt.andenken, bekannt.vipMonate, bekannt.geschenke));
     } else {
       // der Betreiber kommt auch in einen vollen Saal
       if (room.leute.length >= MAX_LEUTE && ctx.admin !== true) return { ok: false, error: `Der Partykeller ist voll (${MAX_LEUTE} Leute).`, voll: true };
@@ -803,6 +891,7 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
       treueLaden(p, ctx);
       p.besitz = besitzAus(ctx);
       andenkenLaden(p, ctx);
+      geschenkeLaden(p, ctx);
       if (ctx.kontoId) room.kontoVon.set(p.id, String(ctx.kontoId));
       room.leute.push(p);
       hinweis(room, `${p.name} ist da.`);
@@ -835,6 +924,19 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
       console.error("[partykeller] Andenken:", e?.message || e);
     }
     p.andenken = s;
+  }
+  /**
+   * Geschenke vom Betreiber (Runde 69) der Person: was sie an diesem Abend bekommen hat, dazu mit Konto alles, was am
+   * Konto steht (geschenke.js). Fällt der Speicher aus, bleibt es beim Abend.
+   */
+  function geschenkeLaden(p, ctx) {
+    const s = p.geschenke instanceof Set ? p.geschenke : new Set();
+    try {
+      if (geschenkeSpeicher && ctx?.kontoId) for (const a of geschenkeSpeicher.lies(ctx.kontoId)) s.add(a);
+    } catch (e) {
+      console.error("[partykeller] Geschenke:", e?.message || e);
+    }
+    p.geschenke = s;
   }
   /** Ein Einsatz beginnt: alle im Saal bekommen das Andenken seiner Art (einmal; mit Konto für immer). */
   function andenkenVerteilen(room, art) {
@@ -897,6 +999,7 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
         if (ak) return ak;
       }
       if (p.rad && now() < p.rad.bis) return { ok: true }; // (im Riesenrad: danach steht man am Tor)
+      if (p.geister && now() < p.geister.bis) return { ok: true }; // (in der Geisterbahn, Runde 71: danach am Ausstieg)
       if (p.bulle) return { ok: true }; // (wer auf dem Bullen sitzt, bleibt oben, bis er abfliegt)
       // Verstecken im Dunkeln: der Sucher steht fest an der Tafel, solange sich die anderen verstecken
       if (room.versteck?.phase === "verstecken" && room.versteck.sucher === p.id) return { ok: true };
@@ -956,6 +1059,17 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
             p.ort.z = runde(gz);
           }
         } else if (!dicht) p.wuerfelAb = null;
+      }
+      // Barkeeper-Schicht (Runde 78): wer Schicht hat, bleibt hinter dem Tresen; wurde man weggesetzt (Security, Sturz,
+      // eine andere Ebene …), ist Feierabend
+      if (p.schicht) {
+        const g = schichtDienst.grenze(p, p.ort.x, p.ort.z, p.ort.e || 0);
+        if (!g) schichtDienst.aus(room, p, "weg");
+        else {
+          p.ort.x = runde(g.x);
+          p.ort.z = runde(g.z);
+          p.ort.e = 0;
+        }
       }
       const n = zahl(daten.n);
       if (n !== null) p.ort.n = runde(Math.max(-1.2, Math.min(0.8, n)));
@@ -1073,6 +1187,7 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
       const art = daten.art === undefined ? "bier" : daten.art;
       if (!Object.hasOwn(GETRAENKE, art) || art === "haus") return { ok: false, error: "Das hat der Barkeeper nicht." };
       const t = now();
+      if (p.schicht) return { ok: false, error: "Du stehst hinter der Bar — erst Feierabend machen." };
       if (p.glas) return { ok: false, error: "Erst austrinken." };
       if (t < p.trinkAb) return { ok: false, error: "Einen Moment — der Barkeeper schenkt noch ein." };
       if (rauschJetzt(p.rausch, t) > RAUSCH_MAX - 1) return { ok: false, error: "Der Barkeeper schüttelt den Kopf: Du hast genug." };
@@ -1082,8 +1197,18 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
       p.bestellt = [...(p.bestellt || []), anBar2 ? `dach:${art}` : anBar3 ? `keller:${art}` : art].slice(-GEHEIM.hausdrink.length);
       const haus = p.bestellt.length === GEHEIM.hausdrink.length && p.bestellt.every((a, i) => a === GEHEIM.hausdrink[i]);
       if (haus) p.bestellt = [];
+      // Barkeeper-Schicht (Runde 78): an der großen Bar im Saal mixt, wer Schicht hat — die Bestellung wird ein Zettel
+      // (der Hausdrink kommt trotzdem: die Schicht mixt das Bestellte, der Gast bekommt den Hausdrink)
+      if (!anBar2 && !anBar3 && !anEisbar && !anWiese && schichtDienst.aktiv(room)) {
+        const b = schichtDienst.bestellen(room, p, art, daten.sorte, haus);
+        if (b.ok) p.trinkAb = t + TRINK_MS;
+        return b;
+      }
       const bekommt = haus ? "haus" : art;
-      p.glas = { art: bekommt, rest: GETRAENKE[bekommt].schlucke };
+      // (Runde 84, Nutzer 4.12.2026: „die erweiterte auswahl an getränken … bei der mainbar bestellen“) — die Cocktails der
+      // Mixstation mixt auch der Barkeeper: Sorte wie bei der Schicht (Glas und Farbe im Bild), stark wie jeder Cocktail
+      const sorte = bekommt === "cocktail" && schichtRegeln.COCKTAILS.includes(daten.sorte) ? daten.sorte : null;
+      p.glas = { art: bekommt, rest: GETRAENKE[bekommt].schlucke, ...(sorte ? { sorte } : {}) };
       for (const q of verbunden(room)) send(q.socketId, "pk:glas", { id: p.id, glas: p.glas, neu: true });
       if (haus) for (const q of verbunden(room)) send(q.socketId, "pk:partyfx", { art: "geheim", wer: "hausdrink", id: p.id });
       return { ok: true, glas: p.glas };
@@ -1122,14 +1247,36 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
       }
       p.schluckAb = t + SCHLUCK_MS;
       const trinktHaus = p.glas.art === "haus";
-      const voll = rauschJetzt(p.rausch, t) + GETRAENKE[p.glas.art].staerke;
+      // (mal: von der Schicht stärker oder schwächer gemixt — Runde 78)
+      const mal = typeof p.glas.mal === "number" && p.glas.mal >= 0.5 && p.glas.mal <= 1.6 ? p.glas.mal : 1;
+      const voll = rauschJetzt(p.rausch, t) + GETRAENKE[p.glas.art].staerke * mal;
       p.rausch = { stufe: Math.round(Math.min(RAUSCH_MAX, voll) * 100) / 100, seit: t };
-      p.glas = p.glas.rest > 1 ? { art: p.glas.art, rest: p.glas.rest - 1 } : null;
+      p.glas = p.glas.rest > 1 ? { ...p.glas, rest: p.glas.rest - 1 } : null;
       for (const q of verbunden(room)) send(q.socketId, "pk:rausch", { id: p.id, ...p.rausch, glas: p.glas, serverNow: t, ...(halter ? { halter: halter.id } : {}) });
       // Hausdrink: wer davon trinkt, leuchtet eine Weile (alle sehen es)
       if (trinktHaus) for (const q of verbunden(room)) send(q.socketId, "pk:partyfx", { art: "hausGlanz", id: p.id, ms: GEHEIM.glanzMs });
       // (bis 30.11.2026 kam hier ab Stufe 5,5 der Krankenwagen — jetzt holt ihn der Sturz von der VIP-Empore: absturz)
       return { ok: true, stufe: p.rausch.stufe };
+    });
+  }
+
+  /**
+   * Barkeeper-Schicht (Runde 78, schicht.js): an | aus | servieren { nr, drink } | tut { was }. Hinter die Bar geht nur,
+   * wer im Saal vor der großen Bar steht (nicht im Anbau, nicht oben) und frei ist (nicht sitzend, nicht an einem Gerät,
+   * nicht beim Verstecken).
+   */
+  function schicht(socketId, daten = {}) {
+    return mitPerson(socketId, (room, p) => {
+      if (daten.art === "an" && !p.schicht) {
+        const o = p.ort;
+        const vorBar = !!o && !(o.e || 0) && o.x <= 20.15 && o.x >= BAR_ZONE.x0 && o.z >= BAR_ZONE.z0 && o.z <= BAR_ZONE.z1;
+        if (!vorBar) return { ok: false, error: "Dafür musst du an die große Bar im Saal." };
+        if (!steht(p) || p.haltung) return { ok: false, error: "Steh erst auf." };
+        if (verstecken.spielt(room.versteck, p.id)) return { ok: false, error: "Nicht mitten im Versteckspiel." };
+        if (p.bestellung) return { ok: false, error: "Warte erst auf dein Getränk." };
+        loese(room, p);
+      }
+      return schichtDienst.aktion(room, p, daten);
     });
   }
 
@@ -1430,7 +1577,8 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
       if (p.ort && !p.ort.e) {
         const o = p.ort;
         const wer = o.x >= BAR_ZONE.x0 && o.z >= BAR_ZONE.z0 && o.z <= BAR_ZONE.z1 && GEHEIM.bar.wort.test(text) ? "bar"
-          : Math.hypot(o.x - GEHEIM.tuer.x, o.z - GEHEIM.tuer.z) <= GEHEIM.tuer.nah && GEHEIM.tuer.wort.test(text) ? "tuer"
+          // (gefesselt — Geheimnis „Polizei“, Runde 70 — kann er niemanden hinauswerfen)
+          : Math.hypot(o.x - GEHEIM.tuer.x, o.z - GEHEIM.tuer.z) <= GEHEIM.tuer.nah && GEHEIM.tuer.wort.test(text) && !tuerFessel(room, t) ? "tuer"
           : Math.hypot(o.x - aussen.DOENER.x, o.z - aussen.DOENER.z) <= GEHEIM.doener.nah && GEHEIM.doener.wort.test(text) ? "doener"
           : null;
         // „Prost“: alle in der Nähe, die ein Glas halten, heben es (der Rufer auch)
@@ -1493,8 +1641,11 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
   }
 
   /**
-   * Döner von der Bude vor der Tür: holen (art „holen“ — an der Theke, ohne einen in der Hand) und abbeißen
-   * (art „biss“). Jeder Biss macht ein Stück nüchterner; nach dem letzten ist die Hand wieder leer.
+   * Essen in der Hand: holen (art „holen“ — an der Theke, ohne etwas in der Hand) und abbeißen (art „biss“). Jeder
+   * Biss macht ein Stück nüchterner; nach dem letzten ist die Hand wieder leer.
+   * was (Runde 84): "doener" (Bude vor der Tür, Standard) | "zuckerwatte" | "crepe" (Buden in der Gasse der Festwiese,
+   * festwiese.js BUDEN_ESSEN; sorte aus deren Liste, sonst die erste). Kostet nichts — wie Döner und Getränke.
+   * pk:doener { id, rest, neu?, biss?, speise? } — speise beim Holen (null = Döner), damit alle das Richtige sehen.
    */
   function doener(socketId, daten = {}) {
     return mitPerson(socketId, (room, p) => {
@@ -1502,21 +1653,28 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
       const D = aussen.DOENER;
       if (p.sitz !== null && rauschJetzt(p.rausch, t) >= SCHLAF_AB) return { ok: false, error: "Du schläfst." };
       if (daten.art === "biss") {
-        if (!p.doener) return { ok: false, error: "Du hast keinen Döner — hol dir einen an der Bude vor der Tür." };
+        if (!p.doener) return { ok: false, error: "Du hast nichts zu essen — hol dir einen Döner an der Bude vor der Tür." };
         if (t < p.essAb) return { ok: true, still: true };
         p.essAb = t + D.bissMs;
         p.doener -= 1;
+        const nuechtern = p.speise ? festwiese.BUDEN_ESSEN[p.speise.art].nuechtern : D.nuechtern;
         const stufe = rauschJetzt(p.rausch, t);
-        if (stufe > 0) p.rausch = { stufe: Math.round(Math.max(0, stufe - D.nuechtern) * 100) / 100, seit: t };
+        if (stufe > 0 && nuechtern > 0) p.rausch = { stufe: Math.round(Math.max(0, stufe - nuechtern) * 100) / 100, seit: t };
+        if (!p.doener) p.speise = null;
         for (const q of verbunden(room)) send(q.socketId, "pk:doener", { id: p.id, rest: p.doener, biss: true, rausch: p.rausch, serverNow: t });
         return { ok: true, rest: p.doener };
       }
+      const was = daten.was === undefined || daten.was === "doener" ? "doener" : daten.was;
+      const B = was === "doener" ? null : Object.hasOwn(festwiese.BUDEN_ESSEN, was) ? festwiese.BUDEN_ESSEN[was] : undefined;
+      if (B === undefined) return { ok: false, error: "Das gibt es hier nicht." };
       if (!steht(p)) return { ok: false, error: "Dafür musst du stehen." };
-      if (!p.ort || Math.hypot(p.ort.x - D.x, p.ort.z - D.z) > D.nah) return { ok: false, error: "Geh an die Dönerbude vor der Tür." };
+      if (!B && (!p.ort || Math.hypot(p.ort.x - D.x, p.ort.z - D.z) > D.nah)) return { ok: false, error: "Geh an die Dönerbude vor der Tür." };
+      if (B && (!p.ort || (p.ort.e || 0) || Math.hypot(p.ort.x - B.x, p.ort.z - B.z) > B.nah)) return { ok: false, error: `Geh an die ${was === "crepe" ? "Crêpe-Bude" : "Zuckerwatte-Bude"} auf der Festwiese.` };
       if (p.doener) return { ok: false, error: "Iss erst auf." };
-      p.doener = D.bisse;
-      for (const q of verbunden(room)) send(q.socketId, "pk:doener", { id: p.id, rest: p.doener, neu: true });
-      return { ok: true, rest: p.doener };
+      p.doener = B ? B.bisse : D.bisse;
+      p.speise = B ? { art: was, sorte: B.sorten.includes(daten.sorte) ? daten.sorte : B.sorten[0] } : null;
+      for (const q of verbunden(room)) send(q.socketId, "pk:doener", { id: p.id, rest: p.doener, neu: true, ...(p.speise ? { speise: { ...p.speise } } : {}) });
+      return { ok: true, rest: p.doener, speise: p.speise };
     });
   }
 
@@ -1702,6 +1860,11 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
    * Zwei Browser verabreden ihre Verbindung: Angebot, Antwort und Wege (daten: { sdp } oder { ice }) werden nur an die
    * genannte Person weitergereicht — und nur, wenn beide ihr Mikrofon an haben.
    */
+  /** Lied-Verlauf des Saals fürs Tablet (Runde 85): das neueste zuerst — das laufende Lied steht mit drin. */
+  function verlauf(socketId) {
+    return mitPerson(socketId, (room) => ({ ok: true, liste: partyRaum.verlaufFuer(room.party), nr: room.party.video ? room.party.video.nr : null }));
+  }
+
   function signal(socketId, daten = {}) {
     return mitPerson(socketId, (room, p) => {
       const q = room.leute.find((x) => x.id === daten.an && x.connected && x.socketId);
@@ -1952,7 +2115,7 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
       if (gewinn) {
         // das Tier landet in der rechten Hand (statt dem, was man dort hielt) — wie eine Sache vom Ort
         if (!wer.genommen.includes(gewinn)) wer.genommen.push(gewinn);
-        wer.teile = sauberTeile({ ...wer.teile, ding: gewinn }, wer.admin, wer.vip, wer.besitz, wer.andenken, wer.vipMonate);
+        wer.teile = sauberTeile({ ...wer.teile, ding: gewinn }, wer.admin, wer.vip, wer.besitz, wer.andenken, wer.vipMonate, wer.geschenke);
         for (const q of verbunden(room)) send(q.socketId, "pk:status", { id: wer.id, tablet: wer.tablet, stab: wer.stab, teile: wer.teile });
         if (wer.socketId) send(wer.socketId, "pk:gewinn", { ding: gewinn });
         for (const q of verbunden(room)) if (q !== wer) send(q.socketId, "pk:hinweis", { text: `${wer.name} hat ein Kuscheltier aus dem Greifautomaten gezogen!` });
@@ -2459,9 +2622,10 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
       if (daten.teile !== undefined) {
         // (der Besitz frisch vom Laden: wer gerade für Kronkorken gekauft hat, trägt es sofort)
         if (typeof ctx.ladenBesitz === "function") p.besitz = besitzAus(ctx);
-        const teile = sauberTeile(daten.teile, p.admin, p.vip, p.besitz, p.andenken, p.vipMonate);
+        const teile = sauberTeile(daten.teile, p.admin, p.vip, p.besitz, p.andenken, p.vipMonate, p.geschenke);
         // Kippe, Peitsche, Handschellen: nur, wer sie an ihrem Ort genommen hat (sonst bleibt die Hand leer)
-        if ((DING_ORT[teile.ding] || TEILE_GEWINN.has(teile.ding)) && !p.genommen.includes(teile.ding)) teile.ding = 0;
+        // (die Pistole des Türstehers ebenso: nur, wer sie ihm abgenommen hat — Runde 70)
+        if ((DING_ORT[teile.ding] || TEILE_GEWINN.has(teile.ding) || teile.ding === PISTOLE) && !p.genommen.includes(teile.ding)) teile.ding = 0;
         // die Ledermaske: nur, wer sie am Haken im roten Zimmer aufgesetzt hat
         if (KOPF_ORT[teile.kopf] && !p.maske) teile.kopf = 0;
         // das Tier auf der Schulter: nur, wer es am Preisschalter im Casino gekauft hat (Runde 59)
@@ -2522,14 +2686,126 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
       if (p.teile.ding !== 8) return { ok: false, error: "Du hast keine Kippe in der Hand." };
       if (!p.ort || p.ort.e || Math.hypot(p.ort.x - GEHEIM.tuer.x, p.ort.z - GEHEIM.tuer.z) > GEHEIM.tuer.nah) return { ok: false, error: "Geh näher zum Türsteher." };
       const t = now();
+      if (tuerFessel(room, t)) return { ok: false, error: "Der Türsteher hat gerade keine Hand frei." };
       if (t < (room.kippeAb || 0)) return { ok: false, error: "Der Türsteher raucht noch." };
       room.kippeAb = t + GEHEIM.kippeMs;
+      // (so lange ist er weg: tanzen und die zwei Wege durch die Tür — so lange lässt er sich auch nicht fesseln)
+      room.steherWegBis = t + GEHEIM.tanzMs + 6000;
       p.teile = { ...p.teile, ding: 0 };
       p.genommen = p.genommen.filter((nr) => nr !== 8); // weggegeben: für die nächste wieder zum Aschenbecher
       for (const q of verbunden(room)) send(q.socketId, "pk:partyfx", { art: "geheim", wer: "tuerTanz", id: p.id, ms: GEHEIM.tanzMs });
       senden(room);
       return { ok: true };
     });
+  }
+
+  /** Steht der Türsteher gerade gefesselt da? → room.tuerFessel oder null */
+  function tuerFessel(room, t = now()) {
+    const f = room.tuerFessel;
+    return f && t < f.bis ? f : null;
+  }
+  /** Geheimnis „Polizei“ vorbei: Der Türsteher ist frei, die Pistole kommt aus der Hand, die sie hält (Runde 70). */
+  function tuerFesselEnde(room) {
+    const f = room.tuerFessel;
+    if (room.tuerTimer) clearTimeout(room.tuerTimer);
+    room.tuerTimer = null;
+    if (!f) return;
+    room.tuerFessel = null;
+    const text = f.polizei ? "Die Polizei hat dir die Pistole abgenommen." : "Der Türsteher hat sich befreit und seine Pistole zurückgeholt.";
+    for (const q of room.leute) {
+      if (q.teile?.ding !== PISTOLE) continue;
+      q.teile = { ...q.teile, ding: 0 };
+      q.genommen = q.genommen.filter((nr) => nr !== PISTOLE);
+      for (const x of verbunden(room)) if (x !== q) send(x.socketId, "pk:status", { id: q.id, tablet: q.tablet, stab: q.stab, teile: q.teile });
+      // (der eigene Browser trägt seine Sachen selbst — er erfährt so, dass die Hand jetzt leer ist)
+      if (q.connected && q.socketId) send(q.socketId, "pk:dingWeg", { ding: PISTOLE, text });
+    }
+    senden(room);
+  }
+  /** Das Ende der Fesselung planen (room.tuerFessel.bis). */
+  function tuerFesselPlanen(room) {
+    if (room.tuerTimer) clearTimeout(room.tuerTimer);
+    const f = room.tuerFessel;
+    if (!f) return;
+    room.tuerTimer = setTimeout(() => {
+      room.tuerTimer = null;
+      if (rooms.get(room.code) !== room || room.tuerFessel !== f) return;
+      tuerFesselEnde(room);
+    }, Math.max(0, f.bis - now()) + 20);
+    room.tuerTimer.unref?.();
+  }
+
+  /**
+   * Geheimnis „Polizei“ (Runde 70) am Türsteher, art: „fesseln“ (mit den Handschellen in der Hand) oder „waffe“ (ist er
+   * gefesselt, ihm die Pistole aus dem Holster ziehen). Den Schuss gibt es mit F (ding → schuss).
+   */
+  function steher(socketId, daten = {}) {
+    return mitPerson(socketId, (room, p) => {
+      const t = now();
+      const G = GEHEIM.tuer;
+      if (!p.ort || p.ort.e || Math.hypot(p.ort.x - G.x, p.ort.z - G.z) > G.nah) return { ok: false, error: "Geh näher zum Türsteher." };
+      if (!steht(p)) return { ok: false, error: "Dafür musst du stehen." };
+      const f = tuerFessel(room, t);
+      const allen = (q) => {
+        for (const x of verbunden(room)) if (x !== q) send(x.socketId, "pk:status", { id: q.id, tablet: q.tablet, stab: q.stab, teile: q.teile });
+      };
+      if (daten.art === "fesseln") {
+        if (p.teile.ding !== 13) return { ok: false, error: "Dafür brauchst du Handschellen." };
+        if (f) return { ok: false, error: "Der Türsteher ist schon gefesselt." };
+        if (t < (room.steherWegBis || 0)) return { ok: false, error: "Der Türsteher ist gerade nicht an der Tür." };
+        // (während eines Einsatzes stehen Wagen und Truppe vor der Tür — dann nicht)
+        if ((room.razzia && t < room.razzia.ab + RAZZIA_MS) || room.einsatzKommt) return { ok: false, error: "Nicht jetzt — die Polizei ist schon da." };
+        room.tuerFessel = { von: p.id, ab: t, bis: t + TUER_FESSEL_MS, waffe: null, schuss: false };
+        // die Handschellen bleiben am Türsteher: für die nächsten wieder ans Gestell im roten Zimmer
+        p.teile = { ...p.teile, ding: 0 };
+        p.genommen = p.genommen.filter((nr) => nr !== 13);
+        allen(p);
+        tuerFesselPlanen(room);
+        // (erst der Stand, dann der Moment: so sieht jeder Browser ihn gefesselt, wenn das Klicken kommt)
+        senden(room);
+        for (const q of verbunden(room)) send(q.socketId, "pk:partyfx", { art: "geheim", wer: "tuerFessel", id: p.id });
+        return { ok: true, ding: 0 };
+      }
+      if (daten.art === "waffe") {
+        if (!f) return { ok: false, error: "Die Pistole gibt er nicht freiwillig her." };
+        if (f.waffe !== null) return { ok: false, error: "Das Holster ist leer." };
+        const teile = sauberTeile({ ...p.teile, ding: PISTOLE }, p.admin, p.vip, p.besitz, p.andenken, p.vipMonate, p.geschenke);
+        if (teile.ding !== PISTOLE) return { ok: false, error: "Das gibt es nur mit VIP-Pass." };
+        f.waffe = p.id;
+        if (!p.genommen.includes(PISTOLE)) p.genommen.push(PISTOLE);
+        p.teile = teile;
+        allen(p);
+        senden(room);
+        for (const q of verbunden(room)) send(q.socketId, "pk:partyfx", { art: "geheim", wer: "tuerWaffe", id: p.id });
+        return { ok: true, ding: PISTOLE };
+      }
+      return { ok: false, error: "Das kenne ich nicht." };
+    });
+  }
+
+  /**
+   * Der Schuss in die Luft (F mit der Pistole, Runde 70): alle hören und sehen ihn, wer in der Nähe steht, zuckt. Ist
+   * Platz für einen Einsatz, kommt die Polizei; sonst befreit sich der Türsteher bald und nimmt die Pistole zurück.
+   */
+  function schuss(room, p, t) {
+    const f = tuerFessel(room, t);
+    if (!f || f.waffe !== p.id || f.schuss) return { ok: false, error: "Klick. Das Magazin ist leer." };
+    f.schuss = true;
+    p.dingAb = t + DING_MS;
+    const nah = room.leute.filter((q) => q !== p && q.connected && q.ort && (q.ort.e || 0) === (p.ort?.e || 0) && p.ort && Math.hypot(q.ort.x - p.ort.x, q.ort.z - p.ort.z) <= SCHUSS_ZUCK).map((q) => q.id);
+    for (const q of verbunden(room)) send(q.socketId, "pk:ding", { id: p.id, ding: PISTOLE, zucken: nah });
+    if (einsatzFrei(room, t)) {
+      hinweis(room, "Ein Schuss vor dem Club! Die Polizei ist unterwegs.");
+      einsatzGleich(room, "polizei", SCHUSS_VOR_MS);
+      // (einsatzStarten setzt das Ende genau auf das Hereinstürmen; bis dahin bleibt er sicher gefesselt)
+      f.bis = t + SCHUSS_VOR_MS + TUER_FREI_NACH_MS + 1000;
+    } else {
+      const min = Math.ceil(Math.max(0, (room.einsatzAb || 0) - t) / 60000);
+      if (p.socketId) send(p.socketId, "pk:hinweis", { text: min > 0 ? `Der Schuss hallt durch die Straße — aber die Polizei hat gerade woanders zu tun (noch ${min} min).` : "Der Schuss hallt durch die Straße — aber gerade kommt keine Polizei." });
+      f.bis = t + TUER_FREI_OHNE_MS;
+    }
+    tuerFesselPlanen(room);
+    return { ok: true };
   }
 
   /**
@@ -2544,7 +2820,7 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
         if (!steht(p)) return { ok: false, error: "Dafür musst du stehen." };
         if (!p.ort || (p.ort.e || 0) !== k.e || Math.hypot(p.ort.x - k.x, p.ort.z - k.z) > k.nah) return { ok: false, error: `Geh näher heran, um die ${k.name} zu nehmen.` };
         const ab = p.teile.kopf === daten.kopf;
-        const teile = sauberTeile({ ...p.teile, kopf: ab ? 0 : daten.kopf }, p.admin, p.vip, p.besitz, p.andenken, p.vipMonate);
+        const teile = sauberTeile({ ...p.teile, kopf: ab ? 0 : daten.kopf }, p.admin, p.vip, p.besitz, p.andenken, p.vipMonate, p.geschenke);
         if (!ab && teile.kopf !== daten.kopf) return { ok: false, error: "Das gibt es nur mit VIP-Pass." };
         p.maske = !ab;
         p.teile = teile;
@@ -2555,7 +2831,7 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
       if (!o) return { ok: false, error: "Das gibt es hier nicht." };
       if (!steht(p)) return { ok: false, error: "Dafür musst du stehen." };
       if (!p.ort || (p.ort.e || 0) !== o.e || Math.hypot(p.ort.x - o.x, p.ort.z - o.z) > o.nah) return { ok: false, error: `Geh näher heran, um die ${o.name} zu nehmen.` };
-      const teile = sauberTeile({ ...p.teile, ding: daten.ding }, p.admin, p.vip, p.besitz, p.andenken, p.vipMonate);
+      const teile = sauberTeile({ ...p.teile, ding: daten.ding }, p.admin, p.vip, p.besitz, p.andenken, p.vipMonate, p.geschenke);
       if (teile.ding !== daten.ding) return { ok: false, error: "Das gibt es nur mit VIP-Pass." };
       if (!p.genommen.includes(daten.ding)) p.genommen.push(daten.ding);
       p.teile = teile;
@@ -2853,6 +3129,41 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
   }
 
   /**
+   * Geisterbahn auf der Festwiese (Runde 71, Backend geisterbahn.js): an der Kasse E — man kommt in den nächsten Wagen,
+   * der noch einen Platz hat (zwei je Wagen; wer kurz danach kommt, setzt sich dazu). Die Wagen fahren im festen Takt;
+   * ab `ein` sitzt man im Wagen am Einstieg, um `ab` fährt er los, um `bis` steht man am Ausstieg.
+   */
+  function geister(socketId) {
+    return mitPerson(socketId, (room, p) => {
+      const t = now();
+      const K = geisterbahn.KASSE;
+      if (p.geister && t < p.geister.bis) return { ok: true, schon: true, ...p.geister };
+      if (p.rad && t < p.rad.bis) return { ok: false, error: "Erst aus dem Riesenrad aussteigen." };
+      if (!steht(p) || !p.ort || (p.ort.e || 0) !== 0 || Math.hypot(p.ort.x - K.x, p.ort.z - K.z) > K.nah + 0.4) return { ok: false, error: "In die Geisterbahn steigt man an der Kasse ein." };
+      room.geisterFahrten = (room.geisterFahrten || []).filter((f) => f.ab + geisterbahn.TAKT.fahrt * 1000 > t);
+      const pl = geisterbahn.platz(room.geisterFahrten, t);
+      if (!pl) return { ok: false, error: "Alle Wagen sind besetzt — gleich noch mal." };
+      let f = room.geisterFahrten.find((x) => x.ab === pl.ab);
+      if (!f) {
+        f = { ab: pl.ab, leute: [] };
+        room.geisterFahrten.push(f);
+      }
+      f.leute.push(p.id);
+      loese(room, p);
+      p.geister = { ab: pl.ab, bis: pl.bis, ein: pl.ein, platz: pl.platz, wagen: pl.wagen };
+      for (const q of verbunden(room)) send(q.socketId, "pk:partyfx", { art: "geister", id: p.id, ...p.geister, serverNow: t });
+      const aus = setTimeout(() => {
+        if (!rooms.has(room.code) || !p.geister || p.geister.bis !== pl.bis) return;
+        p.geister = null;
+        p.ort = { x: runde(geisterbahn.AUS.x + pl.platz * 0.9), z: geisterbahn.AUS.z, r: 0, e: 0 }; // (Blick zum Platz)
+        senden(room);
+      }, pl.bis - t);
+      aus.unref?.();
+      return { ok: true, ...p.geister };
+    });
+  }
+
+  /**
    * Schießbude auf der Festwiese (Runde 59): art "start" an der Theke (einer zur Zeit), "ende" mit { treffer, punkte }.
    * Getroffen wird im Browser; der Server prüft Zahlen und Zeit (festwiese.js schiessErgebnis) und führt die Bestenliste.
    */
@@ -2883,7 +3194,7 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
       const preis = festwiese.schiessPreis(e.punkte);
       if (preis) {
         if (!p.genommen.includes(preis)) p.genommen.push(preis);
-        p.teile = sauberTeile({ ...p.teile, ding: preis }, p.admin, p.vip, p.besitz, p.andenken, p.vipMonate);
+        p.teile = sauberTeile({ ...p.teile, ding: preis }, p.admin, p.vip, p.besitz, p.andenken, p.vipMonate, p.geschenke);
         for (const q of verbunden(room)) send(q.socketId, "pk:status", { id: p.id, tablet: p.tablet, stab: p.stab, teile: p.teile });
         for (const q of verbunden(room)) if (q !== p) send(q.socketId, "pk:hinweis", { text: `${p.name} hat an der Schießbude ein Kuscheltier gewonnen!` });
       }
@@ -2961,7 +3272,8 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
       if (daten.art === "ab") {
         if (!g) return { ok: true };
         p.geraet = null;
-        p.ort = { x: LUKAS.steh.x, z: runde(LUKAS.steh.z + 0.5), r: runde(Math.PI), e: 0 };
+        // (einen halben Schritt zurück, weg vom Turm)
+        p.ort = { x: runde(LUKAS.steh.x - 0.5 * Math.sin(LUKAS.blick)), z: runde(LUKAS.steh.z - 0.5 * Math.cos(LUKAS.blick)), r: runde(LUKAS.blick), e: 0 };
         senden(room);
         return { ok: true, ort: p.ort };
       }
@@ -2990,7 +3302,7 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
       p.geraet = { art: "lukas", ab: t + 400, seed: Math.floor(random() * 1000) };
       p.haltung = null;
       p.tanz = null;
-      p.ort = { x: LUKAS.steh.x, z: LUKAS.steh.z, r: runde(Math.PI), e: 0 };
+      p.ort = { x: LUKAS.steh.x, z: LUKAS.steh.z, r: runde(LUKAS.blick), e: 0 };
       if (room.party.dj === p.id) partyRaum.verlaesst(room.party, p.id, room.leute);
       senden(room);
       return { ok: true, ab: p.geraet.ab, seed: p.geraet.seed };
@@ -3106,6 +3418,8 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
       if (!p.teile.ding) return { ok: false, error: "Du hast nichts in der Hand." };
       const t = now();
       if (t < p.dingAb) return { ok: true, still: true };
+      // Geheimnis „Polizei“ (Runde 70): die Pistole des Türstehers — ein Schuss in die Luft
+      if (p.teile.ding === PISTOLE) return schuss(room, p, t);
       const peitsche = p.teile.ding === 12;
       p.dingAb = t + (peitsche ? PEITSCHE.ms : DING_MS);
       // Peitsche: trifft den Nächsten, der vor einem steht oder liegt (gleiche Ebene, höchstens 60° neben der Blickrichtung)
@@ -3215,6 +3529,27 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
     room.dropTimer.unref?.();
   }
 
+  /**
+   * Hüpfburg (Runde 71): h = Höhe des Hüpfers, der gerade beginnt (m über dem Polster). Nur auf dem Polster; die Bahn
+   * rechnet jeder Browser selbst (Frontend huepfburg.js huepfStand) — ohne Meldung hüpft man dort mit der Grundhöhe.
+   */
+  function huepf(socketId, daten = {}) {
+    return mitPerson(socketId, (room, p) => {
+      const h = typeof daten?.h === "number" ? daten.h : NaN;
+      if (!Number.isFinite(h) || h <= 0) return { ok: false };
+      if (p.sitz !== null || p.stange || p.hockey !== null || p.bett || p.kreuz) return { ok: false };
+      const H = HUEPFBURG;
+      const o = p.ort;
+      if (!o || (o.e || 0) !== 0 || o.x < H.x0 - H.rand || o.x > H.x1 + H.rand || o.z < H.z0 - H.rand || o.z > H.z1 + H.rand) return { ok: false };
+      const t = now();
+      if (t < p.huepfAb) return { ok: true, still: true };
+      p.huepfAb = t + H.ms;
+      const hoch = Math.round(Math.min(H.max, h) * 100) / 100;
+      for (const q of verbunden(room)) if (q !== p) send(q.socketId, "pk:huepf", { id: p.id, h: hoch });
+      return { ok: true };
+    });
+  }
+
   /** Springen: die anderen sehen den Sprung (die Bahn rechnet jeder Browser selbst). leicht: wenig Schwerkraft — nur, solange die Tanzfläche schwebt. */
   function sprung(socketId, daten = {}) {
     return mitPerson(socketId, (room, p) => {
@@ -3233,8 +3568,29 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
   }
 
   /**
+   * Fotobox ausgelöst (Runde 69, Fotowand im Eingang): Die anderen machen dieselben vier Bilder mit ihrer eigenen Szene
+   * und hängen den Streifen an ihre Fotowand. Über den Server geht dabei kein Bild — ein geschicktes Bild ließe sich
+   * nicht prüfen, die eigene Szene zeigt nur, was im Saal wirklich steht. Nur aus der Kabine, je Person einmal je Ablauf.
+   */
+  function foto(socketId) {
+    return mitPerson(socketId, (room, p) => {
+      const o = p.ort;
+      // (etwas großzügiger als die Kabine: Der Ort kommt bis zu 100 ms nach dem Auslösen an — man läuft von vorn hinein)
+      const k = FOTO_KABINE;
+      if (!o || (o.e || 0) !== 0 || o.x < k.x0 - 0.3 || o.x > k.x1 + 0.3 || o.z < k.z0 - 0.6 || o.z > k.z1 + 0.3) return { ok: false };
+      const t = now();
+      if (t < (p.fotoAb || 0)) return { ok: true, still: true };
+      p.fotoAb = t + FOTO_PAUSE_MS;
+      for (const q of verbunden(room)) if (q !== p) send(q.socketId, "pk:foto", { id: p.id, name: p.name });
+      return { ok: true };
+    });
+  }
+
+  /**
    * Rechte des Betreibers der Seite, in jedem Saal (art): „pult“ nimmt den DJ vom Pult, „kritzel“ wischt die
-   * Kritzelwand im Klo leer. Hinauswerfen läuft über kicken.
+   * Kritzelwand im Klo leer, „pass“ gibt oder nimmt den Pass für die großen Events, „geschenk“ schenkt ein Stück, das
+   * es sonst nirgends gibt ({ person, stueck, weg?, grund? } — Runde 69; grund seit Runde 75). Hinauswerfen läuft über
+   * kicken.
    */
   function admin(socketId, daten = {}) {
     return mitPerson(socketId, (room, person) => {
@@ -3261,7 +3617,99 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
         senden(room);
         return { ok: true, pass: ziel.pass };
       }
+      // Geschenk vom Betreiber (Runde 69, geschenke.js): stueck = Nummer am Platz „geschenk“, weg: zurücknehmen. Mit Konto
+      // bleibt es für immer (geschenkeSpeicher), sonst nur für den Abend — das bekommen beide gesagt. Beim Schenken
+      // gibt es einen Moment für alle (pk:partyfx „geschenk“: Lichtkegel, Konfetti, Jubel) und eine Meldung im Saal;
+      // das Zurücknehmen erfährt nur die Person selbst.
+      // (Runde 75, Nutzer 3.12.2026: „ein richtiges Aufploppfenster … mit dem Bild, was man bekommen hat, und warum“ —
+      // grund: was der Betreiber dazuschreibt, höchstens GRUND_MAX Zeichen; nur die beschenkte Person bekommt ihn, mit
+      // dauerhaft und dem Namen des Betreibers. Ihr Fenster sagt auch, ob es bleibt — der Hinweis an sie entfällt.)
+      if (daten.art === "geschenk") {
+        const ziel = room.leute.find((p) => p.id === daten.person);
+        if (!ziel || ziel.admin) return { ok: false, error: "Diese Person ist nicht da." };
+        const art = TEILE_GESCHENK[daten.stueck];
+        if (!art) return { ok: false, error: "Dieses Geschenk gibt es nicht." };
+        if (!(ziel.geschenke instanceof Set)) ziel.geschenke = new Set();
+        const konto = room.kontoVon.get(ziel.id) || null;
+        const akk = geschenkRegeln.GESCHENK_AKK[art];
+        // dasselbe Konto kann mehrfach da sein (zweites Gerät, alte Figur nach Neuladen in einem anderen Browser, anderer
+        // Saal): Geben und Nehmen gilt für alle — sonst behielte die zweite Figur ein zurückgenommenes Stück
+        const alle = [[room, ziel]];
+        if (konto) {
+          for (const r of rooms.values()) {
+            for (const q of r.leute) if (q !== ziel && !q.admin && r.kontoVon.get(q.id) === konto) alle.push([r, q]);
+          }
+        }
+        if (daten.weg === true) {
+          if (!ziel.geschenke.has(art)) return { ok: false, error: `${ziel.name} hat ${akk} gar nicht.` };
+          try {
+            if (geschenkeSpeicher && konto) geschenkeSpeicher.nimm(konto, art);
+          } catch (e) {
+            console.error("[partykeller] Geschenk zurücknehmen:", e?.message || e);
+          }
+          const raeume = new Set();
+          for (const [r, q] of alle) {
+            if (!(q.geschenke instanceof Set) || !q.geschenke.has(art)) continue;
+            q.geschenke.delete(art);
+            // was die Person gerade trägt, gleich neu prüfen (sonst trüge sie es bis zum nächsten Umziehen weiter)
+            q.teile = casino.teilePruefen(q, sauberTeile(q.teile, q.admin, q.vip, q.besitz, q.andenken, q.vipMonate, q.geschenke));
+            if (q.connected && q.socketId) send(q.socketId, "pk:hinweis", { text: `Der Betreiber hat dir ${akk} wieder abgenommen.` });
+            raeume.add(r);
+          }
+          for (const r of raeume) senden(r);
+          return { ok: true, weg: true };
+        }
+        if (ziel.geschenke.has(art)) return { ok: false, error: `${ziel.name} hat ${akk} schon.` };
+        for (const [r, q] of alle.slice(1)) {
+          if (!(q.geschenke instanceof Set)) q.geschenke = new Set();
+          q.geschenke.add(art);
+          if (r !== room) senden(r);
+        }
+        ziel.geschenke.add(art);
+        let dauerhaft = false;
+        try {
+          if (geschenkeSpeicher && konto) {
+            geschenkeSpeicher.gib(konto, art, room.kontoVon.get(person.id) || null, now());
+            dauerhaft = true;
+          }
+        } catch (e) {
+          console.error("[partykeller] Geschenk merken:", e?.message || e);
+        }
+        // erst der Stand (mit dem Geschenk in view.geschenke), dann der Moment: Der Browser der beschenkten Person zieht es
+        // beim Moment an — kam der Stand danach, filterte er es zuerst weg, und alle sahen das Stück erst mit dem
+        // zweiten Umziehen (Hauptstrang, Runde 69: im Prüfstand ein paar Sekunden ohne Stück)
+        senden(room);
+        const grund = typeof daten.grund === "string" ? daten.grund.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, GRUND_MAX) : "";
+        for (const q of verbunden(room)) {
+          send(q.socketId, "pk:partyfx", q === ziel ? { art: "geschenk", id: ziel.id, stueck: daten.stueck, grund, dauerhaft, von: person.name } : { art: "geschenk", id: ziel.id, stueck: daten.stueck });
+        }
+        // (das Fenster der beschenkten Person hat „Danke sagen“ — danke() unten: einmal, eine Weile lang)
+        ziel.dankFuer = { art, bis: now() + DANK_MS };
+        hinweis(room, `${ziel.name} hat vom Betreiber ein Geschenk bekommen: ${geschenkRegeln.GESCHENK_NAMEN[art]}.`);
+        if (!dauerhaft && person.socketId) send(person.socketId, "pk:hinweis", { text: `${ziel.name} ist ohne Konto da — das Geschenk gilt nur für heute Abend.` });
+        return { ok: true, dauerhaft };
+      }
       return { ok: false, error: "Unbekannte Aktion." };
+    });
+  }
+
+  /**
+   * „Danke sagen“ im Fenster nach einem Geschenk (Runde 75): Jede Betreiber-Figur im Saal bekommt einen Hinweis. Nur
+   * einmal je Geschenk und nur bis DANK_MS danach — sonst ließe sich der Betreiber damit zuschütten.
+   */
+  function danke(socketId) {
+    return mitPerson(socketId, (room, person) => {
+      const d = person.dankFuer;
+      if (!d || d.bis < now()) return { ok: false, error: "Gerade gibt es nichts, wofür du danken kannst." };
+      person.dankFuer = null;
+      const text = `${person.name} sagt Danke für ${geschenkRegeln.GESCHENK_AKK[d.art]}!`;
+      let an = 0;
+      for (const q of verbunden(room)) {
+        if (!q.admin) continue;
+        send(q.socketId, "pk:hinweis", { text });
+        an += 1;
+      }
+      return { ok: true, an };
     });
   }
 
@@ -3279,7 +3727,7 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
     return mitPerson(socketId, (room, person) => {
       // Alle vier Events darf auch, wer den VIP-Pass hat und gerade auflegt (Knöpfe im Tablet am Pult)
       const vipDj = person.vip && room.party.dj === person.id;
-      // Illusionswürfel: jeder DJ am Pult (wie „Dach auf“), dazu Betreiber und Pass — eigene Regeln, siehe wuerfel()
+      // Illusionswürfel: eigene Regeln, siehe wuerfel() (schließen seit Runde 67 nur mit VIP-Pass als DJ, Betreiber, Pass)
       if (["wuerfel", "wuerfelAuf", "wuerfelWelt"].includes(daten.art)) return wuerfel(room, person, daten);
       if (daten.art === "razzia" && !person.admin) return { ok: false, error: "Die Razzia löst nur der Betreiber aus." };
       if (!person.admin && !person.pass && !vipDj) return { ok: false, error: person.vip ? "Das löst du als DJ am Pult aus." : "Dafür brauchst du den VIP-Pass (als DJ) oder einen Pass vom Betreiber." };
@@ -3429,7 +3877,8 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
   }
   /**
    * Illusionswürfel (pk:event):
-   *   wuerfel      schließen — der DJ am Pult, der Betreiber oder wer einen Pass hat; nicht, solange Tanzfläche oder
+   *   wuerfel      schließen — der DJ am Pult mit VIP-Pass (seit Runde 67, Nutzer 2.12.2026; vorher jeder DJ), der
+   *                Betreiber oder wer einen Pass hat; nicht, solange Tanzfläche oder
    *                Saal anderweitig unterwegs sind (Flug, Flut, Tornado, Einsatz, Verstecken). welt: Nummer oder −1
    *   wuerfelAuf   wieder öffnen (frühestens nach WUERFEL_FRUEH_MS; sonst von selbst nach WUERFEL_MAX_MS)
    *   wuerfelWelt  { welt } andere Welt (−1 = Automatik: wechselt alle WUERFEL_WECHSEL_MS)
@@ -3438,6 +3887,9 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
     const t = now();
     const p = room.party;
     if (!person.admin && !person.pass && p.dj !== person.id) return { ok: false, error: "Den Würfel bedient der DJ am Pult." };
+    // Schließen nur mit VIP-Pass (Runde 67). Welt wählen und öffnen darf weiter, wer gerade auflegt — auch wenn ein
+    // VIP den Würfel geschlossen und das Pult danach abgegeben hat.
+    if (daten.art === "wuerfel" && !person.admin && !person.pass && !person.vip) return { ok: false, error: "Den Illusionswürfel gibt es mit dem VIP-Pass." };
     const welt = Number.isInteger(daten.welt) && daten.welt >= 0 && daten.welt < WUERFEL_WELTEN ? daten.welt : -1;
     const laeuft = wuerfelLaeuft(p, t);
     const fertig = (text) => {
@@ -3486,6 +3938,14 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
     // extra: { ziel: { x, z } } (Feuerwehr: das Feuer) bzw. { patient: id, ziel } (Sanitäter: wer umgekippt ist)
     room.razzia = { ab: t, art: EINSATZ_ARTEN.includes(art) ? art : "polizei", ...extra };
     room.einsatzAb = t + EINSATZ_PAUSE_MS;
+    // Steht der Türsteher gefesselt da (Geheimnis „Polizei“, Runde 70), macht ihn die Polizei beim Hereinstürmen los
+    // und nimmt die Pistole mit
+    const tf = room.razzia.art === "polizei" ? tuerFessel(room, t) : null;
+    if (tf) {
+      tf.polizei = true;
+      tf.bis = t + TUER_FREI_NACH_MS;
+      tuerFesselPlanen(room);
+    }
     // (ein Einsatz stürmt durch den Saal: der Illusionswürfel geht dafür auf)
     if (wuerfelLaeuft(p, t) && p.wuerfel.bis === null && t < p.wuerfel.ab + WUERFEL_MAX_MS) {
       p.wuerfel.bis = t;
@@ -3824,6 +4284,7 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
     }
     durchsageAus(e.room, person);
     person.tablet = false;
+    schichtDienst.verlassen(e.room, person); // (Runde 78: ohne Verbindung kein Feierabend-Fenster, die Gäste warten nicht)
     if (person.timer) clearTimeout(person.timer);
     person.timer = setTimeout(() => {
       const room = rooms.get(e.room.code);
@@ -3872,12 +4333,16 @@ function createKeller({ send, now = Date.now, random = Math.random, sprachZugang
     return { raeume: rooms.size, spieler };
   }
 
-  return { erstellen, beitreten, profil, ort, geste, sprung, marsh, rakete, schwimmtier, tierSchubs, stimme, admin, event, versteck, lukas, trinken, schluck, uebergeben, anstossen, flasche, waschen, kritzeln, sitzen, aufstehen, haltung, essen, malen, ding, automat, casino: casinoAktion, kaugummi, kippe, nehmen, bett, kreuz, fesseln, absturz, rutsche, aufzug, rad, schiess, bulle, dart, greifer, kicker, flipper, security, faellt, folgen, kreis, stange, hockey, pong, billard, eishockey, status, geld, sagen, zuzweit, arm, doener, konfetti, sprach, signal, kabine,
+  return { erstellen, beitreten, profil, ort, geste, sprung, huepf, foto, marsh, rakete, schwimmtier, tierSchubs, stimme, admin, danke, event, versteck, lukas, trinken, schluck, uebergeben, anstossen, flasche, waschen, kritzeln, sitzen, aufstehen, haltung, essen, malen, ding, automat, casino: casinoAktion, kaugummi, kippe, steher, nehmen, bett, kreuz, fesseln, absturz, rutsche, aufzug, rad, geister, schiess, bulle, dart, greifer, kicker, flipper, security, faellt, folgen, kreis, stange, hockey, pong, billard, eishockey, status, geld, sagen, zuzweit, arm, doener, konfetti, sprach, signal, verlauf, kabine,
     /** Prüfstand und Tests: einen Schritt des Airhockey-Tischs von Hand rechnen. */
     _hockeySchritt: (code, dt) => rooms.get(code) && hockeySchritt(rooms.get(code), dt),
     /** Tests: einen Schritt des Kickers von Hand rechnen; das Ende einer Runde am Greifautomaten (sonst ein Zeitgeber). */
     _kickerSchritt: (code, dt) => rooms.get(code) && kickerSchritt(rooms.get(code), dt),
-    _greiferEnde: (code) => rooms.get(code) && greiferEnde(rooms.get(code)), party, durchsage, kicken, liste, verlassen, trennen, tick, stats, _rooms: rooms };
+    _greiferEnde: (code) => rooms.get(code) && greiferEnde(rooms.get(code)),
+    /** Tests: einen Takt der Barkeeper-Schicht von Hand rechnen (sonst eine Uhr je Saal, jede Sekunde). */
+    _schichtTakt: (code) => rooms.get(code) && schichtDienst.takt(rooms.get(code)),
+    _schichtUhrAus: (code) => rooms.get(code) && schichtDienst.uhrAus(rooms.get(code)),
+    schicht, party, durchsage, kicken, liste, verlassen, trennen, tick, stats, _rooms: rooms };
 }
 
-module.exports = { WUERFEL, WUERFEL_ZU_MS, WUERFEL_AUF_MS, WUERFEL_FRUEH_MS, WUERFEL_MAX_MS, WUERFEL_WECHSEL_MS, WUERFEL_PAUSE_MS, WUERFEL_WELTEN, createKeller, TEILE_KLEIDUNG, TEILE_ANDENKEN, EINSATZ_ARTEN, BRENNBAR, FEUER_VOR_MS, SANI_VOR_MS, EINSATZ_PAUSE_MS, LOSE, ABSTURZ_MS, HALTUNGEN, HALTUNG_WEG, LUKAS, lukasKraft, sauberTeile, TEILE_AB_VIP, TEILE_GEWINN, TEILE_LADEN, TEILE_LADEN_VIP, TEILE_EFFEKTE, GEHEIM, DING_ORT, KOPF_ORT, KREUZ, DARTS, GREIFER, KICKER, FLIPPER, SPASS_NEIN, BETT, FESSEL_MS, RUETTELN, RUETTEL_MS, PEITSCHE, RAZZIA_MS, RAZZIA_MUSIK_MS, BAHN_RUNTER_MS, KIPP_MS, RUTSCHE, BULLE, SECURITY, FALL_MS, DRUCKWELLE_MS, FLIEGER_MS, TORNADO_MS, FLUT_MS, UFO_MS, EVENT_PAUSE_MS, AUTOMAT, TRICHTER_NAH, ARM, GELD_NAH, GELD_MS, GELD_MAX, SAG_MS, ZWEI_NAH, ZWEI_MS, ZWEI_FRAGE_MS, KUSS_MAX, rauschJetzt, bauchJetzt, SPRUNG_MS, GEWITTER_MS, UEBERLADUNG_MS, PONG, PONG_MS, PONG_SCHLUCK, RADIERER, TEILE, DING_MS, CHIPS_ORTE, CHIPS_NAH, FOLGE_NAH, KREIS, STANGE, HOCKEY, GETRAENKE, SITZE, SITZ_NAH, KLO, KRITZEL_MAX, KRITZEL_PUNKTE, KRITZEL_FARBEN, KRITZEL_DICKEN, KRITZEL_MS, ANSTOSS_NAH, ANSTOSS_MS, FLASCHE_MS, FLASCHE_PAUSE_MS, KOTZ_AB, KOTZ_NUECHTERN, KOTZ_PAUSE_MS, PFUETZE_MS, PFUETZEN_MAX, SCHLUCK_MS, BAUCH_MAX, BAUCH_MS, BAUCH_TANZ, CHIP, ESS_MS, SCHLAF_AB, MAL_MAX, MOTIVE, MAL_MS, MAX_LEUTE, SAAL, TAENZE, TANZ_TEMPI, DJ_ZONE, DJ_PLATZ, BAR_ZONE, STAB_MAX, RAUSCH_MAX, RAUSCH_MS, TRINK_MS, GNADE_MS, LEER_NACH_MS };
+module.exports = { HUEPFBURG, PISTOLE, TUER_FESSEL_MS, SCHUSS_VOR_MS, TUER_FREI_NACH_MS, TUER_FREI_OHNE_MS, SCHUSS_ZUCK, WUERFEL, WUERFEL_ZU_MS, WUERFEL_AUF_MS, WUERFEL_FRUEH_MS, WUERFEL_MAX_MS, WUERFEL_WECHSEL_MS, WUERFEL_PAUSE_MS, WUERFEL_WELTEN, createKeller, TEILE_KLEIDUNG, TEILE_ANDENKEN, TEILE_GESCHENK, EINSATZ_ARTEN, BRENNBAR, FEUER_VOR_MS, SANI_VOR_MS, EINSATZ_PAUSE_MS, LOSE, ABSTURZ_MS, HALTUNGEN, HALTUNG_WEG, LUKAS, lukasKraft, sauberTeile, TEILE_AB_VIP, TEILE_GEWINN, TEILE_LADEN, TEILE_LADEN_VIP, TEILE_EFFEKTE, GEHEIM, DING_ORT, KOPF_ORT, KREUZ, DARTS, GREIFER, KICKER, FLIPPER, SPASS_NEIN, BETT, FESSEL_MS, RUETTELN, RUETTEL_MS, PEITSCHE, RAZZIA_MS, RAZZIA_MUSIK_MS, BAHN_RUNTER_MS, KIPP_MS, RUTSCHE, BULLE, SECURITY, FALL_MS, DRUCKWELLE_MS, FLIEGER_MS, TORNADO_MS, FLUT_MS, UFO_MS, EVENT_PAUSE_MS, AUTOMAT, TRICHTER_NAH, ARM, GELD_NAH, GELD_MS, GELD_MAX, SAG_MS, ZWEI_NAH, ZWEI_MS, ZWEI_FRAGE_MS, KUSS_MAX, rauschJetzt, bauchJetzt, SPRUNG_MS, FOTO_KABINE, FOTO_PAUSE_MS, GEWITTER_MS, UEBERLADUNG_MS, PONG, PONG_MS, PONG_SCHLUCK, RADIERER, TEILE, DING_MS, CHIPS_ORTE, CHIPS_NAH, FOLGE_NAH, KREIS, STANGE, HOCKEY, GETRAENKE, SITZE, SITZ_NAH, KLO, KRITZEL_MAX, KRITZEL_PUNKTE, KRITZEL_FARBEN, KRITZEL_DICKEN, KRITZEL_MS, ANSTOSS_NAH, ANSTOSS_MS, FLASCHE_MS, FLASCHE_PAUSE_MS, KOTZ_AB, KOTZ_NUECHTERN, KOTZ_PAUSE_MS, PFUETZE_MS, PFUETZEN_MAX, SCHLUCK_MS, BAUCH_MAX, BAUCH_MS, BAUCH_TANZ, CHIP, ESS_MS, SCHLAF_AB, MAL_MAX, MOTIVE, MAL_MS, MAX_LEUTE, SAAL, TAENZE, TANZ_TEMPI, DJ_ZONE, DJ_PLATZ, BAR_ZONE, STAB_MAX, RAUSCH_MAX, RAUSCH_MS, TRINK_MS, GNADE_MS, LEER_NACH_MS };

@@ -244,7 +244,8 @@ export function useClashSocket(user) {
     });
 
     // ── Elixir Auction ──────────────────────────────────────────────────────
-    socket.on('clash:auctionRound', (data) => { setAuctionState(data); setAuctionReveal(null); setMyBid(null); });
+    // myBid: die eigene, noch änderbare Auswahl — kommt nach einem Neuladen vom Server zurück
+    socket.on('clash:auctionRound', (data) => { setAuctionState(data); setAuctionReveal(null); setMyBid(data?.myBid || null); });
     socket.on('clash:auctionBidUpdate', ({ pendingBidCount }) =>
       setAuctionState(prev => (prev ? { ...prev, pendingBidCount } : prev)));
     socket.on('clash:auctionReveal', (data) => { setAuctionReveal(data); setAuctionState(data); });

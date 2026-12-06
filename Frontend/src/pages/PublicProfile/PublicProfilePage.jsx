@@ -11,14 +11,14 @@ import KontoBild from "../../components/KontoBild";
 import { Page, Card, Section as UiSection, Button } from "../../components/ui";
 import LanguageSwitch from "../../i18n/LanguageSwitch";
 import { useLanguage } from "../../i18n/language.js";
-import { NAV_CATEGORIES } from "../../config/navigation";
+import { NAV_ALLE } from "../../config/navigation";
 import { leagueIconUrl, leagueName } from "../ClashRoyale/data/leagueIcons";
 import { trophyArenaIcon } from "../ClashRoyale/data/trophyArenas";
 import { VISITENKARTE_TEXTE } from "./visitenkarteTexte.js";
 import { formatiereBestwert, nameIn, zahl } from "./visitenkarte.js";
 
 // Vorschaubild eines Spiels aus der Navigation (dieselben Bilder wie auf der Startseite)
-const NAV_LINKS = NAV_CATEGORIES.flatMap((c) => c.links || []);
+const NAV_LINKS = NAV_ALLE.flatMap((c) => c.links || []);
 function spielBild(pfad) {
   const l = NAV_LINKS.find((x) => x.to === pfad);
   return l?.previews?.[0]?.src || l?.thumb || null;

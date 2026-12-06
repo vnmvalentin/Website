@@ -30,6 +30,7 @@ const routesToPrerender = [
   '/clash/farbe',
   '/clash/viewer-games',
   '/clash/heute',
+  '/royallion',
   '/clash/daily',
   '/tools',
   '/contact',

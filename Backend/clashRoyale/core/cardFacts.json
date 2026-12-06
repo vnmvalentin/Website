@@ -12,7 +12,9 @@
   "archers": {
    "type": "troop",
    "elixir": 3,
-   "released": 2016
+   "released": 2016,
+   "n": 2,
+   "evo": true
   },
   "arrows": {
    "type": "spell",
@@ -32,7 +34,8 @@
    "released": 2016,
    "hp": 1152,
    "damage": 168,
-   "dps": 112
+   "dps": 112,
+   "evo": true
   },
   "balloon": {
    "type": "troop",
@@ -41,7 +44,8 @@
    "hp": 1679,
    "damage": 640,
    "dps": 320,
-   "win": 5
+   "win": 5,
+   "hero": true
   },
   "bandit": {
    "type": "troop",
@@ -63,7 +67,8 @@
      "Schaden gegen Truppen, ohne Kronenturm-Schaden",
      "Damage to troops, not crown towers"
     ]
-   }
+   },
+   "hero": true
   },
   "barbarian-hut": {
    "type": "building",
@@ -93,7 +98,9 @@
    "released": 2016,
    "hp": 716,
    "damage": 192,
-   "dps": 137
+   "dps": 137,
+   "n": 5,
+   "evo": true
   },
   "bats": {
    "type": "troop",
@@ -101,7 +108,9 @@
    "released": 2017,
    "hp": 81,
    "damage": 81,
-   "dps": 62
+   "dps": 62,
+   "n": 5,
+   "evo": true
   },
   "battle-healer": {
    "type": "troop",
@@ -133,7 +142,8 @@
      "Ram, without charge"
     ]
    },
-   "win": 13
+   "win": 13,
+   "evo": true
   },
   "berserker": {
    "type": "troop",
@@ -141,7 +151,8 @@
    "released": 2025,
    "hp": 896,
    "damage": 102,
-   "dps": 170
+   "dps": 170,
+   "hero": true
   },
   "bomb-tower": {
    "type": "building",
@@ -157,7 +168,8 @@
    "released": 2016,
    "hp": 304,
    "damage": 225,
-   "dps": 125
+   "dps": 125,
+   "evo": true
   },
   "boss-bandit": {
    "type": "troop",
@@ -175,7 +187,8 @@
    "hp": 2081,
    "damage": 289,
    "dps": 116,
-   "tank": true
+   "tank": true,
+   "hero": true
   },
   "cannon": {
    "type": "building",
@@ -183,7 +196,8 @@
    "released": 2016,
    "hp": 824,
    "damage": 212,
-   "dps": 212
+   "dps": 212,
+   "evo": true
   },
   "cannon-cart": {
    "type": "troop",
@@ -205,7 +219,8 @@
    "hp": 1200,
    "damage": 266,
    "dps": 190,
-   "tank": true
+   "tank": true,
+   "hero": true
   },
   "dart-goblin": {
    "type": "troop",
@@ -213,7 +228,8 @@
    "released": 2017,
    "hp": 261,
    "damage": 156,
-   "dps": 195
+   "dps": 195,
+   "evo": true
   },
   "earthquake": {
    "type": "spell",
@@ -239,7 +255,8 @@
      "pro Treffer, ×3 je Angriff",
      "per hit, ×3 per attack"
     ]
-   }
+   },
+   "evo": true
   },
   "electro-giant": {
    "type": "troop",
@@ -249,7 +266,8 @@
    "damage": 163,
    "dps": 91,
    "win": 17,
-   "tank": true
+   "tank": true,
+   "evo": true
   },
   "electro-spirit": {
    "type": "troop",
@@ -270,7 +288,8 @@
      "pro Treffer, ×2 je Angriff",
      "per hit, ×2 per attack"
     ]
-   }
+   },
+   "hero": true
   },
   "elite-barbarians": {
    "type": "troop",
@@ -278,7 +297,9 @@
    "released": 2016,
    "hp": 1341,
    "damage": 384,
-   "dps": 274
+   "dps": 274,
+   "n": 2,
+   "evo": true
   },
   "elixir-collector": {
    "type": "building",
@@ -322,7 +343,8 @@
      "pro Treffer, ×2 je Angriff",
      "per hit, ×2 per attack"
     ]
-   }
+   },
+   "evo": true
   },
   "fire-spirit": {
    "type": "troop",
@@ -355,7 +377,8 @@
      "pro Treffer, ×5 je Angriff",
      "per hit, ×5 per attack"
     ]
-   }
+   },
+   "evo": true
   },
   "fisherman": {
    "type": "troop",
@@ -395,7 +418,8 @@
      "Ofen",
      "Furnace"
     ]
-   }
+   },
+   "evo": true
   },
   "giant": {
    "type": "troop",
@@ -405,7 +429,9 @@
    "damage": 253,
    "dps": 169,
    "win": 2,
-   "tank": true
+   "tank": true,
+   "evo": true,
+   "hero": true
   },
   "giant-skeleton": {
    "type": "troop",
@@ -426,7 +452,8 @@
      "Schaden gegen Truppen, ohne Kronenturm-Schaden",
      "Damage to troops, not crown towers"
     ]
-   }
+   },
+   "evo": true
   },
   "goblin-barrel": {
    "type": "spell",
@@ -441,7 +468,8 @@
      "Damage to troops, not crown towers"
     ]
    },
-   "win": 10
+   "win": 10,
+   "evo": true
   },
   "goblin-cage": {
    "type": "building",
@@ -463,7 +491,8 @@
      "Kobold-Schläger",
      "Goblin Brawler"
     ]
-   }
+   },
+   "evo": true
   },
   "goblin-curse": {
    "type": "spell",
@@ -500,7 +529,8 @@
      "Goblins"
     ]
    },
-   "win": 16
+   "win": 16,
+   "evo": true
   },
   "goblin-gang": {
    "type": "troop",
@@ -546,7 +576,8 @@
     ]
    },
    "win": 20,
-   "tank": true
+   "tank": true,
+   "evo": true
   },
   "goblin-hut": {
    "type": "building",
@@ -585,7 +616,9 @@
    "released": 2016,
    "hp": 202,
    "damage": 125,
-   "dps": 114
+   "dps": 114,
+   "n": 4,
+   "hero": true
   },
   "goblinstein": {
    "type": "troop",
@@ -664,7 +697,8 @@
    "released": 2016,
    "hp": 81,
    "damage": 117,
-   "dps": 117
+   "dps": 117,
+   "n": 3
   },
   "heal-spirit": {
    "type": "troop",
@@ -694,7 +728,8 @@
      "pro Treffer, ×10 je Angriff",
      "per hit, ×10 per attack"
     ]
-   }
+   },
+   "evo": true
   },
   "ice-golem": {
    "type": "troop",
@@ -703,14 +738,16 @@
    "hp": 1315,
    "damage": 84,
    "dps": 34,
-   "tank": true
+   "tank": true,
+   "hero": true
   },
   "ice-spirit": {
    "type": "troop",
    "elixir": 1,
    "released": 2016,
    "hp": 215,
-   "damage": 110
+   "damage": 110,
+   "evo": true
   },
   "ice-wizard": {
    "type": "troop",
@@ -718,13 +755,15 @@
    "released": 2016,
    "hp": 688,
    "damage": 89,
-   "dps": 52
+   "dps": 52,
+   "hero": true
   },
   "inferno-dragon": {
    "type": "troop",
    "elixir": 4,
    "released": 2016,
-   "hp": 1295
+   "hp": 1295,
+   "evo": true
   },
   "inferno-tower": {
    "type": "building",
@@ -739,7 +778,9 @@
    "hp": 1766,
    "damage": 202,
    "dps": 168,
-   "tank": true
+   "tank": true,
+   "evo": true,
+   "hero": true
   },
   "lava-hound": {
    "type": "troop",
@@ -805,7 +846,8 @@
    "released": 2016,
    "hp": 1282,
    "damage": 256,
-   "dps": 320
+   "dps": 320,
+   "evo": true
   },
   "magic-archer": {
    "type": "troop",
@@ -813,7 +855,8 @@
    "released": 2018,
    "hp": 529,
    "damage": 133,
-   "dps": 121
+   "dps": 121,
+   "hero": true
   },
   "mega-knight": {
    "type": "troop",
@@ -822,7 +865,8 @@
    "hp": 3993,
    "damage": 268,
    "dps": 158,
-   "tank": true
+   "tank": true,
+   "evo": true
   },
   "mega-minion": {
    "type": "troop",
@@ -830,7 +874,8 @@
    "released": 2016,
    "hp": 837,
    "damage": 312,
-   "dps": 208
+   "dps": 208,
+   "hero": true
   },
   "mighty-miner": {
    "type": "troop",
@@ -851,7 +896,8 @@
   "mini-pekka": {
    "type": "troop",
    "elixir": 4,
-   "released": 2016
+   "released": 2016,
+   "hero": true
   },
   "minion-giant": {
    "type": "troop",
@@ -863,17 +909,21 @@
   "minion-horde": {
    "type": "troop",
    "elixir": 5,
-   "released": 2016
+   "released": 2016,
+   "n": 6,
+   "evo": true
   },
   "minions": {
    "type": "troop",
    "elixir": 3,
-   "released": 2016
+   "released": 2016,
+   "n": 3
   },
   "mirror": {
    "type": "spell",
    "elixir": 0,
-   "released": 2016
+   "released": 2016,
+   "evo": true
   },
   "monk": {
    "type": "troop",
@@ -891,7 +941,8 @@
    "hp": 1369,
    "damage": 266,
    "dps": 53,
-   "win": 8
+   "win": 8,
+   "evo": true
   },
   "mother-witch": {
    "type": "troop",
@@ -921,7 +972,9 @@
    "released": 2016,
    "hp": 721,
    "damage": 217,
-   "dps": 217
+   "dps": 217,
+   "evo": true,
+   "hero": true
   },
   "night-witch": {
    "type": "troop",
@@ -952,7 +1005,8 @@
    "hp": 3760,
    "damage": 842,
    "dps": 468,
-   "tank": true
+   "tank": true,
+   "evo": true
   },
   "phoenix": {
    "type": "troop",
@@ -988,7 +1042,8 @@
    "released": 2016,
    "hp": 261,
    "damage": 168,
-   "dps": 56
+   "dps": 56,
+   "evo": true
   },
   "rage": {
    "type": "spell",
@@ -1084,7 +1139,8 @@
    "released": 2017,
    "hp": 1210,
    "damage": 261,
-   "dps": 145
+   "dps": 145,
+   "evo": true
   },
   "royal-giant": {
    "type": "troop",
@@ -1094,7 +1150,8 @@
    "damage": 307,
    "dps": 171,
    "win": 3,
-   "tank": true
+   "tank": true,
+   "evo": true
   },
   "royal-hogs": {
    "type": "troop",
@@ -1103,7 +1160,9 @@
    "hp": 837,
    "damage": 74,
    "dps": 62,
-   "win": 14
+   "win": 14,
+   "n": 4,
+   "evo": true
   },
   "royal-recruits": {
    "type": "troop",
@@ -1111,7 +1170,9 @@
    "released": 2018,
    "hp": 547,
    "damage": 133,
-   "dps": 102
+   "dps": 102,
+   "n": 6,
+   "evo": true
   },
   "rune-giant": {
    "type": "troop",
@@ -1129,7 +1190,9 @@
    "released": 2016,
    "hp": 81,
    "damage": 81,
-   "dps": 74
+   "dps": 74,
+   "n": 15,
+   "evo": true
   },
   "skeleton-barrel": {
    "type": "troop",
@@ -1152,7 +1215,8 @@
      "Skeletons"
     ]
    },
-   "win": 19
+   "win": 19,
+   "evo": true
   },
   "skeleton-dragons": {
    "type": "troop",
@@ -1160,7 +1224,8 @@
    "released": 2020,
    "hp": 560,
    "damage": 161,
-   "dps": 81
+   "dps": 81,
+   "n": 2
   },
   "skeleton-king": {
    "type": "troop",
@@ -1177,7 +1242,9 @@
    "released": 2016,
    "hp": 81,
    "damage": 81,
-   "dps": 74
+   "dps": 74,
+   "n": 3,
+   "evo": true
   },
   "sparky": {
    "type": "troop",
@@ -1193,7 +1260,8 @@
    "released": 2016,
    "hp": 133,
    "damage": 81,
-   "dps": 51
+   "dps": 51,
+   "n": 3
   },
   "spirit-empress": {
    "type": "troop",
@@ -1232,7 +1300,8 @@
    "released": 2016,
    "hp": 1152,
    "damage": 220,
-   "dps": 200
+   "dps": 200,
+   "evo": true
   },
   "the-log": {
    "type": "spell",
@@ -1251,7 +1320,8 @@
    "elixir": 9,
    "released": 2016,
    "hp": 883,
-   "win": 21
+   "win": 21,
+   "n": 3
   },
   "tombstone": {
    "type": "building",
@@ -1273,7 +1343,8 @@
      "Skelette",
      "Skeletons"
     ]
-   }
+   },
+   "hero": true
   },
   "tornado": {
    "type": "spell",
@@ -1294,7 +1365,9 @@
    "hp": 1907,
    "damage": 266,
    "dps": 177,
-   "tank": true
+   "tank": true,
+   "evo": true,
+   "hero": true
   },
   "vines": {
    "type": "spell",
@@ -1319,7 +1392,9 @@
    "released": 2019,
    "hp": 330,
    "damage": 391,
-   "win": 15
+   "win": 15,
+   "n": 2,
+   "evo": true
   },
   "witch": {
    "type": "troop",
@@ -1341,7 +1416,8 @@
      "Hexe",
      "Witch"
     ]
-   }
+   },
+   "evo": true
   },
   "wizard": {
    "type": "troop",
@@ -1349,7 +1425,9 @@
    "released": 2016,
    "hp": 832,
    "damage": 281,
-   "dps": 201
+   "dps": 201,
+   "evo": true,
+   "hero": true
   },
   "x-bow": {
    "type": "building",
@@ -1370,7 +1448,8 @@
      "Schaden gegen Truppen, ohne Kronenturm-Schaden",
      "Damage to troops, not crown towers"
     ]
-   }
+   },
+   "evo": true
   },
   "zappies": {
    "type": "troop",
@@ -1378,7 +1457,8 @@
    "released": 2017,
    "hp": 529,
    "damage": 117,
-   "dps": 53
+   "dps": 53,
+   "n": 3
   }
  }
 }

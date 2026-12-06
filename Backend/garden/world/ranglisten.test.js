@@ -15,3 +15,15 @@ test("vier Listen, richtig sortiert, ohne leere Einträge", () => {
     assert.deepEqual(r.wettbewerb.map((e) => [e.name, e.punkte]), [["b", 3], ["a", 2]]);
     assert.deepEqual(r.saison.map((e) => [e.name, e.anzahl]), [["a", 2], ["b", 1]]);
 });
+
+test("Denkmal: höchste Stufe vorn, bei Gleichstand wer zuerst dort war", () => {
+    const m = new Map([
+        ["1", { twitchLogin: "a", denkmal: { stufe: 7, frucht: "tomate", erreichtAm: 500 } }],
+        ["2", { twitchLogin: "b", denkmal: { stufe: 12, frucht: "karotte", erreichtAm: 900 } }],
+        ["3", { twitchLogin: "c", denkmal: { stufe: 7, frucht: "spinat", erreichtAm: 100 } }],
+        ["4", { twitchLogin: "d", denkmal: { stufe: 0, frucht: "spinat" } }],
+        ["5", { twitchLogin: "e" }],
+    ]);
+    const r = ranglisten(m);
+    assert.deepEqual(r.denkmal.map((e) => [e.name, e.stufe, e.frucht]), [["b", 12, "karotte"], ["c", 7, "spinat"], ["a", 7, "tomate"]]);
+});

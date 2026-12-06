@@ -36,7 +36,7 @@ const ARTIKEL = [
   // Spur D, 18.11.2026 (Anschluss kosmetik-artikel). Je Design 1,99 € (Nutzerwahl). Die Spiele prüfen den Besitz über
   // Frontend/src/utils/ladenBesitz.js; welches Design zu welchem Artikel gehört, steht im Spiel:
   //   Flick Soccer  engine/skins.js (laden)      Worldflip + Spieleabend  Worldflip/skins.js (LADEN_HUETE)
-  //   Blobby        Blobby/zier.js (laden)
+  //   Blobby 3D     Blobby/designs.js (laden): Bälle und Plätze
   {
     id: 'fs-scheibe-pizza', spiel: 'flick-soccer', preisCent: 199, bild: '/media/laden/fs-scheibe-pizza.webp',
     name: { de: 'Pizza-Scheibe', en: 'Pizza disc' },
@@ -97,11 +97,6 @@ const ARTIKEL = [
     id: 'wf-hut-krake', spiel: 'worldflip', preisCent: 199, bild: '/media/laden/wf-hut-krake.webp',
     name: { de: 'Krake', en: 'Octopus' },
     text: { de: 'Hut für deinen Blob in Worldflip und am Spieleabend: eine kleine Krake, die mit den Armen wackelt.', en: 'Hat for your blob in Worldflip and at game night: a little octopus that wiggles its arms.' },
-  },
-  {
-    id: 'bv-zier-sonnenbrille', spiel: 'blobby', preisCent: 199, bild: '/media/laden/bv-zier-sonnenbrille.webp',
-    name: { de: 'Sonnenbrille', en: 'Sunglasses' },
-    text: { de: 'Blobby Volley: Sportbrille für deinen Blob, im 2D-Feld und in 3D. Alle im Raum sehen sie.', en: 'Blobby Volley: sports shades for your blob, on the 2D court and in 3D. Everyone in the room sees them.' },
   },
   // Worldflip + Spieleabend, Muster vom 18.11.2026 (Worldflip/skins.js LADEN_MUSTER): der Körper des Blobs in einem
   // Stoff, immer in der gewählten Farbe. Dieselben Stoffe wie in Blobby Volley, aber eigene Artikel.
@@ -323,6 +318,18 @@ const ARTIKEL = [
     name: { de: 'Regenbogen', en: 'Rainbow' },
     text: { de: 'Hut: ein Regenbogen von Wolke zu Wolke. Für deinen Blob in Worldflip, am Spieleabend und in Blobby 3D. Alle im Raum sehen es.', en: 'Hat: a rainbow from cloud to cloud. For your blob in Worldflip, at game night and in Blobby 3D. Everyone in the room sees it.' },
   },
+  // 4.12.2026: Strohhut und Sonnenbrille aus Blobby Volley (2D) als Kopfschmuck für den Blob. Wer die alten Artikel
+  // bv-zier-* hat, besitzt diese mit (AUSGELAUFEN unten).
+  {
+    id: 'wf-hut-strohhut', spiel: 'worldflip', preisCent: 199, bild: '/media/laden/wf-hut-strohhut.webp',
+    name: { de: 'Strohhut', en: 'Straw hat' },
+    text: { de: 'Hut: ein Strohhut mit breiter Krempe und rotem Band. Für deinen Blob in Worldflip, am Spieleabend und in Blobby 3D. Alle im Raum sehen ihn.', en: 'Hat: a wide-brimmed straw hat with a red band. For your blob in Worldflip, at game night and in Blobby 3D. Everyone in the room sees it.' },
+  },
+  {
+    id: 'wf-hut-sonnenbrille', spiel: 'worldflip', preisCent: 199, bild: '/media/laden/wf-hut-sonnenbrille.webp',
+    name: { de: 'Sonnenbrille', en: 'Sunglasses' },
+    text: { de: 'Statt eines Huts: eine dunkle Sportbrille vor den Augen. Für deinen Blob in Worldflip, am Spieleabend und in Blobby 3D. Alle im Raum sehen sie.', en: 'Instead of a hat: dark sports shades over the eyes. For your blob in Worldflip, at game night and in Blobby 3D. Everyone in the room sees them.' },
+  },
   // Virtual Farm: Hüte für die eigene Figur (garden/core/reskins.js: laden; Freischalten am Server beim Laden der Farm)
   {
     id: 'gf-hut-erdbeere', spiel: 'garden', preisCent: 199, bild: '/media/laden/gf-hut-erdbeere.webp',
@@ -333,11 +340,6 @@ const ARTIKEL = [
     id: 'gf-hut-imker', spiel: 'garden', preisCent: 199, bild: '/media/laden/gf-hut-imker.webp',
     name: { de: 'Imkerhut', en: 'Beekeeper hat' },
     text: { de: 'Virtual Farm: Imkerhut mit Schleier für deine Figur, eine Biene fliegt mit. Die Nachbarn sehen ihn. Die Farm spielst du mit Twitch-Anmeldung.', en: 'Virtual Farm: a beekeeper hat with veil for your character, with a bee buzzing along. Your neighbours see it. The farm needs a Twitch login.' },
-  },
-  {
-    id: 'bv-zier-strohhut', spiel: 'blobby', preisCent: 199, bild: '/media/laden/bv-zier-strohhut.webp',
-    name: { de: 'Strohhut', en: 'Straw hat' },
-    text: { de: 'Blobby Volley: Strohhut mit rotem Band für deinen Blob, im 2D-Feld und in 3D. Alle im Raum sehen ihn.', en: 'Blobby Volley: straw hat with a red band for your blob, on the 2D court and in 3D. Everyone in the room sees it.' },
   },
   // Virtual Farm, Fellmuster vom 18.11.2026 (garden/core/wardrobe.js FELLMUSTER + reskins.js „fell“): die eigene Katze
   // mit anderem Fell, gewählt in der Umkleide. Bilder aus der gelieferten Standard-Katze umgerechnet.
@@ -517,81 +519,66 @@ const ARTIKEL = [
     name: { de: 'Kostüm: Paladin', en: 'Costume: Paladin' },
     text: { de: 'Virtual Farm: deine Katze in weißgoldener Rüstung mit Flügeln und Schwert. Die Nachbarn auf der Insel sehen sie. Die Farm spielst du mit Twitch-Anmeldung.', en: 'Virtual Farm: your cat in white-gold armour with wings and a sword. Your island neighbours see it. The farm needs a Twitch login.' },
   },
-  // Blobby, Sortiment vom 18.11.2026: Stoffe (der Blob selbst, immer in der Teamfarbe), Bälle und Plätze —
-  // Frontend/src/pages/Blobby/designs.js. Den Stoff sehen alle im Raum. Ball und Platz gibt es nur einmal im Bild:
-  // man sieht die eigene Wahl, wer keine getroffen hat, sieht die eines Mitspielers.
-  {
-    id: 'bv-stoff-pudding', spiel: 'blobby', preisCent: 199, bild: '/media/laden/bv-stoff-pudding.webp',
-    name: { de: 'Stoff: Wackelpudding', en: 'Skin: jelly' },
-    text: { de: 'Blobby Volley: dein Blob aus Wackelpudding in deiner Teamfarbe, durchscheinend und voller Luftblasen. Im 2D-Feld und in 3D, alle im Raum sehen ihn.', en: 'Blobby Volley: your blob made of jelly in your team colour, see-through and full of bubbles. On the 2D court and in 3D, everyone in the room sees it.' },
-  },
-  {
-    id: 'bv-stoff-tiger', spiel: 'blobby', preisCent: 199, bild: '/media/laden/bv-stoff-tiger.webp',
-    name: { de: 'Stoff: Tiger', en: 'Skin: tiger' },
-    text: { de: 'Blobby Volley: dunkle Tigerstreifen auf deiner Teamfarbe. Im 2D-Feld und in 3D, alle im Raum sehen sie.', en: 'Blobby Volley: dark tiger stripes on your team colour. On the 2D court and in 3D, everyone in the room sees them.' },
-  },
-  {
-    id: 'bv-stoff-donut', spiel: 'blobby', preisCent: 199, bild: '/media/laden/bv-stoff-donut.webp',
-    name: { de: 'Stoff: Donut', en: 'Skin: donut' },
-    text: { de: 'Blobby Volley: dein Blob als Donut — Teig unten, oben läuft die Glasur in deiner Teamfarbe herunter, mit bunten Streuseln. Im 2D-Feld und in 3D, alle im Raum sehen ihn.', en: 'Blobby Volley: your blob as a donut — dough below, icing in your team colour dripping from the top, with sprinkles. On the 2D court and in 3D, everyone in the room sees it.' },
-  },
-  {
-    id: 'bv-stoff-ringel', spiel: 'blobby', preisCent: 199, bild: '/media/laden/bv-stoff-ringel.webp',
-    name: { de: 'Stoff: Ringel', en: 'Skin: stripes' },
-    text: { de: 'Blobby Volley: breite Ringel in deiner Teamfarbe und Creme, wie ein Badeanzug von früher. Im 2D-Feld und in 3D, alle im Raum sehen sie.', en: 'Blobby Volley: broad hoops in your team colour and cream, like an old-time bathing suit. On the 2D court and in 3D, everyone in the room sees them.' },
-  },
-  {
-    id: 'bv-stoff-strick', spiel: 'blobby', preisCent: 199, bild: '/media/laden/bv-stoff-strick.webp',
-    name: { de: 'Stoff: Strick', en: 'Skin: knit' },
-    text: { de: 'Blobby Volley: dein Blob gestrickt in deiner Teamfarbe, Masche für Masche, unten mit Bündchen. Im 2D-Feld und in 3D, alle im Raum sehen ihn.', en: 'Blobby Volley: your blob knitted in your team colour, stitch by stitch, with a ribbed hem. On the 2D court and in 3D, everyone in the room sees it.' },
-  },
-  {
-    id: 'bv-stoff-flecken', spiel: 'blobby', preisCent: 199, bild: '/media/laden/bv-stoff-flecken.webp',
-    name: { de: 'Stoff: Kuhflecken', en: 'Skin: cow spots' },
-    text: { de: 'Blobby Volley: cremeweißer Blob mit Flecken in deiner Teamfarbe. Im 2D-Feld und in 3D, alle im Raum sehen ihn.', en: 'Blobby Volley: a cream-white blob with spots in your team colour. On the 2D court and in 3D, everyone in the room sees it.' },
-  },
+  // Blobby, Sortiment vom 18.11.2026: Bälle und Plätze — Frontend/src/pages/Blobby/designs.js. Seit 4.12.2026 nur noch für
+  // Blobby 3D verkauft (Blobby Volley in 2D ist ausgeblendet; die Stoffe stehen unter AUSGELAUFEN). Ball und Platz gibt
+  // es nur einmal im Bild: man sieht die eigene Wahl, wer keine getroffen hat, sieht die eines Mitspielers.
   {
     id: 'bv-ball-wasserball', spiel: 'blobby', preisCent: 199, bild: '/media/laden/bv-ball-wasserball.webp',
     name: { de: 'Ball: Wasserball', en: 'Ball: beach ball' },
-    text: { de: 'Blobby Volley: gespielt wird mit einem bunten Wasserball. Du siehst ihn in jeder Partie; Mitspieler, die keinen eigenen Ball gewählt haben, sehen ihn auch.', en: 'Blobby Volley: play with a colourful beach ball. You see it in every match; players who have not picked a ball of their own see it too.' },
+    text: { de: 'Blobby 3D: gespielt wird mit einem bunten Wasserball. Du siehst ihn in jeder Partie; Mitspieler, die keinen eigenen Ball gewählt haben, sehen ihn auch.', en: 'Blobby 3D: play with a colourful beach ball. You see it in every match; players who have not picked a ball of their own see it too.' },
   },
   {
     id: 'bv-ball-melone', spiel: 'blobby', preisCent: 199, bild: '/media/laden/bv-ball-melone.webp',
     name: { de: 'Ball: Melone', en: 'Ball: watermelon' },
-    text: { de: 'Blobby Volley: eine Wassermelone als Ball. Du siehst sie in jeder Partie; Mitspieler, die keinen eigenen Ball gewählt haben, sehen sie auch.', en: 'Blobby Volley: a watermelon for a ball. You see it in every match; players who have not picked a ball of their own see it too.' },
+    text: { de: 'Blobby 3D: eine Wassermelone als Ball. Du siehst sie in jeder Partie; Mitspieler, die keinen eigenen Ball gewählt haben, sehen sie auch.', en: 'Blobby 3D: a watermelon for a ball. You see it in every match; players who have not picked a ball of their own see it too.' },
   },
   {
     id: 'bv-ball-disco', spiel: 'blobby', preisCent: 199, bild: '/media/laden/bv-ball-disco.webp',
     name: { de: 'Ball: Discokugel', en: 'Ball: disco ball' },
-    text: { de: 'Blobby Volley: eine Discokugel aus Spiegelkacheln als Ball. Du siehst sie in jeder Partie; Mitspieler, die keinen eigenen Ball gewählt haben, sehen sie auch.', en: 'Blobby Volley: a mirror-tiled disco ball. You see it in every match; players who have not picked a ball of their own see it too.' },
+    text: { de: 'Blobby 3D: eine Discokugel aus Spiegelkacheln als Ball. Du siehst sie in jeder Partie; Mitspieler, die keinen eigenen Ball gewählt haben, sehen sie auch.', en: 'Blobby 3D: a mirror-tiled disco ball. You see it in every match; players who have not picked a ball of their own see it too.' },
   },
   {
     id: 'bv-ball-schnee', spiel: 'blobby', preisCent: 199, bild: '/media/laden/bv-ball-schnee.webp',
     name: { de: 'Ball: Schneeball', en: 'Ball: snowball' },
-    text: { de: 'Blobby Volley: ein großer Schneeball als Ball. Du siehst ihn in jeder Partie; Mitspieler, die keinen eigenen Ball gewählt haben, sehen ihn auch.', en: 'Blobby Volley: a big snowball for a ball. You see it in every match; players who have not picked a ball of their own see it too.' },
+    text: { de: 'Blobby 3D: ein großer Schneeball als Ball. Du siehst ihn in jeder Partie; Mitspieler, die keinen eigenen Ball gewählt haben, sehen ihn auch.', en: 'Blobby 3D: a big snowball for a ball. You see it in every match; players who have not picked a ball of their own see it too.' },
   },
   {
     id: 'bv-ball-kugelfisch', spiel: 'blobby', preisCent: 199, bild: '/media/laden/bv-ball-kugelfisch.webp',
     name: { de: 'Ball: Kugelfisch', en: 'Ball: pufferfish' },
-    text: { de: 'Blobby Volley: ein aufgeblasener Kugelfisch mit Stacheln und großen Augen als Ball. Du siehst ihn in jeder Partie; Mitspieler, die keinen eigenen Ball gewählt haben, sehen ihn auch.', en: 'Blobby Volley: a puffed-up pufferfish with spikes and big eyes for a ball. You see it in every match; players who have not picked a ball of their own see it too.' },
+    text: { de: 'Blobby 3D: ein aufgeblasener Kugelfisch mit Stacheln und großen Augen als Ball. Du siehst ihn in jeder Partie; Mitspieler, die keinen eigenen Ball gewählt haben, sehen ihn auch.', en: 'Blobby 3D: a puffed-up pufferfish with spikes and big eyes for a ball. You see it in every match; players who have not picked a ball of their own see it too.' },
   },
   {
     id: 'bv-platz-nacht', spiel: 'blobby', preisCent: 199, bild: '/media/laden/bv-platz-nacht.webp',
     name: { de: 'Platz: Nachtstrand', en: 'Court: night beach' },
-    text: { de: 'Blobby Volley: der Strand bei Nacht, mit Vollmond und Sternen. Du spielst in jeder Partie dort; Mitspieler, die keinen eigenen Platz gewählt haben, sehen ihn auch.', en: 'Blobby Volley: the beach at night, under a full moon and stars. You play there in every match; players who have not picked a court of their own see it too.' },
+    text: { de: 'Blobby 3D: der Strand bei Nacht, mit Lagerfeuer und Lampions. Du spielst in jeder Partie dort; Mitspieler, die keinen eigenen Platz gewählt haben, sehen ihn auch.', en: 'Blobby 3D: the beach at night, with a campfire and paper lanterns. You play there in every match; players who have not picked a court of their own see it too.' },
   },
   {
     id: 'bv-platz-schnee', spiel: 'blobby', preisCent: 199, bild: '/media/laden/bv-platz-schnee.webp',
     name: { de: 'Platz: Schneefeld', en: 'Court: snowfield' },
-    text: { de: 'Blobby Volley: ein Schneefeld am zugefrorenen See, mit Tannen, Bergen und Schneemann. Du spielst in jeder Partie dort; Mitspieler, die keinen eigenen Platz gewählt haben, sehen ihn auch.', en: 'Blobby Volley: a snowfield by a frozen lake, with firs, mountains and a snowman. You play there in every match; players who have not picked a court of their own see it too.' },
+    text: { de: 'Blobby 3D: ein Schneefeld am zugefrorenen See, mit Tannen, Iglu, Schneemännern und Eisanglern. Du spielst in jeder Partie dort; Mitspieler, die keinen eigenen Platz gewählt haben, sehen ihn auch.', en: 'Blobby 3D: a snowfield by a frozen lake, with firs, an igloo, snowmen and ice fishers. You play there in every match; players who have not picked a court of their own see it too.' },
   },
   {
     id: 'bv-platz-freibad', spiel: 'blobby', preisCent: 199, bild: '/media/laden/bv-platz-freibad.webp',
     name: { de: 'Platz: Freibad', en: 'Court: outdoor pool' },
-    text: { de: 'Blobby Volley: der Sandplatz im Freibad, zwischen Becken, Sonnenschirmen und Sprungturm. Du spielst in jeder Partie dort; Mitspieler, die keinen eigenen Platz gewählt haben, sehen ihn auch.', en: 'Blobby Volley: the sand court at the outdoor pool, between the pool, parasols and the diving tower. You play there in every match; players who have not picked a court of their own see it too.' },
+    text: { de: 'Blobby 3D: der Sandplatz im Freibad, zwischen Becken, Sonnenschirmen und Sprungturm. Du spielst in jeder Partie dort; Mitspieler, die keinen eigenen Platz gewählt haben, sehen ihn auch.', en: 'Blobby 3D: the sand court at the outdoor pool, between the pool, parasols and the diving tower. You play there in every match; players who have not picked a court of their own see it too.' },
   },
   // Partykeller: Sachen für Kronkorken (katalogPartykeller.js)
   ...PARTYKELLER_ARTIKEL,
+];
+
+// Nicht mehr im Laden (4.12.2026): Designs, die nur in Blobby Volley (2D) galten — das Spiel ist ausgeblendet. Käufe
+// bleiben gültig: Wer eines besitzt, besitzt damit seinen `ersatz` für den Blob (Worldflip, Spieleabend, Blobby 3D);
+// das rechnet ladenDienst.js (mitErsatz) dazu, in der Datenbank ändert sich nichts. Das alte Design selbst funktioniert
+// in Blobby Volley weiter (besitzImSpiel kennt diese Liste). IDs hier nie wieder verkaufen oder neu vergeben.
+const AUSGELAUFEN = [
+  { id: 'bv-stoff-pudding', spiel: 'blobby', name: { de: 'Stoff: Wackelpudding', en: 'Skin: jelly' }, ersatz: 'wf-muster-pudding' },
+  { id: 'bv-stoff-tiger', spiel: 'blobby', name: { de: 'Stoff: Tiger', en: 'Skin: tiger' }, ersatz: 'wf-muster-tiger' },
+  { id: 'bv-stoff-donut', spiel: 'blobby', name: { de: 'Stoff: Donut', en: 'Skin: donut' }, ersatz: 'wf-muster-donut' },
+  { id: 'bv-stoff-ringel', spiel: 'blobby', name: { de: 'Stoff: Ringel', en: 'Skin: stripes' }, ersatz: 'wf-muster-ringel' },
+  { id: 'bv-stoff-strick', spiel: 'blobby', name: { de: 'Stoff: Strick', en: 'Skin: knit' }, ersatz: 'wf-muster-strick' },
+  { id: 'bv-stoff-flecken', spiel: 'blobby', name: { de: 'Stoff: Kuhflecken', en: 'Skin: cow spots' }, ersatz: 'wf-muster-flecken' },
+  { id: 'bv-zier-sonnenbrille', spiel: 'blobby', name: { de: 'Sonnenbrille', en: 'Sunglasses' }, ersatz: 'wf-hut-sonnenbrille' },
+  { id: 'bv-zier-strohhut', spiel: 'blobby', name: { de: 'Strohhut', en: 'Straw hat' }, ersatz: 'wf-hut-strohhut' },
 ];
 
 // Je Spiel mit Designs: wie es im Laden heißt, wohin „Spiel öffnen“ führt und wo man ein gekauftes Design auswählt.
@@ -607,9 +594,11 @@ const SPIEL_INFO = {
     pfad: '/worldflip',
     wo: { de: 'Auswählen bei „Dein Blob“ in Worldflip und in Blobby 3D oder vor dem Spiegel am Spieleabend (Hut, Outfit, Accessoire, Muster). Derselbe Blob spielt in allen drei Spielen.', en: 'Pick it under “Your blob” in Worldflip and in Blobby 3D or at the mirror at game night (hat, outfit, accessory, pattern). The same blob plays in all three games.' },
   },
+  // Spiel-Kennung bleibt „blobby“ (Besitz im Browser: useLadenBesitz("blobby")), verkauft wird seit 4.12.2026 für Blobby 3D
   blobby: {
-    pfad: '/blobby',
-    wo: { de: 'Auswählen in Blobby Volley: Menü, unter deinem Namen.', en: 'Pick it in Blobby Volley: menu, under your name.' },
+    name: { de: 'Blobby 3D', en: 'Blobby 3D' },
+    pfad: '/blobby-3d',
+    wo: { de: 'Auswählen in Blobby 3D: Menü, unter „Ball und Platz“.', en: 'Pick it in Blobby 3D: menu, under “Ball und Platz”.' },
   },
   garden: {
     pfad: '/garden',
@@ -629,10 +618,8 @@ const GRUPPEN = {
   'wf-acc': { de: 'Accessoires', en: 'Accessories' },
   'wf-hut': { de: 'Hüte', en: 'Hats' },
   'wf-muster': { de: 'Muster', en: 'Patterns' },
-  'bv-stoff': { de: 'Stoffe', en: 'Skins' },
   'bv-ball': { de: 'Bälle', en: 'Balls' },
   'bv-platz': { de: 'Plätze', en: 'Courts' },
-  'bv-zier': { de: 'Accessoires', en: 'Accessories' },
   'gf-deko': { de: 'Deko-Pakete', en: 'Decoration packs' },
   'gf-tiere': { de: 'Tier-Themen', en: 'Animal themes' },
   'gf-kostuem': { de: 'Kostüme', en: 'Costumes' },
@@ -769,4 +756,4 @@ function gueltigeArtikel(liste = ARTIKEL, log = console) {
   });
 }
 
-module.exports = { UNTERSTUETZER_BETRAEGE, UNTERSTUETZER_MIN_CENT, UNTERSTUETZER_MAX_CENT, unterstuetzerBetragGueltig, ARTIKEL, SPIEL_INFO, spielInfo, GRUPPEN, gruppeVon, artikelFehler, gueltigeArtikel, saisonOffen, heuteTag, gueltigeSets, setPreis };
+module.exports = { UNTERSTUETZER_BETRAEGE, UNTERSTUETZER_MIN_CENT, UNTERSTUETZER_MAX_CENT, unterstuetzerBetragGueltig, ARTIKEL, AUSGELAUFEN, SPIEL_INFO, spielInfo, GRUPPEN, gruppeVon, artikelFehler, gueltigeArtikel, saisonOffen, heuteTag, gueltigeSets, setPreis };

@@ -44,6 +44,37 @@ und einbauen“. Daran hatte das Modell davor nie gedacht. Deshalb vor jeder Lö
   den Nutzer gezielt darum bitten, statt es stillschweigend als erledigt zu melden.
 - **Womit rechnet der Nutzer als Nächstes?** Wenn nach einem Schritt offensichtlich etwas fehlt (man sieht die
   Leute im Nachbarraum nicht), das als nächsten Schritt nennen, bevor er fragen muss.
+- **Was verrät eine Anzeige über die nächste Runde?** Bei Royallion (4.12.2026) standen nach jeder Frage die
+  seltensten Antworten — bei „genau 2 Elixier“ und danach „höchstens 3 Elixier“ war damit die beste Antwort schon
+  bekannt. Lösung: Auflösung erst am Ende, verwandte Fragen nie am selben Tag. Bei jedem Spiel mit mehreren Runden
+  fragen, ob ein Ergebnis die folgende Runde vorwegnimmt.
+- **Sieht das Seltenste auch am prächtigsten aus?** Stufen müssen in der Darstellung genauso steigen wie im Wert. Der
+  Regenbogen von Legendär wirkte edler als das schlichte Gold von Champion — die höchste Stufe braucht sichtbar mehr
+  (Rahmen, Strahlen, Krone, größerer Auftritt).
+- **Passt die Zahl in ihren Kasten, und bleibt die Figur über der Tafel?** Bei Royallion lief die Trophäenzahl aus ihrer
+  Blase (ein schmaler Elternkasten begrenzte sie: `width: max-content` hilft), und am Handy verdeckte die Wertungstafel
+  die Zahl, sobald ihr Text länger wurde. Tafeln mit wechselndem Text messen und die Szene danach rücken, statt eine
+  feste Verschiebung zu wählen; im Prüfstand auch ein kleines Handy (375 × 667) und eine Runde ohne vorgegebene
+  Antworten ansehen — da ist der Text am längsten.
+- **Wissensfragen über echte Menschen und Zahlen:** Bei Royallion (Profis, Streamer, Turnierorte) kam alles aus einer
+  Recherche mit Quelle je Eintrag, zwei getrennte Recherchen gegeneinander geprüft und drei Werte stichprobenartig an
+  der Quelle nachgesehen. Zahlen, die wachsen (Follower), nur als runde Schwelle abfragen und knapp darunter mitzählen;
+  was nicht öffentlich ist (Twitch-Abos), nicht abfragen, sondern dem Nutzer den Ersatz nennen. Und: Die Liste zum
+  Suchen muss auch falsche Antworten enthalten, sonst verrät sie die Lösung.
+- **Wissensspiele: keine Vorschläge beim Tippen.** Bei Royallion wollte der Nutzer erst Vorschläge nach zwei
+  Buchstaben, eine Runde später gar keine mehr: „sonst zu einfach, man soll es aus dem Gedächtnis wissen, wie bei
+  Krillion“. Eine Liste beim Tippen lässt Namen nach den ersten Buchstaben durchblättern und verrät, was es gibt. Bei
+  Rate- und Wissensspielen deshalb von Anfang an: freie Eingabe, Enter oder Knopf, und das Spiel erkennt den gemeinten
+  Namen (ganzer Name, Schreibweisen, Kürzel, eindeutiges ganzes Wort, kleine Tippfehler — aber kein Anfang). Nicht
+  Erkanntes und Mehrdeutiges kostet keinen Versuch und nennt keine Kandidaten. Auch das ist eine Lesart, die man vor dem
+  Bauen ansprechen kann: Vorschläge machen ein Spiel leichter, nicht nur bequemer.
+- **Tagesspiele, die man nur einmal am Tag spielt:** gleich einen Knopf zum Neu-Spielen nur für den Betreiber
+  einbauen, sonst muss jede Testrunde von Hand aus der Datenbank.
+- **Falsche Versuche bei Ratespielen:** Der Nutzer erwartet „wie bei Krillion“: Eine falsche Antwort kostet nur Zeit,
+  sie beendet die Frage nicht. Dabei drei Fallen: Die Frist der Frage muss beim Start festgelegt werden, sonst startet
+  die Uhr nach jedem Fehlversuch neu. Das Suchfeld beim Prüfen nur `readOnly` setzen, nicht `disabled`, sonst verliert
+  es den Fokus und auf dem Handy klappt die Tastatur zu. Und alles, was beim Prüfen kurz verschwindet (Zeitleiste,
+  Hinweiszeilen), lässt das Feld springen; im Prüfstand nach einem Fehlversuch Fokus, Uhr und Bild prüfen.
 
 Wenn der Nutzer etwas ausdrücklich lobt oder bemängelt, gehört das hierher: Es zeigt, welche Art Lösung er will.
 
@@ -239,6 +270,11 @@ Alles liegt im Scratch-Ordner der Sitzung, nie im Projekt. Nie gegen `Backend/da
   (Middleware liefert die Seite, `/@fs/` das Probe-Skript), Puppeteer nimmt das Canvas auf, sharp macht WebP.
 - **Anfragen abfangen:** nur Pfade, die mit `/api/` oder dem Socket-Pfad beginnen. Ein Filter auf „socket“ im Pfad
   trifft auch das Modul `socket.io-client` und die Seite bleibt weiß.
+- **Ein Design aus dem Laden nehmen** (4.12.2026, Blobby Volley in 2D ausgeblendet): den Artikel nie löschen, sondern
+  in `Backend/laden/katalog.js` von `ARTIKEL` nach `AUSGELAUFEN` verschieben, mit `ersatz` (ein Artikel, der weiter
+  verkauft wird). Wer das alte hat, besitzt den Ersatz mit (`ladenDienst.js mitErsatz`), das alte Spiel erkennt den
+  Kauf weiter. Laden-Bilder neu aus dem Spiel, in dem verkauft wird: Probe-Seite mit `createBeach3D` bzw.
+  `createAvatar`, Ball und Figuren per Stand setzen (Bodenhöhe 44,5), Kamera innerhalb der Glasbande.
 
 ## 6b2. Figuren-Teile und geteilte Figuren (gelernt bei den Blobs, 18.11.2026)
 
@@ -298,8 +334,11 @@ Alles liegt im Scratch-Ordner der Sitzung, nie im Projekt. Nie gegen `Backend/da
 - **Die Spielseite allein im Prüfstand:** Scratch `spielProbe.jsx` hängt `BeachGame` mit einer Socket-Attrappe ein
   (Übung oder fertige Partie); der Prüf-Vite muss die Seite durch `server.transformIndexHtml` schicken, sonst lehnt
   das React-Plugin die JSX-Datei ab. Das Hauptmenü lässt sich direkt über den Prüf-Vite fotografieren.
-- **Titelbilder der Übersichten sind gemalte Bilder**, keine Aufnahmen aus dem Spiel. Ändert sich eine Figur, muss
-  der Nutzer neue liefern; neu aufnehmen lassen sich nur die Vorschaubilder (`public/media/previews`).
+- **Titelbilder der Übersichten sind seit 4.12.2026 Aufnahmen aus dem Spiel mit dem Schriftzug des Spiels** (vorher
+  Bilder aus der Bild-KI — der Nutzer wollte genau diesen Look nicht). Hintergrund ohne Bedienleisten:
+  `vorschaubilder.cjs <id> --hintergrund` (nur die `<canvas>`-Grafik bleibt sichtbar; was im Spielbild selbst steckt,
+  wie die Minikarte von adVentures, nimmt die Aufnahme dort heraus), Partykeller über `dreh.cjs bilder <id> --quer`.
+  Danach `node scripts/titelbilder.cjs <id>`. Schriftzug = der aus dem Spielmenü (Tabelle STILE im Skript).
 
 ## 6b5. Auswahl und Ausbau in einem Lauf (gelernt bei adVentures, 20.11.2026)
 
@@ -375,6 +414,11 @@ Alles liegt im Scratch-Ordner der Sitzung, nie im Projekt. Nie gegen `Backend/da
   beim Dazuzählen der Fische wäre eine davon vergessen worden.
 - **Änder-Skripte in zwei Phasen:** erst alle Ersetzungen im Speicher rechnen, dann schreiben. Bricht eine Ersetzung ab,
   ist sonst die Hälfte der Dateien schon geändert und der zweite Lauf findet seine Stellen nicht mehr.
+- **Entwürfe mit eigenen Bauteilen im Scratch-Ordner brauchen ein eigenes CSS** (gelernt bei den Meisterschafts-Entwürfen,
+  4.12.2026). Tailwind 4 sucht Klassen nur im Projekt; Klassen, die nur in Scratch-Dateien stehen, fehlen sonst im Bild.
+  Lösung: eine `probe.css` im Scratch mit `@import "C:/…/Frontend/src/index.css";` (absoluter Pfad, `/src/…` kann
+  Tailwinds `@import` nicht auflösen), dazu `@import` von `ui/menu/theme.css` und `@source "./";`. Die Probe-Seite
+  lädt nur diese Datei. JSX in Scratch-Dateien geht dann auch, solange `resolve.dedupe: ["react", "react-dom"]` gesetzt ist.
 - **Git Bash verbiegt Argumente, die mit `/` beginnen** (`/datenschutz` → `C:/Program Files/Git/datenschutz`). Für
   Prüfskripte mit Pfaden `MSYS_NO_PATHCONV=1` davorsetzen.
 
@@ -408,7 +452,7 @@ wächst; `ANBAUTEN` gibt es dort nicht mehr.
   Stelle für Stelle wieder herausnehmen (Ersetzungen rückwärts anwenden), ohne `git checkout` auf Dateien, in denen
   andere Arbeit steckt.
 - **Ein neues Spiel einhängen:** App.jsx, navigation.js + navigationEnTexte.js, uebersichtLook.js (Farbe und Liste),
-  schnellsuche.js, beide SPIELE-Listen, ogMeta.js, Vorschaubild; das gemalte Titelbild liefert der Nutzer.
+  schnellsuche.js, beide SPIELE-Listen, ogMeta.js, Vorschaubild, Titelbild (`scripts/titelbilder.cjs`, s. o.).
 
 - **Kein Platz mehr am Flur → Anbau an einem Raum.** `scene/gebaeude.js ANBAUTEN` hängt einen Ort an die Seitenwand
   eines Raums (Partykeller an der Kneipe); Lage und Drehung rechnet die Datei selbst aus. Prüfen, dass er keinen
@@ -1889,6 +1933,415 @@ Der Plan für alle weiteren Runden steht in `docs/partykeller/PLAN.md` (Kästche
   (`mergeConfig` per vollem Pfad auf `node_modules/vite/dist/node/index.js` importieren — aus dem Scratch-Ordner findet
   Node das Paket sonst nicht), DJ als `socket.io-client` aus Node, Gast als Puppeteer mit
   `--autoplay-policy=no-user-gesture-required`. Decks über `YT.get(iframe.id)` abfragen.
+
+### Partykeller, Runde 68: Streamer-Modus und Festwiese (gelernt am 3.12.2026)
+
+- **Den Saal-Code nie aus der Adresse lesen.** Im Streamer-Modus steht dort `/partykeller/stream`, der echte Code
+  nur im Tab (`sessionStorage`). Prüfskripte (auch `dreh.cjs`) nehmen `__pkView().code`.
+- **Eine zweite Kamera kostet draußen mehr als drinnen.** Vor dem Wiesen-Bildschirm ist schon das Hauptbild schwer
+  (Stadt, Club, Wiese). Das Kamerabild bei 24/s hob die Bildzeit von 15,7 auf 20,6 ms, im Club fast nichts. Kosten
+  immer mit `_kamLeinwand(true/false)` an der Stelle messen, wo man steht, und mit dem Rücken zur Fläche gegenprüfen
+  (dann muss es 0 sein).
+- **Schwarzes Prüfbild = die Kamera der dritten Person steht in einem Gebäude** (z. B. mit `_abstand(6)` und dem
+  Rücken zur Bühne). Erst Blickrichtung und Abstand prüfen, dann den Fehler in der Szene suchen.
+
+### Partykeller, Runde 69: Fotowand, Pult-Looks, Casino-Tiere (gelernt am 3.12.2026)
+
+- **Ein Bild aus einer zweiten Kamera als Pixel holen, ohne eigenes Bildziel:** vor dem Hauptbild mit Schere und
+  Ausschnitt (`setScissor`/`setViewport`) in eine Ecke des Spielbilds zeichnen, sofort per `drawImage` aus
+  `renderer.domElement` kopieren, dann Schere aus — das Hauptbild malt die Ecke wieder über. Tonemapping und Belichtung
+  gelten wie auf dem Schirm, und es braucht keine neuen Programm-Varianten (ein `WebGLRenderTarget` bräuchte sie,
+  siehe kamera3d.js). So macht `saalSzene.js fremdSchritt` die Fotobox-Bilder für die Fotowand.
+- **Keine fremden Bilder über den Server.** Soll etwas, das ein Browser zeichnet, bei allen erscheinen, lieber nur das
+  Ereignis schicken (wer, wann) und jeden Browser selbst zeichnen lassen. Ein geschicktes Bild lässt sich nicht prüfen.
+- **`lies()` in prefs.js gibt nur Objekte zurück.** Ein einzelner gemerkter Text (z. B. `"gold"`) kommt dort immer als
+  Ersatzwert zurück. Für Text selbst parsen (`ladePultLook`), und eine Prüfung schreiben, die Merken und Laden zusammen
+  testet.
+- **Vor dem Aufhängen an eine Wand nachsehen, was dort schon hängt.** Die Fotowand lag zuerst genau auf der Tafel fürs
+  Verstecken (gleiche Ebene). Erst `grep` nach der Stelle (`x: -5.6`) und `_flaechen` dort, dann bauen.
+- **Material eines geteilten Bauteils nur fürs Pult ändern:** `buildDjBooth({ ...m, tolex: eigenes }, …)` statt `m.tolex`
+  umzufärben — `m.tolex` und `m.darkMetal` tragen auch Boxentürme und Rahmen. Teile, die nach `verschmelzeTief` ein Material
+  teilen, lassen sich danach nur noch über das Material selbst ändern (Farbe, Textur + `needsUpdate`), nicht je Teil.
+- **Schultertiere im Prüfstand ohne Casino-Kauf:** eine eigene Attrappe im Scratch, die `casino.createCasino` vor dem
+  ersten `require` von socket.js umhüllt und `teilePruefen` durchwinkt; dann `pk:status { teile: { schulter: n } }`.
+- **Erst der Stand, dann der Moment.** Schaltet der Server etwas frei und schickt dazu einen Effekt, auf den der Browser
+  reagiert (z. B. Geschenk anziehen), muss der neue Stand (`senden(room)`) vor dem Effekt (`pk:partyfx`) hinausgehen.
+  Sonst prüft der Browser gegen den alten Stand, filtert das Freigeschaltete weg, und alle sehen es erst Sekunden
+  später. Nachrichten an einen Socket kommen in Reihenfolge an — darauf kann man bauen.
+- **Ganze Augen fehlen? Erst nachsehen, woran sie hängen.** Beim Papagei hingen sie an der äußeren Gruppe (auf Fußhöhe,
+  im Körper versteckt), nicht am Kopf. Teile auf eine gestauchte Kugel setzen: `aufHaut` (casinoTiere.js).
+- **Deko draußen: erst die Laufwege, dann der hübsche Platz.** Auf der Straße führt der Weg zur Festwiese rechts am
+  Laden vorbei (x 4,7 … 9,7, Vorderkante z 16,35) — alles zwischen Laden und Bordstein wird zur Engstelle, und die
+  Kamera fährt beim Vorbeigehen durch Zweige. Ruhige Ecken: das linke Ende neben der Haltestelle (Sackgasse), die
+  Fassade. Im Prüfstand den Weg Tür → Festwiese einmal mit Blick nach vorn abbilden.
+
+- **Neues Ziel fürs Fadenkreuz: eigener Schlüssel.** Die Szene meldet ein Ziel nur, wenn sich sein Schlüssel ändert
+  (`saalSzene.js zielKey`); was in der Kette fehlt, heißt „pult“. Kippe, Fesseln und Pistole am Türsteher hießen alle so —
+  nach dem Fesseln blieb „Handschellen anlegen“ stehen, bis man die Maus bewegte (Runde 70).
+- **Wenn Licht „nicht ankommt“: erst messen, ob die Fläche Licht annimmt.** Selbstleuchtende Flächen (Kacheln, LED-Wand,
+  Neon) und Metall ohne Umgebungsbild bleiben unter einer Lampe dunkel, egal wie hell sie ist. Helligkeit der Bildmitte
+  vorher/nachher je Ort messen (Taschenlampe, Runde 70).
+- **Kurze Effekte im Film prüfen.** Ein Mündungsblitz von 0,09 s fällt zwischen zwei Bildschirmfotos. `Page.startScreencast`
+  (CDP) liefert jedes gezeichnete Bild mit Zeit — danach die Bilder um den Moment ansehen.
+- **In der Ich-Sicht ist die eigene Figur ausgeblendet** — Sachen in der eigenen Hand im Prüfstand mit `_vorn(true)` oder
+  `_abstand(3)` ansehen (unter 2,4 springt die Kamera zurück in die Ich-Sicht).
+- **Klänge erst im eigenen Haus suchen.** Die Farm spielte längst einen Schuss; `find public -iregex '.*schuss.*'` (und
+  englische Wörter) vor jeder Suche draußen.
+
+- **Haare und Schläuche aus dem Körper: nie Punkt für Punkt auf kürzestem Weg.** Fällt eine Strähne schräg durch den
+  Körper, kommt ein Punkt jenseits der Mitte auf der Gegenseite heraus, und die Fläche zum Nachbarn geht quer hindurch.
+  Hinausschieben auf der Seite des vorigen Punkts (`partyHaare.js ausKapsel`), dazu Arme, Beine, Brust und im Liegen
+  der Boden. Messen: Haarpunkte im Körper je Bild über mehrere Sekunden, getrennt nach Körper/Brust/Arme/Beine (Runde 70).
+- **Erst die Figur bewegen, dann ihre Teile.** Wo `teile.update` vor `av.update` läuft, hängen Haare und Schwänze ein
+  Bild hinterher und stechen beim Tanzen durch (Stripperinnen nach einem Einsatz, `einsatz3d.js`, Runde 70).
+- **„Fühlt sich nicht echt an“ heißt meist: es fehlt der Kontakt.** Die Hüpfburg war ein gleichförmiger Bogen — was sie
+  „bouncy“ macht, sind Einsinken (Füße und Polster gehen zusammen nach unten), Stauchen und Strecken der Figur, eine
+  Antwort der Umgebung (Delle, Welle, wackelnde Wände) und Schwung, den man selbst aufbaut (Runde 71). Erst diese Liste
+  durchgehen, dann an Zahlen drehen.
+- **Was man selbst steuert, nur melden, wenn es abweicht.** Höhe jedes Hüpfers: Die eigene Seite meldet nur Hüpfer über
+  der Grundhöhe (`pk:huepf`), alle rechnen dasselbe Abklingen nach; trifft eine Meldung mitten in einem Hüpfer ein, geht
+  es von der aktuellen Höhe aus weiter statt zu springen (Runde 71).
+- **Selbstleuchtende Flächen verstecken Verformung.** Mit hohem `emissive` zeigt das Licht keine Wölbung — die Dellen im
+  Polster waren erst mit weniger Eigenleuchten (0,25) zu sehen, die Rauten im Bild verraten zusätzlich die Welle.
+- **Bots im Prüfstand: Nummern erst nachschlagen, wenn ihre Figur steht.** Direkt nach dem Beitreten fehlt die Figur
+  noch in `_figuren()` — jede Messung lief ins Leere. Bei jeder Messung neu suchen (Runde 71).
+- **Ein Stück durch ein besseres ersetzen: neue Nummer hinten an, alte umschreiben, nie umdeuten.** Lange Haare in fünf
+  festen Farben plus eigener Platz „Haarfarbe“ waren zwei Wege zur selben Sache (Runde 72). „1 = jetzt ohne Farbe“ hätte
+  gespeicherte Stände mehrdeutig gemacht; deshalb kam „Lange Haare“ als 11 dazu, `sauberTeile` schreibt 1–5 um (Farbe in
+  den Farbplatz), die Auswahl blendet sie aus, gezeichnet werden sie weiter — und der Server muss die neue Zahl kennen.
+- **Ein Regler pro Sache, nicht pro Datei.** Klänge, die fremde Aufnahmen leihen (Hüpfburg = Kissen, Bällebad = Würfel),
+  hingen am Regler des Spenders. `probe(…, { als })` legt sie unter ihren eigenen Namen; erzeugte Klänge und Schleifen
+  (Regen) brauchen den Faktor eigens — und bei 0 gar nicht starten (exponentialRamp verlangt ein Ziel > 0).
+- **Leise Werte nicht auf 0 runden.** 1 % × Regler des DJs ergab in `Math.round(…)` eine stumme 0. Wo ein Regler bis 1 %
+  geht, das Ergebnis über einer kleinen Schwelle auf mindestens 1 halten.
+- **Schreck vor das Auge, nicht vor die Gleismitte.** Was einem in einer Fahrt vor die Augen springt oder fällt, richtet
+  sich nach der Kamera des Betrachters, nicht nach der Mitte des Wagens. Die Sitze liegen seitlich: Die Falltür-Gestalt
+  der Geisterbahn hing 0,48 m neben dem Auge und damit fast 30° seitlich am Bildrand (Runde 71). Jeder Browser zeigt
+  seinen Schreck vor seiner eigenen Kamera.
+- **Formen aus der Sicht des Betrachters prüfen.** Eine Hand aus flachem Kasten und geraden Röhren sah von der Kante aus
+  wie ein Gewehrlauf. Flache Teile so drehen, dass die Fläche zum Auge zeigt, und Glieder als gekrümmte, zulaufende
+  Röhren bauen, nicht als gerade Zylinder (Runde 71, `armForm`).
+- **Materialfarbe hellt keine Eckfarben auf.** Bei `vertexColors` wird die Materialfarbe mit der Farbe jeder Ecke
+  malgenommen. Ein dunkel bemaltes Modell bleibt dunkel, auch wenn man die Farbe Richtung Weiß tönt. Dann die Farbe über
+  1 heben (×4 bei der Falltür-Gestalt) oder ein helleres Glanzbild nehmen (Runde 71).
+- **Der Saalstand kommt nicht bei jedem Ereignis neu.** `view.leute[…]` ist ein Stand vom Betreten oder vom letzten
+  vollen Saalstand. Was die Oberfläche während einer Fahrt wissen muss (z. B. Knopfleiste ausblenden), kommt aus dem
+  Ereignis selbst (`pk:partyfx`). Dazu eine Uhr fürs Neuzeichnen beim Ein- und Aussteigen (Runde 71).
+  Dasselbe gilt für alles, was die Oberfläche aus `view.leute[…]` liest: Wer sich umzieht, schickt `pk:status` — an
+  die anderen, nicht an sich selbst, ohne neuen Saalstand. Das Namensschild blieb deshalb nach dem Betreten ohne
+  Regenbogen, bis zufällig ein voller Saalstand kam (Runde 74). Eigene Sachen aus dem eigenen, zuletzt geschickten
+  Satz, fremde aus den Ereignissen seit dem letzten Saalstand (`teile.js teileFuerSchild`). Prüfstand dafür: zwei
+  Browser in getrennten Kontexten (`browser.createBrowserContext()`, eigene Cookies) — einer zieht sich um, der andere
+  liest das Schild aus dem DOM.
+
+### Partykeller, Runde 73: Geisterbahn neu (gelernt am 3.12.2026, zweiter Strang)
+
+- **Raum-Materialien und feste Farben.** Setzt ein Update jedes Bild `material.color.setScalar(licht)` auf eine
+  Materialgruppe, geht jede feste Farbe in dieser Gruppe verloren (Wirbel-Endring: dunkles Lila → weißes Viereck vor
+  dem Tunnel). Dunkle Teile in solchen Gruppen über Eckfarben färben, nie über `color`.
+- **`_flaechen` summiert je Mesh-Paar** und meldet den Schwerpunkt aller Stellen: drei Fenster × zwei 1-cm-Streifen
+  ergaben „0,0036 m² mitten im mittleren Fenster“, obwohl dort nichts lag — das Fensterkreuz steckte 1 cm in der Wand,
+  die Vorderseite genau in der Wandebene. Was in eine Wand greift, ein paar Millimeter hinter die Wandfläche setzen.
+- **Sterne im Shader nicht als ganze Zellen:** `step(hash(floor(p)))` färbt die ganze Zelle — nah am Fenster wurden
+  daraus 15-px-Vierecke wie Zettel. Punkt in der Zelle: `smoothstep` auf `length(fract(p) - 0.5)`.
+- **Schilder als Kasten:** `BoxGeometry` mit `map` druckt das Bild auf alle sechs Seiten (auf der 6-cm-Oberkante stand
+  die Schrift gestaucht). Material-Liste: Bild nur auf +z, Rest Brettfarbe. Rückseiten von Wagen-Teilen: UVs auf eine
+  ruhige Stelle des Bilds legen, nicht auf den Rand.
+- **Schächte:** 10–15 s Blick auf dieselbe Wand ist langweilig. Etwas, das beim Sinken vorbeizieht (Wurzeln aus der
+  Wand), zeigt die Bewegung — mit Abstand zu Wagen und Seilen.
+- **Pegel, nicht nur Schrecks:** Der „leiseste“ Teil hatte eine Spitze von 0,76 (Donner + Heulen) — fast so laut wie
+  die Schrecks (0,73–0,83). Ferne Geräusche deutlich darunter legen, sonst verliert der Schreck den Abstand.
+- **Wer eine Bude verschiebt, prüft `festtage.js` mit:** Nach dem Umzug lag ein Schneefleck im Haus über einem Schacht,
+  im Oktober der ganze Friedhof auf Steg und Gleis, und der Bodennebel (`festtage3d.js NB`) über der alten Stelle.
+  Bilder mit `_festtag("weihnachten")` und `_festtag("halloween")` von oben, dazu `_flaechen` im Umkreis. Arbeiten
+  zwei Stränge getrennt: Liste der Kollisionen mit Koordinaten an den Besitzer der Datei geben.
+- **Blocktausch-Werkzeug:** Die Endmarke ist exklusiv — der neue Text darf die Endzeile nicht noch einmal enthalten.
+
+### Partykeller, Runde 75: Geschenk-Fenster, Ganzkörper-Skin (gelernt am 3.12.2026)
+
+- **Live-Bild einer Figur in einem HTML-Fenster** ohne eigenes Bildziel (das bräuchte neue Programm-Varianten): wie die
+  Fotowand in eine Ecke des Spielbilds rendern (Schere, vor dem Hauptbild) und sofort mit `drawImage` in die Leinwand
+  des Fensters kopieren (`saalSzene.js portraet`). Die nahe Ebene kurz vor die Figur legen — eine Wand dazwischen fällt
+  weg. Belichtung nicht wie vor dem Spiegel (2,2): Im Lichtkegel eines Ereignisses brennt die Figur weiß aus; 1,4.
+- **Ganzkörper-Skin:** Erst den Satz ausdünnen (`teile.js nurGanz`: alles außer Hand, Effekten, Abzeichen auf 0), dann
+  bauen — im Vorab-Durchlauf (`vorab`) aber NICHT, sonst fehlen die Programme der anderen Teile. Blob-eigene Teile
+  (Hut, Gesicht-Extras, Zubehör) über `ohneHut`/`ohneOutfit`/`ohneAugen` und `nachher` aus- und wieder einblenden.
+- **Rauschen auf Armen und Beinen** über einen Zylinder in uv (Umfang, Länge), nicht über die Weltlage: sonst
+  schwimmen die Risse, wenn sich das Glied bewegt.
+- **Gesichter, die „krass“ wirken sollen:** Ein dünner Bogen als Mund liest sich als freundliches Lächeln, auch mit
+  bösen Augen. Breite Sichel mit hochgezogenen Mundwinkeln und Zähnen wirkt. Den Mund als Körper bauen (Vorderseite
+  1 cm über der Kopfhülle, Wände in den Kopf hinein), nicht als Folie auf der Kugel — sonst Flächen aufeinander.
+- **Namensschild über hohen Aufbauten:** Das Schild hängt auf fester Höhe (`KOPF` 2,9 m). Was höher ragt (Hörner, Krone),
+  braucht einen Zuschlag je Figur (`f.schildPlus`), sonst sitzt das Schild mittendrin.
+- **Grid-Fenster mit Bild und begrenzter Höhe:** Ein Element mit `aspect-ratio` und `overflow: hidden` darf in einer
+  Grid-Zeile schrumpfen (Mindestgröße 0) — das Bild lag dann über dem Text danach. `grid-auto-rows: max-content` und
+  die Bildgröße an die Höhe binden (`clamp(…, calc(100dvh - …), …)`); was dann nicht passt, scrollt.
+
+### Partykeller, Runde 76: Bodenzeichen, zweiter Skin, Leistungs-Check (gelernt am 3.12.2026)
+
+- **Zeichen am Boden unter einer Figur** (Bannkreis, Spektrumkreis) nie auf Fußhöhe legen: Die Füße sinken in jeden
+  höheren Boden (Tanzfläche, Dielen, Wiese mit Wellen bis 11 cm) — dort steckt das Zeichen im Boden und ist „mal da,
+  mal nicht“. Ein paar Zentimeter höher und beim Zeichnen zur Kamera ziehen (`hoellenfuerst.js vorDenBoden`; in einem
+  eigenen Programm direkt im Vertex-Shader). Wände und Figuren davor verdecken es weiter.
+- **Fugen, Raster, Streifen in Metern** (eigenes Programm im eigenen Raum der Form): An einer skalierten
+  Einheitskugel (`scale.set(0,14 …)`) werden sie winzig und flimmern wie Glitzer — die Maße in die Form legen
+  (`geo.scale(…)`), nicht ans Netz. Rüstungsplatten: wenige große Platten lesen sich als Chrom, viele kleine versetzte
+  als Mauer oder Discokugel.
+- **Additives Licht auf Kästen** (Balken, Säulen): Vorder-, Rück- und Seitenflächen addieren sich, die Farbe brennt
+  weiß aus. Je Fläche dämpfen; was ganz leuchten soll, als schwaches „Glas“ immer mitzeichnen (Umriss bleibt zu sehen).
+- **Viele gleiche Stücke an einem Teil** (Paar Kopfhörer, Reihe Schlitze): mit `mergeGeometries` zu einer Form — ein
+  Zeichenaufruf. Eigenes Wippen je Stück fällt dann weg; vorher abwägen.
+- **Prüfstand:** `__pkPult()` öffnet das DJ-Tablet, `__pkSzene.tanz("shuffle")` lässt die eigene Figur tanzen, Musik
+  mit Schlag gibt es mit `pk:party` dj → regler (blende 0) → video. Knöpfe nach Text immer im Gerät suchen
+  (`.pk-tg-apps`): „Musik“ trifft sonst den YouTube-Hinweis links unten. Ausgedachte Video-Kennungen werden nach
+  einer Weile übersprungen — Lieder für einen Test direkt vorher einreihen.
+- **Leistung:** Zwischen zwei Läufen schwankt die Bildzeit am selben Ort um bis zu 4 ms; auch drei Runden A/B im selben
+  Browser trennen ±1–2 ms nicht. Verlässlich sind die Zeichenaufrufe (render() umwickeln, je Bild summieren) und das
+  Zählen am Bauteil (Netze, Schattenwerfer). Was man von einem Ort nie sieht: je Gruppe `_sichtVergleich(gruppe)` über
+  mehrere Stellen und Blickrichtungen (auch nach oben, über das Dach) — nur Gruppen mit 0 Bildpunkten in eine
+  Sicht-Liste. `aufrufeOhne − aufrufeMit` aus `_sichtVergleich` kam dabei 0 zurück; die Netze der Gruppe zählen.
+- **Prüfungen per Skript erzeugen:** Reguläre Ausdrücke verlieren in einem Template-String ihre Backslashes
+  (`/vorDenBoden\(…/` wurde zu `/vorDenBoden(…/`). In Tests lieber `includes()` oder die Datei mit dem Write-Werkzeug
+  schreiben.
+
+### Partykeller, Runde 77: Knirschender Ton, Ruckler beim Einfahren, Nebel als Volumen (gelernt am 3.12.2026)
+
+- **„Der Ton knirscht“ messen, nicht raten:** `AudioContext.playbackStats` (Chrome) zählt Aussetzer der Wiedergabe —
+  im Prüfstand alle 250 ms je Kontext abfragen, über eine ganze Fahrt. Getrennt davon offline: dieselben Klänge in einen
+  `OfflineAudioContext` schreiben, Rechenzeit messen, Knackser als Sprünge zwischen zwei Abtastwerten zählen, Spitzen
+  und Begrenzer-Reduktion ansehen. So trennt man „Rechner kommt nicht hinterher“ von „der Klang selbst kratzt“.
+- **Knackser-Quellen im Web-Audio:** ungefilterte Sägezahn- und Rechteckwellen (harte Kanten — ein 38-Hz-Sägezahn
+  machte über 500 Knackser), Sprünge mit `setValueAtTime` in Lautstärken (kurze Rampe oder `setTargetAtTime`), ein
+  Begrenzer, der hart zupackt. Teuer: Faltungshall (größter fester Posten), eine Kette (Quelle, Filter, Panner) je
+  Knackser. Klänge, die im Bild-Takt angestoßen werden, hängen an der Bildrate — nach Uhrzeit planen.
+- **Größerer Puffer:** `latencyHint: "playback"` verträgt Lastspitzen viel besser; geplante Klänge dann um
+  `outputLatency` früher ansetzen, sonst hinken sie dem Bild nach.
+- **Ruckler beim ersten Betreten eines Bereichs:** `renderer.compile` (r186) übersetzt für jedes Netz, auch für
+  unsichtbare, und alle Fassungen — wer Neues baut, sollte es gleich danach im Hintergrund vorbereiten
+  (`compileAsync` + `vorabDurchgang`). Achtung: Jedes Bild in ein Render-Target (Kamera-Leinwand, Spiegel) braucht
+  eine eigene Programm-Fassung ohne Tonemapping und mit anderem Farbraum — die rechnet `compile` für den Bildschirm
+  nicht mit. Was das Render-Target nie zeigen soll, für dieses Bild ausblenden.
+- **CPU-Profil im Prüfstand:** `Profiler.start` über CDP macht selbst eine Lücke von 250–400 ms (fast ohne
+  JS-Proben). Eine lange Lücke kurz nach dem Start des Profils ist kein Fund — die Proben in der Lücke ansehen.
+- **Nebel mit Volumen:** Scheiben zur Kamera (im Vertex-Shader aufgespannt, Nah/Fern je Bild in `onBeforeRender`),
+  normal gemischt, Dichte aus einer kleinen 3D-Rauschtextur. Dieselbe GLSL-Dichte in allen Strahl-Materialien
+  (Laser, Kegel, Käfig), damit sie dort heller werden, wo Nebel steht. Abstimmen nur mit Bildern aus mehreren
+  Blickwinkeln und mehreren Varianten nebeneinander (`nebelLook` + Prüf-Haken `_nebelLook`), die Stimmungsfarbe wechselt
+  zwischen den Bildern — gleiche Zeit nach dem Stoß vergleichen. Erster Versuch: Fächer ausgebrannt, Nebel selbst zu
+  dunkel. Lichtfächer additiv nur schwach (0,05–0,07).
+
+### Partykeller, Runde 78: Barkeeper-Schicht (gelernt am 4.12.2026)
+
+- **Der Server versetzt jemanden (hinter den Tresen, auf einen Platz) und prüft danach Ortsmeldungen gegen eine
+  Grenze:** Eine Meldung, die schon unterwegs war, bevor der Browser vom neuen Platz wusste, liegt noch am alten Ort.
+  Ohne Anlaufzeit (`schicht.js ZEIT.anlauf`, 2,5 s: alte Meldungen setzen auf den Platz zurück) beendet sie sofort,
+  was gerade begonnen hat. Gilt für jedes „Server setzt dich hin, Grenze wacht“.
+- **Zustand in zwei Wegen (ganzer Saalstand und eigenes kleines Ereignis):** Nummer `rev` plus Kennung `angelegt`
+  mitschicken; der Browser nimmt nur Neueres an. Der Saalstand läuft über React und kommt später an als das kleine
+  Ereignis — ohne Vergleich dreht er den Stand zurück.
+- **Gedrückt-halten-Knöpfe:** Pointer-Capture, Ende bei `pointerup`/`pointercancel`/`lostpointercapture`/`blur`,
+  `touch-action: none`, Kontextmenü unterdrücken; die Menge pro Bild aus `performance.now()` (nie feste Schritte je
+  Bild — die Bildrate schwankt). Tempo so wählen, dass 0,15 s Reaktionszeit noch „richtig“ ist (Test `runde78`).
+- **Mixfenster neben dem Spiel:** Hinweise (`.sa-toasts`) liegen sonst hinter einem festen Fenster rechts — beim
+  offenen Fenster nach links schieben. Ergebnis-Meldungen über den Inhalt legen statt einfügen, sonst verrutschen die
+  Knöpfe darunter genau dann, wenn man klicken will. Lange deutsche Wörter in schmalen Knöpfen: `hyphens: auto`
+  (Seite hat `lang="de"`), nicht nur `overflow-wrap: anywhere`.
+- **Erfundene Figuren nur in der Szene (Stammgäste):** Schilder als Bilder im Raum (gleich groß auf dem Bildschirm),
+  nur neu malen, wenn sich der Inhalt ändert; wo sie gerade sind, allein aus Serverzeiten (kommt/sitzt/geht), dann
+  sehen alle dasselbe und Neuankömmlinge steigen mitten ein.
+
+### Partykeller, Runde 79: Stangentanz aus Posen (gelernt am 4.12.2026)
+
+- **Bewegung an einem Gegenstand (Stange, Geländer, Tresen):** Ablauf rein rechnen (welche Figur, wo der Gegenstand
+  von der Figur aus steht, Höhe, Winkel) und die Pose aus **derselben Zählung** bauen — dann greifen Füße dort, wo der
+  Gegenstand ist. Die Hände setzt das Spiel jedes Bild auf den echten Gegenstand (Gummi-Arme), gedeckelt auf die
+  Armlänge; freie Hände genau auf `HAND_RUHE` zurücksetzen, sonst bleibt der Arm ausgestreckt (blobRig merkt sich die
+  letzte fremde Lage).
+- **Clips, die an einen Takt gekoppelt sind, wechseln:** Beim Überblenden springt der ausblendende Clip auf seinen
+  Anfang (Takt modulo Länge). Lieber jede Figur so bauen, dass sie in der Pose endet, in der die nächste beginnt, und
+  mit `fade: 0` wechseln — eine Prüfung vergleicht pose(Ende) mit pose(0) der nächsten. Für Figuren, die anders enden
+  als beginnen: `move.offen` in `buildPoseClips`.
+- **Lage zwischen zwei Stellungen mischen** (Stange links → im Rücken): über Winkel und Abstand, nie quer — sonst
+  läuft die Stange durch den Körper. Die Lage der Figur ergibt sich dann aus „Winkel um den Gegenstand“ und „wo er in
+  der Figur steht“: Drehung = Winkel − atan2(x, z) − π.
+- **Der Blob ist dick und hat kurze Arme und Beine:** Rumpf 0,42 und Kopf 0,43 (Blob-Maß) um die Mitte, Arm 0,67, Bein
+  ~0,69. Quer unter dem Körper hindurch reichen die Beine nicht, und lehnt sich der Oberkörper zum Gegenstand, stößt
+  der Kopf an. Messen statt schätzen: `_stange(id)` gibt die waagrechten Abstände von Rumpf, Kopf und Händen.
+- **Aussehen prüfen:** Kamera aus Sicht des Publikums (5–6 m, leicht von oben), Bilder an festen Zählzeiten (der
+  Prüfstand liest Figur und Zählzeit), Kontaktbogen per Puppeteer (`r79/blatt.cjs`) statt 20 Einzelbilder.
+
+### Partykeller, Runde 80: Menü-Tablet im Prüfstand (gelernt am 4.12.2026)
+
+- **Texte im Menü prüfen mit `textContent`, nicht `innerText`:** `innerText` liefert die Schrift so, wie CSS sie zeigt —
+  Überschriften mit `text-transform: uppercase` kommen als „STIMM-EFFEKT“ zurück, und die Prüfung schlägt grundlos an.
+- **Sprachchat im Prüfstand:** Die Attrappe kennt ohne `PK_TURN_HOST` und `PK_TURN_SECRET` keinen Vermittler und lehnt
+  „Mikrofon an“ ab („nicht eingerichtet“). Mit zwei ausgedachten Werten in der Umgebung der Attrappe dürfen Gäste und
+  Seite den Sprachchat anmachen (der Ton selbst fließt nicht, für die Anzeige reicht das). Der Browser bekommt ein
+  Testmikrofon mit `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream` — damit laufen auch die
+  Aufnahme fürs Stöhnen und die Pegelanzeige.
+- **Leiste unten (Hotbar) im Bild:** erscheint nur bei gefangener Maus. Ein Klick ins Bild reicht im Prüfstand nicht
+  immer; `__pkSzene.mausFangen()` danach, dann auf `.pk-hotbar` warten.
+- **Startbildschirm des Tablets:** bei 1600×900 messen, ob `.pk-tg-home` scrollt (`scrollHeight − clientHeight`).
+  Alles, was dort zum schnellen Umstellen steht, muss ohne Scrollen sichtbar sein, sonst steckt es unter dem Dock.
+
+### Partykeller, Runde 81: Neue Tür in eine Außenwand (gelernt am 4.12.2026)
+
+- **Was alles dazugehört** (Muster Notausgang, `scene/notausgang3d.js`): Loch in der Saalwand (`tueren` in `saal.js`,
+  Sockel dort teilen), Loch in der Außenschale (`aussen3d.js`, Stücke links/rechts + Sturz), Fläche durch die Tür, die in
+  **beide** Nachbarflächen hineinreicht (Seite und Server gleich), Raum-Tür in `raeume.js` (sonst Fadenkreuz und Stimme
+  nicht durch die Tür), „draußen sichtbar“ an die Tür koppeln (Bedingung für `dach.update`), Kamera-Gang wie
+  `anbauKamera`, und was draußen im Weg steht (Zaun) aufschneiden.
+- **`begehbar` zieht zur nächsten Fläche:** Ein Punkt hinter der Wand neben der neuen Tür landet jetzt im Durchgang
+  statt an der Wand. Beim Gehen merkt man das nicht (Schritte sind klein), aber alte Tests, die „hinter der Wand bleibt
+  man an der Wand“ nahe der neuen Tür prüfen, schlagen an — die Prüfstelle weg von der Tür verschieben, nicht die Tür.
+- **Bilder im Durchgang:** Die Ich-Sicht sitzt 0,3 m vor der Figur — beim Durchgehen ist die Kamera schon hinter dem
+  Zaun, wenn die Figur noch davor steht. Für Bilder in der Tür feste Stellen mit `_stell` statt Momentaufnahmen beim
+  Laufen; „Von vorne“ mit `_vorn(true)` prüfen (dort wirkt der Kamera-Gang).
+
+### Partykeller, Runde 82: Mixstation in der Welt statt Fenster (gelernt am 4.12.2026)
+
+- **Viele kleine Dinge an einer Station, wenige Zeichenaufrufe** (`scene/mixstation3d.js`, 12 Aufrufe für zwei Plätze):
+  Festes je Material verschmelzen (Holz, Chrom, Glas, Eis), Gleiches als `InstancedMesh` (Flaschen, Kartons, Shaker,
+  Löffel, Hebel). Etiketten aus einem Atlas: ein Bild für alle, je Instanz ein Feld (`InstancedBufferAttribute` +
+  `onBeforeCompile`, das die UV verschiebt). Was sich bewegt (gehobene Flasche), ist eine Instanz mit eigener Matrix —
+  kein eigenes Netz. Ab 21 m Kameraabstand bleiben die kleinen Teile weg.
+- **Flüssigkeit im Glas ohne neue Form je Bild:** einen festen Puffer (Ringe × Streifen) einmal anlegen und je Schicht
+  nur Eckpunkte und Farben überschreiben; `drawRange` begrenzt, was gezeichnet wird.
+- **Zielen auf kleine Dinge: unsichtbare Kästen statt Netze.** Ein Strahl gegen Kästen je Ding (nächster Treffer
+  gewinnt) ist billig und lässt sich prüfen — aber ein Kasten vor einem anderen fängt den Blick ab: Die Spüle (22 cm
+  hoch) lag vor den Deko-Fächern, und die Mitte zweier Fächer war nicht zu treffen. Kästen so flach wie das Ding, und im
+  Prüfstand jedes Ziel einzeln anvisieren (`_mix.ziele()` → `schau(key)` mehrmals, weil die Kamera nachzieht).
+- **Reichweite an der äußersten Stelle messen,** nicht schätzen: die hinterste Flasche stand 2,6 m vom Auge — genau
+  auf der Grenze, also nie treffbar.
+- **Bar-Karte im Prüfstand nur aus der Ich-Sicht öffnen:** Mit 5,2 m Kameraabstand liegt der Tresen außerhalb der
+  Greifweite, E tut nichts. Vorher `_abstand(0)`, danach zurück.
+- **Halten mit mehreren Quellen** (Maus, E, Finger je Kennung): Loslassen nur durch die Quelle, die das Halten begonnen
+  hat; Fenster verlieren (blur) lässt alles los. Kurzes Antippen am Handy hält nie.
+
+**Leistung (Runde 82, Nutzer: „alles gründlich nach performance überprüfen … mit hohen fps spielbar“):**
+
+- **Ein zweites Bild in ein eigenes Bildziel kostet mehr als seine Zeichenaufrufe.** Jedes Material braucht dort eine
+  andere Programm-Variante (kein Tonemapping, anderer Farbraum), und three.js wählt das Programm bei jedem Wechsel
+  Hauptbild ↔ Bildziel neu (`getParameters` + Schlüssel je Material). Kamera-Leinwand mit zwölf tanzenden Gästen: 160–240
+  Neuwahlen je Bild statt 10–20. Abhilfe wie Fotowand und Geschenk-Bild: vor dem Hauptbild mit Schere in eine Ecke des
+  Spielbilds zeichnen, `renderer.copyFramebufferToTexture` in eine `FramebufferTexture`, das Hauptbild malt die Ecke
+  wieder über. Das kopierte Bild ist fertig (Tonemapping, sRGB) — die zeigende Fläche ohne Tonemapping und mit
+  `sRGBTransferEOTF` im Shader (`kamera3d.js kamerabildAuf`). Die Textur selbst ohne `colorSpace`: Vom Spielbild in ein
+  sRGB-Bild zu kopieren ist der Grafikkarte verboten. Nach dem ersten Kopieren einmal `gl.getError()` fragen und sonst
+  aufs Bildziel zurückfallen.
+- **Zeichnet das Zusatzbild vor dem Hauptbild, rechnet es die Matrizen** — danach das Hauptbild mit
+  `scene.matrixWorldAutoUpdate = false`, sonst zweimal. Dann darf es aber nichts mit `updateMatrixWorld = KEINE_MATRIX`
+  verstecken (wie `sichtAus`): das Versteckte stünde im Hauptbild ein Bild zurück. Fürs Zusatzbild nur `visible`.
+- **Verformte Netze nicht mit `frustumCulled = false` abtun:** Ärmel, Hosenbeine und Mähnen wurden so auch hinter einem
+  und in jedem Schattenbild gezeichnet. Die Kugel lässt sich beim Verformen billig mitrechnen (Kasten um die Mittelpunkte
+  + größte Dicke); prüfen geometrisch (jeder Eckpunkt jedes Bild in der Kugel) statt mit Pixelvergleich — zwei gleiche
+  Zeichnungen hintereinander unterscheiden sich im Saal schon um einzelne Bildpunkte.
+- **Messfallen:** `_sichtVergleich(nur)` misst die Ersparnis gegen ein Bild OHNE `sichtAus` — was dort schon verborgen
+  ist, sieht aus wie neue Ersparnis. Die Kamera-Leinwand schwankt die Werte um ±4 ms (`_kamLeinwand(true)` hält sie an).
+  Gruppen-IDs ändern sich von Lauf zu Lauf — Namen im selben Lauf vergeben. Ein Raum mit Fenstern (Spaßraum → Hof)
+  braucht das Draußen: erst ein Bild ansehen, dann ausblenden.
+
+### Partykeller, Runde 84: Cocktails an der Bar, Essen an den Buden (gelernt am 4.12.2026)
+
+- **Neues Essen über den bestehenden Weg:** Zuckerwatte und Crêpes laufen über `pk:doener` (Bissen in `p.doener`, dazu
+  `p.speise`). Ein neues Feld im Ereignis nur mitschicken, wenn es gesetzt ist — sonst brechen alte Tests, die das
+  Döner-Ereignis mit `deepEqual` prüfen.
+- **Jede Figur kostet Zeichenaufrufe:** zwei Verkäufer = 45 Aufrufe und 0,5 ms je Bild (gemessen im selben Lauf, an/aus
+  im Wechsel, je 3 s). Figuren an einem Ort, den man nur aus einer Gasse sieht, nur zeichnen, wenn die Kamera dort
+  steht (Kasten um die Gasse + Abstand), und im Prüfstand von allen Nachbarorten nachsehen, dass sie weg sind.
+- **Netze zählen mit `traverse` + `o.visible` zählt zu viel:** Eine unsichtbare Gruppe verbirgt ihre Kinder, deren
+  eigenes `visible` bleibt `true` (Worldflip-Effekte an den Figuren). Zählen über die Aufrufe des Renderers
+  (`renderer.info.render.calls`) mit und ohne das Ding.
+- **„Von vorn“ vor einer Theke oder Bar:** Steht die Figur mit dem Gesicht zur Theke, landet die Kamera im Tresen und
+  weicht zur Seite aus. Im Prüfstand die Figur erst umdrehen (`_blick`), dann `_vorn(true)`.
+- **Abläufe mit Sperrzeit im Prüfstand:** Ein Schluck dauert 1,7 s (`SCHLUCK_MS`); wer schneller drückt, bekommt ein
+  stilles „noch nicht“. Wartezeiten im Prüfstand aus den Konstanten des Servers nehmen, nicht schätzen. Den eigenen
+  Stand (Glas) aus den Ereignissen mitlesen (`pk:glas`, `pk:rausch`), nicht aus einem Saalstand, der nicht bei jeder
+  Änderung kommt.
+
+### Partykeller, Runde 85: Karte, Wegsuche, Handy-Durchgang (gelernt am 4.12.2026)
+
+- **Im Tablet messen, nicht auf dem Schirm:** Das Tablet fährt beim Öffnen mit einer Vergrößerung auf (`transform:
+  scale`). Wer dabei `getBoundingClientRect` als Größe speichert, rechnet danach jeden Klick um ein Fünftel daneben.
+  Größe über `clientWidth/clientHeight`, Mausstellen mit dem Verhältnis Layout ÷ Schirm umrechnen. Ein `<svg>` hat
+  kein `offsetWidth` (undefined → NaN): `clientWidth + 2 * clientLeft`.
+- **Chat im Prüfstand:** Der Server nimmt von einer Person nur alle 2 s einen Satz (`SAG_MS`). Mehrere Sätze im
+  Prüfstand mit ≥ 2,3 s Abstand schicken, sonst „kommt einer nicht an“.
+- **Lied im Übergang:** Während der Überblendung ist das *hereinkommende* Lied (`party.wechsel.video`) das laufende;
+  der Server merkt es sich schon beim Ankündigen (1,5 s vorher). Wer „was lief eben?“ zeigt, filtert beides.
+  `pk:party` mit einem Video braucht im Prüfstand `url`, nicht `id`.
+- **Handy-Durchgang als eigener Prüfstand** (`r85/handy.cjs`): Puppeteer mit `isMobile`, `hasTouch` (dann gilt
+  `pointer: coarse`), Hochformat 390×844 und Querformat 844×390, tippen mit `page.touchscreen.tap`. Gesucht wird: Knöpfe
+  außerhalb des Bildes oder von einem Vorfahren abgeschnitten — außer sie liegen in einem Rollbereich *derselben
+  Achse* (Dock rollt quer, Inhalt hoch); Ziele unter 24 px (WCAG 2.2); Schrift unter 12 px, mit Skalierung der
+  Vorfahren. Kopfzeile und Leiste nur einmal prüfen, nicht bei jedem Fenster. Und dazu Bilder ansehen: Die Zahl allein
+  fand den verschwundenen Namen in „Leute“ nicht, das Bild schon.
+- **Was am Handy kaputtging (und wie man es vermeidet):** Zeilen mit Name + vielen Knöpfen → `flex-wrap` und dem Namen
+  eine Mindestbreite (`flex: 1 1 150px`), sonst schrumpft er auf null. Reiter mit `width: max-content; flex-wrap:
+  nowrap` ragen hinaus. Ein Kasten in einem Vollbild-Fenster braucht `max-height` + `overflow-y: auto`, sonst ist quer
+  das Ende nicht erreichbar. Eine Seitenliste ohne `overflow` macht ihre Grid-Zeile so hoch wie alle Einträge — dann
+  rollt auch der Inhalt daneben nicht mehr (Laden quer).
+- **Handy quer ist ein eigener Fall:** 390 px hoch minus Kopfzeile minus Gehäuse, Statusleiste, Dock und Home-Leiste
+  ließ dem Tablet-Inhalt ~110 px. Bei `max-height: 500px` das Gehäuse weglassen wie im Hochformat.
+- **Hinweise mit Tasten:** Jeder neue Satz, der eine Taste nennt (E, Leertaste, Enter), braucht eine Handy-Fassung.
+  In der Szene: `matchMedia("(pointer: coarse)")`, in React: `istTouch()` als Eigenschaft weitergeben.
+
+### Partykeller, Runde 86: Stimm-Rad, VIP-Karte, Bilder aus dem Spiel (gelernt am 4.12.2026)
+
+- **VIP-Band verschiebt absolute Felder:** `theme.css` macht jedes Element mit `> .pk-vipband` per `:has()` zu
+  `position: relative` (damit das Band an der Ecke sitzt). Ein Rad-Feld (`.sa-rad-feld`, sonst `absolute`) fiel
+  dadurch aus dem Kreis in den Fluss — nur die Felder MIT Band. Wer ein Band in ein absolut gesetztes Element steckt,
+  setzt `position: absolute` dort mit höherer Spezifität (zwei Klassen) noch einmal.
+- **Neue Bilder aus dem Spiel aufnehmen** (`r86/aufnahme.cjs`): Ich-Sicht (`partykeller.ansicht` = `ich`), alles
+  außer der Leinwand per `body * { visibility: hidden } canvas { visibility: visible }` ausblenden und auf das Rechteck
+  der Leinwand zuschneiden (sonst bleibt oben ein weißer Streifen, wo die Kopfzeile war). Blick: `_blick(r, neigung)`,
+  vorwärts ist `(sin r, cos r)` — r = π schaut nach −z, r = −π/2 nach −x. Gäste per Socket mit `pk:ort` (e = 2 für die
+  Empore) und `pk:geste` (tanzen) hinstellen; Gesichter zur Kamera: r = atan2(dx, dz) zur Kamera. Erst eine Probe mit
+  vier Blickrichtungen, Bilder ansehen, dann die gewählten als WEBP (im Browser auf 800 × 450 verkleinert).
+- **Das Menü öffnet in der zuletzt offenen App** (sessionStorage `partykeller.menue`): Ein Prüfstand, der etwas auf dem
+  Startbildschirm sucht, geht nach M erst mit dem Zurück-Pfeil heim.
+
+## 6g. Fertige Pixel-Effekte einbauen (pixelfx, gelernt bei Farm und adVentures, 3.12.2026)
+
+- **Quelle und Abspieler:** `Frontend/src/utils/pixelfx/` (README dort: was kopiert ist, was geändert, wie man einen Effekt
+  dazunimmt). Gespielt wird über `abspielen.js` (Filmstreifen: jedes Bild einmal gerechnet und zugeschnitten) oder in
+  Menüs über `PixelFxBild.jsx`. Effekte vorher im Original-Repo als Kontaktbogen ansehen (`node tools/render.mjs
+  <art>/<name> --bg ground --max 12`), nicht nach Namen auswählen — der Frosch klang passend und sah auf Gras aus wie Dreck.
+- **Licht auf durchsichtigen Ebenen** (2,5D-Farm, Anzeige über der adVentures-3D-Ansicht): pixelfx-Licht wird beim
+  Zuschneiden in Deckkraft = hellster Kanal umgerechnet und mit „lighter“ gemalt — sonst entstehen auf leeren Stellen
+  dunkle Kästen.
+- **Pixelgenau malen:** Effektpunkte auf ganze Gerätepixel runden und an ganzen Gerätepixeln ausrichten
+  (`render/pixelFx.js` in adVentures: Umrechnung von `ctx.getTransform()` übernehmen, dann ohne Umrechnung malen). Bei
+  krummen Maßstäben werden sonst einzelne Punkte doppelt so breit.
+- **Maßstab an der Figur abnehmen:** pixelfx zeichnet für eine Figur von 38 Punkten. Farm-Figur 80 Weltpixel → 2 je
+  Punkt, adVentures-Held 60 → 1,6. Fußpunkt im flachen Bild steht unter dem Mittelpunkt (Farm +20, adVentures +22,
+  Boss + r · 0,85) — in 3D steht alles auf dem Boden.
+- **Effekte im Spielzustand mit Spieluhr** (adVentures `engine/fx.js → pixel`): Art, Ort, `t`, `life` als Daten, `t`
+  wächst in `updateFx`. So halten sie bei Pause, Treffer-Stopp und Stufenwahl mit an, und die Simulation bleibt ohne DOM.
+  Die Lichtsäule beim Stufenaufstieg spielt dadurch erst nach der Wahl — genau dann, wenn man sie sieht.
+- **Prüf-Vite aus dem Scratch:** Der Scratch-Ordner hat kein `node_modules`. In der Prüf-Config `vite` und die
+  Projekt-Config mit absolutem Pfad importieren (`…/Frontend/node_modules/vite/dist/node/index.js`), dazu
+  `resolve.dedupe: ["react", "react-dom", "three"]`, damit das Probe-Skript `react` aus dem Projekt bekommt. Proxys auf
+  einen toten Port (3091) umbiegen.
+- **Pixel-Effekte IN der 3D-Welt** (adVentures `render3d/pixelSprites.js`, 4.12.2026 — Geschosse und kreisende Waffen):
+  Die Anzeige-Ebene über dem 3D-Bild taugt nur für kurze Momente; was dauernd im Bild ist, gehört mit Tiefe in die
+  Szene. Bauweise: jeder Effekt einmal als Bildatlas (oben Farbe, unten Licht), zwei Instanzen-Töpfe je Sorte (Farbe
+  normal, Licht dazugezählt, Textur vorgerechnet mit Deckkraft), Fläche zur Kamera, in Flugrichtung gedreht, nach links
+  gespiegelt statt auf den Kopf gestellt. Fallen: Die Fläche steht schräg zum Boden — ohne die Tiefe um 1 m
+  vorzuziehen, schneidet der Boden den Schein ab. Das Licht auf 16 statt 8 Punkten zum Rand auslaufen lassen, sonst
+  zeichnet sich sein Rechteck ab. Bei krummen Maßstäben scharfe Pixel per Überblenden nur an den Punktkanten im Shader
+  (`fwidth`), nicht NearestFilter. Kreisende Waffen: Richtung = Sehne von einer halben Schweiflänge zurück auf der
+  Kreisbahn zum Kopf, sonst ragt der gerade Schweif tangential hinaus. Gerechnet wird in 4-ms-Häppchen (setTimeout),
+  bis dahin zeichnet die alte Form. Gemessen (RTX 4070 Ti SUPER, 900 Geschosse): 1600×900 gleich, 4K +0,8 ms.
+- **Prüf-Vite mit Wurzel im Scratch für 3D:** `dedupe` reicht dort nicht, `three` per `resolve.alias` auf
+  `…/Frontend/node_modules/three/build/three.module.js` zeigen. Gegnerfiguren laden erst nach dem ersten Bild — viele
+  Bilder synchron zu zeichnen reicht nicht, vor den Vergleichsbildern echte Zeit warten (sonst fehlen die Gegner im
+  ersten Bild, und man vergleicht Ungleiches).
+- **Abläufe (Kiste öffnen, Beute fliegt) als Zeit-Kontaktbogen prüfen** (adVentures, 4.12.2026): Im Prüfstand die Uhr
+  selbst weiterdrehen (`g.time`, `updatePickups`, `updateFx`, zeichnen) und alle 1/30 s einen Ausschnitt aufnehmen,
+  36 Stück auf ein Blatt. Ein Einzelbild zeigt Rütteln nicht. Falle: Die Kiste ist im Spiel nur gut 50 Pixel breit — 4°
+  Drehung waren auf dem Blatt unsichtbar, erst rund 0,15 rad und ein Hüpfer von 0,16 Kistenhöhen lesen sich als Rütteln.
+  Den Ablauf für 2D und 3D aus einer Datei rechnen (`render/kisteAuf.js`), sonst laufen die Ansichten auseinander.
 
 ## 7. Klänge
 

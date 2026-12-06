@@ -349,8 +349,11 @@ export default class Welt3D {
         const rect = this.canvas.getBoundingClientRect();
         if (!rect.width) return null;
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        // Ecken: oben links, oben rechts, unten links, unten rechts (für den Kern unten)
+        const ecken = [];
         for (const [fx, fy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
             const p = this.bildschirmZuWelt(rect.left + fx * rect.width, rect.top + fy * rect.height);
+            ecken.push(p);
             if (!p) continue;
             x0 = Math.min(x0, p.worldX); x1 = Math.max(x1, p.worldX);
             y0 = Math.min(y0, p.worldY); y1 = Math.max(y1, p.worldY);
@@ -359,11 +362,22 @@ export default class Welt3D {
         const T = TILE_SIZE;
         const weit = this.scene.fog.far * T;
         const zx = this._ziel.x * T, zy = this._ziel.z * T;
+        // Kern (04.12.): das Rechteck, das sicher ganz im Bild liegt. Der sichtbare Boden ist ein Trapez
+        // (hinten breit, vorn schmal), die Grenzen oben umfassen es samt Rand. Schmetterlinge
+        // (engine/pixelEffekte.js) zielen in den Kern, sonst fliegen sie neben dem Bild entlang.
+        const [ol, or, ul, ur] = ecken;
+        const kern = ol && or && ul && ur ? {
+            x0: Math.max(ol.worldX, ul.worldX),
+            x1: Math.min(or.worldX, ur.worldX),
+            y0: Math.max(ol.worldY, or.worldY, zy - weit * 0.6),
+            y1: Math.min(ul.worldY, ur.worldY),
+        } : null;
         return {
             x0: Math.max(x0, zx - weit) - 2 * T,
             x1: Math.min(x1, zx + weit) + 2 * T,
             y0: Math.max(y0, zy - weit) - 2 * T,
             y1: y1 + 5 * T,
+            kern: kern && kern.x1 > kern.x0 && kern.y1 > kern.y0 ? kern : null,
         };
     }
 

@@ -1,0 +1,111 @@
+/* ui/schicht.css — Barkeeper-Schicht. Seit Runde 82 ohne Mixfenster: der Bon am linken Rand (SchichtBon.jsx), die
+   Karte am Tresen, die Abrechnung, und die Hinweise an der Bar-Karte. Papier wie ein Kassenbon, Messing für Aktives.
+   Der Bon fängt keine Klicks ab (die Maus ist im Spiel gefangen) — nur die Zettel, damit man sie am Handy antippen kann. */
+.pk-bon {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 6;
+  width: 262px;
+  max-height: calc(100% - 140px);
+  overflow: hidden;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 10px 12px 11px;
+  border-radius: 10px;
+  background: rgb(243 231 207 / 0.94);
+  color: #2a1d14;
+  font-size: 13px;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pk-bon-kopf { display: grid; gap: 1px; }
+.pk-bon-kopf b { font-size: 15px; font-weight: 900; }
+.pk-bon-kopf small { font-size: 12px; color: #6b5640; }
+.pk-bon-leer { margin: 0; font-size: 13px; line-height: 1.35; color: #6b5640; }
+.pk-bon-hilfe { margin: 0; padding-top: 6px; border-top: 1px dashed rgb(42 29 20 / 0.25); font-size: 12px; line-height: 1.35; color: #6b5640; }
+
+/* Zettel: einer je Bestellung, Balken = wie lange der Gast noch wartet */
+.pk-bon-zettel { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.pk-bon-zettel li {
+  pointer-events: auto;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: auto 12px 1fr;
+  grid-template-areas: "taste punkt name" "taste punkt gast" "balken balken balken";
+  column-gap: 6px;
+  align-items: center;
+  padding: 5px 7px 6px;
+  border-radius: 6px;
+  background: rgb(42 29 20 / 0.06);
+}
+.pk-bon-zettel li:not(:has(kbd)) { grid-template-columns: 12px 1fr; grid-template-areas: "punkt name" "punkt gast" "balken balken"; }
+.pk-bon-zettel li.echt { background: rgb(46 140 110 / 0.12); }
+.pk-bon-zettel li.an { outline: 2px solid #c98a24; outline-offset: -1px; background: rgb(224 168 74 / 0.22); }
+.pk-bon-zettel kbd { grid-area: taste; font: 800 12px var(--sa-font, sans-serif); color: #8a7258; }
+.pk-bon-zettel .pk-s-punkt { grid-area: punkt; }
+.pk-bon-zettel b { grid-area: name; font-size: 13px; font-weight: 800; line-height: 1.2; }
+.pk-bon-zettel li > span:not(.pk-s-geduld) { grid-area: gast; font-size: 12px; color: #6b5640; line-height: 1.2; }
+.pk-bon-zettel .pk-s-geduld { grid-area: balken; }
+.pk-s-geduld { display: block; height: 4px; margin-top: 4px; border-radius: 2px; background: rgb(42 29 20 / 0.15); overflow: hidden; }
+.pk-s-geduld > span { display: block; height: 100%; background: #3b8f55; }
+.pk-s-geduld > span.knapp { background: #c8202a; }
+.pk-s-punkt { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgb(42 29 20 / 0.35); flex: none; }
+
+/* Rezept zum gewählten Zettel, mit Haken nach dem, was gerade im Glas ist */
+.pk-bon-rezept { display: grid; gap: 1px; padding-top: 6px; border-top: 1px dashed rgb(42 29 20 / 0.25); }
+.pk-bon-rezept > b { font-size: 15px; font-weight: 900; }
+.pk-bon-rezept > small { font-size: 12px; color: #6b5640; }
+.pk-s-rezept { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+.pk-s-zeile { display: grid; grid-template-columns: 14px 1fr auto; gap: 5px; align-items: baseline; font-size: 13px; }
+.pk-s-zeile i { font-style: normal; font-weight: 900; text-align: center; }
+.pk-s-zeile small { font-size: 12px; font-variant-numeric: tabular-nums; color: #6b5640; }
+.pk-s-zeile.pk-s-ok { color: #23663a; }
+.pk-s-zeile.pk-s-ok span { text-decoration: line-through; text-decoration-color: rgb(35 102 58 / 0.45); }
+.pk-s-zeile.pk-s-falsch { color: #b0181f; }
+.pk-s-zeile.pk-s-offen i { color: #8a7258; }
+
+/* Shaken/Rühren: wie lange noch halten */
+.pk-bon-halt { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; font-weight: 800; }
+.pk-s-fortschritt { display: block; height: 7px; border-radius: 4px; background: rgb(42 29 20 / 0.15); overflow: hidden; }
+.pk-s-fortschritt > span { display: block; height: 100%; background: #c98a24; }
+
+/* Bewertung nach dem Servieren (statt des Rezepts, ein paar Sekunden) */
+.pk-s-ergebnis { pointer-events: auto; cursor: pointer; display: grid; gap: 3px; padding: 8px 10px; border-radius: 8px; border: 2px solid rgb(42 29 20 / 0.2); background: #1e1410; color: #f6ecdf; font-size: 13px; }
+.pk-s-ergebnis b { font-size: 14px; }
+.pk-s-ergebnis small { font-size: 12px; color: rgb(246 236 223 / 0.72); }
+.pk-s-ergebnis.pk-s-gut { border-color: rgb(80 190 110 / 0.8); }
+.pk-s-ergebnis.pk-s-schlecht { border-color: rgb(220 70 70 / 0.8); }
+.pk-s-sterne { color: #ffd23f; letter-spacing: 1px; }
+
+/* Karte am Tresen (weiter mixen oder Feierabend) und Abrechnung nach Feierabend */
+.pk-s-karte { max-width: min(92vw, 380px); }
+.pk-s-karte > b,
+.pk-s-abrechnung > b { font-size: 19px; color: var(--sa-messing, #e0a84a); }
+.pk-s-karte p { margin: 0; font-size: 14px; line-height: 1.4; text-align: center; color: var(--sa-dim, rgb(246 236 223 / 0.72)); }
+.pk-s-karte-knoepfe { display: flex; gap: 8px; width: 100%; }
+.pk-s-karte-knoepfe .sa-btn { flex: 1; justify-content: center; }
+.pk-s-abrechnung { min-width: min(92vw, 360px); }
+.pk-s-abrechnung dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 18px; margin: 0; width: 100%; font-size: 14px; }
+.pk-s-abrechnung dt { color: var(--sa-dim, rgb(246 236 223 / 0.72)); }
+.pk-s-abrechnung dd { margin: 0; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+.pk-s-abrechnung small { font-size: 12px; color: var(--sa-faint, rgb(246 236 223 / 0.46)); text-align: center; }
+
+@media (max-width: 640px) {
+  .pk-bon { top: 58px; left: 6px; width: 210px; padding: 8px 9px; gap: 6px; }
+  .pk-bon-hilfe { display: none; }
+}
+
+/* Bar-Karte an der großen Bar, wenn jemand Schicht hat (BarKarte.jsx) */
+.pk-bar-schicht { max-width: 400px; font-size: 13px; color: var(--sa-dim, rgb(246 236 223 / 0.72)); text-align: center; line-height: 1.35; }
+.pk-bar-cocktails { padding-top: 8px; border-top: 1px solid var(--sa-line, rgb(255 240 220 / 0.1)); }
+
+/* Runde 85: „Nochmal“ an der Bar (ui/BarKarte.jsx) — das zuletzt Bestellte als erster Knopf */
+.pk-bar-nochmal { display: flex; align-items: center; gap: 10px; width: 100%; justify-content: flex-start; padding: 10px 14px; }
+.pk-bar-nochmal i { width: 14px; height: 14px; flex: none; border-radius: 50%; }
+.pk-bar-nochmal span { flex: 1; text-align: left; }
+.pk-bar-nochmal b { font-weight: 800; }
+.pk-bar-nochmal small { font-size: 12px; opacity: 0.7; }
+@media (pointer: coarse) { .pk-bar-nochmal small { display: none; } } /* (am Handy gibt es kein Enter) */

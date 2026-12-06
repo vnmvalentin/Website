@@ -43,7 +43,7 @@ test("Regeln: Phasen nach der Zeit, Finden mit Abstand/Richtung/Ebene, Pfeifen m
   const s = { x: 0, z: 0, r: 0 };
   assert.equal(V.finden(v, 2, 3, s, { x: 0, z: 3 }, t).ok, false, "nur der Sucher findet");
   assert.equal(V.finden(v, 1, 2, s, { x: 0, z: -4 }, t).ok, false, "hinter ihm");
-  assert.equal(V.finden(v, 1, 2, s, { x: 0, z: 20 }, t).ok, false, "zu weit");
+  assert.equal(V.finden(v, 1, 2, s, { x: 0, z: VERSTECK.pruefen.weit + 1 }, t).ok, false, "zu weit");
   assert.equal(V.finden(v, 1, 2, s, { x: 0, z: 4, e: 3 }, t).ok, false, "andere Ebene");
   assert.equal(V.pfeifen(v, 2, t).ok, true);
   const nochmal = V.pfeifen(v, 2, t + 1000);
@@ -65,6 +65,23 @@ test("Regeln: Phasen nach der Zeit, Finden mit Abstand/Richtung/Ebene, Pfeifen m
   assert.equal(v.ergebnis.mutigster, 2);
   assert.equal(v.ergebnis.pfiffe, 2);
   assert.equal(V.takt(v, v.bis).wechsel, "zu");
+});
+
+test("Regeln: die Lampe reicht durch den Saal — gefunden wird auch aus 15 m, die Seite meldet bis finden.weit (Runde 70)", () => {
+  const v = V.eroeffnen(null, 1, 0).v;
+  V.mitmachen(v, 2);
+  V.mitmachen(v, 3);
+  V.starten(v, 1, 0, () => 0);
+  V.takt(v, VERSTECK.verstecktMs);
+  const t = VERSTECK.verstecktMs + 10;
+  const s = { x: 0, z: 0, r: 0 };
+  // was die Seite noch meldet (finden.weit, Kopf schräg vor der Lampe), lässt der Server gelten
+  assert.ok(VERSTECK.pruefen.weit >= VERSTECK.finden.weit + 1);
+  assert.equal(V.finden(v, 1, 2, s, { x: 1.5, z: VERSTECK.finden.weit }, t).ok, true, "am Rand der Reichweite");
+  assert.equal(V.finden(v, 1, 3, s, { x: 0, z: 15 }, t + 5).ok, true, "15 m quer durch den Saal");
+  assert.equal(v.phase, "ende");
+  // der Sucher bekommt die Orte so weit, wie er finden kann
+  assert.ok(VERSTECK.sichtNah >= VERSTECK.finden.weit);
 });
 
 test("Regeln: Zeit um → die Versteckten gewinnen; Sucher geht → ebenso; letzter Versteckter geht → Sucher", () => {

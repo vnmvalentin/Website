@@ -1,15 +1,20 @@
-// ui/StimmeAufnahme.jsx — eigene Aufnahme für die Peitsche im Menü (Reiter „VIP“, oben), nur mit VIP-Pass (../stimme.js).
+// ui/StimmeAufnahme.jsx — eigene Aufnahme für die Peitsche, nur mit VIP-Pass (../stimme.js).
+// Seit Runde 80 ein Knopf rechts in der Karte „Du“ auf dem Startbildschirm des Menü-Tablets (Nutzer 4.12.2026: „den
+// Peitschen-Sound aus VIP nehmen und irgendwo im Profil oben als Button hinzufügen“). Vorher oben im Reiter „VIP“,
+// davor ganz unten unter „Ton“.
 import React, { useEffect, useRef, useState } from "react";
 import { Mic, Play, Trash2 } from "lucide-react";
 import { STIMME, eigeneStimme, kannAufnehmen, merkeStimme, nimmAuf } from "../stimme.js";
 import * as sound from "../../Spieleabend/sound.js";
+import VipBand from "./VipBand.jsx";
 
 /**
- * @param {{ vip: boolean, onStimme: (daten: string|null) => void, onLaeuft?: (an: boolean) => void }} props
+ * @param {{ vip: boolean, onStimme: (daten: string|null) => void, onLaeuft?: (an: boolean) => void, onVip?: () => void }} props
  *   onStimme: neue Aufnahme (oder gelöscht) → an den Saal (pk:stimme)
  *   onLaeuft: die Aufnahme beginnt (Vorlauf) bzw. ist fertig — die Seite stellt solange die Musik stumm
+ *   onVip: ohne Pass geklickt — das Menü öffnet die App „VIP“
  */
-export default function StimmeAufnahme({ vip, onStimme, onLaeuft }) {
+export default function StimmeAufnahme({ vip, onStimme, onLaeuft, onVip }) {
   const [daten, setDaten] = useState(() => eigeneStimme());
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState("");
@@ -62,32 +67,50 @@ export default function StimmeAufnahme({ vip, onStimme, onLaeuft }) {
     setDaten(null);
     onStimme(null);
   };
+  const geht = kannAufnehmen();
+  const zeile = vorlauf ? `Musik aus · gleich … ${vorlauf}` : !vip ? "mit VIP-Pass" : daten ? "deine Aufnahme · neu aufnehmen" : "selbst aufnehmen";
+  const titel = !vip
+    ? "Dein eigenes Stöhnen bei der Peitsche gibt es mit dem VIP-Pass."
+    : !geht
+      ? "Dein Browser kann hier nicht aufnehmen."
+      : `Dein Stöhnen, wenn dich jemand mit der Peitsche trifft: ${STIMME.ms / 1000} Sekunden ab dem Klick. Vorher zählt es von 3 herunter, die Musik ist solange aus.`;
   return (
-    <section>
-      <span className="pk-t-label">Dein Stöhnen bei der Peitsche{vip ? "" : " · VIP"}</span>
-      <div className="pk-m-zeile">
-        <button type="button" className={`pk-t-btn${laeuft ? " an" : ""}`} disabled={!vip || laeuft || !kannAufnehmen()} onClick={aufnehmen} title={vip ? `${STIMME.ms / 1000} Sekunden ab dem Klick` : "Mit VIP-Pass"}>
-          <Mic size={15} /><span>{vorlauf ? `Gleich … ${vorlauf}` : laeuft ? "Nimmt auf" : daten ? "Neu aufnehmen" : "Aufnehmen"}</span>
+    <div className="pk-m-peitsche">
+      <div className="pk-m-peitsche-knoepfe">
+        <button
+          type="button"
+          className={`pk-t-btn pk-m-peitsche-haupt${laeuft ? " an" : ""}${vip ? "" : " pk-vipzu"}`}
+          // (während der Aufnahme nicht gesperrt — gesperrte Knöpfe sind blass, der Zeitbalken wäre kaum zu sehen; ein
+          // zweiter Klick tut dann einfach nichts)
+          disabled={vip && !geht}
+          aria-busy={laeuft || undefined}
+          aria-disabled={!vip || undefined}
+          onClick={!vip ? onVip : laeuft ? undefined : aufnehmen}
+          title={titel}
+        >
+          <Mic size={15} aria-hidden="true" />
+          <span>
+            <b>Peitschen-Stöhnen</b>
+            {/* während der Aufnahme: „noch 2,4 s“ — den Text schreibt der Zeitbalken oben direkt in das leere span */}
+            <small>{laeuft && !vorlauf ? <span ref={rest}>nimmt auf</span> : zeile}</small>
+          </span>
+          {/* Zeitbalken unten im Knopf (die Karte „Du“ soll beim Aufnehmen nicht wachsen) */}
+          {laeuft && <i className="pk-m-peitsche-spur" aria-hidden="true"><i ref={balken} /></i>}
+          {!vip && <VipBand zu klein />}
         </button>
-        {daten && (
+        {daten && !laeuft && (
           <>
-            <button type="button" className="pk-t-btn" onClick={() => sound.eigeneAufnahme(daten)} title="Anhören">
-              <Play size={15} /><span>Anhören</span>
+            <button type="button" className="pk-t-btn pk-m-peitsche-klein" onClick={() => sound.eigeneAufnahme(daten)} aria-label="Aufnahme anhören" title="Anhören">
+              <Play size={15} />
             </button>
-            <button type="button" className="pk-t-btn" onClick={loeschen} title="Aufnahme löschen — dann hört man wieder das Stöhnen aus dem Spiel">
-              <Trash2 size={15} /><span>Löschen</span>
+            <button type="button" className="pk-t-btn pk-m-peitsche-klein" onClick={loeschen} aria-label="Aufnahme löschen" title="Löschen — dann hört man wieder das Stöhnen aus dem Spiel">
+              <Trash2 size={15} />
             </button>
           </>
         )}
       </div>
-      {laeuft && (
-        <div className="pk-m-aufnahme" role="status" aria-live="polite">
-          <div className="pk-m-aufnahme-spur"><i ref={balken} /></div>
-          <span ref={rest}>{vorlauf ? `Musik ist aus — los geht's in ${vorlauf}` : ""}</span>
-        </div>
-      )}
-      {!laeuft && <p className="pk-m-hinweis">{STIMME.ms / 1000} Sekunden. Vorher zählt es von 3 herunter, die Musik ist solange aus.</p>}
-      {fehler && <p className="pk-m-hinweis">{fehler}</p>}
-    </section>
+      {laeuft && <span className="sr-only" role="status" aria-live="polite">{vorlauf ? `Musik ist aus — Aufnahme in ${vorlauf}` : "Nimmt auf"}</span>}
+      {fehler && <small className="pk-t-warn" role="alert">{fehler}</small>}
+    </div>
   );
 }

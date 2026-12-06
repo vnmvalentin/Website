@@ -6,7 +6,8 @@
 //             Frontend/src/pages/ClashRoyale/data/bingoAttributes.js  Art der Karte (Truppe/Zauber/Gebäude)
 //             Frontend/src/pages/ClashRoyale/data/cardElixir.js       Elixier
 //             Frontend/src/pages/ClashRoyale/scout/deckBuilder.js     Rollen: Siegbedingung, Panzer (Deck-Typen der Matchups)
-//   Spiegel   Backend/clashRoyale/core/cardFacts.json                 { [id]: { type, elixir, released, hp, damage, dps, of, win?: Rang, tank? } }
+//             Frontend/src/pages/ClashRoyale/data/cardIconUrls.json   Evolution/Hero (offizielle API, npm run cr:card-icons)
+//   Spiegel   Backend/clashRoyale/core/cardFacts.json                 { [id]: { type, elixir, released, hp, damage, dps, of, win?: Rang, tank?, n?, evo?, hero? } }
 //
 // Frontend und Backend werden getrennt ausgeliefert (deploy.sh) — die Frontend-Dateien sind die einzige Quelle, das
 // Backend bekommt sie erzeugt, nie von Hand gepflegt. Neue Kartenwerte: im Frontend `npm run cr:card-stats`
@@ -27,6 +28,7 @@ const TYPES = { type_troop: 'troop', type_spell: 'spell', type_building: 'buildi
 
 async function sollInhalt() {
   const stats = JSON.parse(fs.readFileSync(path.join(DATA, 'cardStats.json'), 'utf8')).cards || {};
+  const icons = JSON.parse(fs.readFileSync(path.join(DATA, 'cardIconUrls.json'), 'utf8'));
   const { CARD_ATTRS } = await import(pathToFileURL(path.join(DATA, 'bingoAttributes.js')).href);
   const { ELIXIR_COST } = await import(pathToFileURL(path.join(DATA, 'cardElixir.js')).href);
   const { WIN_CONDITIONS, TANKS } = await import(pathToFileURL(path.join(DATA, '..', 'scout', 'deckBuilder.js')).href);
@@ -45,6 +47,12 @@ async function sollInhalt() {
     // Liste (1 = zuerst genannt) — entscheidet bei zwei gleich teuren Siegbedingungen, welche den Typ benennt
     if (WIN_CONDITIONS.has(id)) entry.win = [...WIN_CONDITIONS].indexOf(id) + 1;
     if (TANKS.has(id)) entry.tank = true;
+    // Wie viele Einheiten die Karte ausspielt (Wiki), nur wenn mehr als eine — Royallion „mehrere Einheiten“
+    if (typeof s.count === 'number' && s.count > 1 && entry.type === 'troop') entry.n = s.count;
+    // Evolution und Hero aus der offiziellen API (cardIconUrls.json: Bild der Evolution bzw. des Heros vorhanden).
+    // Die handgepflegte Liste in bingoAttributes.js hinkte hinterher (Evo-Mirror fehlte, Dez. 2026) — Royallion fragt hier.
+    if (icons[id]?.ev1) entry.evo = true;
+    if (icons[id]?.hero) entry.hero = true;
     out[id] = entry;
   }
   return `${JSON.stringify({ quelle: 'Frontend/src/pages/ClashRoyale/data (kartenSpiegel.js)', karten: out }, null, 1)}\n`;

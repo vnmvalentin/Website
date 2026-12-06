@@ -719,7 +719,7 @@ function createKontoStore({
   const verdieneKronkorken = db.transaction((kontoId, { quelle, spiel = null, menge } = {}) => {
     if (!Object.prototype.hasOwnProperty.call(KK_QUELLEN, quelle)) return { gutgeschrieben: 0, stand: null };
     if (spiel !== null && !istSpiel(spiel) && spiel !== "website") return { gutgeschrieben: 0, stand: null };
-    if (quelle === "zeit" && !istSpiel(spiel)) return { gutgeschrieben: 0, stand: null };
+    if ((quelle === "zeit" || quelle === "trinkgeld") && !istSpiel(spiel)) return { gutgeschrieben: 0, stand: null };
     const b = beutelSicher(kontoId);
     if (!b) return { gutgeschrieben: 0, stand: null };
     let m = Math.floor(Number(menge));
@@ -768,7 +768,7 @@ function createKontoStore({
 
   /**
    * Alles für die Anzeige (Laden, Profil): Stand, heute Verdientes je Quelle mit Grenze, Regeln, letzte Buchungen.
-   * @returns {null | { stand, verdient, ausgegeben, heute: { xp: { verdient, max }, zeit: { verdient, max } }, regeln, verlauf }}
+   * @returns {null | { stand, verdient, ausgegeben, heute: { xp: { verdient, max }, zeit: { verdient, max }, trinkgeld: { verdient, max } }, regeln, verlauf }}
    */
   function kronkorken(kontoId) {
     if (!gueltigeId(kontoId)) return null;
@@ -780,7 +780,7 @@ function createKontoStore({
       stand: b.stand,
       verdient: b.verdient,
       ausgegeben: b.ausgegeben,
-      heute: { xp: { verdient: heute("xp"), max: KK_REGELN.tagXp }, zeit: { verdient: heute("zeit"), max: KK_REGELN.tagZeit } },
+      heute: { xp: { verdient: heute("xp"), max: KK_REGELN.tagXp }, zeit: { verdient: heute("zeit"), max: KK_REGELN.tagZeit }, trinkgeld: { verdient: heute("trinkgeld"), max: KK_REGELN.tagTrinkgeld } },
       regeln: KK_REGELN,
       verlauf: st.kkVerlauf.all(kontoId, KK_VERLAUF_MAX).map((r) => ({ menge: r.menge, grund: r.grund, ref: r.ref, at: r.at })),
     };

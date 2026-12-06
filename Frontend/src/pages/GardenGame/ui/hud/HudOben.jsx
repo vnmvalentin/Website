@@ -243,12 +243,15 @@ export function HudObenRechts({
     chatUngelesen, chatListeRef, chatAmEndeRef, chatVerlauf, authUser, besucheSpieler,
     istFarbwahlOffen, setChatFarbe, chatFarbe, istEmojiWahlOffen, setChatEingabe, chatAbschicken,
     chatEingabe, lobbyConnected, weatherState, isPublicWorld, activeCode, notify, nachfrage,
+    weltUebersteuerung, setGoennerOffen,
 }) {
     // Info-Tafel (Uhr, Jahreszeit, Wetter, Markt, Vielfalt) seit 04.11. zugeklappt:
     // sichtbar bleibt nur die Kopfzeile, der Rest fährt beim Drüberfahren aus.
     // Klick klappt ebenfalls (Touch), Tastatur über Fokus.
     const [tafelOffen, setTafelOffen] = React.useState(false);
     const zuklappen = () => { setTafelOffen(false); setVielfaltOffen(false); };
+    // Gönner-Bestellung (Backend world/goenner.js): Wetter, das ein Spieler für alle bestellt hat.
+    const goennerRest = weltUebersteuerung?.wetterVon ? (Number(weltUebersteuerung.wetterBis) || 0) - Date.now() : 0;
     return (
         <div className="absolute top-5 right-5 z-40 flex flex-col items-end gap-2">
             {/* Partyzeit. Steht GANZ oben, weil es das seltenere und wichtigere
@@ -264,6 +267,21 @@ export function HudObenRechts({
                         {Math.floor(tagesInfo.verbleibendMs / 60000)}:{String(Math.floor((tagesInfo.verbleibendMs % 60000) / 1000)).padStart(2, "0")}
                     </span>
                 </div>
+            )}
+
+            {/* Bestelltes Wetter (Gönner): wer es spendiert hat und wie lange noch.
+                Die Uhr läuft mit tagesInfo, das jede Sekunde neu kommt. */}
+            {goennerRest > 0 && (
+                <button type="button" onClick={(e) => { e.currentTarget.blur(); setGoennerOffen?.(true); }}
+                    title="Wetter für alle, von einem Spieler bestellt"
+                    className="flex h-10 items-center gap-2 border-[3px] px-3 text-xs font-bold text-[#3b2516] transition-transform hover:-translate-y-0.5"
+                    style={{ borderColor: HOLZ, background: "#dcecf5", boxShadow: `0 3px 0 0 ${HOLZ}` }}>
+                    {React.createElement(weatherIcon(weltUebersteuerung.wetterTyp), { size: 15, className: "shrink-0 text-sky-700" })}
+                    <span>{weatherState?.type === weltUebersteuerung.wetterTyp ? weatherState.label : "Wetter"} von {weltUebersteuerung.wetterVon}</span>
+                    <span className="border-2 bg-[#fffaf0] px-1 tabular-nums text-[#2a5a8a]" style={{ borderColor: HOLZ }}>
+                        {Math.floor(goennerRest / 60000)}:{String(Math.floor((goennerRest % 60000) / 1000)).padStart(2, "0")}
+                    </span>
+                </button>
             )}
 
             {/* v2 (Feedback 29.08.: "Menü dropdown auflösen, Profil Bubble") —
@@ -413,6 +431,14 @@ export function HudObenRechts({
                                 </p>
                             ) : (
                                 chatVerlauf.map((n) => {
+                                    // Nachricht des Spiels (z. B. Gönner-Bestellung): ohne Absender
+                                    if (n.system) {
+                                        return (
+                                            <div key={n.id} className="text-sm italic leading-snug break-words text-[#2a5a8a]">
+                                                <ChatText text={n.text} />
+                                            </div>
+                                        );
+                                    }
                                     const eigen = String(n.twitchId) === String(authUser?.twitchId ?? "");
                                     return (
                                         // Feedback 01.09.: "Nachrichten größer anzeigen" — von text-[11px] auf
@@ -682,6 +708,8 @@ export function HudObenRechts({
                     </div>
                 );
             })()}
+
+            {/* Gönner-Bestellung: seit 04.12. an der Wettermaschine im Dorf (E), nicht mehr hier */}
             </div>
             </div>
             </div>

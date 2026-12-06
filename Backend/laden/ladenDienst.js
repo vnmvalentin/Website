@@ -7,7 +7,7 @@
 // (digitale Inhalte, § 356 Abs. 5 BGB) — der Wortlaut steht im Kauf-Fenster und unter /widerruf.
 'use strict';
 
-const { unterstuetzerBetragGueltig, gueltigeArtikel, spielInfo, saisonOffen, gueltigeSets, setPreis } = require('./katalog');
+const { unterstuetzerBetragGueltig, gueltigeArtikel, spielInfo, saisonOffen, gueltigeSets, setPreis, AUSGELAUFEN } = require('./katalog');
 const { PK_SETS } = require('./katalogPartykeller');
 const { PASS_PLAENE, passGueltig, passPreisCent, passTage, passId, lesePassId, passAngebot } = require('./paesse');
 
@@ -47,6 +47,25 @@ function lesePosten(metadata = {}) {
 
 const RUECKWEGE = new Set(['/laden', '/unterstuetzen', '/profile']);
 
+/**
+ * Ausgelaufene Designs (katalog.js AUSGELAUFEN): Wer eines besitzt, besitzt damit auch seinen Ersatz. Der Laden sieht
+ * den Speicher nur durch diese Hülle — Besitzliste, „schon gekauft?“, Wunschliste und die Spiele rechnen den Ersatz so
+ * überall gleich mit. Wird der alte Kauf erstattet, ist auch der Ersatz wieder weg. In der Datenbank ändert sich nichts.
+ */
+function mitErsatz(store, ausgelaufen = AUSGELAUFEN) {
+  const ersatzVon = new Map(ausgelaufen.filter((a) => a.ersatz).map((a) => [a.id, a.ersatz]));
+  if (!ersatzVon.size) return store;
+  const besitz = (kontoId) => {
+    const ids = store.besitz(kontoId);
+    const dazu = [...new Set(ids.map((id) => ersatzVon.get(id)).filter((e) => e && !ids.includes(e)))];
+    return dazu.length ? [...ids, ...dazu] : ids;
+  };
+  const besitzt = (kontoId, artikelId) => store.besitzt(kontoId, artikelId)
+    || [...ersatzVon].some(([alt, neu]) => neu === artikelId && store.besitzt(kontoId, alt));
+  // Alles andere reicht die Hülle zur Laufzeit durch (auch Funktionen, die ein Test später am Speicher austauscht)
+  return new Proxy(store, { get: (ziel, name) => (name === 'besitz' ? besitz : name === 'besitzt' ? besitzt : ziel[name]) });
+}
+
 // Steht auf der Bezahlseite und (als Beschreibung der Zahlung) auf dem Beleg von Stripe — damit die Zustimmung zum
 // sofortigen Beginn auch in der Bestätigung steht (§ 312f Abs. 3 BGB). Belege per E-Mail im Stripe-Dashboard einschalten.
 const BELEG_HINWEIS = {
@@ -72,8 +91,11 @@ const BELEG_HINWEIS_PASS = {
  *   wirft, wenn Twitch nicht antwortet. Ohne diese Anbindung gibt es keine Geschenke.
  * @param {ReturnType<import('./paesse').createPaesse>} [deps.paesse]   verschenkte Pässe (billing.db); ohne: keine Pässe
  */
-function createLadenDienst({ store, kontoStore, stripe, melde = async () => null, empfaenger = null, paesse = null, frontendUrl = process.env.FRONTEND_URL || '', artikel = gueltigeArtikel(), sets = null, now = Date.now, log = console }) {
+function createLadenDienst({ store: speicher, kontoStore, stripe, melde = async () => null, empfaenger = null, paesse = null, frontendUrl = process.env.FRONTEND_URL || '', artikel = gueltigeArtikel(), sets = null, now = Date.now, log = console }) {
+  const store = mitErsatz(speicher);
   const artikelVon = new Map(artikel.map((a) => [a.id, a]));
+  // Spiel und Name auch der ausgelaufenen Designs: Blobby Volley erkennt alte Käufe weiter, der Kaufverlauf nennt sie
+  const auchAusgelaufen = new Map([...AUSGELAUFEN, ...artikel].map((a) => [a.id, a]));
   // Sets (Runde 53): ohne eigene Liste die aus dem Katalog, soweit es ihre Stücke in diesem Laden gibt (Tests mit
   // eigener Artikelliste bekommen so keine Fehlermeldungen); eine eigene Liste wird voll geprüft
   const setListe = gueltigeSets(sets || PK_SETS.filter((s) => s.teile.every((id) => artikelVon.has(id))), artikel, log);
@@ -580,7 +602,7 @@ function createLadenDienst({ store, kontoStore, stripe, melde = async () => null
         ...z,
         name: k?.name || '',
         twitch: k?.twitch?.name || '',
-        artikelName: z.artikelId ? artikelVon.get(z.artikelId)?.name?.de || passName(z.artikelId) || z.artikelId : '',
+        artikelName: z.artikelId ? auchAusgelaufen.get(z.artikelId)?.name?.de || passName(z.artikelId) || z.artikelId : '',
         // Geschenk: für wen (Name des beschenkten Kontos; leer bei eigenen Käufen)
         fuerName: z.fuerKonto ? (z.fuerKonto === 'geloescht' ? 'gelöschtes Konto' : kontoStore.ansicht(z.fuerKonto)?.name || z.fuerKonto) : '',
       };
@@ -631,7 +653,7 @@ function createLadenDienst({ store, kontoStore, stripe, melde = async () => null
     dankesliste,
     discordIdsDerUnterstuetzer,
     besitzt: (kontoId, artikelId) => store.besitzt(kontoId, artikelId),
-    besitzImSpiel: (kontoId, spiel) => store.besitz(kontoId).filter((id) => artikelVon.get(id)?.spiel === spiel),
+    besitzImSpiel: (kontoId, spiel) => store.besitz(kontoId).filter((id) => auchAusgelaufen.get(id)?.spiel === spiel),
     // preisCent / preisKk: null, wenn es das Design auf diesem Weg nicht gibt; vip: im VIP-Pass enthalten;
     // saison: { von, bis, offen } — nur in diesem Zeitraum kaufbar (offen: gerade jetzt)
     artikel: () => artikel.map(({ id, spiel, name, text, preisCent, preisKk, bild, vip, saison }) => ({
@@ -643,4 +665,4 @@ function createLadenDienst({ store, kontoStore, stripe, melde = async () => null
   };
 }
 
-module.exports = { createLadenDienst, KORB_MAX, GESCHENKE_JE_TAG, packePosten, lesePosten };
+module.exports = { createLadenDienst, mitErsatz, KORB_MAX, GESCHENKE_JE_TAG, packePosten, lesePosten };

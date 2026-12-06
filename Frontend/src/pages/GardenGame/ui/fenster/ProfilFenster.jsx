@@ -54,7 +54,7 @@ function GrosserKnopf({ bild, titel, text, onClick, marke }) {
 export function ProfilFenster({
     setProfilOffen, playerAppearance, localPlayerNameRef, skillStand, gold, goldGesamt,
     setSkillsOffen, setLogbuchOpen, logbuch, wettbewerbSiege = [],
-    prestigeStand = null, setNeueSaatOffen, zuchtbuch = {}, goldShopDaten = null,
+    prestigeStand = null, setNeueSaatOffen, setDenkmalOffen, denkmal = null, zuchtbuch = {}, goldShopDaten = null,
 }) {
     const sterne = prestigeStand?.sterne || 0;
     // Sammlung: dieselben Regeln wie im Backend (logbuchVollstaendig in core/economy.js).
@@ -184,6 +184,23 @@ export function ProfilFenster({
                         </span>
                     </span>
                     <span className="shrink-0 text-lg tracking-widest text-[#c88a14]">{sterneText(sterne)}</span>
+                </button>
+            )}
+            {/* Hof-Denkmal (Backend core/denkmal.js) — eigenes Fenster */}
+            {setDenkmalOffen && (
+                <button
+                    type="button"
+                    onClick={() => { setProfilOffen(false); setDenkmalOffen(true); }}
+                    className="mt-2 flex w-full items-center justify-between gap-3 border-[3px] bg-[#e8d7a8] px-3 py-2 text-left transition-transform duration-100 hover:-translate-y-0.5"
+                    style={{ borderColor: HOLZ_P, boxShadow: `0 3px 0 0 ${HOLZ_P}` }}
+                >
+                    <span>
+                        <span className="block text-sm font-bold text-[#3b2516]">Hof-Denkmal</span>
+                        <span className="block text-[11px] text-[#6e4426]">
+                            {denkmal?.stufe > 0 ? "Deine Lieblingsfrucht als Statue, immer weiter ausbauen" : "Deine Lieblingsfrucht als Statue, ab 100 Mio Gold"}
+                        </span>
+                    </span>
+                    {denkmal?.stufe > 0 && <span className="shrink-0 text-sm font-bold tabular-nums text-[#6e4426]">Stufe {denkmal.stufe}</span>}
                 </button>
             )}
         </StandFenster>

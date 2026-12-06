@@ -13,13 +13,25 @@ export const VERSTECK = {
   suchMs: 4 * 60 * 1000,
   endeMs: 20 * 1000,
   offenMs: 10 * 60 * 1000,
-  sichtNah: 14,
-  finden: { weit: 10, winkel: 0.3, ms: 600 },
-  pruefen: { weit: 13, winkel: 0.8 },
+  sichtNah: 23,
+  finden: { weit: 16, winkel: 0.3, ms: 600 },
+  pruefen: { weit: 19, winkel: 0.8 },
   pfiffMs: 20 * 1000,
   sucher: { x: -5.6, z: 13.05, r: 0 },
   plaetze: [12.0, 11.0].flatMap((z) => [-6.6, -5.4, -4.2, -3.0, -1.8, -0.6, 0.6, 1.8].map((x) => ({ x, z, r: Math.PI }))),
 };
+
+/**
+ * Die Taschenlampe (ein Spotlicht, gebaut in scene/verstecken3d.js): Stärke im Dunkeln (sie wird dort um die gesenkte
+ * Belichtung angehoben), Reichweite in Metern, halber Öffnungswinkel, weicher Rand (Anteil), Abklingen mit der
+ * Entfernung (Exponent). Seit Runde 70 (Nutzer 3.12.2026: „leuchtet nur, wenn man vor der Wand steht — in den Raum
+ * rein leuchtet man nicht“) wie eine echte Lampe: Vorher 46 | 15 m | 0,34 | 0,45 | 1,5 — gemessen war die Mitte des
+ * Bildes quer durch den Saal schwarz (Helligkeit 1 von 255), ab 10 m kam kaum noch Licht an und ab 15 m keins.
+ * Gefunden wird bis finden.weit (unter der Reichweite: was weiter weg nur schwach angeleuchtet ist, sieht man, muss aber
+ * näher heran); die Orte der Versteckten bekommt der Sucher bis sichtNah — so weit fällt noch sichtbar Licht hin (bei
+ * 23 m gut ein Viertel der Helligkeit von 15 m), sonst stünde dort eine angeleuchtete Stelle leer.
+ */
+export const LAMPE = { staerke: 36, weit: 28, winkel: 0.42, rand: 0.6, abfall: 0.6 };
 
 /** Die Tafel selbst an der Vorderwand (Innenseite bei z ≈ 14): Mitte, Breite, Höhe der Unterkante und der Fläche. */
 export const TAFEL = { x: VERSTECK.tafel.x, z: 13.92, breit: 2.2, unten: 0.95, hoch: 1.5 };

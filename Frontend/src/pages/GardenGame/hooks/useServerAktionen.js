@@ -6,11 +6,15 @@ import { SEED_CATALOGUE, hydrateHarvestedItems } from "../engine/PlantSystem";
 import { formatGold } from "../ui/gardenTokens";
 import { formatGroesse } from "../ui/groesse";
 import { KATALOG_NACH_ID } from "../engine/gameConstants";
+import { DENKMAL_MATERIALIEN, denkmalMaterialIndex } from "../ui/denkmal";
+
+const denkmalMaterialName = (stufe) => DENKMAL_MATERIALIEN[Math.max(0, denkmalMaterialIndex(stufe))].name;
 
 export default function useServerAktionen({
     saveTimeoutRef, flushFarmStateToServerRef, apiCall, goldRef, setGold, setLogbuch, notify,
     playSound, setGoldGesamt, setSkillStand, setHarvestedItems, setPlotPlants,
     normalizePlotPlantsMap, hydratePlantVisuals, ladeQuests, setQuestDaten, ladeGoldShop, setErnteRausch, setStoerer, setZuchtbuch,
+    meisterAufstiegMelden, setGenetik, setDenkmal,
 }) {
     /** Sofort speichern statt in 500 ms — noetig, bevor der Server ueber etwas
      *  entscheiden soll, das bisher nur im Browser steht (z. B. ein Tier). */
@@ -94,6 +98,10 @@ export default function useServerAktionen({
         if (data?.ernteRausch) setErnteRausch(data.ernteRausch);
         if (Array.isArray(data?.stoerer)) setStoerer(data.stoerer);
         if (data?.zuchtbuch && typeof data.zuchtbuch === "object") setZuchtbuch(data.zuchtbuch);
+        // Anlagen je Sorte (Backend core/genetik.js) kommen bei jeder Aktion mit, wie das Zuchtbuch.
+        if (data?.genetik && typeof data.genetik === "object") setGenetik?.(data.genetik);
+        // Hof-Denkmal (Backend core/denkmal.js) — nur bei den Denkmal-Aktionen dabei.
+        if (data?.denkmal && typeof data.denkmal === "object") setDenkmal?.(data.denkmal);
         // Neuer persönlicher Rekord im Wochenwettbewerb (Backend world/wettbewerb.js).
         if (data?.wettbewerbRekord?.groesse) {
             notify(`Neuer Wochenrekord: ${KATALOG_NACH_ID.get(data.wettbewerbRekord.sorte)?.name || data.wettbewerbRekord.sorte} mit Größe ${formatGroesse(data.wettbewerbRekord.groesse)}!`);
@@ -107,6 +115,9 @@ export default function useServerAktionen({
         }
         if (data?.logbuch) logbuchUebernehmen(data.logbuch);
         if (data?.logbuchBelohnungen?.length) logbuchBelohnungMelden(data.logbuchBelohnungen);
+        // Neue Medaille einer Sorte (Backend core/meisterschaft.js aufstiegeSeit): der Server
+        // vergleicht vor und nach der ganzen Ernte-Aktion, auch bei Sammel- und Flächenernte.
+        if (Array.isArray(data?.meisterAufstiege) && data.meisterAufstiege.length) meisterAufstiegMelden?.(data.meisterAufstiege);
         if (Array.isArray(data?.harvestedItems)) setHarvestedItems(hydrateHarvestedItems(data.harvestedItems));
         if (!data?.plotPlants || typeof data.plotPlants !== "object") return;
         if (!zellen) {
@@ -123,7 +134,7 @@ export default function useServerAktionen({
             }
             return next;
         });
-    }, [normalizePlotPlantsMap, hydratePlantVisuals, logbuchUebernehmen, logbuchBelohnungMelden]);
+    }, [normalizePlotPlantsMap, hydratePlantVisuals, logbuchUebernehmen, logbuchBelohnungMelden, meisterAufstiegMelden, setGenetik, setDenkmal]);
 
     /**
      * Missionsbelohnung abholen — steht erst hier (statt direkt bei ladeQuests
@@ -140,8 +151,11 @@ export default function useServerAktionen({
             playSound("cash", 0.6);
             notify(`${data?.name || "Mission"} abgeschlossen: +${formatGold(data?.belohnungGold || 0)} Gold, +${data?.belohnungXp || 0} XP`);
             ladeQuests();
+            // true: das Brett zeigt dann das Band „GESCHAFFT!“ (ui/QuestBoardModal.jsx)
+            return true;
         } catch (err) {
             notify(err?.message || "Ging nicht.", "error");
+            return false;
         }
     }, [apiCall, applyEconomy, notify, playSound, ladeQuests]);
 
@@ -162,8 +176,10 @@ export default function useServerAktionen({
                 playSound("cash", 0.6);
                 notify(`Auftrag erledigt: ${data?.anzahl || ""}× ${data?.name || ""} → +${formatGold(data?.belohnungGold || 0)} Gold, +${data?.belohnungXp || 0} XP`);
             }
+            return true;
         } catch (err) {
             notify(err?.message || "Ging nicht.", "error");
+            return false;
         }
     }, [apiCall, applyEconomy, notify, playSound]);
     const auftragLiefern = useCallback((id) => auftragAktion("auftragLiefern", id), [auftragAktion]);
@@ -177,8 +193,10 @@ export default function useServerAktionen({
             if (data?.erntefest) setQuestDaten((prev) => ({ ...prev, erntefest: data.erntefest }));
             playSound("cash", 0.7);
             notify(`Erntefest-Belohnung (${data?.stufe || ""}): +${formatGold(data?.belohnungGold || 0)} Gold, +${data?.belohnungXp || 0} XP`);
+            return true;
         } catch (err) {
             notify(err?.message || "Ging nicht.", "error");
+            return false;
         }
     }, [apiCall, applyEconomy, notify, playSound]);
     const auftragAblehnen = useCallback((id) => auftragAktion("auftragAblehnen", id), [auftragAktion]);
@@ -215,5 +233,102 @@ export default function useServerAktionen({
         }
     }, [apiCall, applyEconomy, notify, ladeGoldShop]);
 
-    return { flushSave, payServer, applyEconomy, questAbholen, auftragLiefern, erntefestAbholen, auftragAblehnen, reskinKaufen, reskinAusruesten };
+    /**
+     * Genetik: eine Anlage einer Sorte mit Erbgut um eine Stufe heben (Logbuch, Seite der
+     * Sorte). Preis, Deckel der Medaille und Erbgut prüft der Server; die Antwort bringt
+     * die neuen Anlagen mit (applyEconomy → setGenetik). true = hat geklappt.
+     */
+    const anlageVerbessern = useCallback(async (seedId, anlage) => {
+        try {
+            const data = await apiCall("/action", {
+                method: "POST",
+                body: JSON.stringify({ action: "anlageVerbessern", seedId, anlage }),
+            });
+            applyEconomy(data, []);
+            playSound("buy", 0.6);
+            return true;
+        } catch (err) {
+            notify(err?.message || "Ging nicht.", "error");
+            return false;
+        }
+    }, [apiCall, applyEconomy, notify, playSound]);
+
+    /**
+     * Hof-Denkmal (Backend core/denkmal.js) eine Stufe höher bauen. Gold und Preis prüft
+     * der Server; die Antwort bringt Gold und Denkmal mit (applyEconomy). Gibt die
+     * Antwort zurück (oder null), damit das Fenster nach dem ersten Bau zum Aufstellen schickt.
+     */
+    const denkmalBauen = useCallback(async () => {
+        try {
+            const data = await apiCall("/action", {
+                method: "POST",
+                body: JSON.stringify({ action: "denkmalBauen" }),
+            });
+            applyEconomy(data, []);
+            playSound("buy", 0.7);
+            const stufe = Number(data?.denkmal?.stufe) || 0;
+            notify(data?.materialNeu && stufe > 1
+                ? `Dein Denkmal ist jetzt aus ${denkmalMaterialName(stufe)}! Stufe ${stufe}.`
+                : `Denkmal auf Stufe ${stufe} gebaut.`, "success");
+            return data;
+        } catch (err) {
+            notify(err?.message || "Ging nicht.", "error");
+            return null;
+        }
+    }, [apiCall, applyEconomy, notify, playSound]);
+
+    /** Frucht auf dem Denkmal wechseln (kostenlos, nur schon geerntete Sorten). */
+    const denkmalFrucht = useCallback(async (seedId) => {
+        try {
+            const data = await apiCall("/action", {
+                method: "POST",
+                body: JSON.stringify({ action: "denkmalFrucht", seedId }),
+            });
+            applyEconomy(data, []);
+        } catch (err) {
+            notify(err?.message || "Ging nicht.", "error");
+        }
+    }, [apiCall, applyEconomy, notify]);
+
+    /**
+     * Gönner-Bestellung (Backend world/goenner.js): 15 Minuten Wetter für alle. Gibt die
+     * Antwort zurück (mit `welt` und neuem `goenner`-Stand) oder null bei einem Fehler.
+     */
+    const goennerBestellen = useCallback(async (typ) => {
+        try {
+            const data = await apiCall("/action", {
+                method: "POST",
+                body: JSON.stringify({ action: "goennerBestellen", typ }),
+            });
+            applyEconomy(data, []);
+            playSound("buy", 0.7);
+            return data;
+        } catch (err) {
+            notify(err?.message || "Ging nicht.", "error");
+            return null;
+        }
+    }, [apiCall, applyEconomy, notify, playSound]);
+
+    /**
+     * Dorf-Ausbau (Backend world/dorf.js): Gold und/oder Früchte der verlangten Sorte an
+     * ein Gebäude geben. Der Server nimmt höchstens, was noch fehlt (die günstigsten
+     * Früchte zuerst). Gibt die Antwort zurück (`dorf` = neue Ansicht, `fertig` wenn die
+     * Stufe damit voll ist) oder null bei einem Fehler.
+     */
+    const dorfSpenden = useCallback(async (gebaeude, { gold = 0, anzahl = 0 } = {}) => {
+        try {
+            const data = await apiCall("/action", {
+                method: "POST",
+                body: JSON.stringify({ action: "dorfSpenden", gebaeude, gold, anzahl }),
+            });
+            applyEconomy(data, []);
+            playSound("buy", 0.7);
+            return data;
+        } catch (err) {
+            notify(err?.message || "Ging nicht.", "error");
+            return null;
+        }
+    }, [apiCall, applyEconomy, notify, playSound]);
+
+    return { flushSave, payServer, applyEconomy, questAbholen, auftragLiefern, erntefestAbholen, auftragAblehnen, reskinKaufen, reskinAusruesten, anlageVerbessern, denkmalBauen, denkmalFrucht, goennerBestellen, dorfSpenden };
 }

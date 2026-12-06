@@ -13,9 +13,12 @@ import { RARITY, ITEMS } from "../data/items.js";
 import { eliteColor } from "../engine/enemies.js";
 import { priceOf, INTERACT_INFO } from "../engine/interact.js";
 import { TELEPORTER_RADIUS } from "../engine/stage.js";
+import { KLINGE_R } from "../engine/procs.js";
 import { clamp } from "../engine/util.js";
 import { getSettings } from "../ui/settings.js";
 import { isTouchDevice } from "../ui/touchDevice.js";
+import { zeichnePixelFx, flachesAbbild, abbild3d } from "./pixelFx.js";
+import { kisteAuf, beuteBogen } from "./kisteAuf.js";
 
 const FONT = '"Tiny5", "Silkscreen", monospace';
 const STAMP_MAX_R = 24; // größere Figuren sind selten und als Stempel zu speicherhungrig
@@ -96,9 +99,12 @@ export default class Renderer {
     this.drawTeleporter(g);
     this.drawInteractables(g);
     this.drawWalls(g);
+    // Lichtsäulen über Beute und Boss-Portal unter den Figuren, Stufen-Säule und Funkeln über ihnen (render/pixelFx.js)
+    zeichnePixelFx(ctx, g, flachesAbbild(ctx), "boden");
     this.drawPickups(g);
     this.drawActors(g);
     this.drawProjectiles(g);
+    zeichnePixelFx(ctx, g, flachesAbbild(ctx), "oben");
     this.drawFx(g);
     this.drawPrices(g);
 
@@ -118,6 +124,8 @@ export default class Renderer {
     const z = this.zoom;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, this.w, this.h);
+    // Pixel-Effekte zuerst, damit Leisten, Preise und Zahlen lesbar darüber liegen (render/pixelFx.js)
+    zeichnePixelFx(ctx, g, abbild3d(view, this.dpr));
     const a = view.screenToWorld(0, 0), b = view.screenToWorld(this.w, this.h);
     this.mapView = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
     const label = (text, x, y, size, color) => {
@@ -333,7 +341,7 @@ export default class Renderer {
     const p = g.player;
     for (const o of g.interactables) {
       if (Math.abs(o.x - p.x) < 900 && Math.abs(o.y - p.y) < 700) o.seen = true;
-      if (this.visible(o.x, o.y, 100)) drawInteractable(this.ctx, o, this.time);
+      if (this.visible(o.x, o.y, 100)) drawInteractable(this.ctx, o, this.time, kisteAuf(o, g.time));
     }
   }
   drawPrices(g) {
@@ -379,7 +387,7 @@ export default class Renderer {
   drawPickups(g) {
     const ctx = this.ctx;
     for (const k of g.pickups) {
-      if (!this.visible(k.x, k.y, 30)) continue;
+      if (k.warte > 0 || !this.visible(k.x, k.y, 30)) continue; // warte: steckt noch in der rüttelnden Kiste
       if (k.type === "xp") {
         // Erfahrungskristall: kleine Raute, Farbe nach Wert
         const s = k.value < 3 ? 6 : k.value < 14 ? 8 : 11;
@@ -394,7 +402,8 @@ export default class Renderer {
       } else if (k.type === "item") {
         const def = ITEMS[k.id];
         const col = RARITY[def.rarity].color;
-        const bob = Math.sin(this.time * 4 + k.x) * 4;
+        // springt im Bogen heraus und fliegt angehoben zum Helden (engine/loot.js)
+        const bob = Math.sin(this.time * 4 + k.x) * 4 - beuteBogen(k) * 36;
         ctx.save();
         ctx.translate(k.x, k.y - 14 + bob);
         ctx.fillStyle = "rgba(0,0,0,0.35)";
@@ -407,24 +416,14 @@ export default class Renderer {
         ctx.fillStyle = "rgba(255,255,255,0.35)";
         ctx.fillRect(-10, -10, 20, 5);
         ctx.restore();
-        // Lichtsäule, damit Items auch zwischen Gegnern auffallen
-        ctx.save();
-        ctx.globalAlpha = 0.18;
-        ctx.fillStyle = col;
-        ctx.fillRect(k.x - 3, k.y - 120, 6, 104);
-        ctx.restore();
       } else if (k.type === "equipment") {
-        const bob = Math.sin(this.time * 3 + k.y) * 3;
+        // Lichtsäule darunter (solange sie liegt) malt render/pixelFx.js
+        const bob = Math.sin(this.time * 3 + k.y) * 3 - beuteBogen(k) * 36;
         ctx.fillStyle = "rgba(0,0,0,0.35)";
         ctx.beginPath(); ctx.ellipse(k.x, k.y + 16, 16, 5, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#f0a33c"; ctx.beginPath(); ctx.arc(k.x, k.y - 6 + bob, 20, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#2a2632"; ctx.beginPath(); ctx.arc(k.x, k.y - 6 + bob, 17, 0, Math.PI * 2); ctx.fill();
         drawPixelIcon(ctx, k.id, k.x - 13, k.y - 19 + bob, 26);
-        ctx.save();
-        ctx.globalAlpha = 0.18;
-        ctx.fillStyle = "#f0a33c";
-        ctx.fillRect(k.x - 3, k.y - 120, 6, 100);
-        ctx.restore();
       }
     }
   }
@@ -646,7 +645,7 @@ export default class Renderer {
       const n = p.items.orbitalklinge;
       for (let i = 0; i < n; i++) {
         const ang = (p.orbitAngle || 0) + (Math.PI * 2 * i) / n;
-        drawProjectile(ctx, "proj_shuriken", p.x + Math.cos(ang) * 95, p.y + Math.sin(ang) * 95, 0, 30, this.time);
+        drawProjectile(ctx, "proj_shuriken", p.x + Math.cos(ang) * KLINGE_R, p.y + Math.sin(ang) * KLINGE_R, 0, 30, this.time);
       }
     }
     // Klingenwirbel

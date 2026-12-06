@@ -36,10 +36,10 @@ export const LEGAL = {
   // 14 = nginx-logrotate auf dem Server: daily, rotate 13, maxage 14, ifempty (eingestellt 16.11.2026)
   logRetentionDays: 14,
   // Stand der Texte
-  stand: "1. Dezember 2026",
+  stand: "2. Dezember 2026",
   // Derselbe Stand in der englischen Fassung (pages/Legal/*: jede Seite hat eine deutsche und eine englische Fassung;
   // die englische ist eine Übersetzung, verbindlich bleibt die deutsche). Bei einer Änderung beide Daten nachziehen.
-  standEn: "1 December 2026",
+  standEn: "2 December 2026",
 };
 
 // Die Rechtsseiten — für den Fuß der Website und die Querverweise zwischen den Seiten

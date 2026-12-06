@@ -1018,6 +1018,850 @@ Gebaut in drei Strängen (Kleidung / Effekte + Kaufwege / Oberfläche + Fixes), 
 - [x] „Karaoke auch eine Leinwand unten“ (seit Runde 51 offen) = der Bildschirm mit Lied und DJ in der Lobby (Nutzer 29.11.).
 - [ ] Offen: Sets für Geld nicht gebaut (Kleidung hat keinen Geldpreis); Preise von mir.
 
+## Runde 86 — Tablet aufgeräumt: Stimm-Rad auf J, VIP-Karte oben rechts (Nutzer, 4.12.2026; gebaut 4.12.)
+
+Nutzer: „Tablet mit M aufräumen (maybe den stimmfilter dort rausnehmen und auf eine taste packen wie die tänze zur
+auswahl / VIP größer und oben rechts showcasen bzw bewerben“.
+
+Meine Lesarten (Rückmeldung offen): Taste J (frei, auf QWERTZ und QWERTY gleich; Y/Z gemieden); VIP-Karte mit echten
+Bildern aus dem Spiel statt Text — Glas-Tanzfläche und Casino neu im Prüfstand aufgenommen, dazu der Bulle der
+Spaßraum-Plakate; Whirlpool weggelassen (Gäste stehen im Bild auf dem Wasser); VIP raus aus dem App-Raster, bleibt im
+Dock; aus „Du“ Saal-Code (doppelt mit der Statusleiste) und VIP-Stufe (steht auf der Karte) heraus; mit Pass zeigt die
+Karte Stufe, „Dabei seit …“ und „Hingehen“ zum Ort auf dem Bild statt Werbung; „Stimme“-Knopf am Handy nur bei
+eingeschaltetem Sprachchat (die Leiste oben ist schmal), sonst über die App „Sprachchat“.
+
+- [x] **Stimm-Rad** (`ui/StimmRad.jsx`, `ui/stimmRad.css`, `stimmEffekt.js`): sechs Felder im Oval, Mitte = gewählter
+  oder Zeiger-Effekt mit einem Satz zum Klang (nach `sprachchat.js`), 1–6 wählen, J/Esc schließen; ohne Pass VIP-Band
+  mit Schloss, Klick → Menü bei „VIP“ (`stimmRadVip`); „Selbst anhören“ (endet mit dem Rad, Rad bleibt beim Wählen
+  offen), „Sprachchat an“. Handy: Kasten 3 × 2. Wahl → Hinweis „Stimm-Effekt: …“.
+- [x] **Taste J** (`scene/saalSzene.js` → `onStimmRad`), in `fensterOffen` und im Esc-Schließen; `PTT_BELEGT` + KeyJ
+  (gewählte J fällt auf T), `hilfe.js TASTEN`; Leiste: Kasten „J“ mit dem laufenden Effekt; App „Sprachchat“: Zeile
+  „Stimm-Effekt … ändern mit J“ öffnet das Rad.
+- [x] **VIP-Karte** (`ui/VipKarte.jsx`, `ui/vipKarte.css`, Bilder `public/media/partykeller/vip/`): Bildwechsel 5 s
+  (steht unter dem Zeiger), Klick aufs Bild/Punkte; ohne Pass Preis nur bei `salesVisible()`, „Ansehen“; mit Pass
+  Stufe, „Hingehen“ (`onGehe` wie die Karte), „Dein Pass“; Betreiber „VIP · alles frei“.
+- [x] **Tablet** (`ui/TabletGeraet.jsx`): Platz `ecke` rechts neben dem Widget (1 : 1,4, gleich hoch; der Peitschen-Knopf
+  steht dann unter dem Namen), Apps mit `nurDock` nur im Dock; Handy (hoch und quer): „Du“, Apps, Karte untereinander.
+- [x] Prüfungen: Frontend `runde86.test.js` (6); Prüfstand `r86/pruef.cjs` PC (Gast/VIP 1280×720, Betreiber/Gast
+  1600×900) 86/86 — Startbildschirm ohne Scrollen —, Handy hoch (VIP) und quer (Gast) 18/18; Bilder `r86/aufnahme.cjs`.
+- [ ] Offen: Rückmeldung zu den Lesarten (Taste, Bilder, Texte der Karte); echtes Handy.
+- [ ] Deploy: nur Frontend.
+
+## Runde 85 — Komfort: Karte, Hingehen, Hilfe, Foto-Modus, Handy-Durchgang (Nutzer, 4.12.2026; gebaut 4.12.)
+
+Nutzer fragte nach Ideen für Komfort an Bestehendem; von meinen 14 Vorschlägen: „Alles bis auf 8“ (8 war ein
+Abwesend-Zeichen am Namensschild — nicht bauen, nicht wieder vorschlagen).
+
+Meine Lesarten (Rückmeldung offen): Karte hell wie Papier, Orte farbig nach Art; Dach und Untergeschoss nur bis vor
+den Aufzug (fahren muss man selbst); Foto-Modus auf Taste O; Push-to-talk auf O/H/R/P/4–9 fällt auf T zurück (die
+Tasten tun im Spiel schon etwas); „Nochmal“ hat den Fokus, Enter bestellt; Namen für jedes Glas in der Leiste, zu
+dunkle Farben aufgehellt; wer sich beim Verstecken versteckt, fehlt auf Karte und in „Leute“ für alle.
+
+- [x] **Wegsuche** (`wegweiser.js`: Raster 0,35 m, A*, `sichtFrei`/`kuerze`; `scene/saalSzene.js geheZu`): durch Türen,
+  Empore über die Treppe, Dach/Untergeschoss bis vor den Aufzug + Hinweis; Lauftaste hält an; festgelaufen → zweimal
+  neu suchen. `gebunden()` sagt, warum es nicht geht (Fahrt, Bulle, Aufzug, Fesseln, Schicht …), `loesen()` steht
+  vorher auf/lässt los.
+- [x] **Karte** (`ui/KarteApp.jsx`, `orte.js KARTEN/MARKEN/zielBei`): vier Blätter, Zoom (Rad, +/−, Ganze Karte, Zu mir),
+  Ziehen, Klick auf Ort oder Boden → `onGehe`; Ortsliste als Knöpfe; VIP-Empore ohne Pass verdeckt mit Knopf „VIP“.
+- [x] **Leute**: Ort in Worten (`ortVon`), „Hingehen“ (Abstand 1,3 m, Rad/Geisterbahn/Bulle/DJ zu ihrer Marke).
+- [x] **Hilfe** (`ui/HilfeApp.jsx`, `hilfe.js TASTEN`): „Zurück zum Eingang“ (`rausHelfen`), alle Tasten (am Handy die
+  Finger-Gesten), letzte 20 Hinweise; Hinweise 3,6–9 s je nach Länge.
+- [x] **Chat**: Kommen/Gehen grau (`kommenGehen`, nicht nach Saalwechsel), Erwähnung als ganzes Wort hervorgehoben,
+  Tab-Titel bei verborgenem Tab (Erwähnung, DJ dran) über `<SEO title>`.
+- [x] **Bar/Leiste** (`inDerHand.js`): „Nochmal“ (nur wenn diese Bar es hat), Glasname/-farbe, Zuckerwatte/Crêpe-Zeichen,
+  `lesbar()` hellt zu dunkle Farben auf.
+- [x] **Lied-Verlauf**: Server merkt 20 (`party.js merkeLied`, `pk:verlauf`), App DJ „Zuletzt gelaufen“ ohne das laufende
+  (im Übergang zählt das hereinkommende), „Zu meinen Favoriten“.
+- [x] **Foto-Modus** (O / Schalter unter „Bild“, Namen wahlweise), **Sichtfeld** 60–100° (Vorgabe 70).
+- [x] **Handy-Durchgang** (Prüfstand `r85/handy.cjs`, 390×844 und 844×390 mit Touch): Leute-Zeilen brechen um (Name
+  verschwand im Hochformat), Tänze-Reiter brechen um, Tänze/Bar-Karte rollen, Liste links im Tablet rollt (Laden quer),
+  Tablet quer ohne Gehäuse/Home-Leiste (`@media (max-height: 500px)`, vorher ~110 px Inhalt), Home-Leiste 24 px,
+  Hinweise ohne Tasten (Aufzug, Casino „Schließen“, `gebunden()`), Karte mit Tipp-Text und 26 px Fangbereich, „Enter“ am
+  Handy weg. Nicht geändert: Roulette-Zahlen 24×31 px, Regler 16 px hoch, Startseite (Namensfeld 23 px) — alles ≥ 24 px
+  bzw. vorher schon so.
+- [x] Prüfungen: Backend `runde85.test.js` (4), Frontend `runde85.test.js` (15); Prüfstand PC `r85/pruef.cjs` (41/41
+  Orte erreicht, Menü/Chat/Bar/Foto 44/44), Handy `r85/handy.cjs` hoch 15/15, quer 15/15, 0 Seitenfehler.
+- [ ] Offen: Rückmeldung zu allen Lesarten; echtes Handy (nur emuliert); Zwei-Finger-Zoom auf der Karte gibt es nicht
+  (+/−).
+- [ ] Deploy: Backend UND Frontend zusammen (`pk:verlauf`).
+
+## Runde 84 — Cocktails an der großen Bar, Zuckerwatte und Crêpes auf der Festwiese (Nutzer, 4.12.2026; gebaut 4.12.)
+
+Nutzer: „1 können wir dann auch die erweiterte auswahl an getränken für spieler anbieten zum trinken? also dass sie das
+bei der mainbar bestellen können / 2 die stände von der festwiese sollten auch sachen verkaufen (zuckerwatte und crepe)“.
+
+Meine Lesarten (Rückmeldung offen): Die sechs Cocktails stehen an der großen Bar immer auf der Karte, auch ohne Schicht —
+der Barkeeper reicht genau diese Sorte (mit Schicht wird es wie bisher ein Zettel für den, der mixt). Dachbar,
+Lobby-Bar, Bierstand, Eisbar unverändert. Essen kostenlos wie Döner und Getränke. Sorten, Bissen und Wirkung von mir.
+
+- [x] **Bar** (`ui/BarKarte.jsx`): an der großen Bar statt „Cocktail“ die sechs Rezepte mit Farbpunkt und Zutaten-Zeile.
+  Server `keller.js trinken()`: `daten.sorte` aus `schicht.COCKTAILS` → `p.glas.sorte` (Form und Farbe des Glases über
+  `glasSorte`); unbekannte Sorte oder Sorte an Bier → altes Glas. Hinweis nennt den Cocktail.
+- [x] **Farben** (`schicht.js mischFarbe`, `FAERBT`): Curaçao ×6, Kaffeelikör und Espresso ×3 wie Grenadine — Blue
+  Lagoon war fast weiß, Espresso Martini grau. Gilt auch für Bon und Glas an der Mixstation.
+- [x] **Buden** (`festwiese.js BUDEN_ESSEN` + `SPEISEN`, Backend gleich, der Server-Test vergleicht): Zuckerwatte Rosa,
+  Blau, Einhorn (5 Bissen, nüchtert nicht), Crêpes Schoko-Banane, Zimt & Zucker, Apfelmus (4 Bissen, je −0,25 Rausch).
+  Läuft über den Döner-Weg: `pk:doener {art:"holen", was, sorte}`, `p.doener` zählt die Bissen, dazu `p.speise`;
+  das Ereignis trägt `speise` nur, wenn es eine gibt (Döner-Ereignis unverändert). Fadenkreuz auf der Theke
+  (`festwiese3d.js` Ziel je Bude) → `ui/BudenKarte.jsx` → Hand und Ich-Sicht (`scene/budenEssen3d.js`, ≤ 3 Netze,
+  schrumpft beim Abbeißen).
+- [x] **Verkäufer** je Bude (pink mit Schleife, türkis mit Kochmütze), reichen über die Theke wie der Dönermann;
+  Zuckerwatte-Maschine mit drehendem Faden in der Bude. Kosten: 45 Zeichenaufrufe und 0,5 ms je Bild, wenn man vor
+  ihnen steht → gezeichnet nur, wenn die Kamera in der Budengasse oder an ihren Enden steht (Platz, Weg, Riesenrad-Tor,
+  Saal: nicht gezeichnet; geprüft).
+- [x] Prüfungen: `Backend/.../__tests__/runde84.test.js` (5), `Frontend/.../__tests__/runde84.test.js` (5); Prüfstand
+  `r84/pruef.cjs` 34/34 (Bar, beide Buden, zweiter Gast, Leistung; die Bar im zweiten Lauf, nachdem die Wartezeit
+  zwischen zwei Schlucken im Prüfstand auf über 1,7 s stand), 0 Seitenfehler.
+- [ ] Offen: Rückmeldung; Handy (Knopf „Abbeißen“) und schwacher Rechner nicht eigens geprüft.
+- [ ] Deploy: Backend UND Frontend zusammen (`keller.js`, `festwiese.js`).
+
+## Runde 83 — Playlist fasst 200 Lieder (Nutzer, 4.12.2026; gebaut 4.12.)
+
+Nutzer: „können wir 200 lieder in die dj queue erlauben?“ Gelesen als: die Playlist am Pult (Wünsche und Lieder des DJs
+zusammen, `LISTE_MAX`), nicht die DJ-Schlange (Leute, die ans Pult wollen, `SCHLANGE_MAX` 16).
+
+- [x] `Backend/partykeller/party.js`: `LISTE_MAX` 100 → 200 — so groß wie `VIELE_MAX` (eine ganze YouTube-Playlist
+  passt jetzt in die leere Playlist). Das Tablet liest die Grenze aus der Antwort (`viele.max`), Texte im Frontend
+  unverändert. Wünsche der Gäste bleiben bei `WUNSCH_MAX` 12.
+- [x] Prüfung `__tests__/listeViele.test.js` auf 200 umgestellt (alle 200 kommen an; „übrig“ an einer fast vollen Liste).
+- Leistung: Der Pult-Stand (`pk:party`) geht bei jeder Pult-Aktion mit der ganzen Playlist an alle — bei 200 Liedern
+  rund 25 KB statt 13 KB. Regler schickt das Tablet höchstens alle 120 ms; Vorschaubilder laden `lazy`, Titel werden
+  einzeln nachgefragt, vorab geprüft werden nur die nächsten `VORAB`. Erst wenn es irgendwo hakt: Playlist nur bei
+  Änderung mitschicken.
+- [ ] Deploy: nur Backend (das Frontend braucht nichts Neues).
+
+## Runde 82 — Mixstation hinter der Bar statt Fenster, danach Leistung überall (Nutzer, 4.12.2026; gebaut 4.12.)
+
+Nutzer: „können wir irgendwie das barkeeper schicht ding noch cooler machen statt nur mit einem fenster? also dass man
+vielleicht wirklich alle zutaten so am tresen oder hinter einem hat und die zusammenmischen muss? und ein fass für das
+bier und die verschiedenen gläser? bitte auch noch mal alles gründlich nach performance danach überprüfen, ich will dass
+alles überall gut läuft und mit hohen fps spielbar bleibt“.
+
+- [x] **Station** (`scene/mixstation3d.js`, Logik `mixen.js`): an der Rückbar Gläser im Regal, Eiswanne, zwei
+  Flaschenreihen, Schalen (Limette, Minze, Zucker), Deko-Fach, Shaker, Barlöffel, Spüle, Holzfass mit Messinghahn —
+  die Zapfanlagen auf dem vorderen Tresen sind weg. Fadenkreuz: Glas anklicken, Flaschen/Hahn/Shaker/Löffel halten;
+  Flasche hebt sich übers Glas, Schichten im Glas (Grenadine sinkt), Schaumkrone, R kippt in die Spüle. Bon oben links
+  (`ui/SchichtBon`), Servieren per Blick auf den Gast, Feierabend mit E am Tresen. 12 Zeichenaufrufe für zwei Plätze
+  (verschmolzen, `InstancedMesh`, Etiketten-Atlas). Prüfstand `r82/station.cjs`: alle Ziele treffbar (Reichweite 3,0 m,
+  Spüle flach), alle Rezepte 100 Punkte.
+- [x] **Leistung: Spaßraum** — neue Sichtregel `spass` (Tür zu, Kamera im Raum): Keller-Ebenen und Geisterbahn, NPCs
+  von Dach und Keller und das Casino aus; das Draußen bleibt (Fenster zum Hof). 2118 → 1582 Aufrufe, 84 Blicke mit
+  Türen zu und offen: 0 Bildpunkte anders.
+- [x] **Leistung: VIP-Tanzfläche** — Stahl, Geländer, Kabel, Platten verschmolzen (61 Netze → 3), gut 58 Aufrufe weniger,
+  wo sie im Blick ist.
+- [x] **Leistung: Kamera-Leinwand** (`scene/kamera3d.js`) — zeichnet vor dem Hauptbild in eine Ecke des Spielbilds und
+  kopiert (`copyFramebufferToTexture`) statt in ein eigenes Bildziel: three.js wählte vorher bei jedem Wechsel das
+  Programm jedes Materials neu (160–240 Neuwahlen je Bild mit zwölf tanzenden Gästen, jetzt 12–30 wie ohne Leinwand).
+  Die Leinwände zeigen das fertige Bild ohne zweites Tonemapping (`kamerabildAuf`), Rückfall aufs Bildziel bei
+  GL-Fehler. Matrizen rechnet das Kamerabild, das Hauptbild danach nicht noch einmal. Dazu verbirgt sie wie das Hauptbild
+  die Barkeeper von Dach und Keller und das Casino (41 Aufrufe je Kamerabild, 204 Proben 0 Bildpunkte anders) und bekommt
+  höchstens 125 ms je Sekunde (wird ein Kamerabild teuer, kommen weniger, mindestens 8). Mehrkosten der Leinwand im Saal
+  mit zwölf Tanzenden: 3,8–4,4 → 1,6–1,8 ms je Bild. Bilder alt gegen neu im selben Lauf: gleich hell, gleiche Farben.
+- [x] **Leistung: Ärmel, Hosenbeine, Mähnen** (`partyKleidung.js gliedStueck`, `partyHaare.js` Mähne) — statt
+  `frustumCulled = false` eine Kugel, die jedes Bild mitgerechnet wird; three.js lässt sie hinter einem und in
+  Schattenbildern weg (Ø 26 Aufrufe je Bild über 224 Blicke). Geprüft: 39 000 Proben in 700 Bildern, kein Eckpunkt
+  außerhalb seiner Kugel.
+- [x] **Ergebnis** (Prüfstand, zwölf tanzende Gäste im Saal, CPU-Profil): 22,1 → 12,7 ms je Bild, 95 % 44 → 28 ms,
+  Programmwahl 116 → 27 ms je Sekunde. Aufrufe an allen 21 Messorten gleich oder weniger (Spaßraum 2118 → 1572, hinter
+  der Bar 1623 → 1455). Zeiten an unveränderten Orten schwankten zwischen Läufen um 15–25 % (Rechner unterschiedlich
+  belastet) — gegengeprüft im selben Lauf: Raucherhof, Untergeschoss, Festwiese auf oder unter dem Ausgangswert.
+- [x] Prüfung `Frontend/.../__tests__/runde82.test.js` (Rezepte, Halten, Schichten, Haken, Verdrahtung; Kamerabild-Material,
+  Kugel der Ärmel, Leistungs-Verdrahtung); `runde77.test.js` auf die neue Schreibweise der Kamera-Liste nachgezogen.
+- [ ] Nicht geändert (zu riskant für die Ersparnis): Spiele im Spaßraum verschmelzen (Teile bewegen sich beim Spielen),
+  Bühnentechnik (läuft zur Musik), Haare nur im Blick neu rechnen. Offen: Rückmeldung; Handy und schwacher Rechner
+  nicht eigens geprüft.
+- [x] Aufgeräumt (Nutzer: „ja nicht gebrauchtes bitte löschen“): altes Mixfenster `ui/SchichtTresen.jsx` und
+  `ui/SchichtGlas.jsx` gelöscht, dazu `REGAL_SPRIT/SAFT/STUECK` aus `schicht.js` (nur das Fenster brauchte sie;
+  `runde78.test.js` prüft jetzt die Art jeder Zutat). `schicht.css` bleibt ganz — der Bon nutzt alle Regeln.
+
+## Runde 81 — Notausgang vom Saal zur Festwiese (Nutzer, 4.12.2026; gebaut 4.12.)
+
+Nutzer: „Können wir eine kleine Hintertür links von der Billard Eisbar Tür bauen der wie eine art notausgang ist und
+zum festival platz führt? maybe dafür die 2 kisten neben dem käfig entfernen“. **Lesart von mir:** Tür in der Rückwand
+(z −14) hinten rechts, x 15,25–16,75 — vom Saal aus links der Anbau-Tür (x 20); nur die zwei rechten Kisten neben dem
+rechten Gogo-Käfig weg (die linken bleiben); Stahltür, die beim Herangehen nach außen aufschwingt (kein Knopf).
+
+- [x] **Wege** (`aussen.js` Seite + Server): `NOTAUSGANG`, Fläche „notausgang“ x 15,75–16,25, z −16,5 … −13,3 (überlappt
+  Saal und Wiese); `amNotausgang` (Tür auf) und `notausgangKamera` (enger Gang wie `anbauKamera`). Raum-Tür in
+  `raeume.js` (Saal ↔ Festwiese, Mitte 0,6 m vor der Wand). Zonen unverändert: der Streifen zwischen Haus und Zaun zählt
+  zum Saal, ab z −15 die Wiese.
+- [x] **Bau** (`scene/notausgang3d.js`): Zarge, Stahlblatt mit Panikstange innen und Schild „NOTAUSGANG · Bitte
+  freihalten“ außen, grünes Fluchtweg-Schild über der Tür (selbstleuchtend), Lampe außen mit Lichtfleck, Plattenweg bis
+  durch den Zaun. Loch in der Saalwand (`tueren`), Sockel geteilt, Außenschale in drei Stücke (`aussen3d.js`), Zaun der
+  Festwiese mit Lücke und zwei Pfosten (`festwiese3d.js`). Bei offener Tür ist draußen sichtbar (wie bei den Türen vorn).
+- [x] Prüfung `Backend/partykeller/__tests__/runde81.test.js` (Fläche gleich, Weg Schritt für Schritt, Wand daneben zu,
+  Räume, Tür/Kamera); `festwiese.test.js` prüft die Rückwand jetzt bei x 13 statt 15 (dort ist die Tür).
+- [x] Prüfstand `r81/notaus.cjs` + `vorn.cjs` (Ports 3381/5381): hin und zurück mit `_gehe`, Tür geht bei z −12,6 auf
+  und draußen wieder zu, Kamera ohne Sprung (größter Schritt = Laufweg), ein zweiter Gast öffnet sie auch, „Von vorne“
+  im Durchgang sauber. Keine Seitenfehler.
+- [ ] Offen: Rückmeldung zur Lage und zum Aussehen; Handy nicht eigens geprüft.
+
+## Runde 80 — Menü-Tablet umgeräumt (Nutzer, 4.12.2026; gebaut 4.12.)
+
+Nutzer, acht Punkte: Einzelne Geräusche zugeklappt · Stimmen aus dem Sprachchat nach Ton · Stimm-Effekte direkt aufs
+Tablet „wie bei dem DJ-Pult-Design, damit man es schneller umändern kann“ · „Durchsagen des DJs hören auch unter Ton als
+Schalter“ · Gerät aus den Feineinstellungen nach oben zu „Dein Mikrofon“ · bei Bild „Mich von vorne“ und „Ich-Sicht /
+von hinten“ komplett entfernen · Peitschen-Sound aus VIP „im Profil oben als Button (neben das Profil rechts)“ · in der
+Leiste unten fehlt M fürs Menü.
+
+- [x] **Ton** (`ui/KellerMenue.jsx`): „Einzelne Geräusche“ als Klappe in der Karte (`details.pk-m-klapp`, bei jedem
+  Öffnen des Menüs zu); neue Karte „Stimmen im Sprachchat“ mit den Reglern je Person (nur bei eigenem Sprachchat an,
+  sonst ein Satz) und dem Schalter „Durchsagen des DJs hören“. „Alle Stimmen“ fiel weg — ist derselbe Wert wie
+  „Stimmen“ im Mischpult. **Lesart:** „auch unter Ton“ = mit umgezogen (steht nicht mehr doppelt im Sprachchat).
+- [x] **Sprachchat:** Gerät + Satz „Dein Browser nennt die Mikrofone erst …“ direkt unter „Dein Mikrofon“; „Die
+  anderen“ und „Stimm-Effekt“ raus; Feineinstellungen jetzt „Rauschsperre, Echo, Rauschen“.
+- [x] **Stimm-Effekt auf dem Startbildschirm:** `unten` des Tablets wie der Pult-Look (Runde 76), sechs Kacheln in einer
+  Reihe mit Zeichen (`EFFEKT_ICON`), VIP-Band; ohne Pass öffnet ein Klick auf einen gesperrten Effekt oder „mit
+  VIP-Pass“ die App VIP. Karte 760 px breit, damit sie bei 1600×900 ohne Scrollen unter die Apps passt.
+- [x] **Peitschen-Stöhnen** (`ui/StimmeAufnahme.jsx`, jetzt nur noch kompakt): Knopf rechts in der Karte „Du“
+  (`pk-tg-wzeile.mit-knopf`), Vorlauf und Zeitbalken im Knopf selbst (Karte wächst nicht), daneben Anhören/Löschen;
+  ohne Pass VIP-Band + Klick öffnet die App VIP. Unter 640 px eine Zeile tiefer. Aus der App VIP entfernt.
+- [x] **Bild:** Ansicht-Wahl und „Mich von vorne ansehen“ weg, dafür Überschrift „Steuerung“ über der
+  Mausgeschwindigkeit. In `Keller.jsx` fielen `vorn`/`setVorn` (nur das Menü setzte es) und `ansichtSetzen` weg; Mausrad,
+  V und C unverändert. **Folge:** am Handy gibt es keinen Weg mehr, sich von vorn zu sehen oder die Ansicht zu wechseln
+  (der Schalter war dafür da) — im Bericht genannt.
+- [x] **Leiste unten** (`ui/Hotbar.jsx`): Kasten „M Menü“ ganz rechts (Zeichen Tablet). Vorher stand M nur in der
+  Zeile, die bei freier Maus erscheint.
+- [x] Prüfstand `r80/tablet.cjs` (Ports 3380/5380, Argument `vip`): Attrappe mit `PK_TURN_HOST`/`PK_TURN_SECRET`,
+  damit Gäste das Mikrofon anmachen können; Browser mit Testmikrofon (`--use-fake-device-for-media-stream`); echte
+  Aufnahme fürs Stöhnen läuft durch. Alle Prüfungen grün, keine Seitenfehler.
+- [ ] Offen: Rückmeldung zur Anordnung (Effekte unter den Apps, Knopf in der Karte „Du“).
+
+## Runde 79 — Echte Stangentänze statt im Kreis laufen (Nutzer, 4.12.2026; gebaut 4.12.)
+
+Nutzer: „kann man die stripper besser an der stange tanzen lassen? also nicht nur das im kreis rum bewegen sondern
+auch wirklich bessere stangentänze“. **Lesart von mir:** gilt für die Stripperinnen der geheimen Einsätze (Razzia,
+Feuerwehr, Schwestern — die an den Stangen; die im Käfig tanzen weiter Twerk/Shuffle) **und** für Gäste an der Stange,
+die denselben Kreis liefen. Eine feste Kür (automatisch), keine Wahl der Figuren — Rückmeldung offen.
+
+- [x] **Quelle:** freie Aufnahmen von Stangentanz gibt es nicht (gesucht: CMU, Bandai Namco, UCY, Mixamo-Ersatz; nur
+  Kaufpakete, z. B. Truebones „Pole Dancer“ 195 $, ein Paket auf ArtStation). Deshalb aus Posen errechnet wie die
+  Rave-Tänze: `raveMoves.js buildPoseClips` (neu herausgelöst, Rave-Clips unverändert; `move.offen`: letztes Bild =
+  pose(beats) statt Schleife).
+- [x] **Kür** (`Partykeller/stangenTanz.js`, rein): sieben Figuren à 8 Zählzeiten — Stangenlauf, Feuerwehrmann
+  (Sprung, Knie zusammen, hinuntergleiten), Rücken an der Stange (Hocke mit offenen Knien, Körperwelle), Klettern
+  (Hand über Hand, Füße klemmen), kopfüber (nur Beine halten, Arme hängen), Spirale hinunter (Bein gestreckt), auf den
+  Knien (Körperwellen, Haare werfen). Liefert je Zählzeit Figur, Lage der Stange in der Figur, Höhe, Winkel um die
+  Stange, Griffhöhen. Tempo: mit Musik bpm/120 (ab 100 BPM) bzw. bpm/60, sonst 1 Zählzeit/s; gezählt je Figur ab dem
+  Moment an der Stange (Gäste beginnen immer mit dem Stangenlauf).
+- [x] **Ausrichtung:** Rücken an der Stange, Mitte kopfüber und Knien schauen zum Publikum (von der rechten Stange
+  Winkel −1,2: Tanzfläche, etwas zum Eingang); die Drehungen der anderen Figuren sind so bemessen (Summe 10 ganze
+  Drehungen je Kür). Linke Stange gespiegelt (`_m`-Clips, Winkel negativ). Die Stripperinnen an beiden Stangen tanzen
+  gleichzeitig, also spiegelbildlich.
+- [x] **Posen** (`scene/stangenMoves.js`, lädt beim ersten Tanz über `blobRig.js ladeBlobPosen`): jede Figur beginnt
+  und endet im Stand an der Stange bzw. oben in der Klammer — die Clips wechseln ohne Überblenden (`fade: 0`), Test
+  prüft die Gleichheit. Füße greifen dort um die Stange, wo die Kür sie hinstellt (`stangenStand` in der Pose).
+- [x] **Hände** (`scene/stangenTanz3d.js greifeStange`): jedes Bild auf die echte Stange in der Höhe aus der Kür, nie
+  weiter als der Arm reicht (sonst rutscht die Hand an der Stange zur Schulter); freie Hand in die Ruhelage → der Arm
+  folgt der Pose. Halter ohne Schräglage (vorher 0,32 nach außen).
+- [x] Prüfstand `r79/stange.cjs` (Mia rechts, Lea links, alle 100 ms gemessen; `razzia` als Argument: Stripperinnen):
+  Abstand zur Stange überall Rumpf ≥ 0,60 m, Kopf ≥ 0,63 m (Kopf 0,54 m Radius); Hände 0,09 m von der Mitte; erstes
+  Bauen der Bewegungen ein Bild von 60–85 ms. Prüfhaken `__pkSzene._stange(id)`.
+- Tests: `Frontend/…/__tests__/runde79.test.js` (7).
+- [ ] Offen: Gefühl (Tempo, ob die Figuren gefallen, ob man sie selbst wählen möchte), schwacher PC (Bau der Clips),
+  Handy. Knien liest sich beim dicken Blob-Körper eher als „tief sitzen“.
+
+## Runde 78 — Barkeeper-Schicht an der großen Bar (Nutzer, 4.12.2026; gebaut 4.12.)
+
+Nutzer: „kannst du die barkeeper schichten umsetzen die wir in den partykeller notizen hatten?“ — in den Notizen stand
+nur das Stichwort (Runde 69 gewählt und als „eigenes Spiel“ weggelassen; Vorschläge 3.12.: „2 Barkeeper-Schicht (G,
+frei)“). **Ganzer Entwurf von mir** (Ablauf, Rezepte, Zahlen, Trinkgeld als Kronkorken) — Rückmeldung offen.
+
+- [x] **Ablauf** (Server `Backend/partykeller/schicht.js`, Seite `schicht.js` mit gleichen Werten, Test vergleicht):
+  An der großen Bar im Saal (nicht Bar 2/3, Eisbar, Festwiese) „Schicht übernehmen“ in der Bar-Karte, höchstens zwei.
+  Nicht mit Glas in der Hand, nicht ab Rausch 4, nicht beim Verstecken. Man steht hinter dem Tresen (x 17,2…18,25,
+  z −7,1…3,1); wer weiter als 3 m wegläuft oder den Saal verlässt, hat Feierabend. Der Barkeeper sitzt in der Pause
+  auf dem letzten Hocker (Nr. 6).
+- [x] **Gäste:** erfundene Stammgäste (Namen in `NAMEN`) setzen sich auf freie Hocker (1 Person: bis 3, 2 Personen:
+  bis 5), bestellen Bier/Kurzer (öfter) und sechs Cocktails, warten 45–65 s, trinken aus und gehen; zu lange →
+  „sauer“, Serie aller weg. Echte Gäste aus dem Saal: die Bar-Karte zeigt dann Cocktail-Sorten, die Bestellung wird
+  ein Zettel (90 s, danach schenkt der Barkeeper selbst ein). Der Hausdrink bleibt geheim (Zettel zeigt das Bestellte,
+  der Gast bekommt den Hausdrink beim Servieren).
+- [x] **Mixfenster** (`ui/SchichtTresen.jsx`, `ui/SchichtGlas.jsx`, `ui/schicht.css`): Zettel mit Wartebalken
+  (Tasten 1–9), Rezept mit Haken und Mengen, gezeichnetes Glas (Schichten, Grenadine sinkt, nach Shaken/Rühren eine
+  Farbe, Eis, Stücke, Deko, Schaum, Strich beim Zapfen), Stationen: 6 Gläser, 2 Eis, Zapfhahn (halten), 6 Schnäpse
+  und 8 Säfte (halten, cl/s in `ZUTATEN.fluss`), 3 Stücke (antippen, −), Shaken 1,4 s / Rühren 0,9 s (halten), 6 Deko.
+  E/Esc schließt, Schicht läuft weiter; E am Tresen öffnet wieder. Neue Zettel bei zugeklapptem Fenster als Hinweis.
+- [x] **Bewertung** (`bewerte`, gleich auf beiden Seiten): Glas 15, Eis 10, Zutaten 50 (Schnaps ±50 %, Saft ±60 %,
+  Stücke genau) bzw. Zapfen 50 (±0,05 voll), Technik 10, Deko 15; Sterne ab 90/75/55/35. Mehr Schnaps = stärker
+  (`mal` 0,5…1,6, Rausch × mal beim Gast). Fließtempo so, dass 0,15 s zu spät noch den Haken gibt (Test).
+- [x] **Trinkgeld** in Kronkorken, neue Quelle „trinkgeld“ (`Backend/konto/kronkorken.js`, eigene Tagesgrenze 60):
+  5★ 3, 4★ 2, 3★ 1, +1 schnell (in der ersten Hälfte der Wartezeit), +2 bei jeder fünften Serie ab 4★. Ohne Konto
+  nur Punkte. Laden-Reiter „Kronkorken“: neuer Weg + Tageszeile. Nach 5★ bei einem Stammgast gibt es mit 12 % „einen
+  für dich“ (Kurzer in die Hand). Abrechnung nach Feierabend.
+- [x] **3D** (`scene/schicht3d.js` neu, `scene/barDinge.js`, Schicht-Stellen in `saalSzene.js`; zweiter Strang):
+  Stammgäste kommen schräg aus dem Saal, steigen auf den Hocker, gestikulieren, trinken nach Rezept, gehen — alles aus
+  Serverzeiten. Schilder als Bilder im Raum (Name + „STAMMGAST“, Bestellsatz 6 s, Getränk mit Farbpunkt, Geduldsbalken,
+  danach Spruch/Sterne, „+N“ Kronkorken). Handgriffe der Schicht (shaken, gießen, zapfen mit Glas unter dem Hahn,
+  rühren, Stück greifen, über den Tresen reichen; läuft 3 s bzw. Zapfen 4 s nach der letzten Meldung). Zwei
+  Zapfanlagen (z −2,55 und 0,45, je Platz rechts; Lesart des Strangs), 2 Zeichenaufrufe. Barkeeper geht in der Pause
+  auf Hocker 6, trinkt Bier, schaut zu. Cocktails im eigenen Glas (Longdrink, Schale, Kelch) mit Farbe aus den Zutaten.
+  API: `schicht`, `schichtFx`, `schichtTut`, `anSchichtBar()`, `_schicht`.
+  - Gemessen: Blick auf die Bar 241 → 379 Zeichenaufrufe mit 5 Stammgästen + Barkeeper (~27 je Gast), +1 Programm;
+    neuer Gast: längste Bildpause 6–12 ms; Flächen-Prüfer an Bar/Hocker/Zapfanlagen 0.
+- [x] **Anlaufzeit** (`ZEIT.anlauf` 2,5 s): Ortsmeldungen von vor dem Tresen kurz nach „an“ setzen auf den Platz
+  zurück statt Feierabend (Meldung kann unterwegs gewesen sein; vom 3D-Strang gefunden).
+- Prüfstände im Scratch: `r78/tresen.cjs` (ganzer Ablauf in einem Saal: Karte, Mixfenster, Sunrise für einen Gast aus
+  dem Saal, Stammgast, E zu/auf, Handy-Breite, Abrechnung; 1080p ohne Scrollen), `r78/drei/` (3D).
+- Tests: `Backend/partykeller/__tests__/schicht.test.js` (19), `Frontend/…/__tests__/runde78.test.js` (9).
+- [ ] Offen: Gefühl beim Mixen (Tempo, Schwierigkeit), Handy mit Finger, schwacher PC; Zahlen von mir. Bekannt: Dreht
+  man die eigene Figur hinter dem Tresen, liegen die Hände nicht mehr an der Zapfanlage; fängt jemand eine Schicht an,
+  während der Barkeeper gerade zurückgeht, springt er wieder hinter den Tresen.
+
+## Runde 77 — Geisterbahn-Ton, Ruckler beim Einfahren, Nebelbank auf der Tanzfläche (Nutzer, 3.12.2026; gebaut 3.12.)
+
+Nutzer: „1. Der Sound in der Geisterbahn knirscht manchmal 2. Können wir den Nebel bei den Effekten viel höher und
+dichter auf der Tanzfläche machen? also wirklich wie in echt dass dann die laser mit dem nebel so cool wirken 3. Beim
+ersten einfahren hat es kurz gelagged (im ersten fahrstuhl der geisterbahn)“
+
+- [x] **1 Knirschen** (`geisterKlang.js`). Lesart von mir: Aussetzer der Wiedergabe plus kratzige Stellen im Klang.
+  Gemessen mit einer ganzen Fahrt (`playbackStats`: Aussetzer bei 141 s und 146 s im Falsch-Gang, auch auf diesem PC)
+  und offline Stück für Stück (OfflineAudioContext: Rechenzeit, Knackser als Sprünge, Spitzen, Begrenzer).
+  - Hall 1,5 s statt länger (Faltung war der größte feste Posten), Kontext mit `latencyHint: "playback"` (größerer
+    Puffer), Vorlauf 0,3 s, Planung um `outputLatency` früher.
+  - Klicken (Spinne, Staub, Fackeln) über zwei feste Rauschketten statt einer Kette je Knackser (Panner 320 → 88).
+  - Fackeln knistern nach Uhrzeit statt je Bild (vorher bei 144 Bildern/s mehr als doppelt so viel).
+  - Mahlstein: der ungefilterte 38-Hz-Sägezahn machte die meisten Knackser im Quetschgang (527 → 0, Tiefpass 150 Hz).
+    Sprünge in Lautstärken (`setValueAtTime`) als kurze Rampen, Flattern mit Dreieck statt Rechteck.
+  - Begrenzer weicher (−9 dB, Knie 8, 10:1), dafür Pegel davor 0,46 (Spitze 0,98).
+  - Ergebnis: Rechenzeit offline −39 %, Knackser 623 → 73, Begrenzer greift höchstens −5,3 dB (vorher −8,4);
+    ganze Fahrt in Echtzeit: 0 Aussetzer in beiden Ton-Kontexten, Latenz bis 67 ms.
+- [x] **3 Ruckler** (`saalSzene.js geisterVorbereiten`, `geisterbahn3d.js innenNeu`): Das Innere entsteht beim
+  Einsteigen; jetzt wird jedes neu gebaute Stück im Hintergrund übersetzt (`compileAsync` + `vorabDurchgang` mit
+  Licht-Ebene, auch Unsichtbares). Einfahren ins Haus 382 → 12 ms. Zweiter Ruckler im zweiten Aufzug (285 ms) war die
+  Kamera-Leinwand: Sie zeichnete das Innere in ihr Bild (eigene Programm-Fassung ohne Tonemapping) — in der Bahn
+  rechnet sie nicht mehr mit, das Innere ist für sie ausgeblendet. Jetzt 6 ms.
+  - [ ] Rest: einmal 73 ms in der Spinnenhöhle (95 s, keine neuen Programme, Formen, Texturen — Grafikkarte).
+- [x] **2 Nebelbank** (`scene/nebelBank.js` neu, `technik.js`, `laserKaefig.js`): Der Nebelstoß legt eine Bank über
+  die ganze Tanzfläche (wächst in ~9 s bis 4,6 m, hält 24 s, löst sich in 18 s auf; fliegt und kippt mit der Fläche).
+  Gezeichnet als 20 Scheiben zur Kamera (ein Zeichenaufruf), Dichte aus einer 3D-Rauschtextur, Licht: schwach grau
+  plus Stimmungsfarbe, von unten aus der Tanzfläche, und die Lichtkegel rechnet die Bank selbst ein. Dieselbe Dichte
+  hebt Laser, Kegel und Laserkäfig dort, wo Nebel ist. Dazu Lichtfächer zwischen benachbarten Laserstrahlen
+  (meine Zugabe, schwach). Aussehen in `nebelLook` (grau 0,12, stimmung 0,11, boden 0,32, sigma 0,11, faecher 0,06,
+  laser 0,7, kegel 0,9) aus vier Varianten im Bild gewählt. Sparmodus: keine Bank, alter Nebel.
+  - Kosten: von unten nichts messbar (6,1 ms wie ohne), auf der Empore 8,9 → 10,5 ms (die Bank deckt dort das halbe
+    Bild). Flächen-Prüfer: 7 alte Reste, keiner neu.
+- Prüfstände im Scratch (`r77/fahrt.cjs`, `klang_offline.cjs`, `nebel.cjs` mit `VARIANTEN`, `KAEFIG`, `LOW`);
+  Test `__tests__/runde77.test.js`.
+
+## Runde 76 — Hintern im Streamer-Modus, Pult-Look aufs Tablet, Playlist beim DJ-Wechsel, Bannkreis, Bass-Titan, Leistungs-Check (Nutzer, 3.12.2026; gebaut 3.12.)
+
+Nutzer: „1. den dicken arsch in den streamer mode mit verstecken, 2. die farben vom dj pult als extra app oder direkt
+als buttons im dj tablet hinpacken (da ist eh viel platz) 3. Das Pentagramm unter meinem Betreiber Skin ist irgendwie
+mal da und mal nicht 4. Beim wechsel vom dj die übrigen lieder immer übernehmen und als aktiver dj die komplette queue
+leeren können 5. Ich mag den Höllenfürst, kriegen wir noch ein genauso episch geiles ganzkörperoutfit für meinen
+betreiber blob? du hast wirklich krank gekocht bei dem — Gerne auch noch mal einen kompletten performance check
+durchführen“
+
+- [x] **1 Riesen-Hintern im Streamer-Modus** (`teile.js STREAMER_OHNE` + „po“): die Szene zeichnet ihn bei niemandem,
+  die Umkleide nennt ihn unter „verborgen“. Der Klaps bleibt (trägt ja die andere Person).
+- [x] **2 Pult-Look** (`ui/PartyPult.jsx`, `ui/TabletGeraet.jsx` neue Eigenschaft `unten`): von den zwei Lesarten
+  „direkt als Buttons“ — die vier Kacheln stehen auf dem Startbildschirm unter den Apps, nur für den, der auflegt; aus der
+  App „Licht“ weg. Der VIP-Hinweis steht dort direkt darunter (in einer App sonst oben).
+- [x] **3 Bannkreis „mal da, mal nicht“** — gemessen: Er lag auf Fußhöhe, und die Füße sinken in jeden höheren Boden
+  (Tanzfläche, Dielen des Dachs, Wellen der Wiese bis 11 cm). Jetzt 3 cm höher und `vorDenBoden` (hoellenfuerst.js):
+  beim Zeichnen 0,4 m zur Kamera gezogen. Auf Saalboden, Tanzfläche, Dach und Wiese im Bild geprüft.
+- [x] **4 Playlist** (`Backend/partykeller/party.js`): beim Wechsel bleibt die ganze Playlist (vorher nur die
+  Wünsche); neue Handlung `leeren` (nur der DJ, alles inklusive Wünsche und solcher, die noch aufs Okay warten; das
+  laufende Lied bleibt; Hinweis „X leert die Playlist (n Lieder)“). Knopf neben „Mischen“ fragt einmal nach
+  („Wirklich alle n?“, rot, 4 s).
+- [x] **5 Bass-Titan** (`scene/bassTitan.js`, Platz `ganz` 2): Chrom-Mech in Türkis und Pink, der selbst die Anlage
+  ist — Fugen leuchten und laufen hinauf, Visier mit LED-Augen (blinzeln, schauen umher; tanzt er zur Musik: Equalizer),
+  Lautsprecher-Mund, DJ-Kopfhörer mit Mikro, Projektor mit Wappen-Hologramm, Subwoofer in der Brust (pumpt,
+  Schallringe), Schulterboxen (Lichtpixel auf den Schlag), Rückengerät mit Düsen (Schub beim Gehen), Flügel aus 2 × 9
+  Equalizer-Balken aus Licht (Bässe innen, Spitzenwert), Handschuhe und Stiefel mit Lichtringen, Spektrumkreis mit
+  Druckwelle am Boden. Ohne Musik ruhiger Puls statt Schlag. Name und Entwurf von mir. Prüfstand: Flächen 0,
+  56 Zeichenaufrufe und 17 Schattenwerfer je Figur (Höllenfürst 84 und 51).
+- [x] **Leistungs-Check** (Prüfstand `leistung.cjs`: ohne Bildbremse, render() umwickelt, elf Orte, zwölf Gäste,
+  Skins im Wechsel). Ergebnis siehe unten; geändert nur, was Pixel für Pixel gleich bleibt: im Raucherhof bei
+  geschlossener Tür die Geisterbahn aus (`sichtOrt` → "hof", 40 Blicke 0 Bildpunkte anders).
+  - Aufrufe je Bild allein (mit Kamera-Leinwand): Saal → Bühne 908–988, Saal → Eingang 618, Tanzfläche 515–645,
+    Bar 403, Umkleide 1129–1300, Dach 603, Untergeschoss 151, Straße 821, Raucherhof 1912 → 1853, Festwiese 402,
+    Geisterbahn 383. Zwölf gekleidete Gäste: +390 (rund 33 je Figur).
+  - Bildzeit schwankt zwischen zwei Läufen um bis zu 4 ms an denselben Orten (Saal → Eingang 9,1 / 6,8 ms) — kleine
+    Wirkungen sieht man nur an den Aufrufen.
+  - [ ] Nicht gemacht (größerer Umbau, Aussehen müsste gleich bleiben): Raucherhof und Umkleide bleiben die teuersten
+    Orte (Casino, Spaßraum und Bühnentechnik sieht man von dort teils über das Dach; feste Teile darin je Material
+    zusammenlegen wie die Boxentürme am 27.11.).
+
+## Runde 75 — Geschenk-Fenster, Streamer-Marken in der Umkleide, Ganzkörper-Skin des Betreibers (Nutzer, 3.12.2026; gebaut 3.12.)
+
+Nutzer: „1. Bitte ein richtiges aufplopfenster den spielern geben wenn ich ihnen was von den betreiber items schenke (am
+besten mit dem bild was man bekommen hat und warum in einem fenster schön mittig) 2. bitte besser markieren was in der
+umkleide beim streamer mode verborgen ist und was nicht 3. Bitte erstelle einen EPISCHEN betreiber skin der komplett für
+den ganzen körper ist... er sollte wirklich so krass sein dass leute direkt sehen dass man der boss ist im partykeller...
+kann ruhig mythisch oder unmenschlich sein oder was du gut findest... am besten dann unter "betreiber" in der umkleide
+als ganzkörperteil anziehbar“
+
+- [x] **Geschenk-Fenster** (`ui/GeschenkKarte.jsx`, `ui/geschenke.css`): mittig, Hintergrund abgedunkelt, Szene läuft
+  weiter. Meine Lesarten:
+  - „das Bild“ = die eigene Figur MIT dem Stück, live: eine Kamera kreist langsam um sie (`saalSzene.js portraet`,
+    Schere in einer Ecke des Spielbilds wie die Fotowand, jedes 2. Bild, im Sparmodus jedes 4.; nahe Ebene kurz vor
+    der Figur; Belichtung mindestens 1,4). Beim Sternenmantel beginnt sie hinten.
+  - „warum“ = ein freiwilliger Satz des Betreibers beim Schenken (Leute-App, Feld „Warum?“, höchstens 140 Zeichen,
+    Server `keller.js GRUND_MAX`, Steuerzeichen raus); ohne Satz ein fester Text.
+  - Dazu: was das Stück tut, ob es bleibt (Konto) oder nur heute gilt, wo man es ablegt. Selbst ergänzt: Knopf
+    „Danke sagen“ (`pk:danke`, einmal je Geschenk, 10 Minuten lang, Hinweis an die Betreiber im Saal).
+  - Esc, Klick daneben und „Schließen“ schließen; solange es offen ist, ist die Maus frei (`fensterOffen`).
+- [x] **Streamer-Marken in der Umkleide** (`ui/PartyUmkleide.jsx`, `ui/umkleideHinweise.css`, `teile.js STREAMER_OHNE`
+  — eine Liste für Szene und Umkleide): im Reiter Spaß ein Kasten mit Ein/Aus, an jedem Platz „Im Stream verborgen“
+  oder „Im Stream sichtbar“ (bei laufendem Modus gefüllt), verborgene Kacheln gedämpft mit durchgestrichenem Auge,
+  getragen „Trägst du, nicht zu sehen“; am Reiter ein Auge, solange der Modus läuft.
+- [x] **Höllenfürst** (`scene/hoellenfuerst.js`, neuer Platz `ganz`, nur Betreiber, Reiter „Nur für dich als
+  Betreiber“ als „Ganzkörper“): Dämon aus glühendem Gestein (Risse fließen aufwärts, pulsieren mit dem Schlag),
+  Augenschlitze, Schlund mit Knochenzähnen und Reißzähnen, Hörner mit glühenden Spitzen, schwebende Flammenkrone,
+  Wappen auf der Brust, Schulterdornen, Krallen an Händen und Füßen, große Flügel mit pumpenden Adern (öffnen sich auf
+  den Schlag, im Sitzen angelegt), Schwanz mit Spitze (ein Schlauch), Bannkreis am Boden, Glutfunken. Deckt alles zu
+  (`teile.js nurGanz`, `GANZ_BLEIBT`): sichtbar bleiben nur Sache in der Hand, Effekte und Abzeichen. Zufall in der
+  Umkleide legt ihn ab. Das Namensschild hängt darüber 0,68 m höher (`SCHILD_GANZ`).
+  Name „Höllenfürst“ von mir.
+- [x] Prüfungen: `__tests__/runde75.test.js` (Seite: Platz, `nurGanz`, Skin an einer Attrappe 240 Bilder mit Sitzen,
+  keine Lichter, Flächen 0, sauberes Entsorgen), `Backend/partykeller/__tests__/runde75.test.js` (Grund nur an die
+  beschenkte Person, Danke-Regeln, Platz nur Betreiber). Prüfstand `r75_pruef.cjs` (3371/5371, zwei Browser):
+  Skin von vorn, hinten, rundum, auf dem Dach; Flächen um die Figur 0; Bildzeit mit 9,1 ms, ohne 9,3 ms, keine neuen
+  Programme; Fenster bei Mia mittig mit Bild, Grund, Dank kommt beim Betreiber an, zweites Danke abgelehnt, Esc und
+  Klick daneben schließen, auf 800 × 560 scrollt es; Umkleide: Marken, Kasten, Kacheln, Ganzkörper-Hinweis, Ablegen;
+  die Abzeichen-Kacheln aus Runde 74 jetzt auch im Bild geprüft.
+  Im Prüfstand behoben: Name des Stücks lag hinter dem Bild (Zeilen schrumpften), Bild im Lichtkegel weiß
+  (Belichtung 2,2 → 1,4), Mund sah freundlich aus (dünner Bogen → Schlund mit Zähnen), Schild zwischen den Hörnern.
+
+## Runde 74 — Abzeichen des Betreibers, Namensschild nach dem Umziehen (Nutzer, 3.12.2026; gebaut 3.12.)
+
+Nutzer: „1. Für mich als Betreiber ein wesentlich cooleres Abzeichen als nur "Betreiber" wie bei VIP aber in so rot oder
+schatten 2. Gerade hatte ich folgenden Bug: Ich hab mein Namensschild auf Regenbogen bei Effekten aber er war normal und
+nach neu ausrüsten mit normal und back to regenbogen kam er wieder“
+
+- [x] **Abzeichen** (`ui/BetreiberAbzeichen.jsx`, `ui/betreiber.css`): Pille wie das VIP-Feld, darin ein Wappen mit Krone
+  (Umriss anders als alle VIP-Stufen). Beide Lesarten von „rot oder Schatten“ gebaut, der Betreiber wählt selbst: neuer
+  Platz `abzeichen` (nur Betreiber, `NUR_ADMIN` / Server `TEILE_NUR_ADMIN`) im Reiter „Nur für dich als Betreiber“ —
+  ohne Wahl **Rot** (Verlauf, Glanz wandert alle 3,4 s darüber; erste Kachel heißt dort „Rot“ statt „Nichts“,
+  `LEER_NAME`), 1 = **Schatten** (fast schwarz, ziehender Rauch, dunkler Hof, rot schimmernde Schrift). Am Namensschild,
+  in der Liste „Leute“ und auf dem Tablet. Läuft über die Sachen, also sehen es alle sofort.
+- [x] **Fehler Namensschild:** `view.leute[].teile` kommt nur mit einem vollen Saalstand. Wer sich umzieht, schickt
+  `pk:status` — der Server reicht es an die anderen weiter (nicht an einen selbst) und baut keinen Saalstand. Das Schild
+  las die Farbe aber aus dem Saalstand: Beim Betreten (Figur noch ohne Sachen, der Satz kommt danach) blieb es normal,
+  bis zufällig ein voller Saalstand kam — beim Umziehen des Nutzers war das wohl so ein Zufall. Jetzt
+  `teile.js teileFuerSchild`: eigene Sachen aus dem zuletzt geschickten Satz, fremde aus `pk:status` seit dem letzten
+  Saalstand (Keller.jsx `teileNeu`, bei jedem vollen Saalstand geleert), sonst der Saalstand.
+- [x] Prüfungen: `__tests__/runde74.test.js` (Seite), `Backend/partykeller/__tests__/runde74.test.js`; `plan3.test.js`
+  nimmt `abzeichen` aus wie `chef`. Prüfstand (zwei Browser, getrennte Kontexte): eigenes Schild gleich nach dem
+  Betreten mit Regenbogen und rotem Abzeichen; Mia sieht Rot, nach dem Wechsel sofort Schatten; keine Seitenfehler.
+  Nicht im Bild geprüft: die Kacheln in der Umkleide (der Prüfstand fand den Knopf „Umziehen“ nicht).
+
+## Runde 73 — Lukas an die Wand, Baum unter der VIP-Etage, Bällebad beim Verstecken, Kabinen geschmückt, Geisterbahn neu (Nutzer, 3.12.2026; gebaut 3.12.)
+
+Nutzer: „1. hau den lukas links neben dart machen da dort noch platz ist damit es nicht so im raum steht 2. Der
+weihnachtsbaum in der ecke neben fotobox hat jetzt einen stern der oben durch die vip etage guckt 3. Bällebad müssen wir
+aufpassen für verstecken da man dort komplett untergeht 4. Karaoke Kabinen sollten auch mit festtagsschmuck sein
+5. Geisterbahn: Besseres Design was auch gut reinpasst (Schriftzug sieht komisch aus, bisschen abstand zum riesenrad
+(könnten es weiter nach hinten machen da es so klein), nicht die sounds und direkten designs von lights out nehmen da es
+nicht passt zu unserem game -> lights out komplett raus lassen 6. Geisterbahn keine überlappenden texturen, sachen auf
+dem fahrweg die nicht hingehören, bessere atmosphäe (maybe nebel), schienen besser, nicht immer anhalten da es sonst zu
+einfach ist die jumpscares zu expecten und mehr mit der umgebung arbeiten (können auch screens sein mit friedhof wie beim
+illusionswürfel... einfach kreativer als lights out zu kopieren und alle designs und aussehen der fahrt fixen“
+
+- [x] **Lukas** (`lukas.js LUKAS`, Server `keller.js LUKAS` — gleich halten): an der linken Wand des Spaßraums vor der
+  zweiten Dartscheibe (x −37,03 / z −3,1), Turm zur Wand, Blick mit dem Hammer zur Wand (`blick` −π/2). Gebaut wie
+  vorher und als Ganzes gedreht (`lukasWelt`; Kamera, Hindernisse, Stehplatz). Sockel 4,5 cm vor der Wand, vor der
+  Leuchtleiste, außerhalb der Wurfbahn der Darts und vor der Treppe. Test `runde45.test.js` rechnet Stehplatz, Wand,
+  Wurfbahn nach.
+- [x] **Baum** (`festtage.js`): unter der zweiten VIP-Fläche (Unterkante 3,64 m) 3,4 statt 4,4 m. Neuer Test: was im
+  Saal unter Empore, Steg, Brücke oder VIP-Fläche steht, endet 10 cm unter deren Boden.
+- [x] **Bällebad beim Verstecken** — meine Lesart: Versteckte können dort nicht abtauchen, sie treiben obenauf (Kopf
+  sichtbar). H zeigt dann einen Hinweis und legt einen hin (`liegt` = treiben); jeder Browser zeichnet Versteckte mit
+  `sitzt` im Bad als treibend (`saalSzene.js badHaltung`, `verstecken3d.js versteckt`). Außerhalb der Runde wie vorher.
+- [x] **Karaoke-Kabinen** (`festtage.js` Ort `keller`, `kabinenEcke`, `kellerRechtecke`; `scene/festtage3d.js`): je
+  Kabine hinten links neben dem Bildschirm ein Baum mit zwei Geschenken (Höhe nach dem Platz neben dem Bildschirm: 1,3 m
+  in Kabine 1/2, 1,7 m in 3/4), Tannengirlanden über den Sofas und innen über der Tür, Birnen davor; im Oktober Kürbis,
+  Kerzen, Schädel, Spinnennetze in den oberen Ecken, orange-violette Ketten. Die Ecke ist ein Hindernis (bis vor die
+  Bank des Sofas). Nur aus dem Untergeschoss sichtbar (`VERBORGEN.keller`). Bildzeit in der Kabine mit und ohne Deko
+  gleich (6,06 ms).
+- [x] **Geisterbahn neu (5 + 6)** (zweiter Strang, im Hauptstrang übernommen). Lesarten:
+  - „Lights Out komplett raus“ = kein Import, keine Datei, keine Kopie; die Mitbenutzung aus Runde 71 in
+    `LightsOut/audio.js` und `media/lightsout/README.md` zurückgebaut (Lights Out wieder wie vor Runde 71, git ohne
+    Änderung dort).
+  - „Weiter nach hinten“ = Haus nach −z (z −58,4 … −53,0) und links vom Rad (x 12,2 … 25,8); die Felge beginnt bei
+    x ≈ 30, das Gitter ums Rad bei x 32,4. Lichterbäume (`festwiese.js LICHTBAEUME`) entsprechend versetzt.
+  - „Design, das reinpasst“ = Comic-Kirmes wie der Rest der Festwiese: bemalte Holzfassade mit Giebel und Türmen,
+    Lauflicht, Buchstaben einzeln auf einem Bogen, ein Geist auf dem Dach, der winkt; innen eigene Figuren (Geist,
+    Spinne, Gerippe, Fledermäuse), KayKit-Halloween nur als Deko.
+  - „Nicht immer anhalten“ = 7 von 8 Schrecks im Rollen; drei stille Halte ohne Schreck; eine Falle (falsche
+    Ausgangstür) im Stand; das Tempo wechselt zwischen Schleichen (0,3 m/s) und Rollen (1,05 m/s).
+  - „Mit der Umgebung arbeiten“ = Fenstergang mit Blick auf einen Friedhof bei Gewitter (Tiefe per Parallax-Shader),
+    Spiegelsaal mit Spiegelwelt, Wirbeltunnel, Spinnenhöhle, Quetschgang (Wände und Decke kommen), Gruft mit Aufzügen.
+  - Dateien: `geisterbahn.js` (Ort, Strecke, `RAEUME`, `KULISSE`; Kasse/Ausstieg mit dem Server gleich),
+    `scene/geisterbahn3d.js` (außen und innen, Schienen mit Profil, Schwellen und Schotter, Bodennebel),
+    `scene/geisterSchreck3d.js` (Schrecks), `scene/geisterKlang.js` (CC0 aus den Partykeller-Klängen und Synthese).
+- [x] **Festtags-Schmuck nach dem Umzug** (`festtage.js`, `scene/festtage3d.js`): im Oktober lag der ganze Friedhof
+  auf Steg, Gleis und im Haus, im Dezember ein Schneefleck im Haus über Schacht A und ein Schneemann vor dem Steg.
+  Friedhof jetzt rechts neben dem Haus (x 26,4 … 31,6, z −56,6 … −50,6), Bodennebel nur dort; Schneemann neben der
+  Kasse, Schneefleck in die Ecke hinten links. Flächen außen mit beiden Festen 0.
+- [x] Prüfstand (3371/5371): Lukas mit Hammer und Schlag, Hineinlaufen gesperrt; Baum von unten und von der VIP-Etage
+  (kein Stern im Boden); Kabinen Dezember und Oktober, Ecke hält einen fern; Bällebad: ohne Runde Kopf 0,75 m unter der
+  Oberfläche, in der Runde 1,5 m darüber, H beim Verstecken mit Hinweis; Flächen 0; keine Seitenfehler.
+
+## Runde 72 — Musik auf 1 %, mehr Ton-Regler, lange Haare ohne feste Farbe (Nutzer, 3.12.2026; gebaut 3.12.)
+
+Nutzer: „1. Sound der Music auch auf 1% machen lassen 2. Weitere Soundeinstellung wie das wetter z.b. 3. bei manchen
+bestehenden frisuren gibts die farbe schon voreingestellt und trotzdem kann man die farbe extra einstellen (das am besten
+besser machen)“
+
+- [x] **1 %:** Die Regler des Mischpults (`ui/KellerMenue.jsx Kanal`) gingen in Schritten von 5 — jetzt alle in Schritten
+  von 1 (Geräusche, Musik, Stimmen, Einzelne Geräusche, Mikrofon). Dazu `ui/PartyMusik.jsx`: Die YouTube-Lautstärke war
+  `Math.round(laut × Anteil × 100)` — 1 % beim Hörer mal Regler des DJs (< 50 %) wurde 0, also still. Jetzt bleibt alles
+  über 0,05 bei mindestens 1 (das Leiseste, was YouTube kann). Gehört nicht geprüft (Prüfstand ohne YouTube).
+- [x] **Mehr Regler** (`toene.js TON_GRUPPEN`, sechs neue): Regen und Donner (`regen`, `donner`), Tornado und Ufo
+  (`sturm`, `ufo` — im Browser erzeugt), Platschen im Pool und bei der Flut (`platsch-1/2`), Bällebad, Hüpfburg, Glocke am
+  Hau den Lukas (`glocke` — erzeugt, solange glocke.ogg fehlt). `Spieleabend/sound.js`: `einzel(name)`; `probe(…, { als })`
+  spielt eine Aufnahme unter einem anderen Regler (Hüpfburg und Bällebad nutzen Kissen- und Würfel-Aufnahmen, die vorher
+  am Regler „Sofa …“ bzw. „Spiele“ hingen); die Regen-Schleife rechnet den Regler bei jedem Aufruf ein (wirkt sofort),
+  Sturm/Ufo/Glocke beim nächsten Start; bei 0 starten sie gar nicht (exponentialRamp braucht ein Ziel > 0). „Airhockey und
+  Bierpong“ heißt jetzt „Spiele: Airhockey, Kicker, Billard …“ — dasselbe Klacken spielt an allen Tischen. Der Schuss
+  (Geheimnis Runde 70) bekommt bewusst keinen eigenen Regler. Test `__tests__/runde72.test.js`.
+- [x] **Lange Haare:** `haare` 1–5 hießen „Lange Haare blond … pink“ (feste Farbe), daneben der Platz `haarfarbe`, der die
+  Farbe überschrieb — zwei Wege zur selben Sache. Jetzt `haare` 11 „Lange Haare“ ohne Farbe (`LANGE_HAARE`, Farbe aus
+  `haarFarbe`, ohne Wahl braun wie die anderen Frisuren); 1–5 stehen nicht mehr in der Auswahl (`ersetzt` in
+  `ui/PartyUmkleide.jsx` und `StreamScenes/BlobTanzPage.jsx`, der Zufall nimmt sie nicht). `sauberTeile` schreibt alte
+  Stände um: `haare` 1–5 → 11 mit `haarfarbe` = alte Farbe, eine schon gewählte Haarfarbe gewinnt (so sah es vorher auch
+  aus). Das gilt für Browser, Konto, Outfits, andere Figuren im Saal und die Stream-Figuren (alle laufen durch
+  `sauberTeile`). Server `keller.js TEILE.haare` 10 → 11; die alten Nummern lässt er durch (Browser mit altem Stand);
+  gezeichnet werden sie weiter (`partyHaare.js`, auch die festen Figuren im Casino und beim Einsatz). Warum eine neue
+  Nummer statt „1 = Lange Haare“: Ein gespeichertes `haare 1, haarfarbe 0` wäre sonst nicht zu unterscheiden (alt blond
+  oder neu ohne Farbe).
+- [x] Prüfstand: alter Stand „Lange Haare rot“ → Umkleide zeigt „Lange Haare“ + „Rot“, Figur rot; Grün färbt um, „Nichts“
+  = braun; Mia mit altem Stand (`haare 3`) erscheint schwarz; 30× Zufall nie 1–5; 22 Regler, alle Schritt 1; keine
+  Seitenfehler.
+- [ ] Offen: Frontend und Server zusammen ausliefern (sonst setzt der alte Server „Lange Haare“ 11 auf 0). Ein noch offener
+  Tab mit altem Stand zeichnet 11 nicht, bis er neu lädt.
+
+## Runde 71 — Hüpfburg, die wirklich federt, Geisterbahn, Weihnachtsbaum aus dem Weg (Nutzer, 3.12.2026; gebaut 3.12.)
+
+Nutzer: „1. Können wir die hüpftburg noch verbessern sodass sie wirklich bouncy ist 2. Geisterbahn mit richtig guten
+jumpscares... sollte lang sein und relativ langsam (wirklich scary) 3. weihnachtsbaum links im saal bisschen
+umpositionieren da er ein bisschen im weg steht“
+
+- [x] **Hüpfburg „wirklich bouncy“ (Hauptstrang):** Vorher ein gleichförmiger Bogen von 0,85 m (`huepfHoehe` aus Zeit
+  und Nummer), kein Einsinken, die Leertaste setzte einen normalen Sprung ×1,8 obendrauf, das Polster federte als
+  ganzer Kasten im Mittel. Jetzt `huepfburg.js` als Federrechnung (`HUEPFEN`, `huepfStand`, `naechsteHoehe`, `katapult`,
+  `einsinken`, `huepfFlug`): Schwerkraft 13 (Sprung 20 — man hängt oben länger), Grundhöhe 0,75 m, bei jeder Landung
+  sinkt man ein (0,07–0,2 m, 0,14–0,24 s, je höher, desto tiefer), dann wirft es einen wieder hoch. **Leertaste =
+  Schwung** statt Sprung: gehalten zählt sie nur beim Herunterkommen und im Polster (wie auf dem Trampolin; loslassen
+  → klingt sofort ab), ein frischer Druck und der Handy-Knopf werden gemerkt. Nächste Höhe h·1,35+0,45 (0,75 → 1,46 →
+  2,42 → 3,72 → 4,5 m, Obergrenze 4,5), ohne Taste h·0,55 bis zur Grundhöhe. **Katapult:** landet jemand aus ≥ 1,8 m
+  im Umkreis von 1,8 m, fliegt man beim nächsten Absprung bis 1,8 m höher. **Salto** ab 2,6 m (abwechselnd vor und
+  zurück, um die Hüfte, `holder` in „YXZ“ mitversetzt; die eigene Figur nicht in der Ich-Sicht), Stauchen beim
+  Einsinken, Strecken nach Tempo, im Salto zusammengekauert. Übertragung: die eigene Seite meldet jede Höhe über der
+  Grundhöhe (`pk:huepf { h }`, Server `keller.js huepf`: nur auf dem Polster samt 0,6 m Rand, alle 250 ms, höchstens
+  4,5, nur echte Zahlen), die anderen rechnen dasselbe Abklingen; kommt die Meldung beim Einsinken oder kurz nach dem
+  Absprung an, geht es von dort aus weiter, sonst beim nächsten Absprung. **Polster** (`scene/huepfburg3d.js`): Seiten
+  als Kasten ohne Deckel/Boden, oben ein Netz (17 cm) mit Bild (Luftschläuche mit Nähten, Rauten wie vorher), das unter
+  jedem Einsinkenden so tief nachgibt wie seine Füße (Gauß 0,55 m) und bei jeder Landung eine Ringwelle schlägt (bis 10
+  zugleich); Eigenleuchten der Fläche 0,25 statt 0,35, sonst zeigte das Licht die Wölbung nicht. Wände kippen nach
+  harten Landungen in der Nähe nach außen und zurück, Türme schwanken mit. Klang: Kissenschlag (CC0, README) tiefer und
+  lauter je Höhe (`sound.huepfburg`) — eine freie Aufnahme einer echten Hüpfburg gab es nicht (Freesound unter CC0: nur
+  ein Synthie-Klang; eine zweite Abfrage antwortete 429, nicht wiederholt). Tests `huepfburg.test.js` Seite (4) und
+  Server (3), `runde45.test.js` angepasst. Gemessen im Prüfstand: eigene Figur mit gehaltener Taste 1,07 → 4,82 (Polster
+  + 4,5) in 5 Hüpfern, 5 Meldungen, kein `pk:sprung`; losgelassen 4,79 → 2,79 → 1,64; Mia (Gast-Bot mit Meldungen) bei
+  mir 1,07 → 4,82; Katapult 1,07 → 2,55; Bildzeit +0,3 ms (5,76 → 6,02 ms); `_flaechen` an der Burg 0. Lesarten von
+  mir: Schwung auf der Leertaste, Höhen, Salto, Katapult, Klang.
+- [x] **Weihnachtsbaum links im Saal** (`festtage.js BAUM_LINKS`): stand bei x −9,6 / z 7,8 mitten im Gang zwischen
+  Säule (−12,4 / 5,4) und Fotobox/Umkleide, auf dem Weg von der Hoftür zur Tanzfläche (gut 2 m Platz). Jetzt in der
+  toten Ecke links neben der Fotobox, zwischen Hoftür und Vorderwand (−17,2 / 12,0): 0,9 m zur Fotobox, gut 1 m zum
+  oberen Rand der Hoftür, neben der Pflanze in der Ecke (1,9 m). Der Halloween-Baum mit Kürbissen steht am selben Platz.
+  Nebenbei: Die Stangen des Gitters am linken Ende des Gehwegs stießen genau an den Sockel der Fassade (zwei Flächen in
+  derselben Ebene, `_flaechen` fand sie neben dem Baum) — beginnen jetzt 2 cm davor (`aussen3d.js`). Lesart von mir:
+  „bisschen umpositionieren“ = an eine Stelle, an der niemand vorbei muss, auch wenn das 8 m weiter ist.
+- [x] **Geisterbahn „mit richtig guten Jumpscares … lang und relativ langsam (wirklich scary)“ (Strang G):** Auf der
+  Festwiese hinter dem Club ein Spukhaus (x 18–31,6, z −45…−39,6; Fassade mit Türmen, Giebel, Mond, „EINGANG“ mit
+  Geisterbild, zwei Schwingtüren), davor Gleis und Bahnsteig, rechts die Kasse. Darunter Katakomben 6 m unter der Wiese
+  (bis x 54,6 / z −61,4, Decken mindestens 1,4 m unter der Wiese; nur die beiden Aufzugschächte reichen im Haus hinauf).
+  Nächster Punkt der Achterbahn (Gleis samt Stützen darunter) 18 m entfernt, die unterirdischen Hallen weit weg
+  (nachgerechnet, kein eigener Test). **Einstieg:** an der Kasse mit E („Geisterbahn: einsteigen“), kostenlos, für alle.
+  Der Server teilt Wagen und Platz zu (`Backend/partykeller/geisterbahn.js`, `keller.js geister`, `pk:geister`): zwei pro
+  Wagen, wer in den nächsten Sekunden dazukommt, sitzt daneben, der Dritte im nächsten; alle 35 s ein Wagen (sechs
+  Wagen), am Ende steht man am Ausstieg (26, −36,2) neben dem Haus. Die Lage jedes Wagens folgt allein aus der Zeit
+  (`geisterbahn.js fahrplan/wagenOrt`), daher gleich bei allen und auch nach Neuladen mitten in der Fahrt. **Länge
+  106 m in 185 s** (Takt 188 s mit Aussteigen), 0,4–1,3 m/s, 13 Halte, die meisten im Dunkeln vor einem Schreck.
+  **Ablauf:** Schwingtür A → Aufzug A hinunter (ruckt, Seile knarren, Strom flackert) → ① **Absacken** 20,8 s (der
+  Aufzug fällt ein Stück, Licht aus) → Galerie: Flüstern links und rechts, die Kerzen gehen von hinten nach vorn aus,
+  Halt vor einem leeren Bilderrahmen, Atem im Nacken → ② **Gestalt** 45,9 s (ein Schatten mit weißen Augen springt aus dem
+  Rahmen bis 0,85 m vor einen) → Gruft: Tropfen, Klopfen im Sarg, Halt an der Bahre → ③ **Leiche** 65,2 s (setzt sich
+  auf, kreischt; bleibt aufrecht sitzen, während man im Dunkeln weiterfährt) → Enge: Ratten, die Birne platzt → ④
+  **Falltür** 77,2 s (etwas Fahles fällt kopfüber an der Kette bis vor die Augen, pendelt, wird hochgerissen) → Gang der
+  Hände: 12 Arme greifen aus Schlitzen beider Wände → ⑤ **Packt zu** 92,5 s → Folterkammer: Schrei in der Ferne, zweimal
+  Klopfen hinter der Zellentür, Licht aus → ⑥ **Tür bricht auf** 112,9 s → Puppenzimmer: 12 Puppen drehen die Köpfe
+  mit, eine Spieluhr läuft ab, im Dunkeln summt jemand hinter einem → ⑦ **Gesicht** 132,2 s (Puppengesicht direkt vor
+  einem) → Tunnel: Rumpeln, Hupe fern, Hupe nah, Scheinwerfer, Bremsen → ⑧ **Zug** 149,1 s (Lok rast heran, Knall,
+  Blitz, dunkel) → Aufzug B bleibt auf halber Höhe stehen, Strom weg, Kratzen über einem → ⑨ **Finale** 171,4 s (die
+  Gestalt springt von der Kante herab, Gesicht auf Augenhöhe) → oben, Schwingtür B, draußen. Ich-Sicht aus dem Wagen,
+  die Maus schaut sich um, bei Schrecks wackelt die Kamera. Das Innere wird nur gebaut und gezeichnet, solange man selbst
+  fährt (ein Teil je Bild, am Einstieg); keine neuen Lichter (Farben in den Ecken gebacken, Helligkeit je Raum).
+  **Gestalten:** die Modelle aus Lights Out (watcher, hunter ×2, listener ×2), unbeleuchtet mit Glanzbild; der an der
+  Kette am echten Kopf ausgerichtet (fahl erst seit der Nachbesserung unten). **Klang** (`geisterKlang.js`, eigener Ton-Kontext, räumlich über HRTF): Aufnahmen aus Lights Out
+  (alle CC0: Kenney Impact Sounds/RPG Audio — Klopfen, Türen, Glas, Ketten; OpenGameArt „80 CC0 creature SFX“ von
+  rubberduck — Schreie, Brüllen, Atem; „Squeaky Rat“ von qubodup; „Dripping water loop“) und dort erzeugte Akzente;
+  selbst erzeugt im Browser: Spieluhr (eigene Tonfolge), Zughupe, Rumpeln, Kratzen, Kerzen-Auspusten (freie Aufnahmen
+  dafür waren für automatische Abrufe gesperrt; README `public/media/lightsout` ergänzt). Jedes Geräusch hat seinen Pegel
+  vor dem Begrenzer (`createAudio(…).mitPegel(k, fn)`, neu in `LightsOut/audio.js`, abwärtsverträglich), dahinter
+  `PEGEL.nach` = 1,05 × Lautstärke × eigener Regler. **Regler „Geisterbahn“** in Menü → Ton → Einzelne Töne
+  (`toene.js` Gruppe `geister`, Name `geisterbahn`, `einzel("geisterbahn")`). **Lesarten von mir:** „lang“ = gut drei
+  Minuten; „relativ langsam“ = Schritttempo mit Halten im Dunkeln vor jedem Schreck; neun Schreckmomente (acht große +
+  das Absacken als Auftakt); kostenlos für alle, zu zweit im Wagen; man hört die Bahn nur, wenn man selbst fährt; wer
+  draußen steht, sieht nur Haus und Wagen. **Prüfstand** (3374/5374, kopflos, PK_DB :memory:, 5 Fahrten):
+  `_flaechen` außen 0 und innen 0 (auch Ausgeblendetes, nach der Fahrt geprüft); Bildzeit Festwiese mit Blick aufs Haus
+  ohne/mit Geisterbahn 6,14/6,12 ms (95 % 6,2/6,2), in der Galerie 6,05 ms (95 % 6,1); Spitzen je Schreck 0,78–0,91
+  (Ziel 0,85), alles Leise höchstens 0,39, Klopfen 0,34, Hupe nah 0,37, Spieluhr 0,20 (Lauf 5); keine Seitenfehler; Ausstieg genau am Plan. Im Prüfstand gefunden und
+  behoben: Klappe der Falltür verdeckte die Gestalt (jetzt an der fernen Kante), Gestalten im Sprung nur schwarze
+  Flächen (weiter weg, Gesicht auf Augenhöhe, im Sprung hell), die an der Kette hing unter der Decke (Hülle zählte die
+  Laterne mit; jetzt am Kopf ausgerichtet, statt des Verfolgers der listener — der zeigte kopfüber nur die Hutkrempe), Kopf des Nachbarn füllte ein Drittel des Bildes (Figuren
+  sitzen 0,4 m weiter hinten, das eigene Auge 14 cm nach außen), aus Schacht A sah man von unten die Schneehaufen unter
+  dem Haus (Festtagsdeko in der Geisterbahn ausgeblendet, über saalSzene, festtage3d.js unverändert), Schienen der
+  Aufzugbühne lagen unten genau auf dem festen Gleis (4 cm statt 5 cm breit, 4 cm hoch), Türen/Klopfen waren so laut
+  wie die Schrecks. Tests: Seite Partykeller 269/269, Server 1276/1276
+  (Partykeller 348), die übrigen Seiten-Ordner einzeln grün (Website 113 samt look.test) — der Gesamtlauf der Seite hängt
+  wie bekannt an `SeedRunners/gen/world/__tests__/pfad.test.js` (nicht von mir, Prozess beendet). Lint: in Partykeller,
+  LightsOut, Spieleabend 0 Fehler; die 66 Fehler in `src` liegen in GardenGame, ClashRoyale, StreamTool, StreamerTools. **Offen / ungeprüft:** von einem Menschen gehört (nur Spitzen
+  gemessen); Mitfahrende von außen gesehen (Sitzhaltung nach dem Versatz nur aus der Ich-Sicht geprüft); Handy und
+  Sparmodus; Neuladen mitten in der Fahrt im Browser. **Server muss mit** (Frontend + Backend zusammen ausliefern).
+- [x] **Geisterbahn nachgebessert (Hauptstrang, nach Sicht der Bilder aus Strang G):** (1) **Die Hand, die zupackt**, war
+  ein flacher Kasten mit vier geraden, parallelen Röhren — aus dem Wagen sah man sie von der Kante, wie einen
+  Gewehrlauf. `geisterSchreck3d.js armForm` neu: hagerer Unterarm als eine Röhre entlang einer Kurve (zulaufend, hinten
+  mit Kugel, 25 cm in der Wand), Handteller als flaches Ei, vier gespreizte, am Knöchel überstreckte und dann gekrümmte
+  Finger und ein Daumen, je ein Stück mit dunkler Kralle (Farbe je Ecke, Material mit `vertexColors`). Um den Arm
+  gerollt, damit die Handfläche zum Betrachter zeigt (zupackende Hand `seite·π/2`, Hände im Gang `−s·π/2`, zum kommenden
+  Wagen); die zupackende flackert mit dem Stroboskop (Faktor 0,45–1,33). (2) **Falltür:** Die Gestalt fiel 0,9 m voraus
+  über der Gleismitte, die Augen sitzen aber 0,48 m daneben (Sitz 0,34 m + 14 cm) — sie hing fast 30° seitlich am
+  Bildrand. Jetzt fällt sie vor dem eigenen Auge (z des Auges, auf das Loch begrenzt; jeder sieht sie vor sich), das
+  Loch ist 1,2 m breit und liegt 0,75 m vor den Augen (`geisterbahn3d.js schreckLoch` x 37,4–38,1, z −60…−58,8). „Fahl“
+  wirkte nicht: Der Körper ist je Ecke grau bemalt, die Materialfarbe wird damit malgenommen — die Tönung zu FAHL
+  änderte nichts. Jetzt Glanzbild von oben und Farbe FAHL × 4: hell, Binde, Zähne und Krallen erkennbar. Die Klappe ist
+  aus dunklen Brettern und dunkelt mit dem Licht (vorher eine helle braune Fläche wie Pappe); Kette und Knarren klingen
+  aus der neuen Mitte. (3) **Knopfleiste** (Stäbe, Tänze, Hinsetzen …) im Wagen ausgeblendet, vom Einsteigen bis zum
+  Ausstieg (`Keller.jsx inGeisterbahn`: aus `pk:partyfx geister`, weil der Saalstand während der Fahrt nicht neu kommt;
+  nach Neuladen aus dem Saalstand; je eine Uhr bei Einstieg und Ausstieg). (4) **Tür bricht auf:** Pegelfaktor 1,4 —
+  mit 1 lag sie je nach gewählter Aufnahme bei 0,64–0,78, leiser als jeder andere Schreck. Gemessen (3371/5371, zwei
+  Teilfahrten, eine volle): Knopfleiste im Wagen weg und nach dem Ausstieg wieder da; `_flaechen` außen 0, innen 0,
+  Enge und Hände 0; Bildzeit Festwiese ohne/mit Geisterbahn 6,09/6,14 ms (95 % 6,2), Galerie 6,05 ms; Spitzen
+  0,80–0,91 (Tür 0,83), Leises höchstens 0,40; Ausstieg am Plan; keine Seitenfehler; Tests Seite 269, Server 348,
+  Website 113; Lint 0. Lesart von mir: die Knopfleiste gehört in der Geisterbahn nicht ins Bild.
+- [ ] Offen: von einem Menschen gehört und gefühlt (nur Spitzen gemessen), am Handy und im Sparmodus, Mitfahrende von
+  außen, Neuladen mitten in der Fahrt im Browser. Frontend und Server zusammen ausliefern (`pk:huepf`, `pk:geister`,
+  `Backend/partykeller/geisterbahn.js`).
+
+## Runde 70 — Geheimnis „Polizei“, Taschenlampe beim Verstecken, Haare/Schwänze/Hüte fester (Nutzer, 3.12.2026; gebaut 3.12.)
+
+Nutzer: „Polizei Einsatz auch als Eater Egg einbauen (man kann den Security Guard mit den Handschellen aus dem roten Raum
+fesseln und dann seine Waffe entnehmen und ein mal schießen -> Polizei kommt)“ · „Beim verstecken ist die Taschenlampe
+extrem beschissen und leuchtet nur wenn man vor der wand steht (in den raum rein leuchtet man nicht rein)“ · „die
+schwänze, kopfbedeckungen und haare besser fixieren (die langen haare gehen oft durch den körper beim strippen“
+
+- [x] **GEHEIMNIS „Polizei“ (nicht ins Update-Log):** Handschellen vom Gestell im roten Zimmer (VIP) → am Türsteher E
+  (Fadenkreuz „Dem Türsteher Handschellen anlegen“) oder F → gefesselt: Hände hinter dem Rücken, ein Ring um jedes
+  Handgelenk, Kette dazwischen; die Handschellen bleiben an ihm (zurück ans Gestell). Dann E „Pistole aus dem Holster
+  nehmen“ → Pistole in der Hand (Stück 17, VIP, nie in der Auswahl, nie gemerkt: `teile.js GEHEIM_DING`/`nichtWaehlbar`).
+  F = ein Schuss in die Luft: Arm hoch, Lauf nach oben, Mündungsblitz (Leuchtfarbe, kein Licht), Rauchwölkchen, Knall
+  (`sound.schuss`); wer bis 12 m nah steht, zuckt (`pk:ding zucken`). Ist Platz für einen Einsatz (30 min Pause wie die
+  Razzia): Hinweis an alle „Ein Schuss vor dem Club! Die Polizei ist unterwegs.“, nach 6 s derselbe Einsatz wie die
+  Razzia (`einsatzGleich(room, "polizei", SCHUSS_VOR_MS)`); beim Hereinstürmen (8 s = `RAZZIA_T.sturm[0]`, im Test
+  gleich gehalten) ist er frei und die Pistole weg (`pk:dingWeg`: „Die Polizei hat dir die Pistole abgenommen.“). Ohne
+  Platz: Schuss ja, Polizei nein („… hat gerade woanders zu tun (noch N min)“), nach 15 s befreit er sich selbst. Ohne
+  Schuss nach 2 min frei. Gefesselt: keine Kippe, kein Rauswurf, eigene Sprüche (`aussen.js SPRUECHE_GEFESSELT`),
+  „Ey! Mach die sofort wieder ab!“ / „Finger weg, die gehört mir!“ mit Klick. Ein Schuss je Fesselung („Klick. Das
+  Magazin ist leer.“). Holster mit Griff immer an seiner rechten Hüfte, außen am Smoking (`scene/steherGeheim.js`).
+  Server `keller.js steher/schuss/tuerFessel*`, Stand für alle in `sichtFuer tuer` (erst der Stand, dann der Moment),
+  Test `polizeiGeheimnis.test.js` (5). Pistole in der Hand = `uniform.js baueWaffe` (dieselbe wie bei der Polizei).
+  Klang: `schuss.ogg` = die Aufnahme, die die Farm schon für die Shotgun spielt (zugeschnitten, mono, −1 dB, 1,18-fach
+  schneller gespielt; Quelle dort nicht vermerkt — README). Neue Quellen waren gesperrt (OpenGameArt 403, Commons 429).
+  Nebenbei behoben: Türsteher-Ziele und Kaugummi fielen im Schlüssel des Fadenkreuzes auf „pult“ — ein Wechsel zwischen
+  ihnen setzte die Beschriftung nicht neu (nach dem Fesseln blieb „Handschellen anlegen“ stehen).
+  Lesarten offen: „Security Guard“ = der Türsteher, nur mit Pass (die Handschellen sind VIP), Schuss in die Luft, eine
+  Kugel, Zeiten 2 min / 6 s / 15 s. Wie bei jedem Polizei-Einsatz bekommen alle im Saal die Polizeimütze als Andenken
+  (wer sie noch nicht hat).
+- [x] **Taschenlampe (Strang T):** zwei Ursachen, gemessen (Helligkeit der Bildmitte): die Lampe reichte nicht weit
+  (Stärke 46, 15 m, Abklingen 1,5 — quer über die Tanzfläche kam 1,0 von 255 an), und die Mitte des Saals nimmt kein
+  Licht an (Kacheln, LED-Wand, Leuchtschriften, Neon leuchten selbst; Bühne und Pult sind Metall ohne Umgebungsbild).
+  Jetzt `verstecken.js LAMPE` 36 / 28 m / Öffnung 0,42 / Rand 0,6 / Abklingen 0,6, weiter eine Lampe; ab Dunkelheit 0,8
+  bekommen selbstleuchtende Flächen nur fürs Zeichnen einen matten Ersatz in gleicher Farbe (Shader schon in
+  `vorbereiten()` übersetzt), Metall auf 30 % (`verstecken3d.js`). Finden 16 m (vorher 10), Server prüft 19, Orte für
+  den Sucher 23, Lichtstrahl 11 m — Frontend und Server gleich (Test). Tanzfläche 1 → 21–24, Sitzecken 3 → 53, Flur
+  0,3 → 31, Straße 4 → 50. **Frontend und Backend zusammen deployen** (sonst lehnt der alte Server Funde ab 13 m ab).
+  Lesarten offen: Fundabstand 16 m, Leuchtschriften im Dunkeln ganz aus (vorher glommen sie schwach).
+- [x] **Haare, Zopf, Schwänze, Hüte (Strang H):** Ursachen gemessen (Haarpunkte im Körper je Bild, 8 s): jeder Punkt
+  wurde für sich auf kürzestem Weg aus dem Körper geschoben — fällt eine Strähne schräg hindurch (Stange, Twerk), kam ein
+  Punkt auf der Gegenseite heraus, die Fläche ging quer durch den Körper (bis 0,41 tief); Brust, Arme, Beine waren kein
+  Hindernis; nach einem Einsatz hingen die Haare der Stripperinnen ein Bild hinterher (Reihenfolge in `einsatz3d.js`);
+  der Zopf (52°) stach durch Krempen; im Liegen hingen Haare und Schwänze bis 0,62 im Boden. Jetzt `partyHaare.js`:
+  Schritt je Strähne vom vorigen Punkt aus, Hinausschieben auf dessen Seite (höchstens 35° gedreht, `ausKapsel`), Durchgang
+  quer zwischen Nachbarsträhnen, Brust (nur mit Brust-Teil), Arme, Beine mit grobem Rahmen vorab, Boden im Liegen, Zopf
+  unter jeder deckenden Kopfbedeckung tief im Nacken (100°); `partyRueckenTeile.js`: Katzen-/Fuchsschwanz im Liegen
+  über dem Boden, zur oberen Seite. Test `haare.test.js` (4). Körper 12–44 → 0 Punkte (Stange, Twerk, Strip-Twerk, Salto,
+  Whirl), Beine → 0, Brust 61 → 5–7, Arme nur weniger (Twerk 80 → 20, Spin 69 → 40–49), Liegen 0,62 → 0,10. Kosten je
+  langhaariger Figur +12–17 µs (16 Figuren ≈ +0,3 ms je Bild). Gilt auch in den Stream-Szenen (`baueTeile`), dort nicht
+  angesehen. Offen: Haare um die Arme (Spin, Headbang), Teufelsschwanz im Liegen (`partyTeileLaden.js`), Betten/Sofas,
+  Käfig-Stripperinnen. Lesarten offen: „fixieren“ = nicht durch Körper/Hut/Boden, weiter schwingend; tiefer Zopf auch
+  unter Krone und Lorbeer (nicht unter Hasenohren, Hörnern, Heiligenschein, Kopfhörern).
+- [x] **Nachtrag „Bewegung reduzieren“ (Nutzer, 3.12.2026: „bei mir ist die animation von tablet nicht da und bei
+  jemand anderem schon … sodass die animation immer an sind“; Windows: Barrierefreiheit → Visuelle Effekte →
+  Animationseffekte):** Der Partykeller fragt `prefers-reduced-motion` nicht mehr ab — vorher bei „reduce“: App öffnete
+  nur mit Blende statt Zoom, Ausschalten ohne Animation, Blitzlicht startete gedämpft, Geschenk-Karte nur eingeblendet,
+  Regenbogen-Name stand still. Das Basswackeln hing nie daran (nur eigener Schalter + Schalter des DJs). Wer weniger
+  will: Schalter im Menü (Blitzlicht dämpfen, Bildwackeln), der Hinweis beim ersten Betreten nennt sie. Wer früher
+  automatisch gedämpft startete, behält das gespeicherte „gedämpft“, bis er „Bei mir voll zeigen“ drückt. Geprüft mit
+  emulierter Einstellung: Zoom (`pk-tg-auf`) und Ausschalten laufen, keine Seitenfehler.
+- Prüfstand (Scratch, eigene Ports: Hauptstrang 3371/5371, H 3372/5372, T 3373/5373): Geheimnis einmal ganz
+  durchgespielt (VIP-Seite + Gast-Bot: Handschellen, Fadenkreuz-Beschriftungen, fesseln, Pistole, Schuss mit Zucken,
+  Polizei nach 6 s, frei + Hand leer auf Server und im Browser nach dem Stürmen), Mündungsblitz per Bildfolge
+  (`Page.startScreencast`) gesehen, `_flaechen` am gefesselten Türsteher und an der Pistole 0, keine Seitenfehler; zum
+  Schluss noch einmal mit allen drei Strängen zusammen. Tests: Seite Partykeller 254, Server 339 grün, Lint ohne Befund.
+- [ ] Rückmeldung offen: Lesarten des Geheimnisses (s. o.), Klang des Schusses (nicht angehört; Aufnahme der Farm, Quelle
+  unbekannt — eine eigene Aufnahme als `schuss.ogg` ersetzt sie), Taschenlampe (Fundabstand 16 m, Leuchtschriften im
+  Dunkeln aus), Haare (Reste an den Armen).
+
+## Runde 69 — Wahl aus den Vorschlägen: Casino-Tiere, Pult-Looks, Fotowand, Festtagsdeko, Bällebad, Geschenke vom Betreiber (Nutzer, 3.12.2026; gebaut 3.12.)
+
+Gewählt: Partyschiff, Barkeeper-Schicht, Geisterbahn, Bällebad, Pult-Looks (VIP), Fotowand im Eingang, „Modelle der Tiere
+verbessern im Casino (Drache sieht komisch aus, Papagei hat keine Augen)“, Festtagsdeko („kompletten Dezember
+Weihnachtsdeko, Schnee; kompletten Oktober Halloween-Deko“), „als Admin bestimmten Leuten ein ganz spezielles Item geben,
+das es sonst gar nicht zu kriegen gibt … extrem cool und einzigartig + auffallen“. Dazu: „Du kannst auch erst mal nur
+die kleinen machen und sowas wie Partyschiff und Geisterbahn weglassen.“
+
+- [ ] **Weggelassen (groß, später):** Partyschiff, Geisterbahn, Barkeeper-Schicht (meine Wahl: auch die Schicht ist ein
+  eigenes Spiel mit Rezepten, Bestellungen und Trinkgeld — nicht klein). Geisterbahn: Runde 71/73; Schicht: Runde 78.
+- [x] Casino-Tiere: Papagei neu (die Augen hingen an der äußeren Gruppe auf Fußhöhe — darum „keine Augen“): roter Körper,
+  Flügel mit Farbverlauf gelb→grün→blau, weiße Gesichtsflecken, Augen mit Glanzpunkt, Ober- und kleiner Unterschnabel,
+  Schwanzfedern, Krallen. Drache neu: Bauch mit Streifen in einer Form, Schenkel, Krallen, Rückenzacken, großer Kopf mit
+  Schnauze, Nasenlöchern, Lächeln, goldene Augen mit Schlitzpupille, Hörner, Ohrflossen, waagrechte Flügel mit
+  gezacktem Rand und Knochen, Schwanz als ein Stück (`createSchlauch`) mit Spitze. Beide blinzeln (`blinzeln`).
+  Hilfen `bunt` (Kugel mit Farbverlauf) und `aufHaut` (Teil auf der Haut einer gestauchten Kugel). Geprüft auf einer
+  Probeseite und im Spiel auf der Schulter (vorn, Seite, hinten).
+- [x] Pult-Looks (VIP): Gold, Holz, Neon im Tablet (App „Licht“, Kacheln mit VIP-Band; in der schmalen Knopfleiste
+  deckten die Bänder die Namen zu). Server `party.js pultlook`: nur der DJ, ohne Pass nur „standard“; jeder neue DJ
+  beginnt beim normalen Pult, ohne DJ steht das normale da. Die Wahl merkt sich der Browser (`prefs.js`) und schickt sie
+  beim nächsten Auflegen selbst (Keller.jsx). 3D (`technik.js PULT_STOFF`): eigene Materialien für Korpus und Platte
+  (die alten trugen auch Boxentürme), Gold halb metallisch mit Eigenleuchten (ohne Umgebungsbild wäre Metall schwarz),
+  Holz mit Poly-Haven-Maserung `wood_table_001` (erst beim Wählen geladen, leuchtet leicht mit der eigenen Maserung —
+  sonst fast schwarz vor der Bühne), Neon schwarz mit Leuchtröhren an Ecken und Kanten in wechselnden Farben. Leiste je
+  Look. Gefunden im Prüfstand: `lies()` in prefs.js gibt nur Objekte zurück — der gemerkte Text fiel auf „standard“.
+- [x] Fotowand im Eingang (frei): rechts neben der Tür zwischen VIP-Plakat und Konzertplakat (die zwei mittleren
+  Konzertplakate sind dafür weg; links der Tür hängt die Tafel fürs Verstecken — dort lag sie zuerst, im Prüfstand
+  gefunden). Kork mit sieben Plätzen, neuester links, Nadel und „von Name“, freie Plätze gestrichelt. **Über den Server
+  geht kein Bild** (ein geschicktes Bild ließe sich nicht prüfen): Wer in der Kabine auslöst, meldet `pk:foto`; der
+  Server prüft die Kabine (`FOTO_KABINE` wie `fotobox.js`) und einmal je Ablauf, alle anderen machen dieselben vier
+  Bilder aus der Kamera der Box mit der eigenen Szene (`saalSzene.js fremdSchritt`: in eine Ecke des Spielbilds, vor
+  dem Hauptbild, sofort in den Streifen kopiert — keine neuen Programm-Varianten). Folge: Wer später kommt, sieht die
+  Streifen erst ab da.
+- [x] Bällebad (Strang B, frei): im Hof vorn rechts (x −27,1…−21,7, z 14,0…18,8, Kissenrand 0,5 m; der Spaßraum ist
+  nur mit Pass offen). Einsinken rechnet jeder Browser aus Ort + Haltung (`baellebad.js badSoll`), Server unverändert;
+  H = abtauchen („sitzt“), noch einmal H = obenauf treiben („liegt“), Leertaste = heraus mit Spritzern, Kopfbälle nach
+  dem Auftauchen, halbes Tempo. Bälle: ein InstancedMesh (620, Sparmodus 300, + 54 fliegende), weichen aus, Welle vor
+  jedem; ruht, wenn keiner drin ist. Kamera bleibt über den Bällen. Gemessen +3 Zeichenaufrufe, +59 Tsd. Dreiecke, am
+  Bad ~0,5 ms. Klang: zuerst erzeugt — im Hauptstrang auf die CC0-Aufnahmen Würfelwurf/-schütteln + Kissen umgestellt.
+  Entscheidungen des Strangs (Rückmeldung offen): Rand begehbar, keine Rutsche ins Bad, Bälle 9 cm (größer als echt).
+  Ungeprüft: Kopfbälle unter einem Hut, Sparmodus/Handy, Hinweis beim ersten Mal im Bild.
+- [x] Geschenke vom Betreiber (Strang C): Sternenmantel (Umhang mit Nebel, Sternen, Goldsaum, Sternenstaub beim Gehen;
+  ersetzt Rücken- und Flügelstücke), Planetenring (schräger Ring mit Lücke und drei Monden mit Schweif), Goldene
+  Schallplatte (dreht hinter dem Kopf, Strahlenkranz, aufsteigende Noten); Platz „geschenk“, alle leuchten selbst.
+  Nur der Betreiber schenkt über „Leute“ → „Geschenk“ (Server prüft, nie der Browser). Mit Konto in partykeller.db
+  (`geschenke.js`), ohne Konto nur für den Abend (Hinweis an beide). Beim Schenken Lichtkegel, Konfetti, Jubel, Meldung
+  für alle; die beschenkte Person sieht eine Karte und trägt es sofort. Zurücknehmen mit zweitem Klick, ohne Meldung im
+  Saal, für alle Figuren des Kontos. Nicht im Laden, nicht im Pass. Nummern an drei Stellen gleich: geschenke.js,
+  keller.js TEILE_GESCHENK, teile.js GESCHENKE (Test). Im Hauptstrang nachgebessert: der Server schickt erst den Stand,
+  dann den Moment (sonst filterte der Browser der Person das Stück zuerst weg — beim Betreiber ein paar Sekunden ohne).
+  Lesarten offen: Auswahl und Aussehen der Stücke, Auto-Anziehen, Kartentext in Ich-Form („Ich verschenke es nur an
+  Leute, die mir im Partykeller positiv auffallen.“), Mantel ersetzt Rücken/Flügel. Ungeprüft: Karte am Handy,
+  Sparmodus, viele Träger gleichzeitig.
+- [x] Festtagsdeko (Strang A): Fest nach dem Kalender in deutscher Zeit aus der Serverzeit (`festtage.js festtagBei`:
+  ganzer Dezember Weihnachten, ganzer Oktober Halloween), sonst wird nichts geladen. Weihnachten: Kenney Holiday Kit 2.0
+  (CC0, `public/media/partykeller/festtage/weihnachten.glb` + Lizenz), Halloween: das KayKit-Modell der Stream-Szenen
+  (nur gelesen). Bau `scene/festtage3d.js`: je Ort ein Mesh, keine Lichter, Hindernisse aus `r`. Orte Saal, Straße,
+  Hof (nicht im Bällebad), Dachterrasse, Festwiese (Dezember: 7-m-Tanne auf dem Platz, Rentierschlitten; Oktober:
+  Riesenkürbis, Friedhof mit Nebel hinten links). Im Dezember Schnee statt Regen, kein Gewitter (`festWetter`, Schnee in
+  `wetter3d.js`), Schneedecken auf Buden, Haltestelle, Laden. Gemessen +8…18 Zeichenaufrufe je Ansicht, Bildzeit gleich.
+  Im Hauptstrang nachgebessert: der Straßenbaum stand am Bordstein rechts der Tür (x 6,5) — vor dem Laden blieben 0,8 m
+  Durchgang auf dem Weg zur Festwiese, die Kamera fuhr durch die Zweige. Jetzt links neben der Haltestelle (x −17,3,
+  Sackgasse), im Oktober der tote Baum mit Kürbissen ebenso; ein Schneehaufen dort ist weg.
+  Lesarten offen: Auswahl und Lage der Deko, Dauerschnee (Boden bleibt grün, Schnee nur als Haufen und auf Dächern),
+  kein Regen im Dezember. Ungeprüft: Monatswechsel um Mitternacht nur im Test, Sparmodus/Handy, „Dach auf“ und Abfahrt,
+  keine Winter-/Grusel-Klänge.
+- Prüfstand (Scratch, 3371/5371, eigene Attrappe lässt Schultertiere ohne Casino-Kauf zu): Tablet als VIP-DJ, alle
+  vier Looks am Server und im Bild, Gast ohne Pass abgelehnt, gemerkter Look kommt beim Wiederantreten; fremder,
+  eigener und weiterer Streifen an der Wand, außerhalb der Kabine abgelehnt; `_flaechen` am Pult (Neon) und an der Wand
+  0; keine Seitenfehler. Zum Schluss alle Stränge zusammen: Dezember und Oktober erzwungen und zurück zum Kalender
+  (Dezember), Straßenbaum links, Weg vor dem Laden frei, Bällebad mit Hofdeko, Geschenk eines Admin-Bots an einen Gast
+  und an die Seite (Karte erscheint) — `_flaechen` an Straßenbaum (Dez./Okt.), Fotowand mit Deko, Bad 0; keine
+  Seitenfehler. Tests: Seite Partykeller 249, Website 113, Server 333 grün.
+- [ ] Rückmeldung offen: Lesart Fotowand (nur ab dem eigenen Dazukommen, automatisch ohne Nachfrage), Platz rechts der
+  Tür statt zweier Plakate, Farben der Looks, Drache im dunklen Club recht dunkel, Festtagsdeko (Auswahl, Lage,
+  Dauerschnee), Bällebad (Rand, Ballgröße), Geschenke (Stücke, Kartentext).
+
+## Vorschläge 3.12.2026 (Nutzer: „ganz viele langzeit kreative Ideen, die wir noch gar nicht hatten … auch kurze, mit VIP oder nicht“ — Wahl offen, nicht von selbst bauen)
+
+Abgeglichen mit allen früheren Listen (23./26./27./30.11., Ideen für oben in Runde 12) und dem Gebauten. Nummern wie
+dem Nutzer gegeben, K/M/G wie oben, frei/VIP. **Große Vorhaben:** 1 Partyschiff (G, frei; Oberdeck VIP) · 2
+Barkeeper-Schicht (G, frei) · 3 Plattenladen mit veröffentlichten DJ-Sets (G, frei; eigene Kiste VIP) · 4
+Tanz-Baukasten (G, frei 2 Plätze, VIP 10) · 5 Live-Band-Ecke (G, frei; goldene Instrumente VIP) · 6
+Fortsetzungsgeschichte in Wochen-Kapiteln (G, frei) · 7 gemeinsamer Umbau mit Kronkorken-Spendenbox (G, frei) · 8
+Nachbarclub an derselben Straße (G, frei). **Orte:** 9 Geisterbahn · 10 Kettenkarussell · 11 Spiegelkabinett · 12
+Autokino · 13 Bungee-Kran (alle frei) · 14 Sauna mit Aufguss im Takt (VIP) · 15 Bällebad · 16 Kletterwand zum Dach ·
+17 Backstage mit Bändchen vom DJ (frei mit Bändchen, VIP immer) · 18 Skybar im Hochhaus gegenüber (VIP) · 19
+WG-Afterparty (frei). **Spiele:** 20 Flunkyball · 21 Shot-Ski · 22 Musikquiz mit Buzzer · 23 Tanzmatte · 24 Wer bin
+ich? · 25 Fangen · 26 Schnick-Schnack-Schnuck · 27 Laser-Tag · 28 Wasserpistolen · 29 Tauziehen · 30 Dosenwerfen +
+Losbude (Gratis-Lose, keine Kronkorken) · 31 Einkaufswagen-Rennen · 32 Wasserbomben vom Dach (alle frei). **DJ:** 33
+Back-to-back · 34 Licht- und Bildtechniker als zweite Rolle · 35 Kameramann für die Leinwand · 36 Telefonzelle für
+Wünsche (Sprachnachricht VIP) · 37 Scratchen · 38 Pult-Looks (VIP). **Zusammen:** 39 Tischtelefone + Rohrpost · 40 auf
+die Schultern nehmen · 41 Crews am Konto (Fahne VIP) · 42 Geburtstag · 43 Junggesellenabschied · 44 Mottonacht mit
+Dresscode (Gala VIP) · 45 Fotowand im Eingang · 46 Abend-Zettel als Ergebnisbild. **Bar:** 47 Pizzabote · 48 Späti ·
+49 eigene Cocktails (dauerhaft VIP) · 50 Flaschenservice mit Sektpyramide (VIP). **Figur:** 51 Haustier am Konto · 52
+Einlaufmusik (VIP) · 53 roter Teppich + Paparazzi (VIP) · 54 Lebkuchenherz mit eigenem Text. **Events/Unterwegs:** 55
+Polarlicht · 56 erfundener Star mit Bodyguards (Betreiber/VIP) · 57 Flashmob · 58 Straßenmusiker · 59 E-Roller · 60
+Limousine zur Festwiese (VIP). **Stream:** 61 Zuschauer tanzen als Blobs auf einer Tribüne mit (`!party`).
+**Geheimnisse:** 62 Speakeasy hinter der Kühlschranktür im Döner · 63 Streunende Katze auf dem Dach · 64 Morse-Licht im
+Hochhaus öffnet eine Tür. Dazu erinnert: Feiertags-Modi (Weihnachten/Silvester) standen schon am 27.11. auf der Liste.
+
+## Runde 68 — Streamer-Modus verdeckt den Saal, Festwiese: Kamerabild, Tanzfläche, Absperrung, Deko (Nutzer, 3.12.2026; gebaut 3.12.)
+
+- [x] „Im Streamer-Modus sollte der Code der Lobby hidden sein (auch der Invite-Link)“: Kopf des Tablets, Widget und
+  Handy-Leiste zeigen `•••••`, das Einladungsfeld „Verdeckt (Streamer-Modus)“ (Kopieren geht weiter). Die Adresszeile
+  zeigt `/partykeller/stream` statt des Codes (`prefs.js STREAM_PFAD`); der echte Code steht nur im Tab
+  (`sessionStorage`, `verdeckterCode`), damit Neuladen in denselben Saal führt. Aus → Code wieder in der Adresse.
+  Geht Kopieren nicht, steht der Link im Streamer-Modus **nicht** im Hinweis. Info-Seite beide Sprachen.
+- [x] „Beim Screen auf der Festwiese die Kamera vom DJ abbilden“ — meine Lesart: der Bildschirm zwischen den Boxen
+  zeigt das Bild der Kamera-Leinwand (dieselbe, die der DJ am Pult steuert: Auto/DJ/Menge/Drohne), darunter ein Band
+  mit Lied und DJ (`technik.js bandTex`). Ohne Kamera (Sparmodus, vor dem ersten Bild) wie bisher die Infotafel.
+  `kameraSchritt` läuft jetzt auch draußen, aber nur, wenn man den Bildschirm sieht (`wiese.kameraImBild`), und draußen
+  höchstens 12 Bilder/s (gemessen: 24/s kosteten vor dem Bildschirm ~5 ms je Bild, 12/s ~2,3 ms).
+- [x] „Die Tanzfläche vor den Boxen sollte besser sein (Musik wird schnell leiser und ist nicht so laut wie drin)“:
+  LED-Kacheln im Takt (`WIESE_TANZ`, 10 × 8, vier Muster), auf der Fläche und bis zur Bühne Lautstärke wie im Saal,
+  bis gut 30 m langsam weicher Abfall (`WIESE_LAUT`; vorher 0,8 an den Boxen, nach 28 m Straße). Den Klang selbst
+  (dumpfer draußen) kann die Seite bei YouTube nicht ändern — nur die Lautstärke.
+- [x] „Den einen Tisch vor dem Dönerladen entfernen, der im Weg ist zur Festwiese“ — meine Lesart: der Stehtisch
+  mitten auf dem Gehweg (x 13,8); der direkt an der Bude bleibt.
+- [x] „Das Riesenrad besser absperren“: Absperrgitter rundum (`RAD_ZAUN`), offen nur am Tor; vom Tor ein Gang bis zur
+  Treppe. Laufproben: man kommt seitlich und hinten nicht mehr hinein.
+- [x] „Die Festwiese ein bisschen mehr dekorieren“ (Auswahl von mir): Strohballen an der Tanzfläche und den
+  Feuerkörben, drei Feuerkörbe mit Flammen, fünf Lichterbäume am hinteren Zaun, drei Dixi-Klos, Ballonwagen, vier
+  Wimpelketten (Bühne, Riesenrad), Trampelpfade. Alles hat Hindernisse; `_flaechen` an allen neuen Stellen 0.
+- Prüfstand (Scratch, 3371/5371): Bilder von Bühne, Tanzfläche, Riesenrad, Deko, Döner; Streamer-Modus mit Neuladen und
+  Ausschalten; keine Seitenfehler. `dreh.cjs` liest den Code jetzt aus `__pkView()` (Adresse ist im Streamer-Modus
+  verdeckt). Tests: Seite Partykeller 226, Website 113, Server 319 grün.
+- [ ] Rückmeldung offen: Lesart Kamerabild (statt eigener Kamera nur auf den DJ), welcher Tisch, Auswahl der Deko,
+  Lautstärke nach Gehör (nur gerechnet, nicht angehört).
+
+## Runde 67 — Würfel und Spaßteile nur mit VIP-Pass (Nutzer, 2.12.2026; gebaut 2.12.)
+
+- [x] „Folgende Sachen noch VIP machen: Illusionswürfel, anklebbarer Pimmel, Brüste (beide) und das Pimmelkostüm“.
+  Server `keller.js`: `TEILE_AB_VIP` + `brust: 1, unten: 1, kostuem: 1` (ganzer Platz; `sauberTeile` nimmt sie jedem ohne
+  Pass ab, auch Gespeichertes); `wuerfel()`: Schließen nur VIP-DJ, Betreiber, Pass — Welt wählen und öffnen weiter der
+  DJ am Pult (meine Wahl: wer das Pult von einem VIP übernimmt, steckt nicht im Würfel fest). Seite: `teile.js AB_VIP`
+  gleich, `vipStueckZahl()`; Tablet-Feld Würfel `vip: true` (Band, Schloss, Hinweis).
+- [x] Listen des Passes (`billingApi.js VIP_INCLUDES` DE/EN → Kauf-Dialog, Menü, AGB) und Plakate im Saal: DJ-Zeile jetzt
+  vollständig (Würfel, Keller, Achterbahn, Kippboden, Tornado, Flut, Gewitter, Überladung — die vier mittleren waren
+  schon VIP, fehlten aber in der Liste); „13 VIP-Stücke“ inkl. Ledermaske (fehlte bisher ebenfalls). Rechtsstand auf
+  2.12.2026 (`config/legal.js`, beide Sprachen).
+- Stange, Razzia-Stripper und Schwestern tragen ihre Brüste weiter als festes Kostüm (nicht gewählt, nicht gesperrt).
+- Tests: Frontend `vip67.test.js` (Seite = Server, Server nimmt ab, Listen/Plakat nennen Zahl und Würfel, Tablet-Band),
+  Backend wuerfel/plan3/vip angepasst. Server 319, Seite 345 grün; Prüfstand als Gast und VIP angesehen.
+
 ## Runde 66b — 403 beim Neuladen von /partykeller (Nutzer, 2.12.2026; behoben 2.12.)
 
 - [x] „Wenn ich die Seite reloade (/partykeller), geht er auf /partykeller/ und dann kommt 403 Forbidden nginx“. Ursache:

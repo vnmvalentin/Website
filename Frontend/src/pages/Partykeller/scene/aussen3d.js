@@ -5,7 +5,7 @@
 // im Dunkeln erkennen soll, leuchtet leicht selbst. Himmel und Stadt kommen aus scene/dach.js (dieselben wie bei
 // „Dach auf“) — der Saal schaltet sie ein, sobald man draußen steht oder eine Tür offen ist.
 import * as THREE from "three";
-import { DOENER, HOF, POOL, SPASS, SPASS_FENSTER, STRASSE, TIER_SITZE, TUER_EINGANG, TUER_HOF } from "../aussen.js";
+import { DOENER, HOF, NOTAUSGANG, POOL, SPASS, SPASS_FENSTER, STRASSE, TIER_SITZE, TUER_EINGANG, TUER_HOF } from "../aussen.js";
 import { HUEPFBURG } from "../huepfburg.js";
 import { baueSpassPlakate } from "./spassPlakate.js";
 import { baueFassadenPlakate } from "./fassadenPlakate.js";
@@ -17,6 +17,7 @@ import { verschmelze } from "./verschmelzen.js";
 import { baueStrasse } from "./strasse3d.js";
 import { baueHuepfburg } from "./huepfburg3d.js";
 import { huepfWaende } from "../huepfburg.js";
+import { baueBaellebad } from "./baellebad3d.js";
 
 const WAND = { x: 20, z: 14 }; // Außenmaß des Saals (die Höhe kommt vom Saal: hoehe)
 const DICK = 0.27; // so dick ist die Außenschale
@@ -175,7 +176,15 @@ export function baueAussen({ root, low, hoehe = 7.5 }) {
   // scene/achterbahn3d.js), rechts das WC samt Dach (scene/saal.js, 3,0 m hoch, Dachplatte bis 3,12 m).
   const zB = -WAND.z - SPALT - DICK / 2;
   const torRand = TOR.x + 0.35;
-  for (const s of [-1, 1]) kasten(WAND.x + DICK - torRand, H, DICK, putz, (s * (WAND.x + DICK + torRand)) / 2, H / 2, zB);
+  kasten(WAND.x + DICK - torRand, H, DICK, putz, -(WAND.x + DICK + torRand) / 2, H / 2, zB);
+  // rechts seit Runde 81 in drei Stücken: links und rechts vom Notausgang und der Sturz darüber (Rahmen, Tür, Lampe:
+  // scene/notausgang3d.js — der Rahmen steckt 1 cm in den Kanten des Lochs)
+  {
+    const N = NOTAUSGANG;
+    kasten(N.x0 - torRand, H, DICK, putz, (torRand + N.x0) / 2, H / 2, zB);
+    kasten(WAND.x + DICK - N.x1, H, DICK, putz, (N.x1 + WAND.x + DICK) / 2, H / 2, zB);
+    kasten(N.x1 - N.x0, H - N.hoch, DICK, putz, (N.x0 + N.x1) / 2, N.hoch + (H - N.hoch) / 2, zB);
+  }
   const xR = WAND.x + SPALT + DICK / 2;
   // (beginnt an der Innenseite der hinteren Schale: die Ecke deckt die hintere ab — beide bis in die Ecke flimmerten)
   // (seit Runde 59 mit dem Loch für die Tür in den Anbau hinten rechts — Billardzimmer und Eisbar, scene/anbau3d.js:
@@ -236,9 +245,11 @@ export function baueAussen({ root, low, hoehe = 7.5 }) {
   kasten(S.x1 - S.x0 + 0.6, 0.16, 0.3, matt("#4a4a52", 0.25), 0, -0.04, S.z1 + 0.15);
   const gitterM = matt("#8a8f9c", 0.3, { metalness: 0.6, roughness: 0.4 });
   // (seit Runde 60 nur noch links: am rechten Ende geht es durch das Tor zur Festwiese, scene/festwiese3d.js)
+  // (die Stangen beginnen 2 cm vor dem Sockel der Fassade — bis Runde 71 stießen sie genau an ihn: zwei Flächen in
+  // derselben Ebene)
   for (const x of [S.x0 - 0.1]) {
-    kasten(0.06, 0.06, S.z1 - WAND.z - 0.4, gitterM, x, 1.25, (S.z1 + WAND.z) / 2 + 0.1);
-    kasten(0.06, 0.06, S.z1 - WAND.z - 0.4, gitterM, x, 0.25, (S.z1 + WAND.z) / 2 + 0.1);
+    kasten(0.06, 0.06, S.z1 - WAND.z - 0.46, gitterM, x, 1.25, (S.z1 + WAND.z) / 2 + 0.13);
+    kasten(0.06, 0.06, S.z1 - WAND.z - 0.46, gitterM, x, 0.25, (S.z1 + WAND.z) / 2 + 0.13);
     for (let i = 0; i < 9; i += 1) kasten(0.04, 1.0, 0.04, gitterM, x, 0.75, WAND.z + 0.6 + i * 0.5);
   }
   // Absperrband links der Tür: Pfosten aus Messing, dazwischen ein rotes Seil, das leicht durchhängt
@@ -335,8 +346,9 @@ export function baueAussen({ root, low, hoehe = 7.5 }) {
   schilder.push(doenerSchild);
   fleck(B.x, B.z - ht - 1.1, 3.0, "#ffbf70", 0.22);
   rechtecke.push({ x0: B.x - hb - 0.1, x1: B.x + hb + 0.1, z0: B.z - ht - 0.2, z1: B.z + ht + 0.2, umgehen: true });
-  // zwei Stehtische vor der Bude
-  for (const [tx, tz] of [[B.x - 3.0, B.z - 0.6], [B.x - 4.2, B.z - 2.3]]) {
+  // ein Stehtisch vor der Bude, nah an ihr (der zweite stand mitten auf dem Gehweg bei x 13,8 — Nutzer 3.12.2026: „den
+  // einen Tisch vor dem Dönerladen entfernen, der im Weg ist zur Festwiese“)
+  for (const [tx, tz] of [[B.x - 3.0, B.z - 0.6]]) {
     zyl(0.42, 0.42, 0.05, matt("#3a2416", 0.4), tx, 1.5, tz, 20);
     zyl(0.05, 0.05, 1.45, messing, tx, 0.75, tz, 8);
     zyl(0.3, 0.34, 0.04, messing, tx, 0.02, tz, 16);
@@ -600,6 +612,8 @@ export function baueAussen({ root, low, hoehe = 7.5 }) {
   // ── vorderer Hof (Runde 46): die Hüpfburg, eine Lichterkette an der Vordermauer, Licht auf dem Boden ──
   const huepfburg = baueHuepfburg({ g, F: 0 });
   rechtecke.push(...huepfWaende());
+  // Bällebad vorn rechts (Runde 69; eigene Gruppe, kein Hindernis: über den Kissenrand steigt man hinein)
+  const baellebad = baueBaellebad({ g, low });
   for (const [xa, xb] of [[HM.x0 - 0.4, -34.2], [-34.2, Ho.x0 + 0.4]]) {
     const kette = new THREE.QuadraticBezierCurve3(new THREE.Vector3(xa, 3.3, Ho.z1 - 0.12), new THREE.Vector3((xa + xb) / 2, 2.65, Ho.z1 - 0.5), new THREE.Vector3(xb, 3.3, Ho.z1 - 0.12));
     teil(new THREE.TubeGeometry(kette, 32, 0.012, 5), basis("#101014"), 0, 0, 0);
@@ -783,8 +797,14 @@ export function baueAussen({ root, low, hoehe = 7.5 }) {
     hindernisse: { rechtecke, kreise },
     /** Wie weit die Türen offen sind: [Eingang, Hoftür], je 0 … 1. */
     offen,
+    /** Wie weit die Tür des Spaßraums offen ist (0 … 1) — zu: von drinnen sieht man nur durch die Fensterfront in den Saal. */
+    get spassOffen() {
+      return spassOffen;
+    },
     /** Die Hüpfburg im Hof (Runde 46; vorher im Spaßraum): { gruppe, update(dt, time, belegt) }. */
     huepfburg,
+    /** Das Bällebad (Runde 69): { update(dt, time, leute, kamera), spritz(x, z, staerke), kopfBaelle(id), stand() }. */
+    baellebad,
     /**
      * nah: [steht jemand an der Eingangstür, steht jemand an der Hoftür]; spassTuer: steht jemand mit VIP-Pass an der
      * Tür des Spaßraums (nur dann gleitet sie auf)
@@ -809,6 +829,7 @@ export function baueAussen({ root, low, hoehe = 7.5 }) {
       }
       birnen.dispose();
       huepfburg.dispose();
+      baellebad.dispose();
     },
   };
 }

@@ -44,7 +44,7 @@ test("Automat: nur oben und aus der Nähe; der Server würfelt, alle sehen die W
 test("Peitsche und Handschellen sind VIP-Stücke: ohne Pass lässt der Server die Hand leer", () => {
   assert.equal(K.sauberTeile({ ding: 12 }, false, false).ding, 0);
   assert.equal(K.sauberTeile({ ding: 13 }, false, true).ding, 13);
-  assert.equal(K.sauberTeile({ ding: 17 }, true, true).ding, 0, "mehr als 16 gibt es nicht (14–16: Kuscheltiere aus dem Greifautomaten, Runde 38)");
+  assert.equal(K.sauberTeile({ ding: 18 }, true, true).ding, 0, "mehr als 17 gibt es nicht (14–16: Kuscheltiere aus dem Greifautomaten, Runde 38; 17: Pistole des Türstehers, Runde 70)");
 });
 
 test("Klaps: nur, wenn der andere den Riesen-Hintern trägt; seit Runde 47 ohne Nachfrage (Soloaktion)", () => {

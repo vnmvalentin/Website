@@ -3,6 +3,7 @@
 import { lazy } from "react";
 import { Navigate, Route } from "react-router-dom";
 import ToClashMain from "./scout/ToClashMain";
+import ZuRoyallion from "./clash/royallion/ZuRoyallion";
 
 const CrShell = lazy(() => import("./ui/CrShell.jsx"));
 const ClashRoyalePage = lazy(() => import("./ClashRoyalePage"));
@@ -16,6 +17,7 @@ const StatsDuel = lazy(() => import("./clash/StatsDuel"));
 const ImageGuess = lazy(() => import("./clash/ImageGuess"));
 const CardWordle = lazy(() => import("./clash/CardWordle"));
 const ColorGuess = lazy(() => import("./clash/ColorGuess"));
+const Royallion = lazy(() => import("./clash/Royallion"));
 const HeutePage = lazy(() => import("./clash/HeutePage"));
 const DailyGamesPage = lazy(() => import("./clash/DailyGamesPage"));
 const ViewerGamesPage = lazy(() => import("./clash/ViewerGamesPage"));
@@ -58,6 +60,7 @@ export const clashRoyaleRoutes = (
       <Route path="pixel" element={<ImageGuess key="pixel" mode="pixel" />} />
       <Route path="wordle" element={<CardWordle />} />
       <Route path="farbe" element={<ColorGuess />} />
+      <Route path="royallion" element={<ZuRoyallion />} />
       {/* Tagesrunde aller fünf Ratespiele mit Serie und Bestenliste (clash/dailyRound.js, Backend clashRoyale/daily/) */}
       <Route path="heute" element={<HeutePage />} />
       {/* Daily Games: alle Kartenrätsel auf einer Seite (vorher der Reiter „Kartenspiele“ der Stats-Seite) */}
@@ -80,6 +83,11 @@ export const clashRoyaleRoutes = (
       {/* /clash/meta hieß die Decks-Seite bis Nov. 2026 — alte Links führen weiter dorthin */}
       <Route path="meta" element={<Navigate to="/clash/decks" replace />} />
       <Route path="vergleich" element={<ComparePage />} />
+    </Route>
+    {/* Royallion: Tagesspiel „Nenne die seltenste Karte“ als eigenes Spiel über den ganzen Bildschirm (clash/Royallion.jsx,
+        Backend clashRoyale/royallion/). In der CR-Hülle wegen Schrift, Klängen und Einstellungen. */}
+    <Route path="/royallion" element={<CrShell />}>
+      <Route index element={<Royallion />} />
     </Route>
     {/* Nuzlocke: URL bleibt /nuzlocke (SEO) */}
     <Route path="/nuzlocke" element={<CrShell />}>

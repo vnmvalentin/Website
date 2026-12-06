@@ -114,12 +114,17 @@ export function gliedStueck(av, { seite, bein = false, ab = 0, bis = 1, dick = 1
   geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   geo.setIndex(idx);
   const mesh = new THREE.Mesh(geo, material);
-  mesh.frustumCulled = false; // die Form ändert sich jedes Bild
+  // Die Form ändert sich jedes Bild — die Kugel drumherum rechnet setze() mit (Runde 82: vorher frustumCulled = false,
+  // dann zeichnete three.js jeden Ärmel und jedes Hosenbein auch hinter einem und in jedem Schattenbild)
+  geo.boundingSphere = new THREE.Sphere();
+  mesh.userData.kugelJeBild = true; // (Prüfstand: Weglassen außerhalb des Bilds geprüft)
   mesh.castShadow = true;
   const t = new THREE.Vector3();
   const nn = new THREE.Vector3();
   const bb = new THREE.Vector3();
   const c = new THREE.Vector3();
+  const kMin = new THREE.Vector3();
+  const kMax = new THREE.Vector3();
   const ring = (zeile, r) => {
     for (let j = 0; j < spalten; j += 1) {
       const w = (j / rund) * Math.PI * 2;
@@ -144,9 +149,15 @@ export function gliedStueck(av, { seite, bein = false, ab = 0, bis = 1, dick = 1
       return;
     }
     const r0 = av.gliedRadius ? av.gliedRadius(seite, bein) : bein ? 0.098 : 0.078;
+    kMin.set(Infinity, Infinity, Infinity);
+    kMax.set(-Infinity, -Infinity, -Infinity);
+    let rMax = r0;
     for (let k = 0; k <= n; k += 1) {
       const tt = ab + ((bis - ab) * k) / n;
       punktAuf(P, tt, c);
+      kMin.min(c);
+      kMax.max(c);
+      rMax = Math.max(rMax, r0 * dickF(k / n));
       punktAuf(P, Math.min(1, tt + 0.02), _a);
       punktAuf(P, Math.max(0, tt - 0.02), _b);
       t.subVectors(_a, _b);
@@ -167,6 +178,9 @@ export function gliedStueck(av, { seite, bein = false, ab = 0, bis = 1, dick = 1
     }
     geo.attributes.position.needsUpdate = true;
     geo.attributes.normal.needsUpdate = true;
+    // Kugel: um die Ringmitten, plus der dickste Ring
+    geo.boundingSphere.center.addVectors(kMin, kMax).multiplyScalar(0.5);
+    geo.boundingSphere.radius = kMin.distanceTo(kMax) / 2 + rMax;
   }
   return { mesh, setze };
 }

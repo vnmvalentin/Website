@@ -8,6 +8,9 @@
 // (Renderer.drawOverlay) und fragt dafür project(). Noch nicht: fallende Meteore/Granaten als Körper, Blase/Schild
 // am Helden, Bodenhügel abgetauchter Gegner.
 //
+// Seit Dezember 2026: Viele Geschosse und die kreisenden Waffen sind Pixel-Effekte aus utils/pixelfx, als Flächen in
+// der Szene (pixelSprites.js, Zuordnung in PIX_SORTEN / PIX_SCHUSS). Bis sie gerechnet sind, gelten die alten Formen.
+//
 // Gegner sind Instanzen: je Figur und Animationsbild ein Topf (InstancedMesh), in den jedes Bild alle Gegner einsortiert
 // werden, die gerade dieses Animationsbild zeigen (figures3d.js). Die Kontur ist derselbe Körper noch einmal, schwarz,
 // von innen gezeichnet und leicht aufgeblasen.
@@ -23,6 +26,16 @@ import { ELITE_AFFIXES } from "../data/enemies.js";
 import { enemyPoolFor } from "../data/biomes.js";
 import { TELEPORTER_RADIUS } from "../engine/stage.js";
 import { GEAR_REACH, GEAR_W } from "../engine/worldMechanics.js";
+import { KLINGE_R } from "../engine/procs.js";
+import { PixelWelt } from "./pixelSprites.js";
+import { kisteAuf, beuteBogen } from "../render/kisteAuf.js";
+import { farbreihe } from "../../../utils/pixelfx/abspielen.js";
+import * as feuerballFx from "../../../utils/pixelfx/fx/fire/fireball.js";
+import * as scheibeFx from "../../../utils/pixelfx/fx/projectiles/energy-disc.js";
+import * as pfeilFx from "../../../utils/pixelfx/fx/projectiles/arrow.js";
+import * as laserFx from "../../../utils/pixelfx/fx/projectiles/laser-bolt.js";
+import * as plasmaFx from "../../../utils/pixelfx/fx/projectiles/plasma-shot.js";
+import * as eislanzeFx from "../../../utils/pixelfx/fx/ice/ice-lance.js";
 
 export const S = 0.02; // Welt-Pixel → Meter
 const OUTLINE = 0.016; // Konturstärke, Anteil der Körperhöhe
@@ -110,6 +123,39 @@ const SHOT_LOOK = {
   proj_curse: ["orb", "#f5cf4a", 1.1], proj_basic: ["orb", "#ffe9a0", 1],
 };
 const shotLook = (b, enemy) => SHOT_LOOK[b.look] || (b.kind === "rocket" && SHOT_LOOK.rocket) || SHOT_LOOK[b.sprite] || (enemy ? ["orb", "#ff5a4a", 1] : SHOT_LOOK.proj_basic);
+
+// Pixel-Effekte aus utils/pixelfx in der 3D-Welt (render3d/pixelSprites.js). Reihenfolge = Reihenfolge des Rechnens:
+// was am häufigsten zu sehen ist, zuerst. cap = höchstens so viele gleichzeitig (darüber: alte Form).
+const GOLD = ["#4a2a08", "#8a5a10", "#c98a1c", "#f2b01d", "#ffd22a", "#ffe86b", "#fff3a6", "#fffbe0", "#ffffff"];
+const BRONZE = ["#1e1208", "#4a2e12", "#7a4e22", "#b07a3a", "#d8a060", "#f0c890", "#fff0d0"];
+const STAHL = ["#14161c", "#2e3442", "#5a6476", "#9aa6ba", "#cfd8e6", "#eef3fa", "#ffffff"];
+const PIX_SORTEN = {
+  // speed = Länge des Schweifs (4.12.: von 80 auf 35, Rückmeldung „ein bisschen übertrieben mit dem Schweif“)
+  feuerball: { modul: feuerballFx, optionen: { speed: 35 }, cap: 400 },
+  // Kreisende Feuerkugeln: kürzerer Schweif, sonst ragt er weit aus der Kreisbahn
+  feuerkugel: { modul: feuerballFx, optionen: { speed: 28, radius: 6 }, cap: 40 },
+  sonne: { modul: feuerballFx, optionen: { speed: 28, radius: 7, palette: GOLD }, cap: 40 },
+  rad: { modul: scheibeFx, optionen: { palette: BRONZE }, cap: 120 },
+  klinge: { modul: scheibeFx, optionen: { palette: STAHL, size: 7 }, cap: 40 },
+  pfeil: { modul: pfeilFx, cap: 300 },
+  eis: { modul: eislanzeFx, cap: 500 },
+  laser: { modul: laserFx, optionen: { palette: farbreihe("#5ee0ff") }, cap: 200 },
+  gift: { modul: plasmaFx, optionen: { speed: 110 }, cap: 500 },
+  seele: { modul: plasmaFx, optionen: { speed: 110, palette: farbreihe("#9fe8c8") }, cap: 300 },
+  feindkugel: { modul: plasmaFx, optionen: { speed: 110, palette: farbreihe("#ff5a4a") }, cap: 500 },
+};
+// Kreisende Waffen etwas kleiner als ihr Trefferkreis (4.12.: Rückmeldung „kleiner machen, man erkennt die Säge zwischen
+// den Feuerbällen fast nicht“)
+const KLEIN_KREISEND = 0.78;
+// Geschoss → [Sorte, Welt-Pixel je Effektpunkt pro Welt-Pixel Trefferradius]. Der Faktor ist so gewählt, dass der Kopf
+// des Effekts ungefähr so groß ist wie der Trefferkreis — der Schweif kommt dazu.
+const PIX_SCHUSS = {
+  proj_fireball: ["feuerball", 0.16], boomerang: ["rad", 0.17], proj_arrow: ["pfeil", 0.16], proj_iceball: ["eis", 0.11],
+  proj_laser: ["laser", 0.12], proj_poisonball: ["gift", 0.17], proj_soul: ["seele", 0.17],
+};
+// Nicht als Pixel-Effekt: die geworfene Säureflasche (dreht sich als Körper) und Geschosse mit Elementfarbe (Alchemist)
+const pixSchuss = (b, enemy) => (b.kind === "flask" || b.element ? null
+  : PIX_SCHUSS[b.look] || PIX_SCHUSS[b.sprite] || (enemy && b.sprite === "proj_basic" ? ["feindkugel", 0.17] : null));
 
 // Hindernisse der neuen Welten (ab Zyklus 2): aus denselben Grundkörpern wie die übrigen (Säule, Kegel, Fels).
 // put(Topf, Zähler, Hindernis, Höhe, Breite, Farbe, Höhe über dem Boden)
@@ -243,15 +289,23 @@ export default class Scene3d {
       }).catch((err) => console.warn("[adVentures 3D] Requisite nicht geladen:", def.fig, err));
     }
 
+    // Pixel-Effekte (Feuerbälle, Pfeile, kreisende Klingen …): rechnen im Hintergrund, bis dahin die alten Formen.
+    // pixPhase: je Geschoss ein eigener Versatz im Bildlauf, damit nicht alle im Gleichtakt flackern.
+    this.pix = new PixelWelt(this.scene, PIX_SORTEN);
+    this.pixPhase = new WeakMap();
+
     this.setQuality(quality);
     this.ready = this.loadCast(kitId);
   }
 
   // Eine Requisite hinstellen (false, solange ihr Modell noch lädt)
-  putProp(key, x, y, yaw, scale, color, dim = 1) {
+  // form (optional, Kiste beim Öffnen, render/kisteAuf.js): { hub (in Modellhöhen), streck, quer }
+  putProp(key, x, y, yaw, scale, color, dim = 1, form = null) {
     const p = this.props.get(key);
     if (!p || p.n >= p.cap) return false;
-    setInstance(p.m.instanceMatrix.array, p.n, x * S, 0, y * S, yaw, p.h * scale);
+    const s = p.h * scale;
+    if (form) setInstance(p.m.instanceMatrix.array, p.n, x * S, form.hub * s, y * S, yaw, s * form.quer, s * form.streck, s * form.quer);
+    else setInstance(p.m.instanceMatrix.array, p.n, x * S, 0, y * S, yaw, s);
     (color ? _c.set(color) : _c.setRGB(1, 1, 1)).multiplyScalar(dim).toArray(p.m.instanceColor.array, p.n * 3);
     p.n++;
     return true;
@@ -325,6 +379,7 @@ export default class Scene3d {
     for (const p of this.props?.values() || []) p.hull.visible = this.outlines && p.n > 0;
     this.playerOutline.visible = this.outlines && !!this.heroFig;
     this.torch.visible = q !== "spar";
+    this.pix?.setLicht(q !== "spar");
   }
 
   resize(w, h) {
@@ -444,6 +499,7 @@ export default class Scene3d {
     this.camera.lookAt(this.target.x + jx, 0.6, this.target.z + jz);
     this.torch.position.set(px, 2.4, pz);
 
+    this.pix.beginne();
     this.drawPlayer(g);
     this.drawEnemies(g);
     this.drawChunks(dt);
@@ -453,6 +509,7 @@ export default class Scene3d {
     this.drawObjects(g);
     this.drawExtras(g);
     this.drawMechanics();
+    this.pix.fertig();
 
     this.renderer.render(this.scene, this.camera);
     const info = this.renderer.info.render;
@@ -663,12 +720,20 @@ export default class Scene3d {
     commit(this.splatMesh, m);
   }
 
-  // Geschosse nach Form (SHOT_LOOK): Stäbe zeigen in Flugrichtung, Scheiben drehen sich, Kugeln leuchten
+  // Geschosse: als Pixel-Effekt (PIX_SCHUSS, in Flugrichtung gedreht), sonst nach Form (SHOT_LOOK): Stäbe zeigen in
+  // Flugrichtung, Scheiben drehen sich, Kugeln leuchten
   drawShots(g) {
     const meshes = { orb: this.shotOrb, rod: this.shotRod, flat: this.shotFlat, cube: this.shotCube, gem: this.shotGem };
     const caps = { orb: 900, rod: 500, flat: 300, cube: 200, gem: 200 };
     const n = { orb: 0, rod: 0, flat: 0, cube: 0, gem: 0 };
     const put = (b, enemy) => {
+      const pix = pixSchuss(b, enemy);
+      if (pix) {
+        let phase = this.pixPhase.get(b);
+        if (phase === undefined) { phase = Math.random() * 2; this.pixPhase.set(b, phase); }
+        const wpp = b.r * (b.scale || 1) * pix[1];
+        if (this.pix.setze(pix[0], b.x * S, enemy ? 0.7 : 0.75, b.y * S, b.vx, b.vy, wpp * S, this.animT + phase)) return;
+      }
       const [shape, color, size] = shotLook(b, enemy);
       if (n[shape] >= caps[shape]) return;
       const mesh = meshes[shape], i = n[shape]++;
@@ -747,9 +812,13 @@ export default class Scene3d {
           _c.set(k.value < 3 ? "#5ec8ff" : k.value < 14 ? "#7be06b" : "#ffd84a").toArray(xcol, nx * 3);
           nx++;
         }
+      } else if (k.warte > 0) {
+        // steckt noch in der rüttelnden Kiste
       } else if (ng < 80) {
-        const bob = 0.55 + Math.sin(this.animT * 4 + k.x) * 0.08;
-        setInstance(gems, ng, k.x * S, bob, k.y * S, this.animT * 2, k.type === "heal" ? 0.16 : 0.26);
+        // Beute springt im Bogen heraus und fliegt auf Brusthöhe zum Helden (engine/loot.js)
+        const hoch = beuteBogen(k) * 1.2;
+        const bob = 0.55 + hoch + Math.sin(this.animT * 4 + k.x) * 0.08;
+        setInstance(gems, ng, k.x * S, bob, k.y * S, this.animT * (k.fliegt ? 8 : 2), k.type === "heal" ? 0.16 : 0.26);
         _c.set(k.type === "heal" ? "#7be06b" : k.type === "item" ? RARITY[ITEMS[k.id]?.rarity]?.color || "#ffffff" : "#f0a33c").toArray(gcol, ng * 3);
         ng++;
       }
@@ -771,8 +840,10 @@ export default class Scene3d {
       const yaw = (((o.x * 13 + o.y * 7) % 100) / 100) * 0.8 - 0.4;
       const isChest = o.type === "chest" || o.type === "bigChest" || o.type === "equipChest";
       const isShrine = !isChest && o.type !== "sacrificeAltar";
-      const key = isChest ? (o.used ? "opened" : o.type) : o.type === "sacrificeAltar" ? "altar" : "shrine";
-      const placed = this.putProp(key, o.x, o.y, yaw, 1, null, o.used && !isChest ? 0.45 : o.used ? 0.6 : 1);
+      // Kiste beim Öffnen: erst rüttelt die geschlossene, dann springt die offene auf (render/kisteAuf.js)
+      const auf = isChest ? kisteAuf(o, g.time) : null;
+      const key = isChest ? (o.used && !auf?.zu ? "opened" : o.type) : o.type === "sacrificeAltar" ? "altar" : "shrine";
+      const placed = this.putProp(key, o.x, o.y, yaw + (auf?.dreh || 0), 1, null, o.used && !isChest ? 0.45 : o.used && !auf ? 0.6 : 1, auf);
       // Schreine: der Edelstein in ihrer Farbe schwebt darüber (verblasst, wenn benutzt)
       if (placed && isShrine && ng < 24) {
         setInstance(gems, ng, o.x * S, 2.05 + Math.sin(this.animT * 2.5 + o.x) * 0.08, o.y * S, this.animT * 1.6, 0.16, 0.24, 0.16);
@@ -824,6 +895,16 @@ export default class Scene3d {
     commit(this.blades, n);
   }
 
+  // Eine kreisende Waffe (x, y) als Pixel-Effekt. Die Richtung ist die Sehne von einer halben Schweiflänge zurück auf
+  // der Kreisbahn zum Kopf: So liegt der gerade Schweif des Effekts ungefähr auf dem Kreis, statt tangential
+  // hinauszuragen. wpp = Welt-Pixel je Effektpunkt, schweif = Länge des Schweifs in Effektpunkten. false: alte Form.
+  kreisend(sorte, p, x, y, wpp, schweif, i) {
+    const dx = x - p.x, dy = y - p.y, R = Math.hypot(dx, dy) || 1;
+    const a = Math.atan2(dy, dx), phi = Math.min(1.2, (schweif * wpp) / R / 2);
+    const rx = x - (p.x + Math.cos(a - phi) * R), rz = y - (p.y + Math.sin(a - phi) * R);
+    return this.pix.setze(sorte, x * S, 0.75, y * S, rx, rz, wpp * S, this.animT + i * 0.37);
+  }
+
   drawExtras(g) {
     const p = g.player, fx = g.fx;
     let n = 0;
@@ -860,23 +941,31 @@ export default class Scene3d {
         orb(h.lob.x + (h.x - h.lob.x) * k, h.lob.y + (h.y - h.lob.y) * k, 0.5 + Math.sin(k * Math.PI) * 4.5, 11, "#3a3440");
       }
     }
-    for (const [id, color, r] of [["feuerkugeln", "#ff9a3c", 15], ["sonnenkranz", "#ffd84a", 17]]) {
-      for (const o of (p.weapons[id] && p.weaponState[id]?.orbs) || []) orb(o.x, o.y, 0.75, r, color);
+    // Kreisende Waffen als Pixel-Effekt (Feuerball, Sonne, Säge); die Größe folgt dem Trefferkreis aus engine/weapons.js
+    // (18 bzw. 26 · √Fläche, Orbitalklinge 16) geteilt durch den Radius des Effektkopfs in Punkten, mal KLEIN_KREISEND
+    // (4.12.: kleiner gezeichnet als der Trefferkreis, damit sich die Bahnen — weapons.js orbitLane — klar trennen).
+    const flaeche = Math.sqrt(p.stats.area || 1) * KLEIN_KREISEND;
+    for (const [id, color, r, sorte, wpp] of [["feuerkugeln", "#ff9a3c", 15, "feuerkugel", (18 * flaeche) / 7.5], ["sonnenkranz", "#ffd84a", 17, "sonne", (18 * flaeche) / 7]]) {
+      ((p.weapons[id] && p.weaponState[id]?.orbs) || []).forEach((o, i) => {
+        if (!this.kreisend(sorte, p, o.x, o.y, wpp, 34, i)) orb(o.x, o.y, 0.75, r, color);
+      });
     }
     commit(this.orbs, n);
-    // Kriegsrad als drehendes Rad, Orbitalklingen als Klingen quer zur Kreisbahn (Formen der Geschosse mitbenutzt)
+    // Kriegsrad als Säge (sonst drehendes Rad), Orbitalklingen als kleine Stahlsägen (sonst Klingen quer zur Kreisbahn)
     {
       const flat = this.shotFlat, rod = this.shotRod;
       let nf = flat.count, nr = rod.count;
-      for (const o of (p.weapons.kriegsrad && p.weaponState.kriegsrad?.orbs) || []) {
-        if (nf >= 300) break;
+      ((p.weapons.kriegsrad && p.weaponState.kriegsrad?.orbs) || []).forEach((o, i) => {
+        if (nf >= 300 || this.kreisend("rad", p, o.x, o.y, (26 * flaeche) / 11, 40, i)) return;
         setInstance(flat.instanceMatrix.array, nf, o.x * S, 0.75, o.y * S, this.animT * 10, 20 * S, 5 * S, 20 * S);
         _c.set("#c9a06b").toArray(flat.instanceColor.array, nf * 3);
         nf++;
-      }
+      });
       for (let i = 0; i < (p.items.orbitalklinge || 0) && nr < 500; i++) {
         const a = (p.orbitAngle || 0) + (Math.PI * 2 * i) / p.items.orbitalklinge;
-        setInstance(rod.instanceMatrix.array, nr, (p.x + Math.cos(a) * 95) * S, 0.75, (p.y + Math.sin(a) * 95) * S, -a, 30 * S, 3 * S, 7 * S);
+        const x = p.x + Math.cos(a) * KLINGE_R, y = p.y + Math.sin(a) * KLINGE_R;
+        if (this.kreisend("klinge", p, x, y, (16 * KLEIN_KREISEND) / 8.5, 40, i)) continue;
+        setInstance(rod.instanceMatrix.array, nr, x * S, 0.75, y * S, -a, 30 * S, 3 * S, 7 * S);
         _c.set("#dcdce6").toArray(rod.instanceColor.array, nr * 3);
         nr++;
       }
@@ -939,6 +1028,7 @@ export default class Scene3d {
 
   dispose() {
     this.disposed = true;
+    this.pix.dispose();
     this.scene.traverse((o) => { if (o.isMesh && !o.isInstancedMesh) o.geometry?.dispose(); });
     this.renderer.dispose();
   }

@@ -13,7 +13,7 @@ export default function useLadenRotation({
     toolShopSeededForGenAtRef, toolNextRotationAtRef, letzterToolKaufAtRef, setEggShopRotation,
     eggRotationKeyRef, eggShopSeededForGenAtRef, eggNextRotationAtRef, setShopCountdown,
     setToolShopCountdown, setEggShopCountdown, ladenOffenRef, shopRotation, shopBootstrapTriedRef,
-    weltUebersteuerung, setWeatherState, playSound, notify, setWerkzeugPreise,
+    weltUebersteuerung, setWeatherState, playSound, notify, setWerkzeugPreise, uebernimmWetter, uebernimmDorf,
 }) {
     /**
      * Ladenbestand aus der Serverantwort übernehmen.
@@ -68,6 +68,12 @@ export default function useLadenRotation({
                 const angefordertAm = Date.now();
                 const data = await apiCall("/global-shop");
                 const now = Date.now();
+                // Bestelltes oder vom Admin gesetztes Wetter: auch wer die Socket-Meldung
+                // verpasst hat (später dazugekommen), sieht es so nach wenigen Sekunden.
+                uebernimmWetter?.(data.welt);
+                // Dorf-Ausbau: Stufen und Gerüst, falls die Live-Meldung verpasst wurde
+                // samt eigenem Mitbauer-Stand (volle oder halbe Wuchszeit)
+                if (data.dorf) uebernimmDorf?.(data.dorf, data.dorfMitbauer);
 
                 setShopRotationIfChanged(data.shopRotation || null);
                 const seedGen = data.shopRotation?.generatedAt;
@@ -194,7 +200,7 @@ export default function useLadenRotation({
         };
         fetchGlobalShop();
         return () => clearTimeout(rotationTimer);
-    }, [showLobbyScreen, apiCall, uebernimmBestand, announceRotation, setShopRotationIfChanged]);
+    }, [showLobbyScreen, apiCall, uebernimmBestand, announceRotation, setShopRotationIfChanged, uebernimmDorf]);
 
     // Einmaliger Nachlade-Versuch, falls beim Betreten noch keine Rotation da ist.
     //
@@ -250,7 +256,8 @@ export default function useLadenRotation({
             && (Number(weltUebersteuerung.wetterBis) || 0) > Date.now()
             ? WEATHER_BY_ROLL.find((w) => w.type === weltUebersteuerung.wetterTyp)
             : null;
-        const nextWeather = uebersteuert || rollWeatherFromRotation(rotationKey);
+        // Leuchtturm im Dorf: Mondschein-Zuschlag steht in der Rotation selbst
+        const nextWeather = uebersteuert || rollWeatherFromRotation(rotationKey, shopRotation.mondschein);
         setWeatherState((prev) => {
             if (prev.type === nextWeather.type && prev.label === nextWeather.label && prev.startedAt === Number(rotationKey)) return prev;
             if (nextWeather.type === "rain") playSound("rain", 0.4);
@@ -261,5 +268,5 @@ export default function useLadenRotation({
                 startedAt: Number(rotationKey) || Date.now(),
             };
         });
-    }, [showLobbyScreen, shopRotation?.generatedAt, weltUebersteuerung.wetterTyp, weltUebersteuerung.wetterBis, notify, playSound]);
+    }, [showLobbyScreen, shopRotation?.generatedAt, shopRotation?.mondschein, weltUebersteuerung.wetterTyp, weltUebersteuerung.wetterBis, notify, playSound]);
 }

@@ -442,3 +442,32 @@ test('Vergeben per Admin: Design ohne Zahlung, Hinweis in die Glocke, wieder neh
   assert.equal(store.geschenke().length, 0);
   store.close();
 });
+
+test('Ausgelaufene Designs (Blobby Volley, 4.12.2026): nicht mehr zu kaufen, wer eines hat, besitzt seinen Ersatz mit', async () => {
+  const echt = require('../katalog');
+  const imLaden = new Set(echt.ARTIKEL.map((a) => a.id));
+  for (const a of echt.AUSGELAUFEN) {
+    assert.ok(!imLaden.has(a.id), `${a.id}: steht noch im Laden`);
+    assert.ok(imLaden.has(a.ersatz), `${a.id}: Ersatz ${a.ersatz} gibt es nicht`);
+    assert.ok(a.name?.de && a.name?.en && a.spiel, `${a.id}: Name und Spiel (für Kaufverlauf und Blobby Volley)`);
+  }
+
+  const store = createLadenStore({ datei: path.join(ordner, 'aus.db') });
+  const dienst = createLadenDienst({ store, kontoStore: fakeKonten(), stripe: () => fakeStripe(), log: still });
+  store.schenke('kA', 'bv-stoff-tiger', '', '');
+  assert.ok(dienst.meinStand('kA').besitz.includes('wf-muster-tiger'), 'Ersatz im eigenen Stand');
+  assert.ok(dienst.besitzt('kA', 'wf-muster-tiger'));
+  assert.deepEqual(dienst.besitzImSpiel('kA', 'worldflip'), ['wf-muster-tiger'], 'der Blob trägt das Muster');
+  assert.deepEqual(dienst.besitzImSpiel('kA', 'blobby'), ['bv-stoff-tiger'], 'Blobby Volley kennt den alten Stoff weiter');
+  assert.equal((await dienst.checkout({ kontoId: 'kA', typ: 'artikel', artikelId: 'wf-muster-tiger' })).fehler, 'schon', 'Ersatz nicht noch einmal kaufen');
+  assert.equal((await dienst.checkout({ kontoId: 'kA', typ: 'artikel', artikelId: 'bv-stoff-tiger' })).fehler, 'artikel', 'das alte Design gibt es nicht mehr');
+  assert.ok(!dienst.artikel().some((a) => a.id.startsWith('bv-stoff-') || a.id.startsWith('bv-zier-')));
+  assert.ok(!dienst.meinStand('kB').besitz.includes('wf-muster-tiger'), 'andere Konten bekommen nichts');
+
+  store.schenke('kA', 'bv-zier-strohhut', '', '');
+  assert.ok(dienst.besitzt('kA', 'wf-hut-strohhut'));
+  store.nimmGeschenk('kA', 'bv-stoff-tiger');
+  assert.ok(!dienst.besitzt('kA', 'wf-muster-tiger'), 'altes Design weg: Ersatz auch');
+  assert.ok(dienst.besitzt('kA', 'wf-hut-strohhut'));
+  store.close();
+});

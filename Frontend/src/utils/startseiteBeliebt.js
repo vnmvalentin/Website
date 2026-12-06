@@ -4,7 +4,7 @@
 // nicht erst nach dem Abruf umspringen.
 import { useEffect, useState } from "react";
 
-export const VORGABE = ["cr-minigames", "win-tracker", "garden", "blobby"];
+export const VORGABE = ["cr-minigames", "win-tracker", "garden", "blobby-3d"];
 export const ANZAHL = 4;
 const MERKER = "vnm_startseite_beliebt_v1";
 

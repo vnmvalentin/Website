@@ -64,7 +64,9 @@ test("Push-to-talk: T ist die Vorgabe, Tasten des Spiels werden nicht angenommen
   assert.deepEqual(pttTaste(null), PTT_VORGABE);
   assert.equal(PTT_BELEGT.has(PTT_VORGABE.code), false);
   for (const code of ["KeyW", "KeyE", "Space", "KeyM", "Enter"]) assert.deepEqual(pttTaste({ code, name: "x" }), PTT_VORGABE, code);
-  assert.deepEqual(pttTaste({ code: "KeyR", name: "R" }), { code: "KeyR", name: "R" });
+  // (bis Runde 85 stand hier R — R kippt aber seit Runde 60/82 weg, H, P und 4–9 sind auch belegt: jetzt gesperrt)
+  for (const code of ["KeyR", "KeyH", "KeyP", "KeyO", "Digit4", "Digit9"]) assert.deepEqual(pttTaste({ code, name: "x" }), PTT_VORGABE, code);
+  assert.deepEqual(pttTaste({ code: "KeyN", name: "N" }), { code: "KeyN", name: "N" });
   assert.deepEqual(pttTaste({ code: "ControlLeft" }), { code: "ControlLeft", name: "Strg links" });
   assert.deepEqual(pttTaste({ code: "<script>", name: "x" }), PTT_VORGABE);
   assert.equal(tastenName({ code: "KeyY", key: "z" }), "Z", "es zählt, was auf der Taste steht");

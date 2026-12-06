@@ -5,26 +5,34 @@
 // Spiel war — all das steht hier einmal. Eine Variante bekommt es fertig geliefert und
 // entscheidet ausschließlich, wie es aussieht.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+
+// Höchstens so oft geht ein neuer Gebotsbetrag an den Server, solange man den Regler zieht
+const AMOUNT_SEND_MS = 150;
 
 export function useAuctionView({ auctionState, revealState, myPlayerId, myBid, onBid, showElixirProp }) {
   const state = revealState || auctionState;
 
   // Alle Hooks vor jedem frühen Ausstieg — sonst ändert sich ihre Reihenfolge,
   // sobald der erste Spielstand eintrifft.
-  const [bidAmount, setBidAmount] = useState(0);
+  const [bidAmount, setBidAmountRaw] = useState(0);
   const [revealCountdown, setRevealCountdown] = useState(7);
+  // Gedrosseltes Nachsenden des Betrags: zuletzt gesendet um, und ein Zeitgeber für den letzten Stand
+  const sendRef = useRef({ at: 0, timer: null });
 
   const isReveal = state?.phase === 'reveal';
 
-  // Neue Runde: Gebot auf einen sinnvollen Startwert setzen
+  // Neue Runde: Gebot auf einen sinnvollen Startwert setzen — oder auf die eigene Auswahl,
+  // wenn der Server sie nach einem Neuladen mitschickt
   useEffect(() => {
-    if (state && !isReveal && !myBid) {
+    if (state && !isReveal) {
       const me = state.players?.find(p => p.id === myPlayerId);
-      setBidAmount(Math.min(10, me?.elixir ?? 100));
+      setBidAmountRaw(myBid ? myBid.amount : Math.min(10, me?.elixir ?? 100));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state?.round, isReveal]);
+
+  useEffect(() => () => clearTimeout(sendRef.current.timer), []);
 
   useEffect(() => {
     if (!isReveal) { setRevealCountdown(7); return; }
@@ -47,6 +55,21 @@ export function useAuctionView({ auctionState, revealState, myPlayerId, myBid, o
   const spectators = players.filter(p => p.isSpectator);
   const myElixir = me?.elixir ?? 100;
   const effectiveActiveCount = activePlayerCount ?? activePlayers.length;
+  // Gebot immer auf das tatsächlich vorhandene Elixier begrenzen — der Regler kann stehen
+  // bleiben, während ein Mutterhexen-Handel das Guthaben senkt.
+  const clampAmount = (x) => (finalRound ? myElixir : Math.max(0, Math.min(myElixir, Math.round(x))));
+
+  // Betrag geändert: Ist schon eine Karte gewählt, wandert der neue Betrag mit — gedrosselt,
+  // aber der letzte Stand kommt immer an (sonst zählte beim Ablauf ein älterer Wert).
+  const sendAmount = (amount) => {
+    if (!myBid || isReveal) return;
+    const s = sendRef.current;
+    clearTimeout(s.timer);
+    const wait = s.at + AMOUNT_SEND_MS - Date.now();
+    const send = () => { s.at = Date.now(); onBid(myBid.cardIndex, amount); };
+    if (wait <= 0) send();
+    else s.timer = setTimeout(send, wait);
+  };
 
   /**
    * Auflösung einer Karte, vollständig aufbereitet.
@@ -93,13 +116,25 @@ export function useAuctionView({ auctionState, revealState, myPlayerId, myBid, o
     // es um das gesamte Guthaben geht.
     finalRound,
     // In der letzten Runde ist das Gebot fix — sonst der Reglerwert.
-    bidAmount: finalRound ? myElixir : bidAmount,
-    setBidAmount,
-    // Gebot immer auf das tatsächlich vorhandene Elixier begrenzen — der Regler kann
-    // stehen bleiben, während ein Kauf das Guthaben senkt.
-    placeBid: (cardIndex) => {
-      if (myBid || isReveal) return;
-      onBid(cardIndex, finalRound ? myElixir : Math.max(0, Math.min(myElixir, bidAmount)));
+    bidAmount: finalRound ? myElixir : Math.min(myElixir, bidAmount),
+    // Regler, ±-Knöpfe: nimmt einen Wert oder eine Funktion (wie ein useState-Setzer)
+    setBidAmount: (next) => {
+      const value = clampAmount(typeof next === 'function' ? next(bidAmount) : next);
+      setBidAmountRaw(value);
+      sendAmount(value);
+    },
+    /**
+     * Karte antippen: wählen, auf eine andere wechseln oder — dieselbe noch einmal — abwählen.
+     * Nichts davon legt fest; gewertet wird, was beim Ablauf der Uhr gewählt ist.
+     * Gibt zurück, was passiert ist ('select' | 'switch' | 'clear'), damit die Ansicht passend animiert.
+     */
+    chooseCard: (cardIndex) => {
+      if (isReveal) return null;
+      clearTimeout(sendRef.current.timer);
+      if (myBid?.cardIndex === cardIndex) { onBid(-1, 0); return 'clear'; }
+      sendRef.current.at = Date.now();
+      onBid(cardIndex, clampAmount(bidAmount));
+      return myBid ? 'switch' : 'select';
     },
   };
 }

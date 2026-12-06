@@ -12,11 +12,19 @@
 //
 // Runde 56 (Nutzer: „besser zeigen, was man kauft“): Ein gewähltes gesperrtes Stück trägt man zur Probe (onProbe —
 // nur im eigenen Bild); aus dem Laden kommt man mit „Anprobieren“ hierher, das Stück ist dann schon gewählt (start).
+//
+// Runde 75 (Nutzer 3.12.2026: „besser markieren, was in der Umkleide beim Streamer-Modus verborgen ist und was nicht“):
+// Im Reiter „Spaß“ sagt ein Kasten, was der Modus verbirgt (mit Schalter), jeder Platz trägt „Im Stream verborgen“ bzw.
+// „Im Stream sichtbar“, und solange der Modus an ist, sind die Kacheln der verborgenen Plätze gedämpft. Dazu: Trägt der
+// Betreiber den Ganzkörper-Skin, sagt jeder Reiter, den er zudeckt, das (mit „Ablegen“).
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Crown, Dices, Feather, Footprints, Gem, Hand, Lock, PartyPopper, Pencil, Save, Shirt, Smile, Sparkles, Star, Watch, X } from "lucide-react";
+import { Check, Crown, Dices, Eye, EyeOff, Feather, Flame, Footprints, Gem, Gift, Hand, Lock, PartyPopper, Pencil, Save, Shirt, Smile, Sparkles, Star, Watch, X } from "lucide-react";
 import BlobFelder from "./BlobFelder.jsx";
 import { STAEBE } from "../staebe.js";
-import { GRUPPEN, HAAR_FARBEN, TEILE, andenkenVon, ladenStueck, nurVip, versteckt, vomOrt } from "../teile.js";
+import { GANZ_BLEIBT, GRUPPEN, HAAR_FARBEN, LEER_NAME, TEILE, andenkenVon, ersetzt, geschenkFehlt, ladenStueck, nurVip, streamerVerborgen, versteckt, vomOrt } from "../teile.js";
+import BetreiberAbzeichen from "./BetreiberAbzeichen.jsx";
+import "./geschenke.css";
+import "./umkleideHinweise.css";
 import { treueAb } from "../treue.js";
 import VipBand from "./VipBand.jsx";
 import KaufLeiste from "./KaufLeiste.jsx";
@@ -37,6 +45,7 @@ const GRUPPEN_SYMBOL = {
   Rücken: Feather,
   Spaßteile: PartyPopper,
   Effekte: Sparkles,
+  Geschenk: Gift,
 };
 /** Kurzer Name im Reiter (die Leiste ist schmal). */
 const KURZ = { "In der Hand": "Hand", Oberkörper: "Körper", "Arme & Hände": "Arme", "Beine & Füße": "Beine", Spaßteile: "Spaß", "Nur für dich als Betreiber": "Chef" };
@@ -48,13 +57,14 @@ const MERK = "partykeller.umkleide"; // zuletzt offener Reiter (nur für diese S
  *   onVip?: () => void, onOutfit?: (o: { skin: object, teile: object, stab: number, stabFarbe: number }) => void }} props
  *   skin/onBlob: der Blob selbst (Farbe, Gesicht, Muster, Hut, Outfit, Accessoire)
  *   andenken: Schlüssel der Andenken, die man hat (sonst stehen sie nicht in der Liste)
+ *   geschenke: Schlüssel der Geschenke vom Betreiber, die man hat (Runde 69 — ohne steht der Reiter „Geschenk“ nicht da)
  *   onOutfit: ein gespeichertes Outfit anziehen (Blob und Sachen auf einmal)
  *   start: { platz, nr } — gleich gewählt (aus dem Laden „Anprobieren“); onProbe: das gewählte gesperrte Stück (oder
  *   null) zur Probe an der eigenen Figur zeigen
  */
-export default function PartyUmkleide({ vip = false, partyPrefs, onPartyPrefs, skin, onBlob, onZu, admin = false, andenken = null, onVip, onOutfit, start = null, onProbe, monate = 0 }) {
+export default function PartyUmkleide({ vip = false, partyPrefs, onPartyPrefs, skin, onBlob, onZu, admin = false, andenken = null, geschenke = null, onVip, onOutfit, start = null, onProbe, monate = 0 }) {
   const besitz = useLadenBesitz("partykeller");
-  const gruppen = useMemo(() => GRUPPEN.filter((g) => admin || !g.nurAdmin), [admin]);
+  const gruppen = useMemo(() => GRUPPEN.filter((g) => (admin || !g.nurAdmin) && (!g.nurGeschenk || admin || geschenke?.size > 0)), [admin, geschenke]);
   const reiterListe = useMemo(() => [{ id: "blob", name: "Blob", Icon: Smile }, ...gruppen.filter((g) => g.name !== "In der Hand").map((g) => ({ id: g.name, name: KURZ[g.name] || g.name, Icon: GRUPPEN_SYMBOL[g.name] || Star })), { id: "In der Hand", name: "Hand", Icon: Hand }, { id: "outfits", name: "Outfits", Icon: Save }], [gruppen]);
   const [reiter, setReiter] = useState(() => {
     const startGruppe = start && GRUPPEN.find((g) => g.plaetze.some(([platz]) => platz === start.platz));
@@ -101,7 +111,8 @@ export default function PartyUmkleide({ vip = false, partyPrefs, onPartyPrefs, s
 
   const stand = (platz, nr) => stueckStand(platz, nr, { besitz, vip, admin, monate });
   // Andenken, die man (noch) nicht hat, und Sachen vom Ort, die man nicht gerade hält, stehen nicht in der Liste
-  const zeigen = (platz, nr) => !versteckt(platz, nr, andenken, admin) && (!vomOrt(platz, nr) || partyPrefs.teile[platz] === nr);
+  // (Geschenke vom Betreiber — Runde 69 — nur, wenn man sie hat)
+  const zeigen = (platz, nr) => !ersetzt(platz, nr) && !versteckt(platz, nr, andenken, admin) && !geschenkFehlt(platz, nr, geschenke, admin) && (!vomOrt(platz, nr) || partyPrefs.teile[platz] === nr);
   const darf = (platz, nr) => zeigen(platz, nr) && stand(platz, nr).art === "frei";
   const trage = (platz, nr) => {
     setAuswahl(null);
@@ -138,6 +149,15 @@ export default function PartyUmkleide({ vip = false, partyPrefs, onPartyPrefs, s
 
   const gruppe = gruppen.find((g) => g.name === offen);
   const sel = auswahl ? { ...auswahl, name: TEILE[auswahl.platz]?.[auswahl.nr - 1] || "", ...stand(auswahl.platz, auswahl.nr) } : null;
+  // Streamer-Modus (Runde 75): was er im Reiter „Spaß“ verbirgt — und der Ganzkörper-Skin, der alles hier zudeckt
+  const streamer = !!partyPrefs.streamer;
+  const spass = gruppe?.name === "Spaßteile";
+  // (die Namen im Kasten kommen aus derselben Liste wie die Marken: ../teile.js STREAMER_OHNE)
+  const undListe = (l) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} und ${l[l.length - 1]}` : l[0] || "");
+  const streamWeg = spass ? undListe(gruppe.plaetze.filter(([p]) => streamerVerborgen(p)).map(([, n]) => n)) : "";
+  const streamDa = spass ? undListe(gruppe.plaetze.filter(([p]) => !streamerVerborgen(p)).map(([p, n]) => (p === "flitzer" ? `${n} (mit Balken)` : n))) : "";
+  const ganz = partyPrefs.teile.ganz ? TEILE.ganz[partyPrefs.teile.ganz - 1] : null;
+  const ganzDeckt = !!ganz && (offen === "blob" || (!!gruppe && gruppe.plaetze.some(([platz]) => !GANZ_BLEIBT.has(platz))));
 
   return (
     <aside ref={wurzel} className="pk-tablet pk-umkleide pk-uk" role="dialog" aria-label="Umkleide">
@@ -160,10 +180,35 @@ export default function PartyUmkleide({ vip = false, partyPrefs, onPartyPrefs, s
           <button key={id} type="button" role="tab" aria-selected={offen === id} className={offen === id ? "an" : ""} onClick={() => waehle(id)}>
             <Icon size={17} aria-hidden="true" />
             <span>{name}</span>
+            {id === "Spaßteile" && streamer && <EyeOff size={11} className="pk-uk-reiter-auge" aria-label="Streamer-Modus: Teile davon verborgen" />}
           </button>
         ))}
       </nav>
       <div className="pk-umkleide-inhalt">
+        {ganzDeckt && (
+          <div className="pk-uk-note ganz" role="note">
+            <Flame size={18} aria-hidden="true" />
+            <p>Du trägst den Ganzkörper-Skin <b>{ganz}</b>. Er deckt deinen Blob und alles hier zu. Sichtbar bleiben nur die Sache in der Hand, die Effekte und dein Abzeichen.</p>
+            <button type="button" className="pk-t-btn pk-t-schmal" onClick={() => trage("ganz", 0)}>
+              <span>Ablegen</span>
+            </button>
+          </div>
+        )}
+        {spass && (
+          <div className={`pk-uk-note${streamer ? " stream-an" : ""}`} role="note">
+            {streamer ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+            <p>
+              {streamer ? (
+                <><b>Streamer-Modus ist an.</b> {streamWeg} zeichnet dein Bild bei niemandem, auch nicht an dir. {streamDa} bleiben zu sehen.</>
+              ) : (
+                <>Mit <b>Streamer-Modus</b> zeichnet dein Bild {streamWeg} bei niemandem, auch nicht an dir. {streamDa} bleiben zu sehen.</>
+              )}
+            </p>
+            <button type="button" className={`pk-t-btn pk-t-schmal${streamer ? " an" : ""}`} aria-pressed={streamer} onClick={() => onPartyPrefs({ streamer: !streamer })}>
+              <span>{streamer ? "Ausschalten" : "Einschalten"}</span>
+            </button>
+          </div>
+        )}
         {offen === "blob" && <BlobFelder skin={skin} onBlob={onBlob} />}
 
         {offen === "In der Hand" && (
@@ -185,9 +230,18 @@ export default function PartyUmkleide({ vip = false, partyPrefs, onPartyPrefs, s
         {gruppe && gruppe.plaetze.map(([platz, label]) => (
           <section key={platz} className="pk-uk-platz">
             <span className="pk-t-label">{label}{platz === "ding" ? " · benutzen mit F" : ""}</span>
+            {spass && (
+              <small className={`pk-uk-marke ${streamerVerborgen(platz) ? "verborgen" : "zu-sehen"}${streamer ? " an" : ""}`}>
+                {streamerVerborgen(platz) ? <EyeOff size={12} aria-hidden="true" /> : <Eye size={12} aria-hidden="true" />}
+                <span>{streamerVerborgen(platz) ? "Im Stream verborgen" : "Im Stream sichtbar"}</span>
+              </small>
+            )}
+            {platz === "ganz" && <p className="pk-uk-platz-text">Deckt deinen ganzen Blob zu. Sache in der Hand, Effekte und Abzeichen bleiben.</p>}
             <div className="pk-uk-kacheln" role="radiogroup" aria-label={label}>
               <button type="button" role="radio" aria-checked={!partyPrefs.teile[platz]} className={`pk-uk-kachel${partyPrefs.teile[platz] ? "" : " an"}`} onClick={() => klick(platz, 0)}>
-                <span>Nichts</span>
+                <span>{LEER_NAME[platz] || "Nichts"}</span>
+                {/* (Runde 74) das Abzeichen des Betreibers: ohne Wahl rot — die Kachel zeigt es */}
+                {platz === "abzeichen" && <BetreiberAbzeichen art="rot" />}
               </button>
               {(TEILE[platz] || []).map((name, i) => {
                 const nr = i + 1;
@@ -202,12 +256,13 @@ export default function PartyUmkleide({ vip = false, partyPrefs, onPartyPrefs, s
                     role="radio"
                     aria-checked={an}
                     disabled={st.art === "ort"}
-                    className={`pk-uk-kachel${an ? " an" : ""}${st.art !== "frei" ? " zu" : ""}${gewaehlt ? " gewaehlt" : ""}${andenkenVon(platz, nr) ? " andenken" : ""}`}
+                    className={`pk-uk-kachel${an ? " an" : ""}${st.art !== "frei" ? " zu" : ""}${gewaehlt ? " gewaehlt" : ""}${andenkenVon(platz, nr) ? " andenken" : ""}${platz === "geschenk" ? " geschenk" : ""}${platz === "ganz" ? (nr === 2 ? " titan" : " hoelle") : ""}${streamer && streamerVerborgen(platz) ? " stream-weg" : ""}`}
                     onClick={() => klick(platz, nr)}
                   >
                     <span>{name}</span>
                     {/* Haarfarben als Farbtupfer — der Name allein sagt bei „Platinblond“ wenig */}
                     {platz === "haarfarbe" && <i className="pk-uk-farbe" style={{ background: HAAR_FARBEN[nr - 1] }} aria-hidden="true" />}
+                    {platz === "abzeichen" && <BetreiberAbzeichen art={nr === 1 ? "schatten" : "rot"} />}
                     {st.art === "kaufen" && (
                       <small className="pk-uk-preis">
                         <Lock size={11} aria-hidden="true" />{st.vip && vip ? "VIP" : kkText(st.preis)}
@@ -223,6 +278,8 @@ export default function PartyUmkleide({ vip = false, partyPrefs, onPartyPrefs, s
                       </small>
                     )}
                     {an && <Check size={13} className="pk-uk-haken" aria-hidden="true" />}
+                    {/* (Streamer-Modus an: man trägt es, sieht es aber nicht — das steht dann auf der Kachel) */}
+                    {streamer && streamerVerborgen(platz) && (an ? <small className="pk-uk-stream-text">Trägst du, nicht zu sehen</small> : <EyeOff size={13} className="pk-uk-auge" aria-hidden="true" />)}
                   </button>
                 );
               })}

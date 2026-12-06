@@ -3,6 +3,9 @@
 // Ein Accessoire ist eine kleine Zahl (Index in ZIER). Der Server reicht sie nur weiter (Backend/blobby/socket.js:
 // cleanZier); gezeichnet wird in render.js (2D), render3d.js (3D-Ansicht) und beach/renderBeach.js (Ego 3D), die 3D-Teile
 // baut zier3d.js. Neue Einträge immer hinten anhängen — gespeicherte Wahl und Server zählen nach Index.
+//
+// Seit 4.12.2026 nicht mehr im Laden (Backend/laden/katalog.js AUSGELAUFEN): Wer Brille oder Strohhut hat, trägt sie hier
+// weiter und bekommt sie als Hut für den Blob dazu (Worldflip/skins.js LADEN_HUETE 38/39, gezeichnet in scene/tracht.js).
 import { ladenBesitzSofort } from "../../utils/spielstand.js";
 
 export const ZIER = Object.freeze([

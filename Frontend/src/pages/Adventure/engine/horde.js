@@ -53,7 +53,7 @@ function endBloodMoon(g) {
   const p = g.player;
   if (!p.alive) return;
   spawnItem(g, p.x, p.y - 40, rollItem(g, { common: 80, uncommon: 20 }));
-  g.events.push({ type: "message", text: "Der Blutmond weicht — eine Belohnung liegt bereit" });
+  g.events.push({ type: "message", text: "Der Blutmond weicht — eine Belohnung fliegt dir zu" });
 }
 
 // Für den Ring: am liebsten Futter, das von selbst nach innen läuft; sonst Nahkämpfer, sonst der häufigste Gegner

@@ -8,6 +8,52 @@ import { ItemIcon } from "../ItemIcon";
 import AblageModal, { FremdeVitrineModal } from "../AblageModal";
 import { formatGold } from "../gardenTokens";
 import { StandFenster, Regal, WarenKachel, KaufKnopf, NebenKnopfHolz } from "../laden/Marktstand";
+import PixelFxBild from "../../../../utils/pixelfx/PixelFxBild";
+import * as eiSchluepft from "../../../../utils/pixelfx/fx/spawn/egg-hatch.js";
+
+// Schale und Licht des schlüpfenden Eis je Seltenheit — abgenommen von den Ei-Bildern in garden-assets/eggs
+const EI_LOOK = {
+    COMMON: { palette: ["#2a1810", "#6a3e26", "#b07a52", "#e0a878", "#f4cca4", "#fff0e0"], speckle: "#a0684a" },
+    UNCOMMON: { palette: ["#14200c", "#2e4a18", "#4e7a28", "#7aaa3c", "#a8d060", "#e0f4b0"], speckle: "#6a4020" },
+    RARE: { palette: ["#142430", "#30586a", "#5e9aa8", "#9cd4dc", "#c8ecef", "#f0ffff"], speckle: "#5e9aa8", glow: ["#3ab0d0", "#8ae4f4", "#e8fcff"] },
+    EPIC: { palette: ["#1a0a26", "#3c1858", "#6a2c96", "#9a50c8", "#c48ae6", "#ecd6fa"], speckle: "#4a1a6a", glow: ["#9a50f0", "#d0a0ff", "#f8ecff"] },
+    LEGENDARY: { palette: ["#2e1e0a", "#6a4a1c", "#b08a4a", "#e6c894", "#f6e2bc", "#fff8ea"], speckle: "#c89a3a" },
+};
+const EI_MASSSTAB = 3;
+// Wann im Effekt das Ei aufplatzt (egg-hatch: drei Mal wackeln, dann POP = 1,98 s) — kurz danach springt das Tier
+const EI_KNALL_MS = 2050;
+// Das Ei des Effekts ist 16 × 20 Punkte groß, bei Maßstab 3 also etwa so groß wie das Ei-Bild davor (64 px)
+const EI_FX_W = eiSchluepft.meta.size[0] * EI_MASSSTAB;
+const EI_FX_UNTER = (eiSchluepft.meta.size[1] - eiSchluepft.meta.origin[1]) * EI_MASSSTAB;
+
+/**
+ * Inhalt der Glaskuppel, während ein Ei schlüpft: der Effekt, und ab dem Knall das Tier, das herausspringt.
+ * Das Abholen beim Server folgt erst, wenn der Effekt durch ist (onFertig) — das Ergebnis steht ohnehin seit
+ * dem Einlegen fest (slot.hatchResult), es wird nur gezeigt.
+ */
+function SchluepfKuppel({ slot, onFertig }) {
+    const [tierDa, setTierDa] = React.useState(false);
+    React.useEffect(() => {
+        const t = setTimeout(() => setTierDa(true), EI_KNALL_MS);
+        return () => clearTimeout(t);
+    }, []);
+    return (
+        <>
+            <PixelFxBild
+                effekt={eiSchluepft}
+                optionen={EI_LOOK[slot.egg?.rarity] || EI_LOOK.COMMON}
+                massstab={EI_MASSSTAB}
+                onFertig={onFertig}
+                className="absolute bottom-2 left-1/2"
+                style={{ transform: `translate(${-EI_FX_W / 2}px, ${EI_FX_UNTER}px)` }}
+            />
+            {tierDa && (
+                <img src={slot.hatchResult?.previewImage || buildPetPreviewImage(slot.hatchResult?.type)} alt=""
+                    className="gf-schluepf relative mb-2 h-16 w-16 object-contain" style={{ imageRendering: "pixelated" }} />
+            )}
+        </>
+    );
+}
 
 export function SchuppenAuswahl({
     setShedOpen, setAblageOffen, toolInventory, setTrashOpen, setIncubatorTargetSlot,
@@ -245,6 +291,15 @@ export function BrutkastenFenster({
     unlockIncubatorSlot, gold, tickNow, formatDuration, collectHatchedEgg, incubatorTargetSlot,
     placeEggInIncubator,
 }) {
+    // Welcher Platz gerade schlüpft (Effekt läuft), danach wird abgeholt
+    const [schluepft, setSchluepft] = React.useState(null);
+    const schluepfenFertig = React.useCallback(async (idx) => {
+        try {
+            await collectHatchedEgg(idx);
+        } finally {
+            setSchluepft((s) => (s === idx ? null : s));
+        }
+    }, [collectHatchedEgg]);
     return (
         <StandFenster
             titel="Inkubator"
@@ -281,10 +336,11 @@ export function BrutkastenFenster({
                                     <span className="absolute left-[22%] top-3 h-6 w-1.5 bg-white/70" />
                                     {!unlocked && <HudIcon.locked size={26} className="mb-8" />}
                                     {unlocked && !slot && <span className="mb-6 text-[11px] font-bold text-[#6e8a90]">leer</span>}
-                                    {unlocked && slot && (isHatching ? (
-                                        <ItemIcon item={slot.egg} className="mb-2 h-16 w-16 object-contain" />
+                                    {/* Fertige Eier bleiben Ei, bis man sie schlüpfen lässt — das Tier zeigt erst der Effekt */}
+                                    {unlocked && slot && (schluepft === idx ? (
+                                        <SchluepfKuppel slot={slot} onFertig={() => schluepfenFertig(idx)} />
                                     ) : (
-                                        <img src={slot.hatchResult?.previewImage || buildPetPreviewImage(slot.hatchResult?.type)} alt="" className="mb-2 h-16 w-16 object-contain" style={{ imageRendering: "pixelated" }} />
+                                        <ItemIcon item={slot.egg} className="mb-2 h-16 w-16 object-contain" />
                                     ))}
                                 </div>
                                 {/* Holzsockel mit Wärmelampe */}
@@ -297,7 +353,7 @@ export function BrutkastenFenster({
                                         ) : !slot ? "Bereit für ein Ei" : (
                                             <>
                                                 <div className="truncate font-bold">{slot.egg?.name || "Ei"}</div>
-                                                <div className="tabular-nums">{isHatching ? formatDuration(leftMs) : (slot.hatchResult?.type || "Tier") + " ist da!"}</div>
+                                                <div className="tabular-nums">{isHatching ? formatDuration(leftMs) : schluepft === idx ? "Es schlüpft …" : "Bereit zum Schlüpfen"}</div>
                                             </>
                                         )}
                                     </div>
@@ -307,7 +363,7 @@ export function BrutkastenFenster({
                                         ) : !slot ? (
                                             <KaufKnopf onClick={() => setIncubatorTargetSlot(idx)}>Ei einlegen</KaufKnopf>
                                         ) : (
-                                            <KaufKnopf onClick={() => collectHatchedEgg(idx)} disabled={isHatching}>{isHatching ? "Brütet …" : "Schlüpfen lassen"}</KaufKnopf>
+                                            <KaufKnopf onClick={() => setSchluepft(idx)} disabled={isHatching || schluepft !== null}>{isHatching ? "Brütet …" : schluepft === idx ? "Schlüpft …" : "Schlüpfen lassen"}</KaufKnopf>
                                         )}
                                     </div>
                                 </div>

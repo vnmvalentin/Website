@@ -8,11 +8,16 @@
 //
 // Blitze: gezackte Bahnen aus scene/blitze.js, dick und weit weg (180–340 m), von den Wolken bis auf die Dächer.
 // Keine Lichter (feste Zahl): Was hell wird, sind die Wolken (dach.wetter) und das Grundlicht (saal.update blitzHell).
+//
+// Schnee (seit Runde 69, im Dezember statt Regen — ../festtage.js festWetter): Punkte in einer Kiste um die Kamera wie
+// beim Regen, ein Zeichenaufruf, gerechnet auf der Grafikkarte. Flocken fallen langsam (gut 1 m/s), treiben im Wind und
+// taumeln; wie dicht es schneit, blendet Flocken aus.
 import * as THREE from "three";
 import { baueBlitze } from "./blitze.js";
 
 const BOX = new THREE.Vector3(34, 20, 34); // Kiste um die Kamera, in der es regnet (Meter)
 const FALL = new THREE.Vector3(1.4, -11.5, 0.7); // Tropfen fallen mit 11,5 m/s, leicht schräg im Wind
+const SCHNEE_BOX = new THREE.Vector3(30, 16, 30); // Kiste um die Kamera, in der es schneit (Meter)
 
 /** @param {{ scene: THREE.Scene, low?: boolean }} o → { regen, blitze, update(dt, time, o), dispose } */
 export function baueWetter({ scene, low = false }) {
@@ -75,6 +80,65 @@ export function baueWetter({ scene, low = false }) {
   const regen = new THREE.LineSegments(geo, mat);
   regen.frustumCulled = false;
   scene.add(regen);
+  // Schnee: position = Zufallslage in der Kiste (0…1), zufall = Schwelle für die Dichte und Größe der Flocke
+  const NS = low ? 600 : 1800;
+  const schneeGeo = new THREE.BufferGeometry();
+  const lageS = new Float32Array(NS * 3);
+  const zufallS = new Float32Array(NS);
+  for (let i = 0; i < NS; i += 1) {
+    lageS.set([Math.random(), Math.random(), Math.random()], i * 3);
+    zufallS[i] = Math.random();
+  }
+  schneeGeo.setAttribute("position", new THREE.BufferAttribute(lageS, 3));
+  schneeGeo.setAttribute("zufall", new THREE.BufferAttribute(zufallS, 1));
+  const schneeMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uZeit: { value: 0 },
+      uKam: { value: new THREE.Vector3() },
+      uBox: { value: SCHNEE_BOX.clone() },
+      uDichte: { value: 0 },
+      uPx: { value: 540 },
+    },
+    vertexShader: `
+      attribute float zufall;
+      uniform float uZeit;
+      uniform vec3 uKam;
+      uniform vec3 uBox;
+      uniform float uDichte;
+      uniform float uPx;
+      varying float vA;
+      void main() {
+        vec3 s = position;
+        float fall = 0.8 + 0.6 * s.y;
+        vec3 p = s * uBox + vec3(0.45 * uZeit, -fall * uZeit, 0.2 * uZeit);
+        p.x += 0.4 * sin(uZeit * (0.5 + zufall) + s.z * 40.0);
+        p.z += 0.4 * cos(uZeit * (0.4 + 0.8 * zufall) + s.x * 40.0);
+        p = uKam + mod(p - uKam + 0.5 * uBox, uBox) - 0.5 * uBox;
+        float an = step(zufall, uDichte);
+        vec4 mv = viewMatrix * vec4(p, 1.0);
+        float d = max(-mv.z, 0.05);
+        // nah an der Kamera blasser (keine Flecken quer durchs Bild), am Rand der Kiste ausblenden (kein Rand sichtbar)
+        vA = an * smoothstep(0.35, 1.3, d) * (1.0 - smoothstep(0.38, 0.5, max(abs(p.x - uKam.x) / uBox.x, max(abs(p.y - uKam.y) / uBox.y, abs(p.z - uKam.z) / uBox.z))));
+        gl_PointSize = an * min(uPx * projectionMatrix[1][1] * (0.04 + 0.035 * zufall) / d, 22.0);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      varying float vA;
+      void main() {
+        vec2 q = gl_PointCoord - 0.5;
+        float r = dot(q, q) * 4.0;
+        if (r > 1.0 || vA < 0.01) discard;
+        gl_FragColor = vec4(vec3(0.86, 0.9, 0.97), vA * (1.0 - r * r) * 0.85);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+  });
+  const schnee = new THREE.Points(schneeGeo, schneeMat);
+  schnee.frustumCulled = false;
+  schnee.visible = false;
+  scene.add(schnee);
   // dicke, weite Blitze (weiter weg als die des Lichtgewitters im Saal)
   // (zuerst 1,1 m dick und 0,3 s: aus 200–340 m kaum zu sehen)
   const blitze = baueBlitze(scene, { zahl: 3, glieder: 16, dick: 2.4 });
@@ -83,6 +147,7 @@ export function baueWetter({ scene, low = false }) {
 
   return {
     regen,
+    schnee,
     blitze,
     /** Ein Blitz schlägt ein: bei (x, z) in der Stadt, Stärke 0…1. */
     schlag(x, z, stark = 1) {
@@ -91,9 +156,10 @@ export function baueWetter({ scene, low = false }) {
       blitze.schlag(von, nach, "#e6eeff", 0.34 + 0.18 * stark, 0.09, 2.4 * stark, 1.0);
     },
     /**
-     * Jedes Bild. dichte 0…1 (0: kein Regen zu sehen, z. B. drinnen), kamera: Stelle der Kamera, hell: Blitzschein.
+     * Jedes Bild. dichte 0…1 (0: kein Regen zu sehen, z. B. drinnen), schnee 0…1 (ebenso), kamera: Stelle der
+     * Kamera, hell: Blitzschein, hoehePx: Höhe des Bilds in Pixeln (Größe der Flocken).
      */
-    update(dt, time, { dichte = 0, kamera, hell = 0 }) {
+    update(dt, time, { dichte = 0, schnee: schneeDichte = 0, kamera, hell = 0, hoehePx = 1080 }) {
       regen.visible = dichte > 0.01;
       if (regen.visible) {
         mat.uniforms.uZeit.value = time % 600; // (kleine Zahlen: Kommastellen auf der Grafikkarte reichen)
@@ -101,12 +167,24 @@ export function baueWetter({ scene, low = false }) {
         mat.uniforms.uDichte.value = dichte;
         mat.uniforms.uHell.value = hell;
       }
+      schnee.visible = schneeDichte > 0.01;
+      if (schnee.visible) {
+        // (die Kiste ist 16 m hoch, Flocken fallen gut 1 m/s: nach 600 s springt die Zeit zurück — das sieht man nicht,
+        // die Lage wiederholt sich in der Kiste)
+        schneeMat.uniforms.uZeit.value = time % 600;
+        schneeMat.uniforms.uKam.value.copy(kamera);
+        schneeMat.uniforms.uDichte.value = schneeDichte;
+        schneeMat.uniforms.uPx.value = hoehePx / 2;
+      }
       blitze.update(dt);
     },
     dispose() {
       regen.removeFromParent();
       geo.dispose();
       mat.dispose();
+      schnee.removeFromParent();
+      schneeGeo.dispose();
+      schneeMat.dispose();
       blitze.dispose();
     },
   };

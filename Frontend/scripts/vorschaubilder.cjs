@@ -73,11 +73,18 @@ async function productShot(p, file, produkt, zeige, waitMs = 2500) {
 const SHOTS = {
   // ── Spiele ──
   adventures: async (p, file) => {
+    // Den Lauf vergibt sonst der Server (im Prüfstand gibt es /api/adventure nicht) — hier antwortet der Browser selbst
+    // (nur diese eine Anfrage: ein leeres Profil statt „nicht angemeldet“ ließe das Menü abstürzen)
+    await p.setRequestInterception(true);
+    p.on('request', (req) => (new URL(req.url()).pathname === '/api/adventure/start-run'
+      ? req.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ runId: 'vorschau', seed: 424242, difficulty: 'normal', lockedItems: [], startItems: 0 }) })
+      : req.continue()));
     await p.goto(`${BASE}/adventures`, { waitUntil: 'networkidle2' });
     await wait(1200);
     await clickText(p, 'Neuer Lauf');
     await wait(800);
-    await clickText(p, 'Lauf starten');
+    // (zwei Knöpfe „Lauf starten“: der erste steht in der schmalen Ansicht und ist am Desktop verborgen)
+    await p.evaluate(() => [...document.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'Lauf starten').pop()?.click());
     // Mitten in die Horde springen (der Dev-Server legt das laufende Spiel als window.__avGame ab), der Held bleibt
     // stehen und hält durch. Nach gut zehn Sekunden stehen die Rudel im Bild.
     await p.waitForFunction(() => window.__avGame && window.__avGame.time > 0.5, { timeout: 30000 });
@@ -101,6 +108,15 @@ const SHOTS = {
     await p.mouse.move(820, 300);
     await p.mouse.down();
     await wait(12500);
+    // Als Titel-Hintergrund ohne Minikarte (sie steht mit im Spielbild, nicht in der Bedienoberfläche)
+    if (process.argv.includes('--hintergrund')) {
+      // (und ohne Blinken: die Unverwundbarkeit oben lässt den Helden sonst in jedem zweiten Bild verschwinden)
+      await p.evaluate(async () => {
+        (await import('/src/pages/Adventure/render/renderer.js')).default.prototype.drawMinimap = () => {};
+        Object.defineProperty(window.__avGame.player.buffs, 'invuln', { get: () => 0, set: () => {}, configurable: true });
+      });
+      await wait(300);
+    }
     await p.screenshot({ path: file, type: 'webp', quality: 82 });
     await p.mouse.up();
   },
@@ -684,8 +700,11 @@ async function makeIcons(browser, only) {
     await browser.close();
     return;
   }
+  // --hintergrund: dieselbe Szene ohne Bedienleisten (nur die Spielgrafik im <canvas> bleibt sichtbar), größer, als
+  // Hintergrund fürs Titelbild nach docs/titelbilder/<id>/hintergrund.webp — weiter mit scripts/titelbilder.cjs
+  const hintergrund = process.argv.includes('--hintergrund');
   fs.mkdirSync(OUT, { recursive: true });
-  const only = process.argv.slice(2);
+  const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   const ids = only.length ? only : Object.keys(SHOTS);
   // Mit Grafikkarte (unter Windows über d3d11): ohne sie hält die Seite den Browser für ein schwaches Gerät und zeigt
   // adVentures in der 2D-Ansicht. Die übrigen Schalter halten die Spielschleifen der unsichtbaren Seiten im Takt.
@@ -700,8 +719,25 @@ async function makeIcons(browser, only) {
     const p = await ctx.newPage();
     // Overlays sind kleine Ausschnitte — doppelte Auflösung, damit sie in den Karten scharf bleiben
     const overlay = /^(win-|twitch-)/.test(id);
-    await p.setViewport({ width: W, height: H, deviceScaleFactor: overlay ? 2 : 1 });
-    const file = path.join(OUT, `${id}.webp`);
+    await p.setViewport({ width: W, height: H, deviceScaleFactor: overlay ? 2 : hintergrund ? 1.2 : 1 });
+    let file = path.join(OUT, `${id}.webp`);
+    if (hintergrund) {
+      file = path.join(__dirname, '..', '..', 'docs', 'titelbilder', id, 'hintergrund.webp');
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      const foto = p.screenshot.bind(p);
+      p.screenshot = async (o = {}) => {
+        await p.addStyleTag({ content: '* { visibility: hidden !important; } canvas { visibility: visible !important; }' }).catch(() => {});
+        // Füllt die Spielgrafik das Fenster nicht (Flick Soccer: nur das Feld), nur sie fotografieren
+        const r = await p.evaluate(() => {
+          const c = [...document.querySelectorAll('canvas')].map((x) => x.getBoundingClientRect()).sort((a, b) => b.width * b.height - a.width * a.height)[0];
+          if (!c) return null;
+          const x = Math.max(0, c.left), y = Math.max(0, c.top);
+          return { x, y, width: Math.min(innerWidth, c.right) - x, height: Math.min(innerHeight, c.bottom) - y, ganz: c.width >= innerWidth - 2 && c.height >= innerHeight - 2 };
+        });
+        const clip = r && !r.ganz && !o.clip ? { clip: { x: r.x, y: r.y, width: r.width, height: r.height } } : {};
+        return foto({ ...o, ...clip, ...(o.type === 'webp' ? { quality: 90 } : {}) });
+      };
+    }
     try {
       await SHOTS[id](p, file);
       console.log('ok  ', id, `${Math.round(fs.statSync(file).size / 1024)} KB`);

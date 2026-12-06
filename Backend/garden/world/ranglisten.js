@@ -1,12 +1,16 @@
 // world/ranglisten.js — Bestenlisten über alle Farmen (Fahrplan Phase 6, „Sammeln").
 //
-// Vier Listen, je Top 10:
+// Sechs Listen, je Top 10:
 //   gold        Sterne aus „Neue Saat", dann Gold (wie die alte /leaderboard)
 //   logbuch     vollständige Logbuch-Seiten, dann eingetragene Sorten
 //   wettbewerb  Siege im Wochenwettbewerb (Platz 1 = 3, Platz 2 = 2, Platz 3 = 1 Punkt)
 //   saison      geschaffte Saisonziele (core/saisonziele.js)
+//   meister     Meister-Rang über alle Sorten (core/meisterschaft.js)
+//   denkmal     Stufe des Hof-Denkmals (core/denkmal.js), bei Gleichstand wer zuerst dort war
 // Alles aus dem Serverstand — der Browser kann nichts davon selbst eintragen.
 const { sterneVon } = require("../core/prestige");
+const meisterschaft = require("../core/meisterschaft");
+const denkmal = require("../core/denkmal");
 
 const TOP = 10;
 
@@ -55,7 +59,19 @@ function ranglisten(farmStates) {
         .sort((a, b) => b.w - a.w)
         .map(({ s, w }) => ({ name: name(s), sterne: sterneVon(s), anzahl: w })));
 
-    return { gold, logbuch, wettbewerb, saison };
+    const meister = top(alle
+        .map((s) => ({ s, w: meisterschaft.rangVon(s) }))
+        .filter((x) => x.w > 0)
+        .sort((a, b) => b.w - a.w)
+        .map(({ s, w }) => ({ name: name(s), sterne: sterneVon(s), rang: w })));
+
+    const denkmalListe = top(alle
+        .filter((s) => denkmal.stufeVon(s) > 0)
+        .sort((a, b) => denkmal.stufeVon(b) - denkmal.stufeVon(a)
+            || (Number(a.denkmal?.erreichtAm) || 0) - (Number(b.denkmal?.erreichtAm) || 0))
+        .map((s) => ({ name: name(s), sterne: sterneVon(s), stufe: denkmal.stufeVon(s), frucht: s.denkmal?.frucht || null })));
+
+    return { gold, logbuch, wettbewerb, saison, meister, denkmal: denkmalListe };
 }
 
 module.exports = { ranglisten, siegPunkte, logbuchWert };

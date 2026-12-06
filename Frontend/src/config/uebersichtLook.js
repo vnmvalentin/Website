@@ -2,7 +2,7 @@
 // eine feste Farbe je Unterseite, das Bild im Banner je Bereich und die Filter der Spiele-Übersicht.
 // Bewusst nicht in navigation.js: dort steht, WAS es gibt; hier, wie es auf den Karten aussieht.
 //
-import { titelbild } from "./titelbilder.js";
+import { bannerBild } from "./titelbilder.js";
 
 // Neue Unterseite in navigation.js → hier eine Farbe ergänzen (Kennung = id des Eintrags). Fehlt sie, bleibt die
 // Karte dunkel wie bisher. Farben sind hell und satt, weil auf ihnen dunkle Schrift steht.
@@ -37,18 +37,19 @@ export const KARTEN_FARBE = {
   nuzlocke: "#d9c4a3",
   "cr-viewer-games": "#ffb3a1",
   "cr-daily": "#b9f0a8",
+  royallion: "#ffcf4d",
 };
 
 /** Farbe der Karte einer Unterseite (id aus navigation.js) — undefined: Karte bleibt dunkel */
 export const kartenFarbe = (id) => KARTEN_FARBE[id];
 
-/** Bild hinter dem Banner einer Übersicht (Schlüssel = key der Kategorie). „Für Streamer“ und „Community“ nehmen vorerst
- *  ein Titelbild (config/titelbilder.js), bis es eigene Banner gibt. */
+/** Bild hinter dem Banner einer Übersicht (Schlüssel = key der Kategorie): das Bild eines Titelbilds ohne Schrift
+ *  (banner/<id>.webp, scripts/titelbilder.cjs) — im Banner steht der Titel als Text. */
 export const BANNER_BILD = {
-  fun: "/media/previews/adventures.webp",
-  "clash-royale": "/media/previews/cr-minigames.webp",
-  tools: titelbild("twitch-tools")?.src,
-  community: (titelbild("giveaways") || titelbild("abstimmungen"))?.src,
+  fun: bannerBild("adventures"),
+  "clash-royale": bannerBild("cr-stats"),
+  tools: bannerBild("twitch-tools"),
+  community: bannerBild("tanzfigur"),
 };
 
 /** Filter der Spiele-Übersicht: welche Spiele (id) zu welchem Filter gehören. Ein Spiel darf in beiden stehen. */

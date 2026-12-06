@@ -58,7 +58,7 @@ export function createGame({ kitId, difficulty = "normal", seed, lockedItems = [
     },
     player: createPlayer(kit, snap?.player),
     events: [],
-    fx: { texts: [], particles: [], rings: [], bolts: [], slashes: [], deaths: [], deathSeq: 0, shake: 0, sfx: { hit: 0, crit: 0, kill: 0, gold: 0, hurt: 0, xp: 0 } },
+    fx: { texts: [], particles: [], rings: [], bolts: [], slashes: [], deaths: [], deathSeq: 0, pix: [], shake: 0, sfx: { hit: 0, crit: 0, kill: 0, gold: 0, hurt: 0, xp: 0 } },
     streak: { n: 0, t: 0 }, // laufende Kill-Serie (engine/combat.js)
     over: false,
     won: snap?.won ?? false,

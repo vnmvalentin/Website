@@ -13,8 +13,22 @@
  * Rückwand: dort landet der Kopf des Hammers, siehe hammerLage), nah = so nah muss man für E stehen, best = so viele
  * Einträge auf der Tafel, pauseMs = so lange ruht der Messer nach einem Schlag (Klotz fliegt).
  */
-// (zuerst an der Hofmauer — dort führen aber Stufen über die ganze Breite hinauf, und in der Mauer ist das Fenster)
-export const LUKAS = { x: -24.0, z: -2.35, steh: { x: -24.06, z: -0.41 }, nah: 2.4, best: 8, pauseMs: 1800, glocke: 99 };
+// (zuerst an der Hofmauer — dort führen aber Stufen über die ganze Breite hinauf, und in der Mauer ist das Fenster;
+// bis Runde 73 frei vorn rechts vor den Flippern, x −24 / z −2,35 — Nutzer: „links neben Dart, da dort noch Platz ist,
+// damit es nicht so im Raum steht“: jetzt an der linken Wand vor der zweiten Scheibe, der Turm zur Wand)
+// blick: wohin man mit dem Hammer schaut (Blick (sin r, cos r); −π/2 = zur linken Wand, −x). Gebaut wird der Lukas wie
+// vorher mit Blick nach −z und als Ganzes gedreht (lukasWelt).
+export const LUKAS = { x: -37.03, z: -3.1, blick: -Math.PI / 2, steh: { x: -35.09, z: -3.04 }, nah: 2.4, best: 8, pauseMs: 1800, glocke: 99 };
+/**
+ * Ein Punkt am Lukas in Weltkoordinaten: dx, dz wie im ungedrehten Bau (Ursprung Mitte der Schlagfläche, man schaut
+ * nach −z, +x ist rechts) → { x, z }. Der Stehplatz ist lukasWelt(−0.06, 1.94).
+ */
+export function lukasWelt(dx, dz) {
+  const th = LUKAS.blick + Math.PI;
+  const c = Math.cos(th);
+  const s = Math.sin(th);
+  return { x: LUKAS.x + dx * c + dz * s, z: LUKAS.z - dx * s + dz * c };
+}
 /** Höhen am Turm (über dem Boden des Spaßraums): Unterkante der Schiene, Glocke. */
 export const LUKAS_TURM = { schieneVon: 0.75, schieneBis: 3.75, glocke: 3.95, flugS: 0.62, obenS: 0.35, fallS: 0.85 };
 

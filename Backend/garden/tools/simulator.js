@@ -34,6 +34,8 @@ const { getPetTickMs } = require("../core/pets");
 const vielfaltModul = require("../core/vielfalt");
 const { kaufeWerkzeug, verbraucheWerkzeug, preisFuer, werkzeugVon, STEINFELDER_GESAMT, HACKE_LADUNGEN } = require("../core/werkzeug");
 const { wetterAusRotation, EFFEKT_FUER_WETTER } = require("../core/wetterVerlauf");
+const genetik = require("../core/genetik");
+const { standVon } = require("../core/meisterschaft");
 
 const MIN = 60 * 1000;
 const STUNDE = 60 * MIN;
@@ -97,7 +99,7 @@ function tiereAmTag(tag) {
 }
 
 function simuliere(profilName, tage, startT, optionen = {}) {
-    const opt = { abo: false, extras: true, vielfalt: true, ...optionen };
+    const opt = { abo: false, extras: true, vielfalt: true, anlagen: true, ...optionen };
     const profil = PROFILE[profilName];
     const state = {
         gold: 500, goldGesamt: 0, xp: 0, skills: {}, plotPlants: {}, plotUnlockedCells: [],
@@ -188,13 +190,15 @@ function simuliere(profilName, tage, startT, optionen = {}) {
         if (!rotation) return;
         const effekt = EFFEKT_FUER_WETTER[wetterAusRotation(rotation.generatedAt)];
         if (!effekt) return;
-        const faktor = 1 + (stufeVon(state, "wetterfuehlig") ? 0.1 * stufeVon(state, "wetterfuehlig") : 0);
+        const skill = 1 + (stufeVon(state, "wetterfuehlig") ? 0.1 * stufeVon(state, "wetterfuehlig") : 0);
         const traeger = [];
         for (const pl of Object.values(state.plotPlants)) {
-            if (pl.singleUse !== false) traeger.push([pl, (Number(pl.growthMs) || MIN) / MIN]);
-            else for (const s of pl.fruitSlots || []) if (s) traeger.push([s, (Number(pl.fruitCycleMs) || MIN) / MIN]);
+            // Anlage „Wetterliebe“ der Sorte (core/genetik.js), wie im Browser (useWetterUndUhr)
+            const faktor = skill * genetik.genetikWetter(state.genetik?.[pl.seedId]);
+            if (pl.singleUse !== false) traeger.push([pl, (Number(pl.growthMs) || MIN) / MIN, faktor]);
+            else for (const s of pl.fruitSlots || []) if (s) traeger.push([s, (Number(pl.fruitCycleMs) || MIN) / MIN, faktor]);
         }
-        for (const [tr, zyklus] of traeger) {
+        for (const [tr, zyklus, faktor] of traeger) {
             const liste = Array.isArray(tr.statusEffects) ? tr.statusEffects : [];
             if (liste.includes(effekt)) continue;
             const wetterMinuten = Math.max(1, zyklus * 0.075);
@@ -310,6 +314,30 @@ function simuliere(profilName, tage, startT, optionen = {}) {
         }
     }
 
+    /**
+     * Anlagen (core/genetik.js) heben, sobald das Erbgut reicht: je Sorte immer die
+     * billigste nächste Stufe, bei gleichem Preis Ertrag vor Wuchs vor Wetterliebe vor
+     * Größe. Erbgut kommt nur aus dem Ernten und kostet kein Gold — der Bot zeigt also,
+     * wie viel die Anlagen am Einkommen ändern, wenn ein Spieler sie immer gleich kauft.
+     */
+    const ANLAGEN_REIHE = ["ertrag", "wuchs", "wetter", "groesse"];
+    function anlagenKaufen() {
+        if (!opt.anlagen) return;
+        for (const seedId of Object.keys(state.logbuch || {})) {
+            for (let i = 0; i < 4 * genetik.GENETIK_MAX; i++) {
+                const medaille = standVon(state, seedId).stufe;
+                if (!medaille) break;
+                const erbgut = genetik.erbgutVon(state, seedId);
+                const eintrag = state.genetik?.[seedId];
+                const billigste = ANLAGEN_REIHE
+                    .map((a, rang) => ({ a, rang, n: genetik.genetikNaechste(eintrag, a, medaille, erbgut) }))
+                    .filter((x) => x.n.grund === null)
+                    .sort((x, y) => x.n.preis - y.n.preis || x.rang - y.rang)[0];
+                if (!billigste || !genetik.verbessern(state, seedId, billigste.a).ok) break;
+            }
+        }
+    }
+
     while (t < ende) {
         if (!istOnline(profil, t)) {
             t = Math.min(naechsterStart(profil, t), ende);
@@ -325,7 +353,7 @@ function simuliere(profilName, tage, startT, optionen = {}) {
             bewittern(t);
             ernten(t);
             belohnungen(t);
-            if (t === rotationBis - ROTATION) vielfaltPflegen(t);
+            if (t === rotationBis - ROTATION) { vielfaltPflegen(t); anlagenKaufen(); }
             einkaufen(t);
             ausbauen();
             t += MIN;
@@ -360,12 +388,13 @@ if (require.main === module) {
     const abo = process.argv.includes("abo");
     const extras = !process.argv.includes("ohne-extras");
     const vielfalt = !process.argv.includes("ohne-vielfalt");
+    const anlagen = !process.argv.includes("ohne-anlagen");
     const startT = Date.UTC(2026, 10, 2, 0, 0, 0);
     const ausgabe = {};
     for (const name of Object.keys(PROFILE)) {
         if (nurProfil && name !== nurProfil) continue;
         const ergebnisse = [];
-        for (let i = 0; i < laeufe; i++) ergebnisse.push(simuliere(name, tage, startT, { abo, extras, vielfalt }));
+        for (let i = 0; i < laeufe; i++) ergebnisse.push(simuliere(name, tage, startT, { abo, extras, vielfalt, anlagen }));
         ausgabe[name] = ergebnisse;
         const r = ergebnisse[0];
         console.log(`\n=== ${PROFILE[name].name}${abo ? " + Abo" : ""}${extras ? "" : " (ohne Tiere/Missionen/Aufträge/Fest)"} ===`);

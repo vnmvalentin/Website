@@ -6,8 +6,17 @@
 // Wochennummer (nichts zu speichern, nach Neustart gleich) und kommt nur aus Common
 // bis Rare ohne Kreuzungen — die hat jeder im Laden, auch Gelegenheitsspieler.
 //
-// GEWERTET: die Größe (1–50) des größten Stücks dieser Sorte. Die Größe ist Glück,
-// darum hat jeder eine faire Chance. Gleichstand: wer früher geerntet hat.
+// GEWERTET: die angezeigte Größe (1,0–100,0, core/groesse.js) des größten Stücks
+// dieser Sorte. Die Größe ist Glück, darum hat jeder eine faire Chance. Gleichstand:
+// wer früher geerntet hat.
+//
+// SKALA: Seit 04.12.2026 ist die Spitze der Größenkurve viel dünner (core/groesse.js,
+// SKALA 2). Neue Rekorde tragen `skala`, alte nicht. Gewertet wird trotzdem nur die
+// Zahl: In der Umstellungswoche (Woche 47) zählen die Rekorde von vorher weiter, so
+// wie sie geerntet wurden. Der erste Stand warf sie aus der Rangliste, sobald jemand
+// nach der neuen Kurve erntete, und eine kleinere neue Ernte überschrieb sie. Das hat
+// der Betreiber am selben Abend zurückgenommen. Rekorde, die dabei schon überschrieben
+// waren, trägt er im Admin-Menü von Hand wieder ein (garden/admin.js, op „wettbewerb“).
 //
 // SPEICHER: wie beim Erntefest steht der Rekord im Spielstand jedes Spielers
 // (`state.wettbewerb[woche]`), die Rangliste ergibt sich aus allen Spielständen im
@@ -21,7 +30,7 @@
 const { SEED_CATALOGUE } = require("../core/catalogue");
 const { belohnungsLevel } = require("../core/skills");
 const { gutschreiben } = require("../core/economy");
-const { groesseVon } = require("../core/groesse");
+const { groesseVon, SKALA } = require("../core/groesse");
 
 const WOCHE_MS = 7 * 24 * 60 * 60 * 1000;
 const EPOCHE = Date.UTC(2026, 0, 5); // ein Montag
@@ -74,7 +83,7 @@ function melde(state, items, now = Date.now()) {
         const buch = state.wettbewerb && typeof state.wettbewerb === "object" ? state.wettbewerb : {};
         const alt = buch[index];
         if (alt && alt.groesse >= groesse) continue;
-        state.wettbewerb = { ...buch, [index]: { groesse, at: now } };
+        state.wettbewerb = { ...buch, [index]: { groesse, at: now, skala: SKALA } };
         neu = { groesse, sorte };
     }
     // Alte Wochen wegräumen (nur abgerechnete und älter als die Aufbewahrung).
@@ -96,6 +105,24 @@ function rangliste(farmStates, index) {
     }
     liste.sort((a, b) => b.groesse - a.groesse || a.at - b.at);
     return liste;
+}
+
+/**
+ * Admin-Menü: setzt den Rekord der laufenden Woche fest, auch kleiner als der
+ * bisherige (Korrektur). `at` entscheidet Gleichstände und wird in die laufende
+ * Woche gezwungen, nie in die Zukunft. Ohne `at` gilt jetzt.
+ * @returns {{ok:true, woche:number, sorte:string, groesse:number, at:number} | {ok:false, error:string}}
+ */
+function setzeRekord(state, groesse, at, now = Date.now()) {
+    const g = Math.round(Number(groesse) * 10) / 10;
+    if (!(g >= 1 && g <= 100)) return { ok: false, error: "Größe muss zwischen 1,0 und 100,0 liegen." };
+    const { index, beginn } = wocheVon(now);
+    const roh = at === undefined || at === null || at === "" ? now : Number(at);
+    if (!Number.isFinite(roh)) return { ok: false, error: "Keine gültige Erntezeit." };
+    const zeit = Math.min(now, Math.max(beginn, Math.floor(roh)));
+    const buch = state.wettbewerb && typeof state.wettbewerb === "object" ? state.wettbewerb : {};
+    state.wettbewerb = { ...buch, [index]: { groesse: g, at: zeit } };
+    return { ok: true, woche: index, sorte: sorteVon(index), groesse: g, at: zeit };
 }
 
 function preisFuer(state, platz) {
@@ -150,4 +177,4 @@ function uebersicht(farmStates, state, userId, now = Date.now()) {
     };
 }
 
-module.exports = { wocheVon, sorteVon, melde, rangliste, abrechnen, uebersicht, preisFuer, KANDIDATEN, WOCHE_MS };
+module.exports = { wocheVon, sorteVon, melde, rangliste, setzeRekord, abrechnen, uebersicht, preisFuer, KANDIDATEN, WOCHE_MS };

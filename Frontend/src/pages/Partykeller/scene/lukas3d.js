@@ -1,12 +1,12 @@
 // scene/lukas3d.js — Hau den Lukas im Spaßraum (seit 27.11.2026, ../lukas.js): Sockel mit Schlagfläche, ein Turm mit
-// Skala an der Hofmauer, eine Schiene mit dem Klotz, oben die Glocke, an den Seiten Lämpchen, die bis zur erreichten
+// Skala (seit Runde 73 an der linken Wand vor den Dartscheiben), eine Schiene mit dem Klotz, oben die Glocke, an den Seiten Lämpchen, die bis zur erreichten
 // Höhe aufleuchten, daneben die Tafel mit den besten Schlägen. Der Hammer liegt am Sockel, solange niemand spielt;
 // wer spielt, hält einen eigenen (hammer() baut ihn, saalSzene.js hängt ihn an die Figur).
 //
 // Keine Lichter (feste Zahl): Lämpchen, Glocke und Skala leuchten selbst. Keine Flächen aufeinander: Skala 1 cm vor dem
 // Turm, Schiene 4 cm davor, Rahmen der Tafel 2 cm vor der Wand.
 import * as THREE from "three";
-import { HAMMER_STIEL, LUKAS, LUKAS_STUFEN, LUKAS_TURM, klotzHoehe } from "../lukas.js";
+import { HAMMER_STIEL, LUKAS, LUKAS_STUFEN, LUKAS_TURM, klotzHoehe, lukasWelt } from "../lukas.js";
 
 const LAMPEN = 12;
 
@@ -16,7 +16,11 @@ const LAMPEN = 12;
  */
 export function baueLukas({ g: raum, F }) {
   // eigene Gruppe: der Spaßraum verschmilzt seine direkten Teile je Material — Klotz, Kissen und Glocke bewegen sich
+  // (seit Runde 73 gedreht: die Gruppe sitzt auf der Mitte der Schlagfläche und dreht sich zu LUKAS.blick; gebaut wird
+  // darin wie vorher mit Blick nach −z — x, z unten sind Abstände von der Schlagfläche)
   const g = new THREE.Group();
+  g.position.set(LUKAS.x, 0, LUKAS.z);
+  g.rotation.y = LUKAS.blick + Math.PI;
   raum.add(g);
   const weg = [];
   const neu = (geo, m, x, y, z, eltern = g) => {
@@ -36,23 +40,23 @@ export function baueLukas({ g: raum, F }) {
   const stahl = mat(new THREE.MeshStandardMaterial({ color: "#c9ccd4", metalness: 0.75, roughness: 0.3, emissive: "#55585f", emissiveIntensity: 0.45 }));
   const gold = mat(new THREE.MeshStandardMaterial({ color: "#f2c230", metalness: 0.8, roughness: 0.25, emissive: "#6a4a08", emissiveIntensity: 0.6 }));
   const T = LUKAS_TURM;
-  const X = LUKAS.x;
+  const X = 0;
   // Der Turm steht frei 0,6 m hinter der Schlagfläche; seine Vorderseite (Skala, Schiene, Glocke) schaut zum Spieler (+z)
-  const turmZ = LUKAS.z - 0.6;
+  const turmZ = -0.6;
   const vorn = turmZ + 0.09; // Vorderseite des Turms (18 cm tief)
 
   // ── Sockel und Schlagfläche ──
-  neu(new THREE.BoxGeometry(1.3, 0.22, 1.25), dunkel, X, F + 0.11, (LUKAS.z + turmZ) / 2);
+  neu(new THREE.BoxGeometry(1.3, 0.22, 1.25), dunkel, X, F + 0.11, (0 + turmZ) / 2);
   // Schlagfläche (Runde 60 neu gebaut — Nutzer: „roter Punkt, wo man draufschlägt, hat komische Texturen“): Der Ständer
   // reichte bis F + 0,70, genau so hoch wie die Oberseite des roten Kissens — beide Deckel lagen in einer Ebene und
   // flimmerten als dunkler Kreis mitten im Rot; beim Schlag (Kissen wird flacher) stach der Ständer ganz durch.
   // Jetzt von unten nach oben, jedes Teil endet AUF dem darunter: Ständer bis 0,55, Stahlteller bis 0,59, Kissen darauf.
   // Das Kissen hat seinen Nullpunkt unten (staucht sich zum Teller hin) und oben einen kleineren Rand (gepolstert).
-  neu(new THREE.CylinderGeometry(0.12, 0.16, 0.33, 12), dunkel, X, F + 0.22 + 0.165, LUKAS.z);
-  neu(new THREE.CylinderGeometry(0.27, 0.25, 0.04, 24), stahl, X, F + 0.57, LUKAS.z);
+  neu(new THREE.CylinderGeometry(0.12, 0.16, 0.33, 12), dunkel, X, F + 0.22 + 0.165, 0);
+  neu(new THREE.CylinderGeometry(0.27, 0.25, 0.04, 24), stahl, X, F + 0.57, 0);
   const kissenForm = new THREE.CylinderGeometry(0.215, 0.24, 0.12, 24);
   kissenForm.translate(0, 0.06, 0);
-  const kissen = neu(kissenForm, rot, X, F + 0.59, LUKAS.z);
+  const kissen = neu(kissenForm, rot, X, F + 0.59, 0);
   // ── Turm mit Skala ──
   const turmH = T.glocke - 0.05;
   neu(new THREE.BoxGeometry(0.46, turmH, 0.18), holz, X, F + turmH / 2, turmZ);
@@ -145,7 +149,7 @@ export function baueLukas({ g: raum, F }) {
   };
   const liegt = hammerForm();
   liegt.scale.setScalar(1.25); // (Figuren-Maß: der Hammer in der Hand hängt am Halter der Figur mit Größe 1,25)
-  liegt.position.set(X + 0.75, F + 0.25, LUKAS.z + 0.25);
+  liegt.position.set(X + 0.75, F + 0.25, 0 + 0.25);
   liegt.rotation.set(0, 0.3, Math.PI / 2 - 0.15);
   g.add(liegt);
 
@@ -188,7 +192,12 @@ export function baueLukas({ g: raum, F }) {
   bestenliste([]);
 
   // Ziel fürs Fadenkreuz: der ganze Turm samt Sockel (unsichtbar)
-  const ziel = neu(new THREE.BoxGeometry(1.4, T.glocke + 0.3, 1.6), mat(new THREE.MeshBasicMaterial({ visible: false })), X, F + (T.glocke + 0.3) / 2, (LUKAS.z + turmZ) / 2 + 0.1);
+  /** Rechteck im ungedrehten Bau → umschließendes Rechteck der Welt (bei Vierteldrehungen genau). */
+  function inWelt(r) {
+    const e = [[r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1]].map(([a, b]) => lukasWelt(a, b));
+    return { x0: Math.min(...e.map((p) => p.x)), x1: Math.max(...e.map((p) => p.x)), z0: Math.min(...e.map((p) => p.z)), z1: Math.max(...e.map((p) => p.z)) };
+  }
+  const ziel = neu(new THREE.BoxGeometry(1.4, T.glocke + 0.3, 1.6), mat(new THREE.MeshBasicMaterial({ visible: false })), X, F + (T.glocke + 0.3) / 2, (0 + turmZ) / 2 + 0.1);
 
   let flug = null; // { t, kraft, glocke }
   let klingeln = 0;
@@ -200,7 +209,7 @@ export function baueLukas({ g: raum, F }) {
     gruppe: g,
     ziel,
     /** Hindernisse beim Laufen (ohne Blob-Radius): Sockel und Turm. */
-    hindernisse: [{ x0: X - 0.65, x1: X + 0.65, z0: turmZ - 0.2, z1: LUKAS.z + 0.35 }, { x0: TX - 0.35, x1: TX + 0.35, z0: turmZ - 0.3, z1: turmZ + 0.3 }],
+    hindernisse: [{ x0: X - 0.65, x1: X + 0.65, z0: turmZ - 0.2, z1: 0 + 0.35 }, { x0: TX - 0.35, x1: TX + 0.35, z0: turmZ - 0.3, z1: turmZ + 0.3 }].map(inWelt),
     /** Ein Schlag: der Klotz fliegt (kraft 0…100), bei glocke klingelt sie. */
     schlag(kraft, mitGlocke) {
       flug = { t: 0, kraft, glocke: !!mitGlocke };

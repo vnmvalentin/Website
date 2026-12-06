@@ -308,6 +308,9 @@ export default function AngelFenster({
             if (data?.fang) {
                 gefangen = true;
                 angelTon("fang", lautRef.current);
+                // Der Fisch kommt aus dem Wasser: Wasserkrone an der Stelle des Schwimmers (engine/pixelEffekte.js)
+                const ziel = engineRef?.current?.angelSzene?.ziel;
+                if (ziel) engineRef.current.renderer?.pixelEffekte?.spielPlatscher(ziel.x, ziel.y);
             }
         } catch (e) {
             notify?.(e?.message || "Einholen hat nicht geklappt.", "error");
@@ -315,7 +318,7 @@ export default function AngelFenster({
             setSzene((alt) => ({ ...SZENE_LEER, ziel: alt.ziel }));
             setZustand(gefangen ? "fang" : "bereit");
         }
-    }, [apiCall, notify, uebernehmen]);
+    }, [apiCall, notify, uebernehmen, engineRef]);
     einholenRef.current = einholen;
 
     const fangWeiter = useCallback(() => setZustand((z) => (z === "fang" ? "bereit" : z)), []);

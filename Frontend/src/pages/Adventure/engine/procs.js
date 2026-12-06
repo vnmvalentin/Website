@@ -8,6 +8,9 @@ import { recalcStats } from "./stats.js";
 import { spawnAlly } from "./allies.js";
 import { spawnPlayerBullet } from "./projectiles.js";
 
+// Bahn der Orbitalklingen um den Helden (auch für die Zeichner)
+export const KLINGE_R = 95;
+
 export function chainLightning(g, from, hops, dmg, range = 260, color = "#cfe8ff") {
   const hit = new Set([from]);
   const points = [{ x: from.x, y: from.y }];
@@ -108,15 +111,15 @@ export function updateItemEffects(g, dt) {
     }
   }
 
-  // Orbitalklingen
+  // Orbitalklingen (innerste Bahn der kreisenden Waffen, siehe orbitLanes in weapons.js)
   if (it.orbitalklinge) {
     p.orbitAngle = (p.orbitAngle || 0) + dt * 3.2;
     const n = it.orbitalklinge;
     p.orbitHits = p.orbitHits || new Map();
     for (let i = 0; i < n; i++) {
       const a = p.orbitAngle + (Math.PI * 2 * i) / n;
-      const bx = p.x + Math.cos(a) * 95;
-      const by = p.y + Math.sin(a) * 95;
+      const bx = p.x + Math.cos(a) * KLINGE_R;
+      const by = p.y + Math.sin(a) * KLINGE_R;
       for (const e of enemiesNear(g, bx, by, 16)) {
         const key = `${e.uid}:${i}`;
         if ((p.orbitHits.get(key) || 0) > g.time) continue;

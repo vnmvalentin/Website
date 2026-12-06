@@ -10,6 +10,7 @@
 // die Wirtschaft laut Simulator ohnehin schon am stärksten).
 
 const { SEED_CATALOGUE } = require("./catalogue");
+const dorfWirkung = require("./dorfWirkung");
 
 const STUNDE_MS = 60 * 60 * 1000;
 const KANDIDATEN = SEED_CATALOGUE.filter((s) => s.rarity !== "MYTHIC").map((s) => s.id).sort();
@@ -30,7 +31,9 @@ function zufallAus(startwert) {
 function stand(now = Date.now()) {
     const stunde = Math.floor(now / STUNDE_MS);
     const zufall = zufallAus(stunde * 2654435761);
-    const anzahl = 3 + (zufall() < 0.5 ? 1 : 0);
+    // Mühle im Dorf (core/dorfWirkung.js): je Freischaltung eine gefragte Sorte mehr.
+    // Am Ende addiert, damit die ersten Sorten der Stunde dieselben bleiben.
+    const anzahl = 3 + (zufall() < 0.5 ? 1 : 0) + dorfWirkung.wirkung().nachfrageExtra;
     const pool = KANDIDATEN.slice();
     const sorten = [];
     for (let i = 0; i < anzahl && pool.length; i++) {

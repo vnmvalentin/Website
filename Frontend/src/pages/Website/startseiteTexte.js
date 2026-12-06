@@ -8,16 +8,17 @@ export const STARTSEITE_TEXTE = defineMessages({
     metaBeschreibung: "Die offizielle Website von vnmvalentin. Streaming, Tools und Community.",
     heroGruss: "Hi, ich bin Valentin.",
     heroTitel: "Ich baue Spiele und Stream-Werkzeuge. Alles hier kannst du sofort benutzen.",
-    heroText: "Zehn Spiele für dich und deine Freunde, dazu Overlays und Bots für deinen eigenen Stream. Kostenlos, ohne Download.",
+    heroText: "Acht Spiele für dich und deine Freunde, dazu Overlays und Bots für deinen eigenen Stream. Kostenlos, ohne Download.",
     spieleEntdecken: "Spiel aussuchen",
     toolsFuerStreamer: "Ich streame selbst",
     heldBild: (spiel) => `${spiel} öffnen`,
+    heldZettel: "Bis zu 16 Leute per Link",
 
 
     beliebt: "Am meisten besucht",
     featured: {
       garden: { titel: "Virtual Farm", text: "Deine eigene Farm: pflanzen, ernten und ausbauen." },
-      blobby: { titel: "Blobby Volley", text: "Strandvolleyball im Browser, 1v1 oder 2v2. Link teilen und spielen." },
+      "blobby-3d": { titel: "Blobby 3D", text: "Volleyball aus Sicht deines Blobs, 1v1 oder 2v2. Link teilen und spielen." },
       "cr-minigames": { titel: "Clash Royale Minigames", text: "Zehn Draft-Modi für 2–8 Spieler — mit Freunden oder dem Chat, ohne Anmeldung." },
       "win-tracker": { titel: "Win Tracker", text: "OBS-Overlay mit Liga, Trophäen, Deck und den letzten Matches. Aktualisiert sich von selbst." },
     },
@@ -38,16 +39,17 @@ export const STARTSEITE_TEXTE = defineMessages({
     metaBeschreibung: "The official website of vnmvalentin. Streaming, tools and community.",
     heroGruss: "Hi, I'm Valentin.",
     heroTitel: "I build games and stream tools. You can use everything here right away.",
-    heroText: "Ten games for you and your friends, plus overlays and bots for your own stream. Free, no download.",
+    heroText: "Eight games for you and your friends, plus overlays and bots for your own stream. Free, no download.",
     spieleEntdecken: "Pick a game",
     toolsFuerStreamer: "I stream myself",
     heldBild: (spiel) => `Open ${spiel}`,
+    heldZettel: "Up to 16 people, one link",
 
 
     beliebt: "Most visited",
     featured: {
       garden: { titel: "Virtual Farm", text: "Your own farm: plant, harvest and expand." },
-      blobby: { titel: "Blobby Volley", text: "Beach volleyball in your browser, 1v1 or 2v2. Share the link and play." },
+      "blobby-3d": { titel: "Blobby 3D", text: "Volleyball from behind your blob, 1v1 or 2v2. Share the link and play." },
       "cr-minigames": { titel: "Clash Royale Minigames", text: "Ten draft modes for 2–8 players — with friends or your chat, no sign-in needed." },
       "win-tracker": { titel: "Win Tracker", text: "OBS overlay with league, trophies, deck and your latest matches. Updates on its own." },
     },

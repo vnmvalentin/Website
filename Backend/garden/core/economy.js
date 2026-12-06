@@ -35,6 +35,9 @@ const { sonderform } = require("../world/ereignisse");
 const { unitAusText, istSaisonSorte, SAISON_ERLOES } = require("./tageszeit");
 const { kreuzungBeiErnte } = require("./kreuzung");
 const { rucksackFrei } = require("./rucksack");
+const meisterschaft = require("./meisterschaft");
+const genetik = require("./genetik");
+const dorfWirkung = require("./dorfWirkung");
 
 const SPECIAL_BOOST = { golden: 2.0, rainbow: 5.0 };
 const GOLD_MAX = 9_000_000_000_000_000;
@@ -142,7 +145,7 @@ function bringeDauertraegerAufStand(plant, now) {
         const iid = plant.instanceId;
         plant.fruitSlots = Array.from(
             { length: Math.max(1, Number(plant.maxFruits) || 1) },
-            (_, i) => neuerFruchtstand(start, cycleMs, iid ? `${iid}:erstfrucht:${i}` : null),
+            (_, i) => neuerFruchtstand(start, cycleMs, iid ? `${iid}:erstfrucht:${i}` : null, plant.normExp),
         );
     }
     return plant;
@@ -192,6 +195,39 @@ function wachstumsBonus(state) {
         + getGaertnerStufe(state) * GAERTNER_WURZELWERK * tierVerstaerkung(state));
 }
 
+/**
+ * Abzug auf die Wachstumszeit einer bestimmten Sorte: alle Boni plus Gold-Meisterschaft
+ * (core/meisterschaft.js) und Anlage „Wuchs“ (core/genetik.js) dieser Sorte, unter
+ * demselben Deckel von 80 %.
+ */
+function wachstumsAbzugFuer(state, seedId) {
+    const g = wirkung(state, "gruener_daumen") + getGaertnerStufe(state) * GAERTNER_WURZELWERK * tierVerstaerkung(state);
+    // Gewächshaus im Dorf (core/dorfWirkung.js): voll für Mitbauer, sonst halb, unter demselben Deckel.
+    return Math.min(0.8, g + meisterschaft.wuchs(state, seedId) + genetik.wuchs(state, seedId) + dorfWirkung.persoenlich(state).wuchs);
+}
+
+/**
+ * Abzug auf die Zeit zwischen zwei Früchten einer Staude: nur was an der SORTE hängt,
+ * Gold-Meisterschaft (core/meisterschaft.js) und Anlage „Wuchs“ (core/genetik.js).
+ * Vorher verkürzte Wuchs bei Stauden nur das einmalige Heranwachsen, das lohnte sich
+ * kaum (Betreiber 4.12.2026). Grüner Daumen und Wurzelwerk bleiben beim Heranwachsen:
+ * Stauden bringen spät fast das ganze Gold, beide zusammen hätten es fast verdoppelt.
+ */
+function fruchtAbzugFuer(state, seedId) {
+    return Math.min(0.5, meisterschaft.wuchs(state, seedId) + genetik.wuchs(state, seedId) + dorfWirkung.persoenlich(state).wuchs);
+}
+
+/**
+ * Zeit bis zur nächsten Frucht einer Staude nach dem Stand der Sorte von JETZT: Katalog
+ * minus fruchtAbzugFuer. Gilt beim Pflanzen und bei jeder nachwachsenden Frucht, also
+ * auch für Stauden, die schon vor dem Kauf einer Stufe standen. Dieselbe Rundung wie
+ * wachstumBeschleunigen im Browser, damit beide die ersten Früchte gleich vorhersagen.
+ */
+function fruchtZyklusFuer(state, profil) {
+    const basis = (Number(profil?.fruitCycleSec) || 60) * 1000;
+    return Math.max(2000, Math.round(basis * (1 - fruchtAbzugFuer(state, profil?.id))));
+}
+
 /** Aufschlag des Forschers auf jede XP-Gutschrift, mit Züchter — siehe gibXp weiter unten. */
 function forscherBoost(state) {
     return 1 + getForscherStufe(state) * FORSCHER_XP_PRO_STUFE * tierVerstaerkung(state);
@@ -215,7 +251,9 @@ function kaufmannBoost(state) {
  * Auszahlung), damit sie nicht wieder auseinanderlaufen können.
  */
 function haendlerMultiplikator(state) {
-    return (1 + wirkung(state, "haendler")) * kaufmannBoost(state);
+    // Mühle im Dorf (core/dorfWirkung.js): +1 % je Stufe, voll für Mitbauer, sonst halb.
+    // Hier, damit Anzeige (harvestCell) und Auszahlung (sellAll) denselben Aufschlag haben.
+    return (1 + wirkung(state, "haendler")) * kaufmannBoost(state) * dorfWirkung.persoenlich(state).verkauf;
 }
 
 /**
@@ -228,16 +266,25 @@ function haendlerMultiplikator(state) {
 function neuePflanzeAus(vorlage, profil, now, state) {
     const spanne = Math.max(0, Number(profil.growMaxSec) - Number(profil.growMinSec));
     const roheMs = 1000 * (Number(profil.growMinSec) + Math.random() * spanne);
+    // Meisterschaft (core/meisterschaft.js) nach dem Stand von JETZT, nicht von der
+    // Vorlage: wer seit dem Pflanzen eine Stufe aufgestiegen ist, bekommt sie schon
+    // für den Nachwuchs.
+    const abzug = wachstumsAbzugFuer(state, profil.id);
+    // Größenwurf: Medaille und Anlage „Größe“ (core/genetik.js)
+    const normExp = genetik.normExp(state, profil.id);
     return {
         ...vorlage,
         plantedAt: now,
-        growthMs: Math.max(1000, Math.round(roheMs * (1 - wachstumsBonus(state)))),
+        growthMs: Math.max(1000, Math.round(roheMs * (1 - abzug))),
         // Ausgangsdauer merken — daran hängt der Gießkannen-Deckel. Ohne das
         // erbte der Nachwuchs die schon heruntergegossene Zeit als Basis.
-        growthMsBasis: Math.max(1000, Math.round(roheMs * (1 - wachstumsBonus(state)))),
+        growthMsBasis: Math.max(1000, Math.round(roheMs * (1 - abzug))),
         stage: "growing",
         harvested: 0,
-        norm: Math.pow(Math.random(), 1.35),
+        normExp,
+        norm: meisterschaft.wuerfleNorm(normExp),
+        // Stufen von Wuchs und Größe, mit denen diese Pflanze gewürfelt wurde (Infokarte)
+        anlagen: genetik.beimPflanzen(state, profil.id) || undefined,
         specialType: sonderform(now),
         // Das Wetter fängt an der neuen Pflanze bei null an.
         statusEffects: [],
@@ -269,9 +316,11 @@ function neuePflanzeAus(vorlage, profil, now, state) {
  * ohnehin ausschliesslich hier serverseitig gewürfelt und geht als fertiges
  * Ergebnis an den Browser, nie als eigene Vorhersage.
  */
-function neuerFruchtstand(now, cycleMs, seed = null) {
+function neuerFruchtstand(now, cycleMs, seed = null, normExp = null) {
     const streuung = seed != null ? unitAusText(seed) : Math.random();
-    const norm = Math.pow(Math.random(), 1.35);
+    // `normExp` trägt die Pflanze seit dem Pflanzen (Silber-Meisterschaft, siehe
+    // core/meisterschaft.js); ohne Feld gilt der alte Exponent 1,35.
+    const norm = meisterschaft.wuerfleNorm(normExp);
     return {
         readyAt: now + Math.round(cycleMs * (0.8 + streuung * 0.4)),
         norm,
@@ -350,6 +399,9 @@ function logbuchAktualisieren(state, item) {
         gMax: altGMax === null ? fein : Math.max(altGMax, fein),
         effekte: [...effekte],
         anzahl: (alt.anzahl || 0) + 1,
+        // Ernten für die Meisterschaft (core/meisterschaft.js). Eigener Zähler statt
+        // `anzahl`, weil ältere Ernten nicht mitzählen sollen: fehlt er, beginnt er bei 0.
+        meister: (Number(alt.meister) || 0) + 1,
     };
     state.logbuch[item.seedId] = neu;
 
@@ -459,7 +511,14 @@ function harvestCell(state, key, now = Date.now(), { einlagern = true } = {}) {
         special = slot.specialType || null;
         effekte = gueltigeEffekte(slot, now) || wetterListe(slot);
         basis = lerp(profil.fruitSellMin, profil.fruitSellMax, norm);
-        plant.fruitSlots[idx] = neuerFruchtstand(now, Number(plant.fruitCycleMs) || 60000);
+        // Die nächste Frucht nach dem Stand der Sorte von JETZT: Gold-Medaille und Anlage
+        // „Wuchs“ verkürzen ihre Zeit, Medaille und Anlage „Größe“ bestimmen ihren
+        // Größenwurf. Bei Stauden wirkt eine neu gekaufte Stufe also ab der nächsten Frucht.
+        // Die Pflanze merkt sich beides, damit Balken und Wetter-Chance im Browser
+        // mit derselben Zeit rechnen.
+        plant.fruitCycleMs = fruchtZyklusFuer(state, profil);
+        plant.normExp = genetik.normExp(state, plant.seedId);
+        plant.fruitSlots[idx] = neuerFruchtstand(now, plant.fruitCycleMs, null, plant.normExp);
         plant.harvested = (Number(plant.harvested) || 0) + 1;
         nachgewachsen = { index: idx, slot: plant.fruitSlots[idx] };
     }
@@ -471,7 +530,8 @@ function harvestCell(state, key, now = Date.now(), { einlagern = true } = {}) {
     // zwei Stellen (Server beim Nachwachsen, Browser beim Pflanzen), die Ernte
     // dagegen nur hier. Eine schon goldene Frucht wird nicht noch einmal gewürfelt.
     if (!special) {
-        const glueck = wirkung(state, "seltenheit");
+        // Platin-Meisterschaft dieser Sorte (core/meisterschaft.js) zählt wie Glückspilz.
+        const glueck = wirkung(state, "seltenheit") + meisterschaft.veredeln(state, plant.seedId);
         if (glueck > 0 && Math.random() < glueck) {
             // Ein Fünftel der Treffer wird gleich Rainbow — dasselbe Verhältnis wie
             // beim gewöhnlichen Wurf (1 % zu 5 %).
@@ -527,8 +587,10 @@ function harvestCell(state, key, now = Date.now(), { einlagern = true } = {}) {
     // Zusatzstück lautlos unter den Tisch und der Spieler hielte die Fähigkeit
     // für kaputt.
     let zweites = null;
+    // Dazu die Anlage „Ertrag“ der Sorte (core/genetik.js).
     const extraChance = wirkung(state, "ertrag")
-        + getErntehelferExtra(getErntehelferStufe(state)) * tierVerstaerkung(state);
+        + getErntehelferExtra(getErntehelferStufe(state)) * tierVerstaerkung(state)
+        + genetik.ertrag(state, plant.seedId);
     if (Math.random() < extraChance) zweites = baueItem();
 
     // Erfahrung hängt jetzt auch an der Zykluslänge (siehe xpFuerErnte). Für eine
@@ -1022,7 +1084,7 @@ function petFind(state, id, art, letzteFunde, now = Date.now()) {
 
 module.exports = {
     harvestCell, harvestCellAll, harvestManyCells, sellAll, spendGold, sellPet, petFind, istReif, verkaufswert, gutschreiben,
-    bringeDauertraegerAufStand, wachstumsBonus, tierVerstaerkung, nachwuchsChance,
+    bringeDauertraegerAufStand, wachstumsBonus, wachstumsAbzugFuer, fruchtAbzugFuer, fruchtZyklusFuer, tierVerstaerkung, nachwuchsChance,
     forscherBoost, kaufmannBoost, haendlerMultiplikator,
     ablageEinlagern, ablageAuslagern,
     ablageAllesEin, ablageAllesAus,

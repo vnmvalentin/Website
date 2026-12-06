@@ -19,6 +19,7 @@ const { levelZuXp, belohnungsLevel, xpTabelle, gibFesteXp, wirkung } = require("
 const { verkaufswert, gutschreiben } = require("./economy");
 const { wetterListe } = require("./weather");
 const { pityGrenze } = require("./laden");
+const { groesseVon } = require("./groesse");
 
 const PLAETZE = 3;
 const LAUFZEIT_MS = 36 * 60 * 60 * 1000;
@@ -43,13 +44,18 @@ const MENGE = {
  * Frucht ist mit 4 % je Ernte schon Aufgabe genug), `wert` ist der Faktor auf den
  * erwarteten Stückwert, `aufschlag` was der Händler darüber hinaus zahlt.
  */
+// Gezählt wird die angezeigte Größe 1–100 (core/groesse.js). Vorher hieß es
+// „ab Größe 35“ und gemeint war die ganze Größe 1–50, die nirgends zu sehen ist:
+// eine Frucht mit angezeigter 60 zählte nicht. Ab 55 trifft etwa jede vierte
+// Ernte, so oft wie früher size ≥ 35.
+const GROSS_AB = 55;
+
 const MERKMALE = {
     keins:  { chance: 0.60, menge: Infinity, aufschlag: 1.5 },
-    gross:  { chance: 0.20, menge: 3, aufschlag: 1.75, text: "ab Größe 35" },
+    gross:  { chance: 0.20, menge: 3, aufschlag: 1.75, text: `ab Größe ${GROSS_AB}` },
     wetter: { chance: 0.12, menge: 2, aufschlag: 2.0, text: "mit Wetter-Effekt" },
     golden: { chance: 0.08, menge: 1, aufschlag: 2.0, text: "golden oder Regenbogen" },
 };
-const GROSS_AB = 35;
 
 // Levelbonus je Auftrag — dieselbe Staffel wie bei den Missionen (×10 je zehn
 // Level). Der Grundwert liegt unter einer Tagesmission, weil Aufträge öfter kommen.
@@ -74,8 +80,8 @@ function zyklusSek(s) {
 function stueckWert(s, merkmal) {
     const min = s.singleUse ? s.sellMin : s.fruitSellMin;
     const max = s.singleUse ? s.sellMax : s.fruitSellMax;
-    // Fruchtgröße: norm = U^1,35 → im Mittel 1/2,35. Ab Größe 35 liegt norm
-    // zwischen 0,69 und 1, im Mittel bei ~0,85.
+    // Fruchtgröße: norm = U^1,35 → im Mittel 1/2,35. Ab Größe GROSS_AB liegt norm
+    // zwischen ~0,67 und 1, im Mittel bei ~0,84.
     const norm = merkmal === "gross" ? 0.85 : 1 / 2.35;
     let wert = min + (max - min) * norm;
     if (merkmal === "golden") wert *= 2;
@@ -85,7 +91,7 @@ function stueckWert(s, merkmal) {
 
 function erfuellt(item, auftrag) {
     if (!item || item.seedId !== auftrag.seedId) return false;
-    if (auftrag.merkmal === "gross") return (Number(item.size) || 0) >= GROSS_AB;
+    if (auftrag.merkmal === "gross") return groesseVon(item) >= GROSS_AB;
     if (auftrag.merkmal === "golden") {
         const name = String(item.specialData?.name || "").toLowerCase();
         return name === "golden" || name === "rainbow";

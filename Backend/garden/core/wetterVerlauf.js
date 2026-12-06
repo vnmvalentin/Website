@@ -45,9 +45,17 @@ function hashToUnit(seed) {
     return (h >>> 0) / 4294967295;
 }
 
-function wetterAusRotation(rotationKey) {
+/**
+ * `mondschein`: Zuschlag des Leuchtturms im Dorf (core/dorfWirkung.js), steht in der
+ * Rotation selbst, damit Server und Browser für dieselbe Rotation dasselbe würfeln —
+ * auch wenn mitten in der Rotation eine Stufe fertig wird. Er geht allein von der
+ * Sonne ab: alle Grenzen rücken um ihn nach unten, Regen, Schnee und Donner bleiben
+ * gleich häufig. Spiegel von rollWeatherFromRotation im Browser (engine/gameConstants).
+ */
+function wetterAusRotation(rotationKey, mondschein = 0) {
     const u = hashToUnit(`weather:${rotationKey}`);
-    return (WETTER_NACH_WURF.find((w) => u <= w.max) || WETTER_NACH_WURF[0]).typ;
+    const zuschlag = Math.max(0, Math.min(0.5, Number(mondschein) || 0));
+    return (WETTER_NACH_WURF.find((w) => w.max >= 1 || u <= w.max - zuschlag) || WETTER_NACH_WURF[0]).typ;
 }
 
 // Abschnitte: { typ, ab, bis } — bis === null heisst „läuft noch".
@@ -58,9 +66,9 @@ function aufraeumen(now) {
 }
 
 /** Eine neue Laden-Rotation hat begonnen. */
-function merkeRotation(rotationKey, now = Date.now()) {
+function merkeRotation(rotationKey, now = Date.now(), mondschein = 0) {
     for (const a of abschnitte) if (a.bis === null && a.quelle === "rotation") a.bis = now;
-    abschnitte.push({ typ: wetterAusRotation(rotationKey), ab: now, bis: null, quelle: "rotation" });
+    abschnitte.push({ typ: wetterAusRotation(rotationKey, mondschein), ab: now, bis: null, quelle: "rotation" });
     aufraeumen(now);
 }
 

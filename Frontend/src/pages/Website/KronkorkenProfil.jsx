@@ -49,6 +49,7 @@ export default function KronkorkenProfil({ lang, konto }) {
             <dl className="mt-4 space-y-1 text-sm">
               <div className="flex justify-between gap-3"><dt className="text-white/60">{t.kk.heuteSpielen}</dt><dd className="font-semibold text-white tabular-nums">{t.kk.vonMax(formatKk(daten.heute.xp.verdient, lang), formatKk(daten.heute.xp.max, lang))}</dd></div>
               <div className="flex justify-between gap-3"><dt className="text-white/60">{t.kk.heuteZeit}</dt><dd className="font-semibold text-white tabular-nums">{t.kk.vonMax(formatKk(daten.heute.zeit.verdient, lang), formatKk(daten.heute.zeit.max, lang))}</dd></div>
+              {daten.heute.trinkgeld && <div className="flex justify-between gap-3"><dt className="text-white/60">{t.kk.heuteTrinkgeld}</dt><dd className="font-semibold text-white tabular-nums">{t.kk.vonMax(formatKk(daten.heute.trinkgeld.verdient, lang), formatKk(daten.heute.trinkgeld.max, lang))}</dd></div>}
             </dl>
           )}
         </div>

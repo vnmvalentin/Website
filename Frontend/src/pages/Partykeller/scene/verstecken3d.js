@@ -16,13 +16,25 @@
 //   eigene Shader — Lichtkegel, Nebel), wird ebenso nur für das Zeichnen abgedunkelt (Farbe × 0,005) bzw. ausgeblendet.
 //   Ausgenommen ist, was zu diesem Spiel gehört (userData.versteckFrei: Schilder, Lampe, Ringe), und der WC-Spiegel.
 import * as THREE from "three";
-import { TAFEL, VERSTECK, dabei, imKegel, laeuft, stand, restSek, uhr, versteckt } from "../verstecken.js";
+//
+// Seit Runde 70 (Nutzer 3.12.2026: „die Taschenlampe … leuchtet nur, wenn man vor der Wand steht — in den Raum rein
+// leuchtet man nicht“) zwei Gründe behoben, beide gemessen:
+// - Reichweite: 15 m mit steilem Abklingen (Exponent 1,5) — ab 10 m kam kaum noch Licht an, die Bühne (25 m) war
+//   schwarz, die nahe Wand dagegen grell. Jetzt ../verstecken.js LAMPE: 28 m, Exponent 0,6, etwas weiter offen.
+// - Die Mitte des Saals antwortete gar nicht auf Licht: Kacheln der Tanzfläche, LED-Wand, Leuchtschriften, Neon sind
+//   MeshBasicMaterial (selbstleuchtend — im Dunkeln nur gedimmt), Bühne und Pult Metall (ohne Umgebungsbild wirft
+//   Metall das Licht einer Lampe kaum zurück). Im Dunkeln zeichnen sie deshalb einen beleuchtbaren Ersatz (gleiche
+//   Farbe, gleiches Bild, matt) bzw. weniger metallisch — auch das nur fürs Zeichnen, danach wieder das Original. Die
+//   Programme der Ersätze übersetzt vorbereiten() schon beim Aufbau (sonst stünde das Bild beim Licht-aus).
+import { LAMPE, TAFEL, VERSTECK, dabei, imKegel, laeuft, stand, restSek, uhr, versteckt } from "../verstecken.js";
 import { erreichbar } from "../raeume.js";
 import { ebeneHoch } from "../ebenen.js";
 
 const DUNKEL_BELICHTUNG = 0.1; // so viel Belichtung bleibt, wenn das Licht aus ist
 const HEMI_REST = 0.55; // so viel vom Grundlicht bleibt (mit der Belichtung zusammen gut 5 % — man ahnt Umrisse)
-const LAMPE = { staerke: 46, weit: 15, winkel: 0.34, rand: 0.45, abfall: 1.5 };
+const ERSATZ_AB = 0.8; // ab dieser Dunkelheit zeichnet Selbstleuchtendes seinen beleuchtbaren Ersatz (davor: gedimmt)
+const METALL = { ab: 0.3, faktor: 0.3 }; // im Dunkeln: Metall ab dieser Stärke auf diesen Anteil (wirft Licht zurück)
+const ERSATZ_RIESIG = 60; // so groß (Radius in m) ist Himmel, Stadt, Boden draußen — die bleiben einfach gedimmt
 const FRISCH_S = 2.6; // so lange nach dem letzten Ort zeigt der Browser des Suchers einen Versteckten noch
 const PRUEF_S = 0.1; // so oft prüft der Sucher seinen Lichtkegel
 
@@ -125,7 +137,8 @@ export function baueVerstecken({ scene, root, fuss, low }) {
   lampe.userData.versteckLampe = true;
   scene.add(lampe, lampe.target);
   // der sichtbare Kegel (für alle außer dem Sucher selbst in der Ich-Sicht): zur Spitze hell, nach vorn ausklingend
-  const kegelLang = 8;
+  // (seit Runde 70 länger: die Lampe reicht weiter)
+  const kegelLang = 11;
   const kegelGeo = new THREE.ConeGeometry(Math.tan(LAMPE.winkel * 0.82) * kegelLang, kegelLang, 24, 6, true);
   kegelGeo.translate(0, -kegelLang / 2, 0);
   kegelGeo.rotateX(-Math.PI / 2); // Spitze im Ursprung, öffnet nach +z
@@ -198,10 +211,71 @@ export function baueVerstecken({ scene, root, fuss, low }) {
       leuchten.push(o);
     });
   }
+
+  // ── Beleuchtbarer Ersatz für Selbstleuchtendes (Runde 70, siehe oben) ──
+  // Je Original-Material EIN Ersatz (geteilt wie das Original). Was das Programm bestimmt (Bild, Vertex-Farben, Seiten,
+  // Durchsicht), wird nur beim Anlegen übernommen — ändert es sich am Original, wird der Ersatz neu übersetzt; Farbe,
+  // Deckkraft und Tiefe jedes Bild (die Technik färbt Kacheln im Takt).
+  const ersatz = new WeakMap();
+  const ersatzListe = [];
+  const programmGleich = (e, m) => !!e.map === !!m.map && !!e.alphaMap === !!m.alphaMap && e.vertexColors === m.vertexColors && e.side === m.side && e.transparent === m.transparent && e.alphaTest > 0 === m.alphaTest > 0 && e.fog === m.fog;
+  function ersatzFuer(m) {
+    let e = ersatz.get(m);
+    if (!e) {
+      e = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0 });
+      e.userData.versteckErsatz = true;
+      ersatz.set(m, e);
+      ersatzListe.push(e);
+    }
+    if (!programmGleich(e, m)) {
+      e.vertexColors = m.vertexColors;
+      e.side = m.side;
+      e.transparent = m.transparent;
+      e.fog = m.fog;
+      e.map = m.map;
+      e.alphaMap = m.alphaMap;
+      e.alphaTest = m.alphaTest;
+      e.needsUpdate = true;
+    }
+    e.map = m.map;
+    e.alphaMap = m.alphaMap;
+    e.alphaTest = m.alphaTest;
+    e.color.copy(m.color);
+    e.opacity = m.opacity;
+    e.depthWrite = m.depthWrite;
+    e.depthTest = m.depthTest;
+    e.colorWrite = m.colorWrite;
+    e.polygonOffset = m.polygonOffset;
+    e.polygonOffsetFactor = m.polygonOffsetFactor;
+    e.polygonOffsetUnits = m.polygonOffsetUnits;
+    return e;
+  }
+  // (Himmel, Stadt, Boden draußen: riesige Formen — sie bleiben gedimmt wie bisher, die Lampe reicht nicht hin)
+  const riesig = new WeakMap();
+  function nichtRiesig(o) {
+    let r = riesig.get(o);
+    if (r === undefined) {
+      const g = o.geometry;
+      if (g && !g.boundingSphere) g.computeBoundingSphere?.();
+      o.getWorldScale(a);
+      r = !!g?.boundingSphere && g.boundingSphere.radius * Math.max(Math.abs(a.x), Math.abs(a.y), Math.abs(a.z)) < ERSATZ_RIESIG;
+      riesig.set(o, r);
+    }
+    return r;
+  }
+  // (nur ganz normal gemischte, nicht fast durchsichtige — Lichtflecke und Schein werden addiert und bleiben gedimmt)
+  const beleuchtbar = (o, m) => !!m && m.isMeshBasicMaterial === true && !m.userData.versteckFrei && m.visible !== false && m.blending === THREE.NormalBlending && m.opacity >= 0.25 && o.isMesh && nichtRiesig(o);
+
   const gemerkt = [];
   const dieses = new Set();
+  const getauscht = []; // [Objekt, Original-Material, …] — nach dem Zeichnen zurück
+  const metalle = new Set();
+  const metallWar = []; // [Material, Metallstärke vorher, …] — nach dem Zeichnen zurück
   function vorRender() {
-    gemerkt.length = 0;
+    // (blieb nach einem Fehler beim Zeichnen etwas getauscht oder gedimmt, erst zurück — sonst behielte es das für immer)
+    if (gemerkt.length || getauscht.length || metallWar.length) nachRender();
+    dieses.clear();
+    metalle.clear();
     if (dunkel < 0.002) return;
     // (Selbstleuchtendes auf 0,5 % — linear gerechnet: Nach der Umrechnung für den Bildschirm sind 3 % noch knapp 20 %
     // Helligkeit, die Laserfächer standen damit im Schwarz deutlich da; 0,5 % sind gut 6 %)
@@ -210,12 +284,21 @@ export function baueVerstecken({ scene, root, fuss, low }) {
       gemerkt.push(l, l.intensity);
       l.intensity *= l.isHemisphereLight ? 1 - (1 - HEMI_REST) * dunkel : 1 - dunkel;
     }
-    dieses.clear();
+    const tauschen = dunkel > ERSATZ_AB;
     for (const o of leuchten) {
       const mm = o.material;
       if (Array.isArray(mm)) {
         for (const x of mm) if (selbstLeuchtend(x)) dieses.add(x);
-      } else if (selbstLeuchtend(mm)) dieses.add(mm);
+        continue;
+      }
+      // (der Ersatz nimmt die Farbe des Originals VOR dem Dimmen unten)
+      if (tauschen && beleuchtbar(o, mm)) {
+        getauscht.push(o, mm);
+        o.material = ersatzFuer(mm);
+        continue;
+      }
+      if (selbstLeuchtend(mm)) dieses.add(mm);
+      else if (tauschen && mm.isMeshStandardMaterial && mm.metalness > METALL.ab && !mm.userData.versteckFrei) metalle.add(mm);
     }
     for (const m of dieses) {
       if (m.isShaderMaterial || !m.color) {
@@ -226,8 +309,19 @@ export function baueVerstecken({ scene, root, fuss, low }) {
         m.color.multiplyScalar(k);
       }
     }
+    // Metall: weniger metallisch, damit der Lichtfleck der Lampe darauf zu sehen ist (die Rauheit bleibt)
+    for (const m of metalle) {
+      metallWar.push(m, m.metalness);
+      m.metalness *= METALL.faktor;
+    }
   }
+  let zuletztGetauscht = 0; // (Prüfstand) so viele Objekte zeichneten im letzten Bild ihren Ersatz
   function nachRender() {
+    zuletztGetauscht = getauscht.length / 2;
+    for (let i = 0; i < getauscht.length; i += 2) getauscht[i].material = getauscht[i + 1];
+    getauscht.length = 0;
+    for (let i = 0; i < metallWar.length; i += 2) metallWar[i].metalness = metallWar[i + 1];
+    metallWar.length = 0;
     for (let i = 0; i < gemerkt.length; ) {
       const o = gemerkt[i];
       if (o.isLight) {
@@ -541,9 +635,23 @@ export function baueVerstecken({ scene, root, fuss, low }) {
     scene.add(probe);
     const waren = [...schilder, kegel, kopf].map((o) => [o, o.visible]);
     for (const [o] of waren) o.visible = true;
-    renderer.compileAsync(scene, camera)?.catch?.(() => {});
-    for (const [o, war] of waren) o.visible = war;
-    scene.remove(probe);
+    // (Runde 70: dazu die beleuchtbaren Ersätze — einmal alle eintauschen, übersetzen lassen, gleich wieder zurück;
+    // das Übersetzen wird beim Aufruf angestoßen, das Tauschen danach ändert nichts mehr daran)
+    sammeln();
+    const paare = [];
+    for (const o of leuchten) {
+      const m = o.material;
+      if (Array.isArray(m) || !beleuchtbar(o, m)) continue;
+      paare.push(o, m);
+      o.material = ersatzFuer(m);
+    }
+    try {
+      renderer.compileAsync(scene, camera)?.catch?.(() => {});
+    } finally {
+      for (let i = 0; i < paare.length; i += 2) paare[i].material = paare[i + 1];
+      for (const [o, war] of waren) o.visible = war;
+      scene.remove(probe);
+    }
   }
 
   function dispose() {
@@ -556,6 +664,7 @@ export function baueVerstecken({ scene, root, fuss, low }) {
     scene.remove(lampe, lampe.target, kegel, kopf);
     root.remove(gruppe);
     for (const x of weg) x.dispose?.();
+    for (const e of ersatzListe) e.dispose();
   }
 
   return {
@@ -577,7 +686,12 @@ export function baueVerstecken({ scene, root, fuss, low }) {
     /** Spielt id gerade mit (sucht oder versteckt)? Dann leuchtet an ihm nichts (Leuchtstäbe, Aura, Spuren …). */
     // (nur im Bild der Mitspielenden: alle anderen sehen Leuchtstäbe, Aura und Spuren wie immer)
     leise: (id) => dabei(v, ich) && (id === v.sucher || versteckt(v, id)),
+    /**
+     * Ist id gerade versteckt (Runde läuft, noch nicht gefunden)? Für alle gleich, auch wer nicht mitspielt — so sieht
+     * jeder Browser einen Versteckten im Bällebad gleich tief (Runde 73: abtauchen geht dann nicht).
+     */
+    versteckt: (id) => versteckt(v, id),
     /** Prüfstand: Stand der Lampe und wie lange jemand schon im Kegel steht. */
-    _info: () => ({ dunkel, dabei: dabei(v, ich), ringe: ringe.filter((r) => r.visible).length, kegel: kegel.visible, schilder: schilder.filter((s) => s.visible).length, lampe: lampe.intensity, lampePos: lampe.position.toArray().map((x) => Math.round(x * 100) / 100), treffer: Object.fromEntries(treffer), zeigt: [...zeigt], alter: Object.fromEntries([...zuletzt].map(([id, z]) => [id, Math.round((performance.now() - z.t) / 100) / 10])), lichter: lichter.length, leuchten: leuchten.length, low }),
+    _info: () => ({ dunkel, dabei: dabei(v, ich), ringe: ringe.filter((r) => r.visible).length, kegel: kegel.visible, schilder: schilder.filter((s) => s.visible).length, lampe: lampe.intensity, lampePos: lampe.position.toArray().map((x) => Math.round(x * 100) / 100), treffer: Object.fromEntries(treffer), zeigt: [...zeigt], alter: Object.fromEntries([...zuletzt].map(([id, z]) => [id, Math.round((performance.now() - z.t) / 100) / 10])), lichter: lichter.length, leuchten: leuchten.length, low, ersatz: ersatzListe.length, getauscht: zuletztGetauscht, metalle: metalle.size }),
   };
 }

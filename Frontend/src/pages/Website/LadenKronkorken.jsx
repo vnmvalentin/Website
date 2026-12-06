@@ -5,7 +5,7 @@
 //
 // KronkorkenVerlauf zeigt die letzten Buchungen; derselbe Baustein steht im Profil (KronkorkenProfil.jsx).
 import { Link } from "react-router-dom";
-import { Award, Check, Gamepad2, Gift, Music } from "lucide-react";
+import { Award, Check, Gamepad2, Gift, Martini, Music } from "lucide-react";
 import { Button } from "../../components/ui";
 import { KronkorkenBetrag, KronkorkenIcon } from "../../components/Kronkorken.jsx";
 import { formatKk } from "../../config/kronkorken.js";
@@ -18,6 +18,7 @@ const WEGE = [
   { key: "spielen", icon: Gamepad2 },
   { key: "abzeichen", icon: Award },
   { key: "zeit", icon: Music },
+  { key: "trinkgeld", icon: Martini },
   { key: "start", icon: Gift },
 ];
 
@@ -169,6 +170,7 @@ export default function LadenKronkorken({ konto, stand, daten, regeln, gruppen, 
                   <ul className="mt-1 divide-y divide-white/5">
                     <HeuteZeile titel={kk.heuteSpielen} wert={daten.heute.xp} lang={lang} t={t} />
                     <HeuteZeile titel={kk.heuteZeit} wert={daten.heute.zeit} lang={lang} t={t} />
+                    {daten.heute.trinkgeld && <HeuteZeile titel={kk.heuteTrinkgeld} wert={daten.heute.trinkgeld} lang={lang} t={t} />}
                   </ul>
                 </div>
               )}

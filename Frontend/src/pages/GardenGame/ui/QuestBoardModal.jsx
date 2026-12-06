@@ -17,11 +17,21 @@ import React, { useEffect, useState } from 'react';
 import { CalendarDays } from 'lucide-react';
 import { TimerTag } from './gardenUi';
 import { StandFenster, StandReiter, Zettel, Fortschritt, Belohnung, KaufKnopf, NebenKnopfHolz } from './laden/Marktstand';
+import PixelFxBild from '../../../utils/pixelfx/PixelFxBild';
+import * as erledigtBand from '../../../utils/pixelfx/fx/ui/quest-complete.js';
 import WettbewerbAnsicht from './WettbewerbAnsicht';
 import SaisonzieleAnsicht from './SaisonzieleAnsicht';
 import { HudIcon } from './gameIcons';
 import { ItemIcon } from './ItemIcon';
 import { hydrateHarvestedItem } from '../engine/PlantSystem';
+
+// Band nach dem Abgeben (pixelfx „quest complete“): Text und Bandfarbe je Brett. Die Pixelschrift kennt keine
+// Umlaute — daher GESCHAFFT statt ERFÜLLT. Längere Texte rutschen unter das Siegel rechts.
+const FEIER = {
+    mission: { text: "GESCHAFFT!" },
+    haendler: { text: "GELIEFERT!", ribbon: ["#060e1e", "#0f2344", "#1a3c70", "#24569e", "#3474c8", "#5c9ae0", "#a8ccf4"] },
+    erntefest: { text: "GESCHAFFT!", ribbon: ["#1e0c04", "#45200a", "#7a3a10", "#ad5a18", "#d87e26", "#f2a44a", "#ffd49a"] },
+};
 
 // Tage mit rein, sonst zeigte der Wochen-Reset bis zu "167h 59m" — kein
 // Mensch überschlägt daraus schnell "fast eine Woche".
@@ -244,6 +254,8 @@ export default function QuestBoardModal({ offen, modus = "brett", onClose, onBac
     const [brettTab, setTab] = useState("taeglich");
     const tab = modus === "haendler" || modus === "erntefest" ? modus : brettTab;
     const [laufendeId, setLaufendeId] = useState(null);
+    // Das Band nach einer erfolgreichen Abgabe; nr startet es bei jeder Abgabe neu
+    const [feier, setFeier] = useState(null);
     const plaetze = daten?.auftraege?.plaetze || [];
 
     // Eine Pause, die abläuft, während das Brett offen ist, soll ihren neuen
@@ -273,14 +285,20 @@ export default function QuestBoardModal({ offen, modus = "brett", onClose, onBac
         ...(ladeSaisonziele ? [{ key: "jahreszeit", label: "Jahreszeit", icon: HudIcon.sun }] : []),
     ];
 
-    const mitSperre = (fn) => async (id) => {
+    // feierArt: welches Band nach Erfolg (FEIER) — die Aktionen geben true zurück, wenn der Server zugestimmt hat
+    const mitSperre = (fn, feierArt) => async (id) => {
         if (laufendeId || !fn) return;
         setLaufendeId(id);
-        try { await fn(id); } finally { setLaufendeId(null); }
+        try {
+            const ok = await fn(id);
+            if (ok === true && FEIER[feierArt]) setFeier((f) => ({ nr: (f?.nr || 0) + 1, ...FEIER[feierArt] }));
+        } finally { setLaufendeId(null); }
     };
-    const abholenMitSperre = mitSperre(onAbholen);
+    const abholenMitSperre = mitSperre(onAbholen, "mission");
+    const bandMassstab = typeof window !== "undefined" && window.innerWidth < 700 ? 2 : 3;
 
     return (
+        <>
         <StandFenster
             titel={modus === "haendler" ? "Händler" : modus === "erntefest" ? "Erntefest" : "Missionsbrett"}
             untertitel={modus === "haendler" ? "Liefere, was er sucht — er zahlt mehr als der Markt"
@@ -294,8 +312,9 @@ export default function QuestBoardModal({ offen, modus = "brett", onClose, onBac
                     label={formatCountdown((naechsteAb || 0) - Date.now())}
                 />
             )}
-            onClose={onClose}
-            onBack={onBack}
+            // Beim Schließen ein laufendes Band mitnehmen, sonst spielte es beim nächsten Öffnen noch einmal
+            onClose={() => { setFeier(null); onClose?.(); }}
+            onBack={onBack ? () => { setFeier(null); onBack(); } : undefined}
             reiter={modus === "brett" ? (
                 <StandReiter aktiv={tab} onWaehlen={setTab} reiter={tabs.map((t) => ({ key: t.key, label: t.label, anzahl: t.count }))} />
             ) : null}
@@ -308,7 +327,7 @@ export default function QuestBoardModal({ offen, modus = "brett", onClose, onBac
                 <ErntefestAnsicht
                     fest={daten?.erntefest}
                     busy={laufendeId === "erntefest"}
-                    onAbholen={() => mitSperre(onErntefestAbholen)("erntefest")}
+                    onAbholen={() => mitSperre(onErntefestAbholen, "erntefest")("erntefest")}
                 />
             ) : tab === "haendler" ? (
                 <div className="mt-3 grid gap-4 md:grid-cols-2">
@@ -320,7 +339,7 @@ export default function QuestBoardModal({ offen, modus = "brett", onClose, onBac
                             key={p.id}
                             auftrag={p}
                             rucksack={rucksack}
-                            onLiefern={mitSperre(onLiefern)}
+                            onLiefern={mitSperre(onLiefern, "haendler")}
                             onAblehnen={mitSperre(onAblehnen)}
                             busy={laufendeId === p.id}
                         />
@@ -338,5 +357,18 @@ export default function QuestBoardModal({ offen, modus = "brett", onClose, onBac
                 </div>
             )}
         </StandFenster>
+        {feier && (
+            <div className="pointer-events-none absolute inset-x-0 top-[12%] z-[60] flex justify-center" aria-live="polite">
+                <PixelFxBild
+                    key={feier.nr}
+                    effekt={erledigtBand}
+                    optionen={feier.ribbon ? { text: feier.text, ribbon: feier.ribbon } : { text: feier.text }}
+                    massstab={bandMassstab}
+                    beschreibung={feier.text}
+                    onFertig={() => setFeier((f) => (f?.nr === feier.nr ? null : f))}
+                />
+            </div>
+        )}
+        </>
     );
 }

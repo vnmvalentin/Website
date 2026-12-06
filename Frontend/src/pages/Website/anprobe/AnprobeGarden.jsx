@@ -33,7 +33,8 @@ function Katze({ src }) {
 function Tiere({ thema }) {
   const [schritt, setSchritt] = useState(1);
   useEffect(() => {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return undefined;
+    // Die Farm-Tiere laufen wie im Spiel immer (04.12.); nur die eigene Wahl „Bewegung reduzieren: Immer" hält sie an
+    if (document.documentElement?.dataset?.bewegung === "reduziert") return undefined;
     const t = setInterval(() => setSchritt((s) => (s === 1 ? 2 : 1)), 320);
     return () => clearInterval(t);
   }, []);

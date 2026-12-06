@@ -12,7 +12,9 @@
 
 const PARTY = "party"; // person.raum muss so heißen (keller.js setzt es für alle: der ganze Saal ist der Partykeller)
 const WUNSCH_MAX = 12; // so viele offene Wünsche von Gästen
-const LISTE_MAX = 100; // so lang wird die Playlist höchstens (Wünsche und Lieder des DJs zusammen)
+// so lang wird die Playlist höchstens (Wünsche und Lieder des DJs zusammen). Seit 4.12.2026 200 statt 100 (Nutzer:
+// „können wir 200 lieder in die dj queue erlauben?“) — so passt eine ganze YouTube-Playlist (VIELE_MAX) hinein.
+const LISTE_MAX = 200;
 const VIELE_MAX = 200; // so viele Lieder nimmt „viele auf einmal“ höchstens entgegen (eine YouTube-Playlist, ein Ordner)
 const BLENDE_MAX = 12; // Übergang: so viele Sekunden laufen zwei Lieder höchstens übereinander
 // Übergang: so lange vor dem ersten Ton bekommt jeder Browser Bescheid, damit das nächste Lied schon geladen ist
@@ -49,6 +51,9 @@ const EIGEN_VORGABE = ["#ff3f9e", "#19d3c5"]; // die zwei Farben der Stimmung �
 const FARBWERT = /^#[0-9a-f]{6}$/;
 const STROBO_STUFEN = 4; // 0 aus, 1 langsam, 2 mittel, 3 schnell (im Takt; im Frontend höchstens 5 Blitze je Sekunde)
 const TITEL_MAX = 80;
+// Lied-Verlauf (Runde 85, Nutzer 4.12.2026: „Was lief gerade?“): so viele gestartete Lieder merkt sich der Saal. Das
+// Tablet holt sie nur auf Anfrage (pk:verlauf) — im Pult-Stand, der bei jeder Aktion an alle geht, stehen sie nicht.
+const VERLAUF_MAX = 20;
 const SPUL_MAX = 12 * 3600;
 // DJ-Schlange (seit 26.11.2026): Wer auflegen will, während schon jemand am Pult steht, stellt sich an. Nach
 // DJ_LIEDER Liedern ist der Nächste dran — aber nur, wenn jemand wartet; sonst legt der DJ einfach weiter auf.
@@ -108,6 +113,10 @@ const WUNSCH_ORTE = ["ende", "naechstes", "zufall"];
 //   abwechselnd DJ und Publikum, beim Fliegen die Drohne · "dj" · "menge" (Blick von der Bühne aufs Publikum) ·
 //   "drohne" (kreist über der Tanzfläche). Die Browser rechnen das Bild selbst (Frontend scene/kamera.js).
 const KAMERAS = ["auto", "dj", "menge", "drohne"];
+// pultLook (seit 3.12.2026, Nutzer wählte aus der Ideenliste „Pult-Looks in Gold, Holz oder Neon · VIP“): wie das Pult
+//   aussieht, solange dieser DJ auflegt. Nur mit VIP-Pass (der Betreiber auch); ein neuer DJ beginnt wieder bei
+//   "standard" — sein Browser schickt die eigene, gemerkte Wahl von selbst (Frontend prefs.js). Frontend: technik.js.
+const PULT_LOOKS = ["standard", "gold", "holz", "neon"];
 
 /** Stelle für einen neuen Wunsch in der Playlist (0 = als Nächstes). zufall: Zahl in [0, 1). */
 function wunschStelle(p, zufall) {
@@ -161,6 +170,7 @@ function neueParty() {
     wunschJe: 0,
     wunschOrt: "ende",
     kamera: "auto", // Kamera-Leinwand (KAMERAS) — bleibt beim Wechsel des DJs stehen
+    pultLook: "standard", // Aussehen des Pults (PULT_LOOKS) — gilt nur für den DJ, der es gewählt hat
     lichtshow: null, // { nr, schritte, i, bei }: Lichtshow des DJs für das laufende Lied (Aktion „show“)
     // Abstimmungen: skip gilt für ein Lied (nr), kick für einen DJ; ids = wer dafür ist. abgewaehlt: { [ID]: bis }
     stimmen: { skip: { nr: null, ids: [] }, kick: { dj: null, ids: [] } },
@@ -179,6 +189,7 @@ function neueParty() {
     // null = Stille) läuft ab ziel.startAt leise mit und ist um `um` allein zu hören
     wechsel: null,
     nr: 0, // zählt gestartete Videos (Meldungen „Titel“ und „Ende“ gelten nur für das laufende)
+    verlauf: [], // gestartete Lieder, das neueste hinten: [{ id, nr, titel, von, um }] (höchstens VERLAUF_MAX)
     gesperrt: {}, // Lieder, die YouTube nicht eingebettet abspielt: { [Video-ID]: Fehler des Players } (höchstens GESPERRT_MAX)
     rev: 0, // zählt jede Änderung: der Browser nimmt immer den Stand mit der höheren Zahl
     effektAb: 0,
@@ -191,10 +202,20 @@ function stelle(video, jetzt) {
   return video.pauseBei !== null ? video.pauseBei : Math.max(0, (jetzt - video.startAt) / 1000);
 }
 
+/** Ein gestartetes Lied in den Verlauf (Säle von vor Runde 85 haben noch keinen). */
+function merkeLied(p, lied, jetzt) {
+  if (!Array.isArray(p.verlauf)) p.verlauf = [];
+  p.verlauf.push({ id: lied.id, nr: lied.nr, titel: lied.titel || "", von: typeof lied.von === "string" ? lied.von : "", um: jetzt });
+  if (p.verlauf.length > VERLAUF_MAX) p.verlauf.splice(0, p.verlauf.length - VERLAUF_MAX);
+}
+/** Der Verlauf für das Tablet: das neueste zuerst. */
+const verlaufFuer = (p) => (Array.isArray(p.verlauf) ? p.verlauf.slice().reverse().map((l) => ({ ...l })) : []);
+
 function starte(p, id, von, titel, jetzt) {
   p.nr += 1;
   if (p.dj !== null) p.djLieder += 1;
   p.video = { id, nr: p.nr, von, titel: titel || "", startAt: jetzt, pauseBei: null };
+  merkeLied(p, p.video, jetzt);
   // der mitgetippte Schlag gehörte zum alten Lied; nur ein fest eingestellter Takt läuft weiter
   if (!p.taktFest) p.taktAb = null;
 }
@@ -258,6 +279,7 @@ function wechsle(p, ziel, jetzt) {
       p.nr += 1;
       if (p.dj !== null) p.djLieder += 1;
       neu = { id: ziel.id, von: ziel.von, titel: ziel.titel || "", nr: p.nr, startAt: jetzt + VORLAUF_MS };
+      merkeLied(p, neu, jetzt + VORLAUF_MS);
     }
     p.wechsel = { ab: jetzt, um: jetzt + VORLAUF_MS + p.blende * 1000, ziel: neu };
     return;
@@ -312,14 +334,13 @@ function naechsterDj(p, leute) {
 }
 
 /**
- * Das Pult geht an den Nächsten aus der Schlange (null: niemand wartet — dann ändert sich nichts). Was der alte DJ
- * selbst in die Playlist gelegt hat, geht mit ihm; Wünsche der Gäste bleiben. Die vorgemerkten Lieder des neuen DJs
- * stehen danach vorn in der Playlist.
+ * Das Pult geht an den Nächsten aus der Schlange (null: niemand wartet — dann ändert sich nichts). Die Playlist bleibt
+ * ganz (Runde 76, Nutzer: „Beim Wechsel vom DJ die übrigen Lieder immer übernehmen“ — bis dahin gingen die Lieder, die
+ * der alte DJ selbst eingereiht hatte, mit ihm). Die vorgemerkten Lieder des neuen DJs stehen danach vorn.
  */
 function uebergib(p, leute) {
   const neu = naechsterDj(p, leute);
   if (!neu) return null;
-  p.wuensche = p.wuensche.filter((w) => w.wunsch);
   trittAn(p, neu);
   return neu;
 }
@@ -341,6 +362,7 @@ function trittAn(p, neu) {
   p.schlange = p.schlange.filter((id) => id !== neu.id);
   p.dj = neu.id;
   p.djLieder = 0;
+  p.pultLook = "standard"; // (der Look gehört dem DJ, der ihn gewählt hat)
   const da = new Set(p.wuensche.map((w) => w.id));
   if (p.video) da.add(p.video.id);
   const set = (p.vor[neu.id] || []).filter((l) => !da.has(l.id)).map((l) => ({ id: l.id, von: neu.name, titel: l.titel, wunsch: false }));
@@ -578,6 +600,9 @@ function aktion(p, person, leute, daten, jetzt, zufall = Math.random) {
   if (art === "titel") {
     const t = sauber(daten.titel);
     if (!t) return { ok: true, still: true };
+    // (der Verlauf bekommt den Titel mit, sobald ihn ein Browser kennt)
+    const imVerlauf = Array.isArray(p.verlauf) ? p.verlauf.find((l) => l.nr === daten.nr && !l.titel) : null;
+    if (imVerlauf) imVerlauf.titel = t;
     if (p.video && daten.nr === p.video.nr && !p.video.titel) {
       p.video.titel = t;
       return fertig();
@@ -682,6 +707,15 @@ function aktion(p, person, leute, daten, jetzt, zufall = Math.random) {
   const nein = nurDj();
   if (nein) return nein;
 
+  // Pult-Look: nur der DJ selbst, Gold/Holz/Neon nur mit VIP-Pass (der Betreiber auch); zurück auf „standard“ darf jeder DJ
+  if (art === "pultlook") {
+    if (!PULT_LOOKS.includes(daten.look)) return { ok: false, error: "Ungültiger Wert." };
+    if (daten.look !== "standard" && !person.vip && !person.admin) return { ok: false, error: "Pult-Looks gibt es mit dem VIP-Pass." };
+    if (daten.look === p.pultLook) return { ok: true, still: true };
+    p.pultLook = daten.look;
+    return fertig();
+  }
+
   // Fünf Lieder gespielt und jemand wartet: Ein weiteres startet der DJ nicht mehr. Läuft noch eins, bleibt es dabei
   // (mit „Weiter“ übergibt er sofort); läuft nichts mehr, geht das Pult jetzt über.
   const startet = art === "video" || art === "wunschSpielen" || ((art === "liste" || art === "listeViele") && !p.video && !p.wechsel);
@@ -768,6 +802,14 @@ function aktion(p, person, leute, daten, jetzt, zufall = Math.random) {
   }
   // Playlist mischen (seit 30.11.2026, wie oben): Die Lieder des DJs tauschen ihre Plätze; Wünsche der Gäste bleiben,
   // wo sie stehen — wohin ein Wunsch kommt, hat der DJ eingestellt und dem Gast gesagt (wunschOrt).
+  // Playlist leeren (Runde 76, Nutzer: „als aktiver DJ die komplette Queue leeren können“): alles, auch Wünsche der
+  // Gäste und die, die noch auf das Okay warten. Was gerade läuft (oder überblendet wird), spielt zu Ende.
+  if (art === "leeren") {
+    const n = p.wuensche.length;
+    if (!n) return { ok: true, still: true };
+    p.wuensche = [];
+    return fertig({ hinweis: `${person.name} leert die Playlist (${n === 1 ? "ein Lied" : `${n} Lieder`}).` });
+  }
   if (art === "mischen") {
     const plaetze = [];
     p.wuensche.forEach((w, i) => {
@@ -1080,6 +1122,8 @@ function sicht(p, leute, jetzt = Date.now()) {
     laut: p.laut, rauch: p.rauch, strobo: p.strobo, tempo: p.tempo, farbe: p.farbe, eigen: [...p.eigen],
     wunschAn: p.wunschAn, wunschAuto: p.wunschAuto, wunschJe: p.wunschJe, wunschOrt: p.wunschOrt,
     kamera: p.kamera,
+    // (ohne DJ am Pult immer das normale Pult; Säle von vor Runde 69 kennen das Feld nicht)
+    pultLook: dj ? p.pultLook || "standard" : "standard",
     // Lichtshow des DJs für dieses Lied: wie viele Schritte (null = keine)
     lichtshow: showSpur(p) ? { nr: p.lichtshow.nr, schritte: p.lichtshow.schritte.length } : null,
     // Abstimmungen (Runde 47): wie viele dafür sind und wie viele es braucht (wer, bleibt beim Server)
@@ -1119,4 +1163,4 @@ function sicht(p, leute, jetzt = Date.now()) {
   };
 }
 
-module.exports = { SHOW_MAX, sauberShow, showFaellig, showNaechster, DJ_WEG_MS, STIMMEN_ANTEIL, STIMMEN_MIN, ABGEWAEHLT_MS, stimmenNoetig, DJ_LIEDER, SCHLANGE_MAX, WUNSCH_JE_MAX, WUNSCH_ORTE, KAMERAS, PARTY, neueParty, aktion, verlaesst, sicht, videoId, stelle, anhalten, fortsetzen, wechselFaellig, dropFaellig, dropUm, WUERFEL_MAX_MS, WUERFEL_AUF_MS, FLUG_MS, FLUG_AUF_MS, FLUG_MAX_MS, FLUG_ENDE_MS, DROP_VORLAUF_MS, DROP_PAUSE_MS, STERNE_MS, LISTE_MAX, VIELE_MAX, WUNSCH_MAX, EFFEKTE, FARBEN, STROBO_STUFEN, BLENDE_MAX, VORLAUF_MS };
+module.exports = { VERLAUF_MAX, verlaufFuer, SHOW_MAX, sauberShow, showFaellig, showNaechster, DJ_WEG_MS, STIMMEN_ANTEIL, STIMMEN_MIN, ABGEWAEHLT_MS, stimmenNoetig, DJ_LIEDER, SCHLANGE_MAX, WUNSCH_JE_MAX, WUNSCH_ORTE, KAMERAS, PULT_LOOKS, PARTY, neueParty, aktion, verlaesst, sicht, videoId, stelle, anhalten, fortsetzen, wechselFaellig, dropFaellig, dropUm, WUERFEL_MAX_MS, WUERFEL_AUF_MS, FLUG_MS, FLUG_AUF_MS, FLUG_MAX_MS, FLUG_ENDE_MS, DROP_VORLAUF_MS, DROP_PAUSE_MS, STERNE_MS, LISTE_MAX, VIELE_MAX, WUNSCH_MAX, EFFEKTE, FARBEN, STROBO_STUFEN, BLENDE_MAX, VORLAUF_MS };

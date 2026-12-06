@@ -54,8 +54,8 @@ import arena31 from '../../../assets/clashRoyale/arenas/arena31.webp';
 import arena32 from '../../../assets/clashRoyale/arenas/arena32.webp';
 
 // Aufsteigend sortiert nach min-Trophäen — arenaIconForTrophies() sucht rückwärts den ersten
-// Eintrag, dessen min <= trophies ist.
-const ARENAS = [
+// Eintrag, dessen min <= trophies ist. Exportiert für den Trophäenpfad von Royallion (clash/royallion/TrophyRoad.jsx).
+export const ARENAS = [
   { min: 0, name: 'Goblin Stadium', icon: arena1 },
   { min: 300, name: 'Bone Pit', icon: arena2 },
   { min: 600, name: 'Barbarian Bowl', icon: arena3 },

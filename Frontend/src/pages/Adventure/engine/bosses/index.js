@@ -5,6 +5,7 @@ import { enemyHpMult, enemyDmgMult } from "../difficulty.js";
 import { bossFrame } from "./common.js";
 import { ascBossHp } from "../ascension.js";
 import { twBossHp } from "../twists.js";
+import { pixel } from "../fx.js";
 import * as necromancer from "./necromancer.js";
 import * as slimeKing from "./slimeKing.js";
 import * as spiderQueen from "./spiderQueen.js";
@@ -37,6 +38,8 @@ export function spawnBoss(g, id, x, y) {
   if (beh.onPhase2) e.onPhase2 = beh.onPhase2;
   // Thunderwing fliegt von oben ein
   if (id === "thunderwing") { e.jumpH = 700; e.airborne = true; }
+  // Alle anderen stehen in einem aufreißenden Bodenportal (render/pixelFx.js); groß genug für den Boss darüber
+  else pixel(g, "portal", x, y, 3.85, { gross: Math.max(1.6, def.r / 38), r: def.r });
   g.enemies.push(e);
   g.boss = e;
   return e;

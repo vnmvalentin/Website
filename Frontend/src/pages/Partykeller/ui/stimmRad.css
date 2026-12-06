@@ -1,0 +1,54 @@
+/* ui/stimmRad.css — das Stimm-Rad (ui/StimmRad.jsx, Runde 86). Baut auf dem Rad der Tänze auf (.sa-rad, .sa-rad-feld,
+   .pk-tanz-ring, .pk-tanz-kasten in Spieleabend/ui/theme.css); Farbe ist das Grün der App „Sprachchat“. Flach: kein
+   Verlauf, kein Leuchten. */
+.sa-rad.pk-stimmrad { background: rgb(12 9 10 / 0.3); }
+
+/* (position ausdrücklich: Felder mit VIP-Band bekämen sonst über :has(> .pk-vipband) „relative“ und fielen aus dem Kreis) */
+.sa-rad-feld.pk-stimm-feld { position: absolute; width: 124px; height: 84px; gap: 6px; border-radius: 14px; font-size: 14px; background: rgb(22 17 19 / 0.94); transition: background-color 90ms, color 90ms, border-color 90ms, scale 90ms; }
+/* die Taste oben links (oben rechts sitzt das VIP-Band) */
+.sa-rad-feld.pk-stimm-feld kbd { right: auto; left: 8px; top: 5px; font-size: 12px; font-weight: 800; }
+.sa-rad-feld.pk-stimm-feld:hover, .sa-rad-feld.pk-stimm-feld:focus-visible { background: #2fb873; border-color: #2fb873; color: #06140c; scale: 1.06; }
+.sa-rad-feld.pk-stimm-feld:hover kbd, .sa-rad-feld.pk-stimm-feld:focus-visible kbd { color: rgb(6 20 12 / 0.6); }
+.sa-rad-feld.pk-stimm-feld.pk-stimm-an { border: 2px solid #2fb873; color: #7fe0ad; }
+.sa-rad-feld.pk-stimm-feld.pk-stimm-an:hover { color: #06140c; }
+/* ohne Pass: gedämpft, bleibt anklickbar (öffnet die App „VIP“); beim Drüberfahren gold statt grün */
+.sa-rad-feld.pk-stimm-feld.pk-vipzu > :not(.pk-vipband) { opacity: 0.5; }
+.sa-rad-feld.pk-stimm-feld.pk-vipzu:hover, .sa-rad-feld.pk-stimm-feld.pk-vipzu:focus-visible { background: rgb(233 185 58 / 0.2); border-color: #e9b93a; color: var(--sa-text); }
+.sa-rad-feld.pk-stimm-feld.pk-vipzu:hover > :not(.pk-vipband) { opacity: 0.8; }
+
+/* Mitte: der gewählte Effekt oder der unter dem Zeiger */
+.pk-stimm-mitte {
+  position: absolute; left: 0; top: 0; translate: -50% -50%; width: 236px; min-height: 150px; padding: 14px 16px;
+  display: grid; justify-items: center; align-content: center; gap: 4px; text-align: center;
+  border-radius: 18px; background: rgb(22 17 19 / 0.94); border: 1px solid var(--sa-line-2); pointer-events: none;
+}
+.pk-stimm-mitte > svg { color: #2fb873; margin-bottom: 2px; }
+.pk-stimm-mitte.zu > svg { color: #e9b93a; }
+.pk-stimm-mitte b { font-size: 19px; font-weight: 800; line-height: 1.15; }
+.pk-stimm-mitte span { font-size: 13px; line-height: 1.35; color: var(--sa-dim); }
+.pk-stimm-mitte small { margin-top: 4px; font-size: 12px; font-weight: 700; color: var(--sa-faint); }
+
+/* unter dem Rad: Selbst anhören, Sprachchat an, VIP */
+.pk-stimm-fuss { position: absolute; left: 0; top: 232px; translate: -50% 0; display: grid; justify-items: center; gap: 6px; width: max-content; max-width: 460px; padding: 10px 16px; border-radius: 12px; background: rgb(22 17 19 / 0.94); border: 1px solid var(--sa-line-2); text-align: center; }
+.pk-stimm-fuss small { font-size: 12px; line-height: 1.35; color: var(--sa-dim); }
+.pk-stimm-vip { background: #e9b93a; border-color: #e9b93a; color: #1c1403; }
+.pk-stimm-vip:hover { background: #f2c24a; border-color: #f2c24a; color: #1c1403; }
+.pk-stimm-tasten { position: absolute; left: 0; top: -250px; translate: -50% 0; margin: 0; width: max-content; padding: 4px 10px; border-radius: 99px; background: rgb(22 17 19 / 0.86); font-size: 12px; color: var(--sa-dim); }
+.pk-stimm-tasten kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 4px; background: var(--sa-cream); color: var(--sa-ink); font: 800 12px var(--sa-font); }
+
+/* am Handy: Kasten mit drei Spalten */
+.pk-stimm-kasten { width: min(420px, calc(100% - 16px)); }
+.pk-stimm-titel { font-size: 16px; font-weight: 800; }
+.pk-stimm-gitter { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%; }
+.pk-stimm-kasten .sa-rad-feld.pk-stimm-feld { position: relative; width: auto; height: 66px; font-size: 13px; transform: none; }
+.pk-stimm-kasten .sa-rad-feld.pk-stimm-feld:hover { scale: 1; }
+.pk-stimm-satz { display: grid; gap: 2px; margin: 0; font-size: 13px; line-height: 1.35; text-align: center; color: var(--sa-dim); }
+.pk-stimm-satz b { color: var(--sa-text); }
+.pk-stimm-satz small { font-size: 12px; font-weight: 700; color: var(--sa-faint); }
+.pk-stimm-kasten .pk-stimm-fuss { position: static; translate: none; width: auto; max-width: none; padding: 0; border: 0; background: none; }
+
+/* kleine Fenster am Rechner: das Rad etwas enger (wie die Tänze unter 640 px) */
+@media (max-height: 640px) {
+  .sa-rad-feld.pk-stimm-feld { width: 112px; height: 72px; }
+  .pk-stimm-mitte { min-height: 128px; }
+}

@@ -4,6 +4,9 @@
 // Zielen und Bestenliste, Bühne, Treppe, Tor und Kasse am Riesenrad und seine offenen Gondeln (sie fahren nach der
 // Serverzeit — ../festwiese.js gondelOrt). Dazu weiter die Wiese am Trichter der Achterbahn (Gras statt des schwarzen
 // Stadtbodens, Runde 59).
+// Seit 3.12.2026 (Nutzer): LED-Tanzfläche vor den Boxen im Takt des Saals, der Bildschirm zeigt das Kamerabild aus dem
+// Saal (scene/kamera3d.js) mit Lied und DJ in einer Zeile darunter, Absperrgitter ums Riesenrad, mehr Deko
+// (Wimpelketten, Strohballen, Feuerkörbe, Lichterbäume, Klohäuschen, Ballonwagen, Trampelpfade im Gras).
 //
 // Keine Lichter (ihre Zahl bestimmt die Shader, docs/ARBEITSWEISE-SPIELE.md): Alles leuchtet selbst, das Licht auf dem
 // Boden ist in die Farben der Wiese eingerechnet. Festes je Material verschmolzen, Gleiches als InstancedMesh.
@@ -18,10 +21,12 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { schrift } from "./aussen3d.js";
+import { kamerabildAuf } from "./kamera3d.js";
 import { verschmelze } from "./verschmelzen.js";
 import { MASTEN, RIESENRAD, TRICHTER_KUGEL, WIESE, WIESE_BODEN, ZELTE } from "../feld.js";
-import { BIERSTAND, BIERTISCHE, BUDE, BUDEN, BUEHNE, GASSE_MASTEN, LICHTERKETTE_MASTEN, RAD_BUEHNE, RAD_FAHRT, SCHIESSBUDE, WEG_MASTEN, ZAUN, gondelOrt, zielOrt } from "../festwiese.js";
+import { BALLEN, BALLONWAGEN, BIERSTAND, BIERTISCHE, BUDE, BUDEN, BUEHNE, DIXI, DIXIS, FEUERKOERBE, GASSE_MASTEN, LICHTBAEUME, LICHTERKETTE_MASTEN, RAD_BUEHNE, RAD_FAHRT, SCHIESSBUDE, STROHBALLEN, WEG_MASTEN, WIESE_TANZ, WIMPEL, ZAUN, gondelOrt, radZaunLinien, zielOrt } from "../festwiese.js";
 import { STADT_BODEN } from "../achterbahn.js";
+import { NOTAUSGANG } from "../aussen.js";
 
 const B0 = STADT_BODEN; // Boden der Stadt (dort liegt die ferne Wiese am Trichter)
 const DICK = 0.08; // Dicke der Zaunbretter
@@ -179,14 +184,41 @@ export function baueFestwiese({ g, low = false }) {
         { x: R.x, z: R.z + 3, r: 19, c: [1.0, 0.84, 0.62], s: 0.6 },
         { x: T.x, z: T.z, r: 6, c: [1.0, 0.9, 0.7], s: 0.5 },
         { x: Z.wx0, z: (Z.wz0 + Z.wz1) / 2, r: 8, c: [1.0, 0.5, 0.8], s: 0.7 },
+        // (3.12.2026) Schein der Tanzfläche, Feuer in den Körben, Lichter in den Bäumen
+        { x: (WIESE_TANZ.x0 + WIESE_TANZ.x1) / 2, z: (WIESE_TANZ.z0 + WIESE_TANZ.z1) / 2, r: 11, c: [0.75, 0.5, 1.0], s: 0.4 },
+        ...FEUERKOERBE.map((f) => ({ x: f.x, z: f.z, r: 6.5, c: [1.0, 0.55, 0.22], s: 0.8 })),
+        ...LICHTBAEUME.map((b) => ({ x: b.x, z: b.z, r: 5, c: warm, s: 0.35 })),
       ],
       () => [0.2, 0.25, 0.3],
     );
     const erde = [1.0, 0.86, 0.68];
+    // Trampelpfade (3.12.2026): Wo alle laufen — vom Ende der Gasse zum Riesenrad, zur Tanzfläche, zum Bierstand und von
+    // der Tanzfläche zur Schießbude —, ist das Gras zu Erde getreten (nur die Farbe der Ecken, keine eigene Fläche)
+    const PFADE = [
+      [[48.6, -16.4], [43, -36.8]],
+      [[48.6, -16.4], [33.2, -22]],
+      [[48.6, -16.4], [57, -24]],
+      [[21, -24.5], [14.6, -30]],
+    ];
+    const pfadAnteil = (x, z) => {
+      let d = 9;
+      for (const [[ax, az], [bx, bz]] of PFADE) {
+        const lx = bx - ax;
+        const lz = bz - az;
+        const t = Math.max(0, Math.min(1, ((x - ax) * lx + (z - az) * lz) / (lx * lx + lz * lz)));
+        d = Math.min(d, Math.hypot(x - ax - lx * t, z - az - lz * t));
+      }
+      return d < 1.0 ? 0.85 : d < 2.2 ? 0.85 * (1 - (d - 1.0) / 1.2) : 0;
+    };
+    const lichtPlatz = (x, z) => {
+      const f = licht(x, z);
+      const w = pfadAnteil(x, z);
+      return w ? f.map((v, k) => v * (1 - w + w * erde[k] * 0.92)) : f;
+    };
     const masche = low ? 2.4 : 1.2;
     // (drei Stücke nebeneinander, nirgends übereinander; der Weg beginnt, wo das Pflaster des Gehwegs endet — x 21,3)
     const stuecke = [
-      bodenStueck(Z.x0, Z.x1, Z.z0, Z.z1, 0, masche, licht),
+      bodenStueck(Z.x0, Z.x1, Z.z0, Z.z1, 0, masche, lichtPlatz),
       bodenStueck(Z.gx0, Z.gx1, Z.z1, Z.wz0, 0, masche, licht, erde),
       bodenStueck(21.3, Z.gx1, Z.wz0, Z.wz1, 0, masche, licht, erde),
     ];
@@ -241,7 +273,15 @@ export function baueFestwiese({ g, low = false }) {
   zaun("x", Z.z0, Z.x0 - d2, Z.x1 + d2);
   zaun("z", Z.x0, Z.z0 + d2, Z.z1 - d2, 1.25);
   zaun("z", Z.x1, Z.z0 + d2, Z.z1 - d2);
-  zaun("x", Z.z1, Z.x0 - d2, Z.gx0 - d2);
+  // (vorn zum Haus seit Runde 81 mit einer Lücke vor dem Notausgang des Clubs: zwei Stücke, an der Lücke je ein Pfosten,
+  // der die Enden der Bretter umschließt)
+  {
+    const l0 = NOTAUSGANG.x0 - 0.15;
+    const l1 = NOTAUSGANG.x1 + 0.15;
+    zaun("x", Z.z1, Z.x0 - d2, l0);
+    zaun("x", Z.z1, l1, Z.gx0 - d2);
+    for (const x of [l0, l1]) kasten(0.16, 2.5, 0.16, farbe("#3b2a55"), x, 1.25, Z.z1);
+  }
   zaun("x", Z.z1, Z.gx1 + d2, Z.x1 + d2);
   // Gasse: links am Anbau entlang durchgehend, rechts zwischen den Buden
   zaun("z", Z.gx0, Z.z1 - d2, Z.wz0 + d2);
@@ -410,21 +450,42 @@ export function baueFestwiese({ g, low = false }) {
     kasten(tief - 0.7, 0.03, breit - 0.7, lampeM, x + (r * 0.1) / 2, hoch - 0.06, z);
     return { vorn, thekeX, platte: 1.16 };
   }
+  // Seit Runde 84 verkaufen Zuckerwatte- und Crêpe-Bude wirklich (../festwiese.js BUDEN_ESSEN): E an der Theke, in jeder
+  // Bude ein Verkäufer (die Szene stellt ihn in budenLeute — so ist er nur zu sehen, wenn die Wiese gezeichnet wird)
+  const budenZiele = {};
+  const budenLeute = new THREE.Group();
+  g.add(budenLeute);
+  let watteDreh = null; // die Wolke in der Zuckerwatte-Maschine (dreht sich)
+  let watteOrt = null;
   for (const b of BUDEN) {
     const o = bude({ x: b.x, z: b.z, breit: BUDE.breit, tief: BUDE.tief, hoch: BUDE.hoch, r: -1, tuch: b.farbe, name: b.name });
     // was auf der Theke steht (alles steht auf der Platte, nichts steckt in ihr)
     if (b.name === "ZUCKERWATTE") {
-      for (let i = 0; i < 5; i += 1) {
-        const zz = b.z - 1.1 + i * 0.55;
+      // drei fertige Zuckerwatten rechts, links die Maschine: Sockel, darauf der Kessel (offen, innen eine rosa Wolke,
+      // die sich dreht). Kessel 2 cm über dem Sockel, die Wolke kleiner als der Kessel.
+      for (let i = 0; i < 3; i += 1) {
+        const zz = b.z + 0.35 + i * 0.38;
         zyl(0.012, 0.012, 0.3, farbe("#f4efe6"), o.thekeX, o.platte + 0.15, zz, 5);
-        teil(new THREE.IcosahedronGeometry(0.17, 1), farbe(i % 2 ? "#ffb3dc" : "#b9e6ff"), o.thekeX, o.platte + 0.44, zz);
+        teil(new THREE.IcosahedronGeometry(0.15, 1), farbe(["#ffb3dc", "#b9e6ff", "#ffb3dc"][i]), o.thekeX, o.platte + 0.42, zz);
       }
+      const mz = b.z - 0.65;
+      zyl(0.16, 0.2, 0.2, farbe("#9aa3b2"), o.thekeX, o.platte + 0.1, mz, 16);
+      const kessel = new THREE.CylinderGeometry(0.34, 0.27, 0.24, 24, 1, true);
+      teil(kessel, basis({ color: "#d9dee6", side: THREE.DoubleSide }), o.thekeX, o.platte + 0.34, mz);
+      watteDreh = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.07, 8, 20), basis({ color: "#ffc4e4" }));
+      geos.push(watteDreh.geometry);
+      watteDreh.rotation.x = Math.PI / 2;
+      watteDreh.position.set(o.thekeX, o.platte + 0.36, mz);
+      g.add(watteDreh);
+      watteOrt = { x: o.thekeX, z: mz };
     } else if (b.name === "LOSE") {
       for (let i = 0; i < 3; i += 1) zyl(0.22, 0.17, 0.3, farbe(["#ff3f9e", "#19d3c5", "#ffcf3a"][i]), o.thekeX, o.platte + 0.15, b.z - 0.9 + i * 0.9, 12);
     } else {
       for (const dz of [-0.5, 0.5]) zyl(0.3, 0.3, 0.05, farbe("#3a3a40"), o.thekeX, o.platte + 0.025, b.z + dz, 16);
       zyl(0.26, 0.26, 0.04, farbe("#e8c98a"), o.thekeX, o.platte + 0.07, b.z - 0.5, 16);
     }
+    // E an der Theke (unsichtbarer Block wie am Bierstand: von der Vorderkante 0,5 m in die Gasse, bis über Augenhöhe)
+    if (b.essen) budenZiele[b.essen] = kasten(0.9, 2.8, BUDE.breit - 0.5, zielM(), o.vorn - 0.2, 1.4, b.z, g);
   }
 
   // ── Bierstand: zapfen kann man selbst (E an der Theke) ──
@@ -470,9 +531,93 @@ export function baueFestwiese({ g, low = false }) {
     }
   }
 
+  // ── Tanzfläche vor den Boxen (3.12.2026): LED-Kacheln, die im Takt des Saals leuchten (Muster wie dort, aber eigene:
+  // die Kacheln im Saal zählt scene/technik.js). Unterbau als dunkle Platte, deren Unterseite unter dem Gras liegt
+  // (keine Fläche liegt auf dem Boden), Kacheln 5 mm in die Platte gesteckt und 1,5 cm darüber, ringsum eine Lichtkante
+  // mit 2 cm Luft. Kein Hindernis: man läuft einfach drauf. ──
+  const TF = WIESE_TANZ;
+  const tfX = (TF.x0 + TF.x1) / 2;
+  const tfZ = (TF.z0 + TF.z1) / 2;
+  const tfB = TF.x1 - TF.x0;
+  const tfT = TF.z1 - TF.z0;
+  kasten(tfB, 0.1, tfT, farbe("#121118"), tfX, -0.01, tfZ);
+  const kacheln = new THREE.InstancedMesh(new THREE.BoxGeometry(TF.kachel - 0.08, 0.02, TF.kachel - 0.08), basis({ color: "#ffffff" }), TF.nx * TF.nz);
+  geos.push(kacheln.geometry);
+  {
+    const dunkel = new THREE.Color("#101014");
+    for (let i = 0; i < TF.nx * TF.nz; i += 1) {
+      kacheln.setMatrixAt(i, m4.makeTranslation(TF.x0 + ((i % TF.nx) + 0.5) * TF.kachel, 0.045, TF.z0 + (Math.floor(i / TF.nx) + 0.5) * TF.kachel));
+      kacheln.setColorAt(i, dunkel);
+    }
+  }
+  instanzen.push(kacheln);
+  g.add(kacheln);
+  const tanzKante = basis({ color: "#19d3c5" });
+  {
+    const K = 0.06;
+    for (const s of [-1, 1]) {
+      // vorn und hinten über die ganze Breite samt Ecken, links und rechts dazwischen (2 cm Luft an den Ecken)
+      teil(new THREE.BoxGeometry(tfB + 2 * (K + 0.02), 0.08, K), tanzKante, tfX, 0.02, tfZ + s * (tfT / 2 + 0.02 + K / 2), g);
+      teil(new THREE.BoxGeometry(K, 0.08, tfT), tanzKante, tfX + s * (tfB / 2 + 0.02 + K / 2), 0.02, tfZ, g);
+    }
+  }
+  /** Takt aus dem Saal (musik()): spielt, Schlag-Zähler, Stärke des Schlags 0…1, die beiden Farben der Stimmung. */
+  const takt = { spielt: false, takt: 0, kick: 0, a: new THREE.Color("#ff3f9e"), b: new THREE.Color("#19d3c5") };
+  const kachelFarbe = new THREE.Color();
+  function tanzMalen(time) {
+    const b0 = Math.floor(takt.takt);
+    const muster = Math.floor(takt.takt / 8) % 4;
+    const kick = takt.kick;
+    const mx = (TF.nx - 1) / 2;
+    const mz = (TF.nz - 1) / 2;
+    for (let i = 0; i < TF.nx * TF.nz; i += 1) {
+      const kx = i % TF.nx;
+      const kz = Math.floor(i / TF.nx);
+      let hell;
+      let mix;
+      if (!takt.spielt) {
+        // ohne Musik: langsame Welle in gedämpften Farben
+        hell = 0.14 + 0.09 * Math.sin(time * 0.8 + kx * 0.9 + kz * 0.6);
+        mix = (kx + kz) % 2;
+      } else if (muster === 0) {
+        const an = (kx + kz + b0) % 2 === 0;
+        hell = an ? 0.45 + 0.55 * kick : 0.1;
+        mix = an ? 0 : 1;
+      } else if (muster === 1) {
+        // Ringe von der Mitte nach außen, je Schlag einer weiter
+        const d = Math.floor(Math.max(Math.abs(kx - mx), Math.abs(kz - mz)));
+        const an = d === b0 % 5;
+        hell = an ? 0.5 + 0.5 * kick : 0.12;
+        mix = d % 2;
+      } else if (muster === 2) {
+        // Reihen laufen zur Bühne hin (die Bühne liegt bei +z)
+        const an = kz === b0 % TF.nz || kx === (b0 * 3) % TF.nx;
+        hell = an ? 0.55 + 0.45 * kick : 0.1;
+        mix = kz === b0 % TF.nz ? 0 : 1;
+      } else {
+        // die ganze Fläche schlägt mit
+        hell = 0.06 + 0.94 * kick;
+        mix = b0 % 2;
+      }
+      kacheln.setColorAt(i, kachelFarbe.copy(mix ? takt.b : takt.a).multiplyScalar(hell));
+    }
+    kacheln.instanceColor.needsUpdate = true;
+    tanzKante.color.copy(takt.a).multiplyScalar(takt.spielt ? 0.4 + 0.6 * kick : 0.35);
+  }
+
   // ── Bühne an der Rückseite des Clubs: Gerüst, Bildschirm mit dem laufenden Lied, zwei Boxentürme ──
   const boxenLeiste = basis({ color: "#19d3c5" });
   const schirmM = basis({ color: "#ffffff", ...VORN });
+  // (3.12.2026) Kamerabild aus dem Saal: ohne toneMapped-Ausnahme — das Bild der Kamera ist roh und wird wie das
+  // Hauptbild abgemildert (wie scene/technik.js kamMat)
+  const kamM = new THREE.MeshBasicMaterial({ color: "#ffffff", ...VORN });
+  mats.push(kamM);
+  const VORN2 = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 };
+  const bandM = basis({ transparent: true, depthWrite: false, ...VORN2 });
+  const schildM = basis({ transparent: true, depthWrite: false, ...VORN2 });
+  let bild = null;
+  let band = null;
+  let kamSchild = null;
   {
     const SCH = BU.schirm;
     const zS = BU.z + 0.35; // Mitte des Gerüsts (zum Haus hin hinter den Türmen)
@@ -486,11 +631,26 @@ export function baueFestwiese({ g, low = false }) {
     kasten(beinX * 2 - 0.25, 0.7, 0.18, stahl, BU.x, SCH.unten + SCH.hoch + 0.42, zS);
     // Rückplatte des Bildschirms (zwischen den Trägern), das Bild 1,5 cm davor und etwas kleiner
     kasten(SCH.breit, SCH.hoch, 0.1, farbe("#0b0a10"), BU.x, SCH.unten + SCH.hoch / 2, zS);
-    const bild = new THREE.Mesh(new THREE.PlaneGeometry(SCH.breit - 0.2, ((SCH.breit - 0.2) * 9) / 16), schirmM);
+    const bB = SCH.breit - 0.2;
+    const bH = (bB * 9) / 16;
+    bild = new THREE.Mesh(new THREE.PlaneGeometry(bB, bH), schirmM);
     geos.push(bild.geometry);
     bild.position.set(BU.x, SCH.unten + SCH.hoch / 2, zS - 0.065);
     bild.rotation.y = Math.PI;
     g.add(bild);
+    // Laufzeile unten und Schild oben links (wie an der LED-Wand im Saal), 1 cm vor dem Bild — nur mit Kamerabild
+    const bandB = bB * 0.94;
+    band = new THREE.Mesh(new THREE.PlaneGeometry(bandB, (bandB * 112) / 1024), bandM);
+    geos.push(band.geometry);
+    band.position.set(0, -bH / 2 + (bandB * 112) / 1024 / 2 + bH * 0.04, 0.01);
+    band.visible = false;
+    bild.add(band);
+    const sh = bH * 0.1;
+    kamSchild = new THREE.Mesh(new THREE.PlaneGeometry(sh * (512 / 96), sh), schildM);
+    geos.push(kamSchild.geometry);
+    kamSchild.position.set(-bB / 2 + (sh * (512 / 96)) / 2 + bH * 0.04, bH / 2 - sh / 2 - bH * 0.04, 0.01);
+    kamSchild.visible = false;
+    bild.add(kamSchild);
     schild("OPEN AIR", "#ffd23f", 3.2, BU.x, SCH.unten + SCH.hoch + 0.42, zS - 0.105, Math.PI);
     // Boxentürme: je ein Kasten, die Front als gemaltes Bild 1,2 cm davor, darüber eine Leuchtleiste
     const [c, x] = leinwand(128, 384);
@@ -731,6 +891,229 @@ export function baueFestwiese({ g, low = false }) {
   }
   const radZiel = kasten(3.6, 3.0, 1.2, zielM(), T.x, 1.5, T.z - 0.4, g);
 
+  // ── Absperrgitter ums Riesenrad (3.12.2026, ../festwiese.js RAD_ZAUN): verzinkte Gitter wie auf jeder Kirmes, je
+  // Feld zwei Holme, Stäbe, zwei Pfosten mit Fuß. Ein Feld ist EINE Form (alle Teile nicht indiziert verschmolzen),
+  // alle Felder ein InstancedMesh; zwischen zwei Feldern 6 cm Luft, kein Pfosten steckt im nächsten. ──
+  {
+    const L = 2.2;
+    const H = 1.1;
+    const teile = [
+      new THREE.CylinderGeometry(0.022, 0.022, L - 0.05, 6).rotateZ(Math.PI / 2).translate(0, H - 0.03, 0),
+      new THREE.CylinderGeometry(0.022, 0.022, L - 0.05, 6).rotateZ(Math.PI / 2).translate(0, 0.2, 0),
+    ];
+    for (const s of [-1, 1]) {
+      teile.push(new THREE.CylinderGeometry(0.026, 0.026, H - 0.02, 6).translate(s * (L / 2 - 0.04), (H + 0.02) / 2, 0));
+      teile.push(new THREE.BoxGeometry(0.08, 0.05, 0.55).translate(s * (L / 2 - 0.04), 0.015, 0));
+    }
+    const stabZahl = 17;
+    for (let i = 1; i <= stabZahl; i += 1) teile.push(new THREE.CylinderGeometry(0.008, 0.008, H - 0.23, 4).translate(-L / 2 + 0.04 + ((L - 0.08) * i) / (stabZahl + 1), 0.2 + (H - 0.23) / 2, 0));
+    const feldGeo = mergeGeometries(teile.map((t) => t.toNonIndexed()));
+    for (const t of teile) t.dispose();
+    geos.push(feldGeo);
+    const felder = [];
+    for (const { a, b } of radZaunLinien()) {
+      const lang = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const n = Math.max(1, Math.round(lang / (L + 0.06)));
+      const schritt = lang / n;
+      const dreh = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
+      for (let k = 0; k < n; k += 1) {
+        const t = (k + 0.5) / n;
+        felder.push({ x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, dreh, sx: (schritt - 0.06) / L });
+      }
+    }
+    const gitter = new THREE.InstancedMesh(feldGeo, farbe("#a9b2bd"), felder.length);
+    const q = new THREE.Quaternion();
+    const yAchse = new THREE.Vector3(0, 1, 0);
+    const pos = new THREE.Vector3();
+    const gr = new THREE.Vector3();
+    felder.forEach((f, k) => gitter.setMatrixAt(k, m4.compose(pos.set(f.x, 0, f.z), q.setFromAxisAngle(yAchse, f.dreh), gr.set(f.sx, 1, 1))));
+    instanzen.push(gitter);
+    g.add(gitter);
+  }
+
+  // ── Deko (3.12.2026, ../festwiese.js): Strohballen, Feuerkörbe, Lichterbäume, Klohäuschen, Ballonwagen, Wimpelketten ──
+  // Strohballen: Halme als Bild, zwei Schnüre; Unterseite 1 cm unter dem Gras
+  {
+    const [c, x] = leinwand(128, 64);
+    x.fillStyle = "#b58e3c";
+    x.fillRect(0, 0, 128, 64);
+    for (let i = 0; i < 160; i += 1) {
+      const px = (i * 47.3) % 128;
+      const py = (i * 23.9) % 64;
+      x.fillStyle = i % 3 ? "rgba(236, 200, 110, 0.55)" : "rgba(120, 86, 30, 0.45)";
+      x.fillRect(px, py, 9 + (i % 5) * 3, 1.5);
+    }
+    x.fillStyle = "rgba(70, 48, 20, 0.85)";
+    for (const sx of [38, 90]) x.fillRect(sx, 0, 4, 64);
+    const strohM = basis({ map: bildTex(c) });
+    for (const s of STROHBALLEN) {
+      const geo = s.dreh ? new THREE.BoxGeometry(BALLEN.breit, BALLEN.hoch, BALLEN.lang) : new THREE.BoxGeometry(BALLEN.lang, BALLEN.hoch, BALLEN.breit);
+      teil(geo, strohM, s.x, BALLEN.hoch / 2 - 0.01, s.z);
+    }
+  }
+  // Feuerkörbe: drei Beine, ein offener Korb, Glut darin, die Flammen als drei gekreuzte Flächen mit gemaltem Feuer
+  // (leuchten selbst, flackern im update — kein Licht)
+  const flammen = [];
+  {
+    const korbM = basis({ color: "#2a2522", side: THREE.DoubleSide });
+    const [c, x] = leinwand(64, 128);
+    const v = x.createRadialGradient(32, 104, 2, 32, 92, 60);
+    v.addColorStop(0, "rgba(255, 246, 200, 1)");
+    v.addColorStop(0.25, "rgba(255, 196, 80, 0.95)");
+    v.addColorStop(0.55, "rgba(255, 96, 24, 0.65)");
+    v.addColorStop(1, "rgba(200, 30, 0, 0)");
+    x.fillStyle = v;
+    x.beginPath();
+    x.moveTo(32, 2);
+    x.bezierCurveTo(46, 40, 62, 70, 56, 104);
+    x.bezierCurveTo(52, 122, 12, 122, 8, 104);
+    x.bezierCurveTo(2, 70, 18, 40, 32, 2);
+    x.fill();
+    const flammeM = basis({ map: bildTex(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const flammeGeo = new THREE.PlaneGeometry(0.8, 1.2).translate(0, 0.6, 0);
+    geos.push(flammeGeo);
+    FEUERKOERBE.forEach((f, k) => {
+      for (let i = 0; i < 3; i += 1) {
+        const a = (i / 3) * Math.PI * 2 + 0.4;
+        const bein = zyl(0.02, 0.02, 0.62, dunkelM, f.x + Math.cos(a) * 0.3, 0.3, f.z + Math.sin(a) * 0.3, 5);
+        bein.rotation.set(Math.sin(a) * 0.18, 0, -Math.cos(a) * 0.18);
+      }
+      teil(new THREE.CylinderGeometry(0.42, 0.28, 0.4, 14, 1, true), korbM, f.x, 0.75, f.z);
+      teil(new THREE.CylinderGeometry(0.27, 0.27, 0.04, 14), farbe("#2a2522"), f.x, 0.57, f.z); // Boden des Korbs
+      const glut = teil(new THREE.SphereGeometry(0.33, 12, 6), farbe("#ff6a1c"), f.x, 0.74, f.z);
+      glut.scale.y = 0.4;
+      const gruppe = new THREE.Group();
+      gruppe.position.set(f.x, 0.8, f.z);
+      for (let i = 0; i < 3; i += 1) {
+        const m = new THREE.Mesh(flammeGeo, flammeM);
+        m.rotation.y = (i / 3) * Math.PI;
+        gruppe.add(m);
+      }
+      g.add(gruppe);
+      flammen.push({ gruppe, k });
+    });
+  }
+  // Lichterbäume: Stamm, Krone aus drei Kugeln, Birnen auf der Krone (Punkte wie die Lichterketten)
+  LICHTBAEUME.forEach((b, k) => {
+    const gr = 0.9 + ((k * 37) % 5) * 0.06;
+    zyl(0.17 * gr, 0.26 * gr, 2.7 * gr, farbe("#3b2a1e"), b.x, 1.35 * gr, b.z, 8);
+    const kronen = [
+      [0, 3.7, 0, 1.7],
+      [0.95, 3.2, 0.45, 1.2],
+      [-0.85, 3.3, -0.35, 1.25],
+    ].map(([dx, y, dz, r]) => [b.x + dx * gr, y * gr, b.z + dz * gr, r * gr]);
+    for (const [kx, ky, kz, r] of kronen) teil(new THREE.IcosahedronGeometry(r, 1), farbe(k % 2 ? "#1d3524" : "#21402a"), kx, ky, kz);
+    for (let i = 0; i < 46; i += 1) {
+      const [kx, ky, kz, r] = kronen[i % 3];
+      // gleichmäßig auf der Kugel (Goldener Winkel), nur die obere drei Viertel
+      const yy = 1 - ((i * 0.618) % 1) * 1.5;
+      const w = i * 2.39996;
+      const rr = Math.sqrt(Math.max(0, 1 - yy * yy));
+      birnen.push(kx + Math.cos(w) * rr * (r + 0.06), ky + yy * (r + 0.06), kz + Math.sin(w) * rr * (r + 0.06));
+      birnFarben.push(...rgb(i % 5 ? "#ffd9a0" : "#ffb35c"));
+    }
+  });
+  // Klohäuschen hinten links: Kabine, Dach steht über (1 cm in die Kabine gesteckt), Tür 1 cm vor der Front, Lüftung
+  for (const d of DIXIS) {
+    const H = DIXI.hoch;
+    kasten(DIXI.breit, H, DIXI.tief, farbe(d.farbe), d.x, H / 2 - 0.01, d.z);
+    kasten(DIXI.breit + 0.12, 0.08, DIXI.tief + 0.12, farbe("#dfe6ee"), d.x, H - 0.01 + 0.03, d.z);
+    kasten(0.8, 1.95, 0.03, farbe(d.farbe === "#2e9a52" ? "#257f43" : "#2253a8"), d.x, 0.05 + 0.975, d.z + DIXI.tief / 2 + 0.025);
+    zyl(0.05, 0.05, 0.45, farbe("#dfe6ee"), d.x + 0.35, H + 0.25, d.z - 0.35, 8);
+    schild("WC", "#f4efe6", 0.42, d.x, 1.78, d.z + DIXI.tief / 2 + 0.05, 0);
+  }
+  // Ballonwagen rechts vom Ende der Gasse: Wagen auf vier Rädern, Stange, Ballons an Schnüren (wiegen sich im Wind)
+  const ballons = [];
+  let ballonIM = null;
+  let schnurGeo = null;
+  const BW = BALLONWAGEN;
+  const stangeOben = { x: BW.x + 0.55, y: 2.45, z: BW.z };
+  {
+    kasten(BW.breit - 0.1, 0.6, BW.tief - 0.1, farbe("#d8336a"), BW.x, 0.75, BW.z);
+    kasten(BW.breit, 0.04, BW.tief, farbe("#f4efe6"), BW.x, 1.065, BW.z);
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const rad = zyl(0.25, 0.25, 0.06, dunkelM, BW.x + sx * 0.5, 0.25, BW.z + sz * ((BW.tief - 0.1) / 2 + 0.05), 14);
+        rad.rotation.x = Math.PI / 2;
+      }
+    }
+    zyl(0.025, 0.025, 1.4, farbe("#c9d2e0"), stangeOben.x, 1.08 + 0.7, stangeOben.z, 6);
+    const FARBEN = ["#ff3f9e", "#ffcf3a", "#19d3c5", "#8f6bff", "#ff7a2f", "#5fe36b", "#f4efe6"];
+    for (let k = 0; k < 11; k += 1) {
+      const w = k * 2.39996;
+      const r = 0.25 + (k % 3) * 0.2;
+      ballons.push({ x: stangeOben.x + Math.cos(w) * r, y: 2.95 + (k % 4) * 0.22, z: stangeOben.z + Math.sin(w) * r, p: k * 1.7, farbe: FARBEN[k % FARBEN.length] });
+    }
+    const ballonGeo = new THREE.SphereGeometry(0.26, 12, 9).scale(1, 1.18, 1);
+    geos.push(ballonGeo);
+    ballonIM = new THREE.InstancedMesh(ballonGeo, basis({ color: "#ffffff" }), ballons.length);
+    ballons.forEach((b, k) => ballonIM.setColorAt(k, new THREE.Color(b.farbe)));
+    ballonIM.frustumCulled = false;
+    instanzen.push(ballonIM);
+    g.add(ballonIM);
+    schnurGeo = new THREE.BufferGeometry();
+    schnurGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(ballons.length * 6), 3));
+    geos.push(schnurGeo);
+    const schnurM = new THREE.LineBasicMaterial({ color: "#d9d4cc" });
+    mats.push(schnurM);
+    const schnur = new THREE.LineSegments(schnurGeo, schnurM);
+    schnur.frustumCulled = false;
+    g.add(schnur);
+  }
+  /** Ballons wiegen sich (time: Uhr der Szene). */
+  function ballonsSchritt(time) {
+    const p = schnurGeo.attributes.position;
+    ballons.forEach((b, k) => {
+      const ox = Math.sin(time * 1.1 + b.p) * 0.09;
+      const oz = Math.cos(time * 0.8 + b.p * 1.3) * 0.07;
+      ballonIM.setMatrixAt(k, m4.makeTranslation(b.x + ox, b.y, b.z + oz));
+      p.setXYZ(k * 2, stangeOben.x, stangeOben.y, stangeOben.z);
+      p.setXYZ(k * 2 + 1, b.x + ox, b.y - 0.3, b.z + oz);
+    });
+    ballonIM.instanceMatrix.needsUpdate = true;
+    p.needsUpdate = true;
+  }
+  ballonsSchritt(0);
+  // Wimpelketten: Schnur durchhängend, Wimpel als Dreiecke (ein InstancedMesh), quer zur Schnur ausgerichtet
+  {
+    const wimpelGeo = new THREE.BufferGeometry();
+    wimpelGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-0.16, 0, 0, 0.16, 0, 0, 0, -0.36, 0]), 3));
+    wimpelGeo.setIndex([0, 2, 1]);
+    geos.push(wimpelGeo);
+    const FARBEN = ["#ff3f9e", "#ffcf3a", "#19d3c5", "#8f6bff", "#ff7a2f", "#f4efe6"].map((c) => new THREE.Color(c));
+    const orte = [];
+    const schnur = [];
+    for (const [a, b] of WIMPEL) {
+      const lang = Math.hypot(b[0] - a[0], b[2] - a[2]);
+      const durch = Math.min(1.0, lang * 0.05);
+      const n = Math.max(2, Math.round(lang / 0.5));
+      const dreh = Math.atan2(-(b[2] - a[2]), b[0] - a[0]);
+      let vor = null;
+      for (let i = 0; i <= n; i += 1) {
+        const t = i / n;
+        const p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - durch * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t];
+        if (vor) schnur.push(...vor, ...p);
+        vor = p;
+        if (i > 0 && i < n) orte.push({ p, dreh });
+      }
+    }
+    const wimpel = new THREE.InstancedMesh(wimpelGeo, basis({ color: "#ffffff", side: THREE.DoubleSide }), orte.length);
+    const q = new THREE.Quaternion();
+    const yAchse = new THREE.Vector3(0, 1, 0);
+    const pos = new THREE.Vector3();
+    const eins = new THREE.Vector3(1, 1, 1);
+    orte.forEach((o, k) => {
+      wimpel.setMatrixAt(k, m4.compose(pos.set(o.p[0], o.p[1] - 0.01, o.p[2]), q.setFromAxisAngle(yAchse, o.dreh), eins));
+      wimpel.setColorAt(k, FARBEN[k % FARBEN.length]);
+    });
+    instanzen.push(wimpel);
+    g.add(wimpel);
+    const sGeo = new THREE.BufferGeometry();
+    sGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(schnur), 3));
+    geos.push(sGeo);
+    g.add(new THREE.LineSegments(sGeo, drahtM));
+  }
+
   // ── Offene Gondeln: Boden und Dach in der Farbe der Gondel, Gestell aus Stahl (Pfosten, Bank, Lehne, Reling,
   // Aufhängung). Die Mitte der Gondel ist ../festwiese.js gondelOrt; Sitzfläche 0,75 m darunter, Dach ab 1,3 m darüber
   // (für Blobs). Die Bank steht hinten (−z): man sitzt mit Blick nach +z — über den Platz auf den Club.
@@ -774,6 +1157,14 @@ export function baueFestwiese({ g, low = false }) {
   const e = new THREE.Euler();
   const qz = new THREE.Quaternion();
   const leisteFarbe = new THREE.Color();
+  // (für kameraImBild)
+  const kamOrt = new THREE.Vector3();
+  const kamNormal = new THREE.Vector3();
+  const kamAbstand = new THREE.Vector3();
+  const kamQ = new THREE.Quaternion();
+  const kamKugel = new THREE.Sphere();
+  const kamPV = new THREE.Matrix4();
+  const kamFrustum = new THREE.Frustum();
   let runde = null; // { ab (Uhr der Szene) } — läuft gerade eine Runde an der Schießbude (hier im Browser)?
   const umgefallen = S.reihen.map((r) => new Array(r.zahl).fill(-1)); // Uhr der Szene beim Treffer, −1 = steht
   let zielZeit = 0;
@@ -793,6 +1184,18 @@ export function baueFestwiese({ g, low = false }) {
     gondelS.instanceMatrix.needsUpdate = true;
     // Leuchtleisten der Boxentürme: wandern langsam durch die Farben des Kellers
     boxenLeiste.color.copy(leisteFarbe.setHSL(0.48 + 0.42 * (0.5 + 0.5 * Math.sin(time * 0.6)), 0.85, 0.55));
+    // (3.12.2026) Tanzfläche im Takt, Feuer flackert, Ballons wiegen sich — nur, wenn man nah genug ist, es zu sehen
+    if (!kamera || Math.hypot(kamera.x - tfX, kamera.z - tfZ) < 140) tanzMalen(time);
+    if (!kamera || Math.hypot(kamera.x - BW.x, kamera.z - BW.z) < 70) ballonsSchritt(time);
+    // (Runde 84) die Wolke in der Zuckerwatte-Maschine dreht sich und wogt
+    if (watteDreh && (!kamera || Math.hypot(kamera.x - watteOrt.x, kamera.z - watteOrt.z) < 45)) {
+      watteDreh.rotation.z = time * 2.2;
+      watteDreh.scale.set(1, 1, 1 + 0.25 * Math.sin(time * 3.1));
+    }
+    for (const { gruppe, k } of flammen) {
+      gruppe.scale.set(1 + 0.08 * Math.sin(time * 13.1 + k * 2.1), 1 + 0.16 * Math.sin(time * 8.7 + k) + 0.08 * Math.sin(time * 21.3 + k * 3.3), 1 + 0.08 * Math.cos(time * 11.7 + k));
+      gruppe.rotation.y = Math.sin(time * 0.7 + k) * 0.4;
+    }
     // Gewehr: Rückstoß und Mündungsblitz klingen in 0,18 s ab
     if (gewehr.visible) {
       const k = Math.max(0, 1 - (time - schussUm) / 0.18);
@@ -840,7 +1243,10 @@ export function baueFestwiese({ g, low = false }) {
 
   return {
     update,
-    ziele: { rad: radZiel, schiess: thekeZiel, bar: barZiel },
+    // (Runde 84: zuckerwatte, crepe — Theken der Buden, an denen es etwas zu essen gibt)
+    ziele: { rad: radZiel, schiess: thekeZiel, bar: barZiel, ...budenZiele },
+    /** Gruppe für die Verkäufer in den Buden (Runde 84): die Szene stellt sie hinein; sichtbar wie die Wiese. */
+    budenLeute,
     /** Ziele der Schießbude zum Treffen (je Reihe ein InstancedMesh; userData.reihe). */
     zielReihen,
     /** Gewehr für die Ich-Sicht (die Szene hängt es an die Kamera und zeigt es, solange man schießt). */
@@ -853,6 +1259,51 @@ export function baueFestwiese({ g, low = false }) {
     setInfoTex(tex) {
       schirmM.map = tex;
       schirmM.needsUpdate = true;
+    },
+    /**
+     * Bilder für den Bildschirm der Bühne (scene/technik.js), einmal beim Aufbau: info — Lied und DJ auf dem ganzen
+     * Schirm (solange kein Kamerabild da ist: Sparmodus, die ersten Sekunden); band — dasselbe als Zeile unten im
+     * Kamerabild; schild — welche Kamera läuft („DJ-KAMERA“ …).
+     */
+    setTafeln({ info, band: bandTex, schild }) {
+      schirmM.map = info;
+      bandM.map = bandTex;
+      schildM.map = schild;
+      for (const m of [schirmM, bandM, schildM]) m.needsUpdate = true;
+    },
+    /** Kamerabild aus dem Saal (scene/kamera3d.js) auf den Bildschirm; null: zurück zu Lied und DJ. */
+    setKamera(tex) {
+      const an = !!tex;
+      if (an) kamerabildAuf(kamM, tex);
+      bild.material = an ? kamM : schirmM;
+      band.visible = an;
+      kamSchild.visible = an;
+    },
+    /** Flächen, die beim Zeichnen des Kamerabilds aus sein müssen (sie zeigen es selbst). */
+    kameraTafeln: [bild],
+    /**
+     * Liegt der Bildschirm im Blick dieser Kamera (sichtbar, von vorn, höchstens 120 m weit, im Bildausschnitt)? Nur
+     * dann braucht er ein neues Kamerabild.
+     */
+    kameraImBild(cam) {
+      for (let p = bild; p; p = p.parent) if (!p.visible) return false;
+      bild.getWorldPosition(kamOrt);
+      kamNormal.set(0, 0, 1).applyQuaternion(bild.getWorldQuaternion(kamQ));
+      if (kamAbstand.subVectors(cam.position, kamOrt).dot(kamNormal) <= 0 || kamAbstand.length() > 120) return false;
+      if (!bild.geometry.boundingSphere) bild.geometry.computeBoundingSphere();
+      kamKugel.copy(bild.geometry.boundingSphere).applyMatrix4(bild.matrixWorld);
+      kamPV.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+      return kamFrustum.setFromProjectionMatrix(kamPV).intersectsSphere(kamKugel);
+    },
+    /** Takt aus dem Saal, jedes Bild (scene/technik.js): läuft Musik, Schlag-Zähler, Stärke 0…1, { a, b } Farben. */
+    musik(spielt, schlag, kick, farben) {
+      takt.spielt = !!spielt;
+      takt.takt = Number.isFinite(schlag) ? schlag : 0;
+      takt.kick = spielt ? kick : 0;
+      if (farben) {
+        takt.a.copy(farben.a);
+        takt.b.copy(farben.b);
+      }
     },
     /** Eine Runde beginnt (time: Uhr der Szene): alle Ziele stehen wieder. null beendet sie. */
     schiessRunde(time) {

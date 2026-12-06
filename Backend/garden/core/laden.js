@@ -23,6 +23,18 @@
 // Wartezeit ausbleibt.
 
 const { istSaisonSorte, SAISON_LADEN, SAISON_LADEN_MAX } = require("./tageszeit");
+const dorfWirkung = require("./dorfWirkung");
+
+const SAISON_WOCHE_MS = 7 * 24 * 60 * 60 * 1000;
+/** Gewächshaus-Freischaltungen der Reihe nach: letzte, nächste, übernächste Jahreszeit. */
+const GEWAECHSHAUS_SAISONEN = [-1, 1, 2];
+
+/** Zählt die Sorte im Laden als Saisonsorte — jetzt oder durch das Gewächshaus im Dorf? */
+function imLadenSaison(seedId, now) {
+    if (istSaisonSorte(seedId, now)) return true;
+    const n = dorfWirkung.wirkung().saisonImLaden;
+    return GEWAECHSHAUS_SAISONEN.slice(0, n).some((w) => istSaisonSorte(seedId, now + w * SAISON_WOCHE_MS));
+}
 
 const PITY_FAKTOR = 2;
 const PITY_MAX_ROTATIONEN = 576;   // 48 h bei fünf Minuten je Rotation
@@ -72,7 +84,7 @@ function waehleSortiment(pool, zustand, rng = Math.random, now = Date.now()) {
     //    Saisonsorten (core/tageszeit.js) würfeln mit doppelter Chance. Der
     //    Nachziehzähler bleibt an der Grundchance — er ist die Untergrenze.
     for (const seed of pool) {
-        const chance = istSaisonSorte(seed.seedId, now)
+        const chance = imLadenSaison(seed.seedId, now)
             ? Math.min(SAISON_LADEN_MAX, seed.shopChance * SAISON_LADEN)
             : seed.shopChance;
         if (rng() < chance) { aktiv.add(seed.seedId); continue; }
@@ -99,10 +111,12 @@ function waehleSortiment(pool, zustand, rng = Math.random, now = Date.now()) {
             da++;
         }
     };
-    for (const [stufe, ziel] of Object.entries(MINDESTENS)) fuelleAuf(stufe, ziel);
+    // Markthalle im Dorf (core/dorfWirkung.js): mehr Mindestplätze, Legendary öfter.
+    const dorf = dorfWirkung.wirkung();
+    for (const [stufe, ziel] of Object.entries(MINDESTENS)) fuelleAuf(stufe, ziel + (dorf.mindestens[stufe] || 0));
 
     const hatLegendary = () => pool.some((s) => s.rarity === "LEGENDARY" && aktiv.has(s.seedId));
-    if (!hatLegendary() && zustand.ohneLegendary + 1 >= LEGENDARY_SPAETESTENS) fuelleAuf("LEGENDARY", 1);
+    if (!hatLegendary() && zustand.ohneLegendary + 1 >= Math.min(LEGENDARY_SPAETESTENS, dorf.legendarySpaetestens)) fuelleAuf("LEGENDARY", 1);
     zustand.ohneLegendary = hatLegendary() ? 0 : zustand.ohneLegendary + 1;
 
     if (aktiv.size === 0 && pool.length > 0) aktiv.add(pool[0].seedId);

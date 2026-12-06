@@ -51,6 +51,27 @@ export const TIER_SITZE = [
 /** Türöffnungen in den Wänden: Eingang in der Vorderwand (z = 14), Hoftür in der linken Wand (x = −20). */
 export const TUER_EINGANG = { x0: -1.3, x1: 1.3, z: 14, hoch: 3.0 };
 export const TUER_HOF = { z0: 8.1, z1: 10.0, x: -20, hoch: 2.7 };
+/**
+ * Notausgang (Runde 81, Nutzer 4.12.2026: „eine kleine Hintertür links von der Billard-Eisbar-Tür … wie eine Art
+ * Notausgang, die zum Festivalplatz führt — maybe dafür die zwei Kisten neben dem Käfig entfernen“): in der Rückwand
+ * (z = −14) hinten rechts, wo die beiden Technik-Kisten neben dem rechten Gogo-Käfig standen. Dahinter ein Plattenweg
+ * über den Streifen zwischen Haus und Zaun (ZAUN.z1 −15,9), eine Lücke im Zaun, dann steht man auf der Festwiese.
+ * x0…x1 entlang der Wand, hoch = Oberkante der Öffnung. 1,5 m breit: Ein Blob ist 0,9 m dick. Die Tür schwingt nach
+ * außen auf, solange jemand davor oder dahinter steht (scene/notausgang3d.js).
+ */
+export const NOTAUSGANG = { x0: 15.25, x1: 16.75, z: -14, hoch: 2.4 };
+/** Steht (x, z) am Notausgang (davor im Saal, im Durchgang oder draußen davor)? Dann schwingt die Tür auf. */
+export const amNotausgang = (x, z) => Math.abs(x - (NOTAUSGANG.x0 + NOTAUSGANG.x1) / 2) < 1.5 && z < NOTAUSGANG.z + 1.7 && z > NOTAUSGANG.z - 2.6;
+/**
+ * Kamera am Notausgang (wie anbau.js anbauKamera an seiner Tür): vor, in und kurz hinter der Tür ein schmaler Gang durch
+ * die Öffnung — so geht die Kamera mit hindurch, statt in der Rückwand oder im Zaun zu stecken.
+ * → { x0, x1, z0, z1, eng, hoch } oder null
+ */
+export function notausgangKamera(x, z) {
+  const N = NOTAUSGANG;
+  if (Math.abs(x - (N.x0 + N.x1) / 2) > 0.9 || z > N.z + 1.1 || z < N.z - 3.5) return null;
+  return { x0: N.x0 + 0.05, x1: N.x1 - 0.05, z0: N.z - 5.5, z1: N.z + 3.5, eng: true, hoch: N.hoch };
+}
 
 /** Flächen, in denen die Mitte eines Blobs stehen darf (schon um den Blob-Radius verkleinert). */
 export const FLAECHEN = [
@@ -68,6 +89,9 @@ export const FLAECHEN = [
   { name: "tuerKlo", x0: 19.0, x1: 20.7, z0: 8.15, z1: 9.0 },
   // Anbau rechts neben der Bar (Runde 59): Billardzimmer, Eisbar und ihre Durchgänge (Maße: ./anbau.js)
   ...ANBAU_FLAECHEN,
+  // Notausgang hinten rechts (Runde 81): von der Saalfläche durch die Rückwand und die Lücke im Zaun auf die Festwiese
+  // (überlappt beide; Mitte NOTAUSGANG ± 0,25 — so bleibt der Blob in der Öffnung)
+  { name: "notausgang", x0: 15.75, x1: 16.25, z0: -16.5, z1: -13.3 },
   // die Festwiese (= festwiese.js WIESE_FLAECHEN — der Test festwiese.test.js im Backend vergleicht)
   // (seit Runde 60 direkt hinter dem Club und zu Fuß erreichbar: Weg am Ende des Gehwegs, Gasse, Platz)
   ...WIESE_FLAECHEN,
@@ -110,6 +134,13 @@ export const SPRUECHE = [
   "Heute ist dein Glückstag. Rein da.",
   "Benimm dich. Die Bar ist rechts.",
   "Gästeliste? Egal. Geh rein.",
+];
+/** … und gefesselt (GEHEIMNIS „Polizei“, Runde 70: wer mit den Handschellen aus dem roten Zimmer kommt). */
+export const SPRUECHE_GEFESSELT = [
+  "Mach mich sofort los!",
+  "Das gibt Ärger. Richtig Ärger.",
+  "Ich hab dein Gesicht gesehen.",
+  "Wehe, du fasst meine Pistole an.",
 ];
 
 /**

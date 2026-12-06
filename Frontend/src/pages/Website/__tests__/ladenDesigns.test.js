@@ -19,7 +19,7 @@ import { SHOP_SPIELE, shopKategorie } from "../../../config/shopNavigation.js";
 import { LADEN as PARTYKELLER_LADEN } from "../../Partykeller/teile.js";
 
 const require = createRequire(import.meta.url);
-const { ARTIKEL, gueltigeArtikel } = require("../../../../../Backend/laden/katalog.js");
+const { ARTIKEL, AUSGELAUFEN, gueltigeArtikel } = require("../../../../../Backend/laden/katalog.js");
 // Farm: Katalog am Server (ohne Abhängigkeiten), gezeichnet im Browser (engine/huete.js)
 const { RESKIN_KATALOG } = require("../../../../../Backend/garden/core/reskins.js");
 const FARM_LADEN = Object.values(RESKIN_KATALOG).flat().filter((e) => e.laden);
@@ -67,9 +67,12 @@ test("Farm: jeder Laden-Hut wird im Browser gezeichnet", () => {
 test("Spiel ↔ Katalog: jedes Laden-Design ist ein gültiger Artikel seines Spiels, jeder Artikel hat ein Design", () => {
   const gueltig = gueltigeArtikel(ARTIKEL, { error: (m) => assert.fail(m) });
   const nachId = new Map(gueltig.map((a) => [a.id, a]));
+  // Blobby Volley (2D) kennt seine Stoffe und Accessoires weiter, verkauft werden sie seit 4.12.2026 nicht mehr
+  const ausgelaufen = new Map(AUSGELAUFEN.map((a) => [a.id, a]));
   for (const [id, spiel] of IM_SPIEL) {
-    assert.ok(nachId.has(id), `${id} fehlt im Katalog`);
-    assert.equal(nachId.get(id).spiel, spiel, id);
+    const a = nachId.get(id) || ausgelaufen.get(id);
+    assert.ok(a, `${id} fehlt im Katalog`);
+    assert.equal(a.spiel, spiel, id);
   }
   const imSpiel = new Set(IM_SPIEL.map(([id]) => id));
   for (const a of gueltig) {
@@ -85,6 +88,25 @@ test("Spiel ↔ Katalog: jedes Laden-Design ist ein gültiger Artikel seines Spi
     assert.ok(a.text?.de && a.text?.en, `${a.id}: Text DE/EN`);
     assert.ok(fs.existsSync(path.join(PUBLIC, a.bild)), `${a.id}: Bild ${a.bild} fehlt`);
   }
+});
+
+test("Blobby: ausgelaufene Stoffe und Accessoires haben ihren Ersatz am Blob — dasselbe Muster, derselbe Hut", () => {
+  for (const a of AUSGELAUFEN) {
+    const stoff = ARTEN.stoff.liste.findIndex((e) => e.laden === a.id);
+    const zier = ZIER.findIndex((e) => e.laden === a.id);
+    assert.ok(stoff > 0 || zier > 0, `${a.id}: kein Blobby-Design`);
+    if (stoff > 0) {
+      assert.equal(LADEN_MUSTER[stoff], a.ersatz, `${a.id}: Muster mit derselben Nummer`);
+      assert.equal(SKIN_MUSTER[stoff], ARTEN.stoff.liste[stoff].name);
+    } else {
+      const hut = Number(Object.keys(LADEN_HUETE).find((h) => LADEN_HUETE[h] === a.ersatz));
+      assert.ok(Number.isInteger(hut), `${a.id}: Ersatz-Hut ${a.ersatz} fehlt in LADEN_HUETE`);
+      assert.equal(SKIN_HATS[hut], ZIER[zier].name);
+    }
+  }
+  // Blobby 3D verkauft nur noch Ball und Platz
+  const verkauft = ARTIKEL.filter((a) => a.spiel === "blobby").map((a) => a.id);
+  assert.ok(verkauft.length > 0 && verkauft.every((id) => /^bv-(ball|platz)-/.test(id)), verkauft.join(", "));
 });
 
 test("Flick Soccer: Laden-Scheiben nur mit Kauf, nie über Statistik", () => {

@@ -68,7 +68,7 @@ export const BEREICHE = [
   {
     id: "leute",
     titel: "Miteinander",
-    text: "Es gibt Sprachchat, auf Wunsch mit Push-to-talk, und Sprechblasen für alle ohne Mikrofon. Mit Leuten in der Nähe geht Umarmen, High five, Küsschen und Anstoßen. In der Umkleide ziehst du deinen Blob um: Frisuren, Brillen, Kleidung und Kostüme nur für den Partykeller. Für Streams gibt es einen Streamer-Modus, der freizügige Spaßteile im eigenen Bild ausblendet.",
+    text: "Es gibt Sprachchat, auf Wunsch mit Push-to-talk, und Sprechblasen für alle ohne Mikrofon. Mit Leuten in der Nähe geht Umarmen, High five, Küsschen und Anstoßen. In der Umkleide ziehst du deinen Blob um: Frisuren, Brillen, Kleidung und Kostüme nur für den Partykeller. Für Streams gibt es einen Streamer-Modus, der freizügige Spaßteile im eigenen Bild ausblendet und Saal-Code und Einladungslink verdeckt.",
   },
 ];
 
@@ -86,7 +86,7 @@ export const FRAGEN = [
   { q: "Woher kommt die Musik?", a: "Von YouTube. Der Server merkt sich nur, welches Video seit wann läuft; jeder Browser spielt es selbst ab, sobald du der Musik zugestimmt hast. Lieder mit Altersbeschränkung lassen sich nicht einbetten und werden übersprungen." },
   { q: "Läuft das auf dem Handy?", a: "Gebaut ist der Partykeller für Rechner mit Maus und Tastatur. Am Handy gibt es Touch-Knöpfe, dort habe ich aber deutlich weniger getestet." },
   { q: "Mein Rechner ist schwach, geht das trotzdem?", a: "Der Partykeller braucht 3D mit Hardwarebeschleunigung im Browser. Ohne sie zeigt die Seite einen Hinweis statt des Saals." },
-  { q: "Kann ich das im Stream zeigen?", a: "Ja. Im Menü unten links steht der Streamer-Modus: Er blendet die freizügigen Spaßteile in deinem Bild bei allen aus. Die Musik kommt von YouTube, für die Rechte daran in deinem Stream bist du selbst verantwortlich." },
+  { q: "Kann ich das im Stream zeigen?", a: "Ja. Im Menü unten links steht der Streamer-Modus: Er blendet die freizügigen Spaßteile in deinem Bild bei allen aus und verdeckt Saal-Code und Einladungslink, auch in der Adresszeile. Die Musik kommt von YouTube, für die Rechte daran in deinem Stream bist du selbst verantwortlich." },
 ];
 
 export const WEITERE = { titel: "Mehr zum Spielen mit Freunden", link: "Alle Spiele", ziel: "/fun" };

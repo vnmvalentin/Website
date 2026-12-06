@@ -3,7 +3,9 @@
 // und verzögert an den Server). Ausgelagert aus GameContainer.jsx, Code unverändert.
 import { useEffect, useCallback, useRef } from "react";
 import { getGaertnerWurzelwerk, getGaertnerStufe } from "../engine/PetSystem";
-import { wachstumBeschleunigen, ERNTE_WARTESCHLANGE_MAX } from "../engine/gameConstants";
+import { wachstumBeschleunigen, ERNTE_WARTESCHLANGE_MAX, KATALOG_NACH_ID } from "../engine/gameConstants";
+import { meisterStand, meisterWuchs, meisterZaehler } from "../ui/meisterschaft";
+import { genetikStufe, genetikWuchs } from "../ui/genetik";
 import { createPlantInstance, isPlantReady } from "../engine/PlantSystem";
 import { getDirtCellWorldPos, TILE_SIZE } from "../engine/MapConfig";
 import { formatGold } from "../ui/gardenTokens";
@@ -60,6 +62,7 @@ export default function useErnte({
     ernteLaeuftRef, ernteWarteschlangeRef, apiCall, kreuzungenAufnehmen, isDragHarvestingRef,
     applyEconomy, hydratePlantVisuals, letzteErnteRef, uebernimmVomServer, farmStateRef, flushSave,
     handleHarvestRef, dragErnteFlushTimerRef, dragErnteSammlungRef, spieleErnteTon, spielePflanzTon,
+    genetikRef, dorfWirkungRef,
 }) {
     useEffect(() => { handleBuySeedAllRef.current = handleBuySeedAll; }, [handleBuySeedAll]);
 
@@ -75,16 +78,29 @@ export default function useErnte({
         // dieselbe Zelle, und eine Fehlermeldung dafuer stoert mehr als sie hilft.
         if (plotPlants[key]) return;
 
-        // „Grüner Daumen" plus „Wurzelwerk" des Gärtners — dieselbe Rechnung wie
-        // serverseitig in wachstumsBonus() (garden/core/economy.js), damit eine von
-        // Hand gesetzte Pflanze nicht anders wächst als eine nachgewachsene.
+        // „Grüner Daumen" plus „Wurzelwerk" des Gärtners plus Meisterschaft ab Gold —
+        // dieselbe Rechnung wie serverseitig in wachstumsAbzugFuer() (garden/core/economy.js),
+        // damit eine von Hand gesetzte Pflanze nicht anders wächst als eine nachgewachsene.
         const wurzelwerk = getGaertnerWurzelwerk(
             getGaertnerStufe(petPlacements, mySlotRef.current), skillWirkung("zuechter"));
+        const meister = meisterWuchs(meisterStand(
+            KATALOG_NACH_ID.get(seedToPlant.seedId), meisterZaehler(farmStateRef.current?.logbuch?.[seedToPlant.seedId])).stufe)
+            + genetikWuchs(genetikRef?.current?.[seedToPlant.seedId]); // Anlage „Wuchs“ (core/genetik.js)
+        // Gewächshaus im Dorf (Backend core/dorfWirkung.js): gilt für alle, unter denselben Deckeln
+        const dorf = Math.max(0, Number(dorfWirkungRef?.current?.wuchs) || 0);
         const plant = wachstumBeschleunigen(
             createPlantInstance(seedToPlant, cellX, cellY, partyLaeuftJetzt()),
-            Math.min(0.8, skillWirkung("gruener_daumen") + wurzelwerk),
+            Math.min(0.8, skillWirkung("gruener_daumen") + wurzelwerk + meister + dorf),
             Date.now(),
+            // Zeit zwischen zwei Früchten (Stauden): nur der Anteil der Sorte, wie auf dem Server
+            Math.min(0.5, meister + dorf),
         );
+        // Wuchs und Größe stehen ab jetzt fest; die Pflanze merkt sie sich für die Infokarte,
+        // wie der Server beim Speichern (Backend core/genetik.js beimPflanzen).
+        const anlagenEintrag = genetikRef?.current?.[seedToPlant.seedId];
+        const wuchsStufe = genetikStufe(anlagenEintrag, "wuchs");
+        const groesseStufe = genetikStufe(anlagenEintrag, "groesse");
+        if (wuchsStufe || groesseStufe) plant.anlagen = { wuchs: wuchsStufe, groesse: groesseStufe };
         setPlotPlants(prev => ({ ...prev, [key]: plant }));
         // Steigender Ton nur beim Shift-Ziehen über mehrere Zellen (06.11.)
         if (spielePflanzTon) spielePflanzTon(0.5, ziehen); else playSound("plant", 0.5);
@@ -105,7 +121,7 @@ export default function useErnte({
             return nextInv;
         });
         debouncedSave();
-    }, [selectedSeed, inventory, plotPlants, notify, debouncedSave, skillWirkung, petPlacements, spielePflanzTon]);
+    }, [selectedSeed, inventory, plotPlants, notify, debouncedSave, skillWirkung, petPlacements, spielePflanzTon, farmStateRef, genetikRef]);
 
     // ── Harvest plant ─────────────────────────────────────────────────────────
     // Wert, Groesse, Sonderform und Wetterbonus rechnet weiterhin ausschliesslich
@@ -561,7 +577,7 @@ export default function useErnte({
 
     /**
      * Käfer oder Unkraut wegklicken (Backend core/stoerer.js). Sofort weg mit Ton und
-     * Funken; die Erfahrung (seit 21.11. statt Gold) kommt mit der Serverantwort. Ist er dort schon weg
+     * Puff; die Erfahrung (seit 21.11. statt Gold) kommt mit der Serverantwort. Ist er dort schon weg
      * (abgelaufen, zweiter Klick), passiert still nichts — das ist kein Fehler.
      */
     const stoererLaeuftRef = useRef(new Set());
@@ -577,7 +593,11 @@ export default function useErnte({
         const pos = slot && Number.isFinite(cx) && Number.isFinite(cy) ? getDirtCellWorldPos(slot, cx, cy) : null;
         const x = pos ? pos.x + TILE_SIZE / 2 : 0;
         const y = pos ? pos.y + TILE_SIZE / 2 : 0;
-        if (pos) engine.renderer?.spawnFunken(x, y, "Ernte");
+        // Comic-Puff (pixelfx) statt der grünen Ernte-Funken: der Käfer ist weg, nicht geerntet
+        if (pos) {
+            if (engine.renderer?.pixelEffekte) engine.renderer.pixelEffekte.spielPuff(x, y + 8);
+            else engine.renderer?.spawnFunken(x, y, "Ernte");
+        }
         try {
             const data = await apiCall("/action", {
                 method: "POST",

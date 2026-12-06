@@ -11,7 +11,7 @@
 // auf der oberen Halbkugel des Körpers liegen (reifAuf), sonst schneidet es durch den Kopf.
 // Hände: Kugeln mit Radius 0,14 ohne eigene Drehung — was daran hängt, steht aufrecht.
 import * as THREE from "three";
-import { DING } from "../teile.js";
+import { DING, nurGanz } from "../teile.js";
 import { PLUESCH, bauePluesch } from "./pluesch.js";
 import { baueLadenTeile } from "./partyTeileLaden.js";
 import { baueKleidung } from "./partyKleidung.js";
@@ -19,7 +19,11 @@ import { baueKopfTeile } from "./partyKopfTeile.js";
 import { baueHaare } from "./partyHaare.js";
 import { baueRueckenTeile } from "./partyRueckenTeile.js";
 import { baueTreueTeile } from "./partyTreue.js";
+import { baueGeschenkTeile, ohneUnterGeschenk } from "./partyGeschenke.js";
+import { HOELLENFUERST, baueHoellenfuerst } from "./hoellenfuerst.js";
+import { BASS_TITAN, baueBassTitan } from "./bassTitan.js";
 import { SCHULTER, baueTier } from "./casinoTiere.js";
+import { baueWaffe } from "./uniform.js";
 
 const KOPF_R = 0.43;
 // Der Körper des Blobs (blobRig.js RUMPF_R, RUMPF_L): Kapsel mit Radius 0,42; das gerade Stück reicht nur von −0,095
@@ -36,9 +40,14 @@ const ROSA = "#ff4fa3";
  * @param {object} av Figur (Worldflip/scene/avatars.js): kopf, rumpf, hands, hut, outfitTeile, color
  * @param {object} teile sauberer Satz aus ../teile.js
  * @param {number} id Nummer der Person (für Farben, die je Person verschieden sein sollen)
- * @param {{ stange?: boolean }} mehr stange: an der Stange — eigenes Outfit und Hut weg, dafür lange Haare
+ * @param {{ stange?: boolean, vorab?: boolean }} mehr stange: an der Stange — eigenes Outfit und Hut weg, dafür lange
+ *   Haare; vorab: Probe-Figur beim Vorab-Übersetzen (baut jedes Stück, auch wo eins das andere ersetzt)
  */
 export function baueTeile(av, teile, id = 0, mehr = {}) {
+  // (Runde 69: der Sternenmantel — Geschenk vom Betreiber — ersetzt Rückenstücke)
+  // (Runde 75: der Ganzkörper-Skin des Betreibers deckt die ganze Figur — beim Vorab-Übersetzen wird trotzdem alles gebaut)
+  teile = mehr.vorab ? teile : nurGanz(teile);
+  teile = ohneUnterGeschenk(teile, !!mehr.vorab);
   const dinge = []; // alles, was beim Entsorgen wieder weg muss
   const laeufe = []; // (time, dt, ctx) => void
   const geos = new Set();
@@ -318,6 +327,42 @@ export function baueTeile(av, teile, id = 0, mehr = {}) {
       teil(new THREE.TorusGeometry(0.075, 0.015, 6, 16), stahl, hs, 0, 0.05, 0);
       for (let i = 0; i < 3; i += 1) teil(new THREE.TorusGeometry(0.022, 0.008, 5, 8), stahl, hs, 0, -0.045 - i * 0.04, 0).rotation.y = (i % 2) * (Math.PI / 2);
       teil(new THREE.TorusGeometry(0.075, 0.015, 6, 16), stahl, hs, 0, -0.24, 0);
+    } else if (teile.ding === DING.pistole) {
+      // GEHEIMNIS (Runde 70): die Pistole des Türstehers — dieselbe wie bei der Polizei (scene/uniform.js). In Ruhe zeigt
+      // der Lauf schräg nach unten, beim Schuss (F) nach oben: ein Schuss in die Luft. An der Mündung (gut 46 cm vor der
+      // Hand) blitzt es kurz, danach steigt ein Wölkchen Rauch auf. Kein Licht dazu, nur Leuchtfarbe.
+      const waffe = baueWaffe(d);
+      waffe.traverse((o) => {
+        if (!o.isMesh) return;
+        geos.add(o.geometry);
+        mats.add(o.material);
+      });
+      const blitz = gruppe(d, 0, 0.043, 0.62); // (die Flamme reicht 22 cm nach hinten: so bleibt sie vor der Mündung)
+      const flamme = teil(new THREE.OctahedronGeometry(0.09), leucht("#ffc55a"), blitz);
+      flamme.scale.set(1, 1, 2.4);
+      teil(new THREE.OctahedronGeometry(0.045), leucht("#fff6d8"), blitz, 0, 0, -0.03);
+      blitz.visible = false;
+      const qualmMat = new THREE.MeshBasicMaterial({ color: "#c9ccd6", transparent: true, opacity: 0, depthWrite: false });
+      mats.add(qualmMat);
+      const qualm = teil(kugel(0.05, 8), qualmMat, d, 0, 0.043, 0.5);
+      qualm.castShadow = false;
+      qualm.visible = false;
+      laeufe.push((time) => {
+        const t = time - nutzAb;
+        // hoch, solange die Hand oben ist (Szene: 0,2 s hinauf, bis 0,55 s oben, bis 0,8 s wieder unten)
+        const w0 = Math.max(0, Math.min(1, (t + 0.2) / 0.2, (0.8 - t) / 0.25));
+        const w = w0 * w0 * (3 - 2 * w0);
+        const rueck = t > 0 && t < 0.12 ? Math.sin((t / 0.12) * Math.PI) * 0.35 : 0;
+        d.rotation.x = 0.6 + (-1.45 - 0.6) * w - rueck;
+        blitz.visible = t >= 0 && t < 0.09;
+        blitz.rotation.z = t * 40;
+        const s = (t - 0.05) / 0.9; // 0 … 1: so weit ist der Rauch
+        qualm.visible = s > 0 && s < 1;
+        if (!qualm.visible) return;
+        qualm.position.set(0, 0.043 + s * 0.06, 0.5 + s * 0.12);
+        qualm.scale.setScalar(0.6 + s * 2.2);
+        qualmMat.opacity = 0.5 * (1 - s);
+      });
     } else if (PLUESCH[teile.ding]) {
       // Gewinn aus dem Greifautomaten (Runde 38): das Kuscheltier sitzt in der Hand, größer als im Automaten, und
       // schaukelt ein wenig mit
@@ -939,6 +984,15 @@ export function baueTeile(av, teile, id = 0, mehr = {}) {
   if (baueKopfTeile(hilfe).ohneAugen) ohneAugen = true;
   baueRueckenTeile(hilfe);
   baueTreueTeile(hilfe); // (Runde 60: Stücke, die es nur über die Monate mit VIP-Pass gibt)
+  baueGeschenkTeile(hilfe); // (Runde 69: Geschenke vom Betreiber — gibt es nur von ihm)
+  // (Runde 75: Ganzkörper-Skin des Betreibers — eigene Datei; er blendet Hut, Outfit und Augen des Blobs aus)
+  // (Runde 76: zweiter Skin, der Bass-Titan — eigene Datei)
+  if (teile.ganz === HOELLENFUERST || teile.ganz === BASS_TITAN) {
+    const aus = (teile.ganz === BASS_TITAN ? baueBassTitan : baueHoellenfuerst)(hilfe);
+    if (aus.ohneHut) ohneHut = true;
+    if (aus.ohneOutfit) ohneOutfit = true;
+    if (aus.ohneAugen) ohneAugen = true;
+  }
   // das Tier vom Preisschalter im Casino (Runde 59) auf der linken Schulter — eigene Datei
   if (teile.schulter) {
     const sg = gruppe(R, SCHULTER.x, SCHULTER.y, SCHULTER.z);

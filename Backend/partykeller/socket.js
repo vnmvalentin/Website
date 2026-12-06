@@ -17,15 +17,24 @@
 //     pk:pong        { x, y }                     Bierpong: Wurf auf eine Stelle des Tischs → an alle: pk:pong { stand, wurf? }
 //     pk:status      { tablet?, stab? }           Menü oder Pult-Tablet offen: die Figur hält ein Tablet; stab: Leuchtstäbe (0 = keine, 1–8 Farbe)
 //     pk:party       { art, … }                   DJ-Pult (party.js): dj | video | pause | spulen | stopp | weiter | regler | wunsch | effekt | ausklang …
+//     pk:verlauf     {}                           Lied-Verlauf des Saals fürs Tablet (Ack: liste [{ id, nr, titel, von, um }], nr = laufendes Lied)
 //     pk:sprach      { an, hoeren? }              Sprachchat an/aus; hoeren: nur zuhören ohne Mikrofon (für Durchsagen)
 //     pk:durchsage   { an }                       nur der DJ mit Mikrofon: Durchsage an alle → an alle: pk:durchsage { id | null }
 //     pk:kicken      { person }                   Gastgeber oder Betreiber der Seite: jemanden hinauswerfen
 //     pk:sprung      { leicht? }                  Sprung (Leertaste) → an die anderen: pk:sprung { id, leicht }
+//     pk:huepf       { h }                        Hüpfburg: Hüpfer mit Schwung beginnt (h m hoch; nur auf dem Polster) → an die anderen: pk:huepf { id, h }
+//     pk:foto        {}                           Fotobox ausgelöst (nur in der Kabine) → an die anderen: pk:foto { id, name } (Fotowand)
 //     pk:admin       { art, person? }             nur der Betreiber der Seite: pult (DJ vom Pult nehmen) | kritzel (Kritzelwand leeren) | pass (jemandem den Pass geben oder nehmen)
+//                                                 | geschenk { person, stueck, weg?, grund? } (Stück, das es nur vom Betreiber gibt — geschenke.js; → an alle pk:partyfx { art: "geschenk", id, stueck }, an die beschenkte Person dazu { grund, dauerhaft, von })
+//     pk:danke       {}                           „Danke sagen“ im Fenster nach einem Geschenk (Runde 75) → an die Betreiber im Saal: pk:hinweis
 //     pk:event       { art }                      Betreiber oder wer einen Pass hat: abfahrt | auftauchen | gewitter | ueberladung
 //                                                 (wuerfel | wuerfelAuf | wuerfelWelt { welt }: der DJ am Pult — Illusionswürfel)
+//     pk:schicht     { art, … }                   Barkeeper-Schicht (schicht.js): an | aus | servieren { nr, drink } | tut { was }
 //     pk:verlassen   {}
 //   Server → Client
+//     pk:schicht     Stand der Schicht (wer, Zettel, Stammgäste; rev, serverNow) oder null
+//     pk:schichtfx   { art: serviert | sauer | tut, … }  einmaliges Ereignis an der Bar
+//     pk:feierabend  { gedient, schnitt, trinkgeld, punkte, beste, minuten }  Abrechnung an die Person, die Schicht hatte
 //     pk:keller      Zustand aus Sicht des Empfängers (keller.js sichtFuer): Leute, Party, Gastgeber
 //     pk:ort         { id, x, z, r, n? }          jemand anderes ist gelaufen
 //     pk:orte        [{ id, x, z, r, n? }, …]      mehrere sind gelaufen (gesammelt, höchstens alle 50 ms je Empfänger)
@@ -36,6 +45,8 @@
 //     pk:bauch       { id, bauch, biss?, serverNow }  Chips gegessen (biss) oder das Abklingen hat das Tempo gewechselt
 //     pk:gemalt      { id, gemalt, von }          jemandem wurde im Schlaf etwas ins Gesicht gemalt
 //     pk:ding        { id, ding }                 jemand benutzt die Sache in seiner Hand (Tröte, Konfetti-Kanone)
+//                                                 (Pistole, Runde 70: dazu zucken = IDs derer, die nah beim Schuss stehen)
+//     pk:dingWeg     { ding, text }               die eigene Sache ist weg (Pistole: Polizei oder Türsteher hat sie)
 //     pk:status      { id, tablet, stab }
 //     pk:party       Stand des Pults (DJ, Video, Regler, Wünsche; mit rev und serverNow)
 //     pk:partyfx     { art, von }                 einmaliger Effekt: konfetti | nebel | blitz | feuer | co2
@@ -51,6 +62,8 @@ const MAX_EVENTS_PER_SECOND = 60; // Laufen schickt ~10 Positionen je Sekunde, d
 let keller = null;
 // Kronkorken für Spielzeit (index.js reicht die Funktion beim ersten Socket herein; ohne sie sammelt niemand)
 let spielzeitFn = null;
+// Trinkgeld der Barkeeper-Schicht als Kronkorken (Runde 78; index.js reicht die Funktion herein, ohne sie nur Punkte)
+let trinkgeldFn = null;
 meldeSpielAn("partykeller", () => (keller ? keller.stats() : { raeume: 0, spieler: 0 }));
 
 function getKeller(io) {
@@ -69,7 +82,14 @@ function getKeller(io) {
     } catch (e) {
       console.error("[partykeller] Andenken werden nicht gemerkt:", e?.message || e);
     }
-    keller = createKeller({ send: (id, event, payload) => io.to(id).emit(event, payload), sprachZugang: baueSprachZugang(), wertungen, ortBuendelMs: 50, spielzeit: (kontoId) => (spielzeitFn ? spielzeitFn(kontoId) : null), andenkenSpeicher });
+    // Geschenke vom Betreiber je Konto (geschenke.js, Runde 69) — ohne Speicher gelten sie nur für den Abend
+    let geschenkeSpeicher = null;
+    try {
+      geschenkeSpeicher = require("./geschenke").createGeschenke();
+    } catch (e) {
+      console.error("[partykeller] Geschenke werden nicht gemerkt:", e?.message || e);
+    }
+    keller = createKeller({ send: (id, event, payload) => io.to(id).emit(event, payload), sprachZugang: baueSprachZugang(), wertungen, ortBuendelMs: 50, spielzeit: (kontoId) => (spielzeitFn ? spielzeitFn(kontoId) : null), andenkenSpeicher, geschenkeSpeicher, trinkgeld: (kontoId, menge) => (trinkgeldFn ? trinkgeldFn(kontoId, menge) : null) });
     setInterval(() => {
       try {
         keller.tick();
@@ -88,7 +108,10 @@ const ACTIONS = {
   "pk:ort": "ort",
   "pk:geste": "geste",
   "pk:sprung": "sprung",
+  "pk:huepf": "huepf", // Runde 71: Hüpfburg mit Schwung
+  "pk:foto": "foto", // Runde 69: Fotobox ausgelöst → die anderen machen die Bilder für ihre Fotowand mit
   "pk:admin": "admin",
+  "pk:danke": "danke", // Runde 75: „Danke sagen“ nach einem Geschenk vom Betreiber
   "pk:event": "event",
   "pk:trinken": "trinken",
   "pk:schluck": "schluck",
@@ -106,6 +129,7 @@ const ACTIONS = {
   "pk:casino": "casino",
   "pk:kaugummi": "kaugummi",
   "pk:kippe": "kippe",
+  "pk:steher": "steher", // Runde 70, Geheimnis „Polizei“: { art: "fesseln" | "waffe" } am Türsteher
   "pk:nehmen": "nehmen",
   "pk:bett": "bett",
   "pk:haltung": "haltung",
@@ -116,6 +140,7 @@ const ACTIONS = {
   "pk:rutsche": "rutsche",
   "pk:aufzug": "aufzug", // Runde 59: Fahrt wählen ({ nach }) oder Notruf ({ art: "notruf" })
   "pk:rad": "rad", // Runde 59: Riesenrad auf der Festwiese
+  "pk:geister": "geister", // Runde 71: Geisterbahn auf der Festwiese
   "pk:schiess": "schiess", // Runde 59: Schießbude ({ art: "start" | "ende", treffer, punkte })
   "pk:absturz": "absturz",
   "pk:versteck": "versteck", // Verstecken im Dunkeln (Runde 59): eroeffnen | mitmachen | aussteigen | starten | schliessen | gefunden | pfeifen
@@ -147,10 +172,12 @@ const ACTIONS = {
   "pk:signal": "signal",
   "pk:durchsage": "durchsage",
   "pk:kabine": "kabine",
+  "pk:verlauf": "verlauf", // Runde 85: was lief gerade (Ack: liste [{ id, nr, titel, von, um }], nr = das laufende)
   "pk:status": "status",
   "pk:party": "party",
   "pk:kicken": "kicken",
   "pk:liste": "liste",
+  "pk:schicht": "schicht", // Runde 78: Barkeeper-Schicht
   "pk:verlassen": "verlassen",
 };
 
@@ -159,8 +186,10 @@ const ACTIONS = {
 //   Betreten neu gefragt — wer den Pass gerade gekauft hat, hat ihn nach dem Zurückkommen ohne Neustart.
 // ctx.spielzeit: (kontoId) => { gutgeschrieben, stand } — eine Minute Spielzeit als Kronkorken gutschreiben
 //   (kontoStore.verdieneKronkorken); gilt für den ganzen Partykeller, gesetzt beim ersten Socket.
+// ctx.trinkgeld: (kontoId, menge) => { gutgeschrieben, stand } — Trinkgeld der Barkeeper-Schicht (Runde 78), ebenso
 function registerPartykellerSocket(socket, io, ctx = {}) {
   if (typeof ctx.spielzeit === "function") spielzeitFn = ctx.spielzeit;
+  if (typeof ctx.trinkgeld === "function") trinkgeldFn = ctx.trinkgeld;
   const kellerCtx = {
     admin: ctx.isAdmin === true,
     kontoId: ctx.kontoId || null, // Konto hinter dem Socket (für die DJ-Wertung über den Abend hinaus)

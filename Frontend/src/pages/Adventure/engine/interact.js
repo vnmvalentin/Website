@@ -2,7 +2,7 @@
 // Schreine, Ausrüstung am Boden und der Teleporter. Das nächste Objekt in Reichweite liefert den Hinweis fürs HUD.
 
 import { chestPrice } from "./difficulty.js";
-import { rollItem, rollEquipment, spawnItem, spawnEquipment, equip, giveItem } from "./loot.js";
+import { rollItem, rollEquipment, spawnItem, spawnEquipment, equip, giveItem, KISTE_AUF } from "./loot.js";
 import { healPlayer } from "./combat.js";
 import { spawnEnemy, findSpawnPoint, pickElite } from "./enemies.js";
 import { activateTeleporter, leaveStage } from "./stage.js";
@@ -46,10 +46,13 @@ function blockedReason(g, o) {
   return null;
 }
 
+// Der Preis, den man jetzt zahlt — auch für die Zahl über dem Objekt (render/renderer.js). Glücks- und Würfelschrein
+// werden mit jeder Benutzung teurer; beim Würfelschrein stand vor dem 4.12.2026 nur hier im Hinweis der höhere Preis,
+// über dem Schrein weiter der erste.
 export function priceOf(g, obj) {
   const info = INTERACT_INFO[obj.type];
   if (!info.base) return 0;
-  const mult = obj.type === "luckShrine" ? Math.pow(1.5, obj.uses) : 1;
+  const mult = obj.type === "luckShrine" ? Math.pow(1.5, obj.uses) : obj.type === "diceShrine" ? Math.pow(1.6, obj.uses) : 1;
   return Math.round(chestPrice(info.base, g.coeff) * mult * ascPrice(g) * twPrice(g));
 }
 
@@ -62,7 +65,7 @@ function findTarget(g) {
     if (d < range * range && d < bd) { bd = d; best = { kind, obj }; }
   };
   for (const o of g.interactables) if (!o.used) consider("object", o, 75);
-  for (const k of g.pickups) if (k.type === "equipment" && k.t > 0.4) consider("equipment", k, 60);
+  for (const k of g.pickups) if (k.type === "equipment" && k.t > 0.4 && !k.fliegt) consider("equipment", k, 60);
   const t = g.teleporter;
   if (t && (t.state === "idle" || t.state === "ready")) consider("teleporter", t, 110);
   return best;
@@ -98,7 +101,7 @@ export function updateInteract(g, input) {
 
   const o = target.obj;
   const info = INTERACT_INFO[o.type];
-  const price = o.type === "diceShrine" ? Math.round(priceOf(g, o) * Math.pow(1.6, o.uses)) : priceOf(g, o);
+  const price = priceOf(g, o);
   const affordable = p.gold >= price;
   const subs = {
     chest: "Ein zufälliges Item",
@@ -125,22 +128,23 @@ export function updateInteract(g, input) {
 function activateObject(g, o) {
   const p = g.player;
   switch (o.type) {
+    // Kisten rütteln KISTE_AUF Sekunden (o.openedAt, gezeichnet in render3d/scene3d.js und render/flat/world.js),
+    // springen auf, und der Inhalt fliegt zum Helden (loot.js). Ausrüstung nur, wenn ihr Platz leer ist — sonst
+    // bleibt sie liegen, und man entscheidet mit E, ob man tauscht.
     case "chest":
       o.used = true;
-      // Seit 20.11.2026 landet das Item direkt beim Spieler statt am Boden (Rückmeldung: der Umweg nervt). Nur die
-      // Ausrüstungstruhe legt weiter ab — dort entscheidet man, ob man tauscht.
-      giveItem(g, rollItem(g, { common: 79, uncommon: 20, legendary: 1 }));
-      burst(g, o.x, o.y, "#f5cf4a", 14, 200);
+      o.openedAt = g.time;
+      spawnItem(g, o.x, o.y, rollItem(g, { common: 79, uncommon: 20, legendary: 1 }), { warte: KISTE_AUF, knall: true });
       break;
     case "bigChest":
       o.used = true;
-      giveItem(g, rollItem(g, { uncommon: 80, legendary: 20 }));
-      burst(g, o.x, o.y, "#86d05f", 18, 240);
+      o.openedAt = g.time;
+      spawnItem(g, o.x, o.y, rollItem(g, { uncommon: 80, legendary: 20 }), { warte: KISTE_AUF, knall: true });
       break;
     case "equipChest":
       o.used = true;
-      spawnEquipment(g, o.x, o.y, rollEquipment(g));
-      burst(g, o.x, o.y, "#f0a33c", 14, 200);
+      o.openedAt = g.time;
+      spawnEquipment(g, o.x, o.y, rollEquipment(g), { warte: KISTE_AUF, knall: true });
       break;
     case "luckShrine":
       o.uses++;

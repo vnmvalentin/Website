@@ -330,7 +330,9 @@ export default function useSpielschleife({
             for (const area of Object.values(engine.areas)) {
                 if (area?.aktiv === false) continue;
                 const dist = Math.hypot(player.x - area.x, player.y - area.y);
-                if (dist < INTERACT_DIST && dist < nearestDist) {
+                // Das Denkmal ist klein (2×2 Kacheln): kürzere Reichweite, sonst nimmt es dem Haus das E weg
+                const reichweite = area.type === "denkmal" ? INTERACT_DIST * 0.7 : INTERACT_DIST;
+                if (dist < reichweite && dist < nearestDist) {
                     nearestArea = area;
                     nearestDist = dist;
                 }
@@ -371,6 +373,25 @@ export default function useSpielschleife({
                         nearestDist = dist;
                     }
                 }
+                // Hof-Denkmal des Nachbarn (Backend core/denkmal.js): nur gebaut UND aufgestellt
+                if (snapshot.denkmal?.stufe > 0 && stellen.denkmal) {
+                    const bufKey = `${slotIndex}_denkmal`;
+                    const eintrag = fremdeGebaeudeBufs[bufKey] || (fremdeGebaeudeBufs[bufKey] = {
+                        type: "fremdesDenkmal", art: "denkmal", label: "", owner: null, slotIndex, denkmal: null,
+                    });
+                    eintrag.x = stellen.denkmal.x;
+                    eintrag.y = stellen.denkmal.y;
+                    eintrag.fussY = stellen.denkmal.fussY;
+                    eintrag.owner = snapshot.owner || null;
+                    eintrag.denkmal = snapshot.denkmal;
+                    eintrag.label = `Denkmal von ${besitzer}`;
+                    fremdeGebaeude.push(eintrag);
+                    const dist = Math.hypot(player.x - eintrag.x, player.y - eintrag.y);
+                    if (dist < INTERACT_DIST * 0.7 && dist < nearestDist) {
+                        nearestArea = eintrag;
+                        nearestDist = dist;
+                    }
+                }
             }
 
             // Briefkästen sind keine "areas" — sie hängen an den Grundstücken.
@@ -399,7 +420,7 @@ export default function useSpielschleife({
                 ? `mb${nearestMailboxSlot.id}`
                 // Fremde Häuser tragen ihr Grundstück im Schlüssel — sonst bliebe beim Wechsel
                 // von einem Nachbarhaus zum nächsten das alte Ziel stehen.
-                : (nearestArea ? (nearestArea.type === "fremdesHaus" ? `fh${nearestArea.slotIndex}` : nearestArea.type) : null);
+                : (nearestArea ? (nearestArea.type === "fremdesHaus" ? `fh${nearestArea.slotIndex}` : nearestArea.type === "fremdesDenkmal" ? `fd${nearestArea.slotIndex}` : nearestArea.type === "dorf" ? `dorf:${nearestArea.gebaeude}` : nearestArea.type) : null);
             if (nearestKey !== lastInteractableTypeRef.current) {
                 lastInteractableTypeRef.current = nearestKey;
                 if (nearestMailboxSlot) {

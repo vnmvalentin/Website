@@ -42,6 +42,8 @@ export const SKIN_HATS = [
   'Königskrone', 'Krake',
   // 18.11.2026 (scene/tracht.js)
   'UFO', 'Hai', 'Kaktus', 'Vulkan', 'Goldfischglas', 'Burger', 'Geburtstagstorte', 'Diskokugel', 'Palmeninsel', 'Regenbogen',
+  // 4.12.2026: die beiden Accessoires aus Blobby Volley (2D); die Sonnenbrille sitzt statt eines Huts vor den Augen
+  'Strohhut', 'Sonnenbrille',
 ];
 /** Hüte 0 … FREIE_HUETE-1 hat jeder; die Bots auf dem Server würfeln nur aus diesen. */
 export const FREIE_HUETE = 26;
@@ -49,6 +51,7 @@ export const FREIE_HUETE = 26;
 export const LADEN_HUETE = Object.freeze({
   26: 'wf-hut-krone', 27: 'wf-hut-krake', 28: 'wf-hut-ufo', 29: 'wf-hut-hai', 30: 'wf-hut-kaktus', 31: 'wf-hut-vulkan',
   32: 'wf-hut-fischglas', 33: 'wf-hut-burger', 34: 'wf-hut-torte', 35: 'wf-hut-disko', 36: 'wf-hut-insel', 37: 'wf-hut-regenbogen',
+  38: 'wf-hut-strohhut', 39: 'wf-hut-sonnenbrille',
 });
 
 /** Darf man diesen Hut selbst tragen? besitz: Set gekaufter Laden-Artikel (utils/ladenBesitz.js) */

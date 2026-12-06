@@ -4,6 +4,11 @@
 // Abspielen ein (setzeEinzelLaut). Rein, ohne React.
 //
 // Vorgaben: Feuerwerk und Dachmotor waren zu laut (Nutzer 25.11.2026) und stehen deshalb von Haus aus tiefer.
+//
+// Runde 72 (Nutzer 3.12.2026: „Weitere Soundeinstellung wie das wetter z.b.“): Wetter, Tornado und Ufo, Pool, Bällebad,
+// Hüpfburg und die Glocke am Lukas bekommen eigene Regler. Nicht jeder Name ist eine Datei: sturm, ufo und die
+// Glocke (solange glocke.ogg fehlt) erzeugt der Browser, und huepfburg/baellebad spielen fremde Aufnahmen (Kissen,
+// Würfel) unter ihrem eigenen Regler — sound.js probe(…, { als }).
 
 const reihe = (name, n) => Array.from({ length: n }, (_, i) => `${name}-${i + 1}`);
 
@@ -15,7 +20,8 @@ export const TON_GRUPPEN = [
   { id: "kotzen", name: "Kotzen und Klo", vorgabe: 100, aufnahmen: [...reihe("kotzen", 3), ...reihe("ruelpser", 3), "klospuelung", "wasserhahn"] },
   { id: "hicks", name: "Schluckauf", vorgabe: 100, aufnahmen: reihe("hicks", 2) },
   { id: "sachen", name: "Tröte und Konfetti-Kanone", vorgabe: 100, aufnahmen: ["troete", ...reihe("plopp", 2), ...reihe("klatsch", 4)] },
-  { id: "spiele", name: "Airhockey und Bierpong", vorgabe: 100, aufnahmen: [...reihe("wuerfel-wurf", 3), ...reihe("juhu", 3)] },
+  // (dasselbe harte Klacken spielt an allen Tischen: Airhockey, Kicker, Bierpong, Billard, Eishockey, Flipper …)
+  { id: "spiele", name: "Spiele: Airhockey, Kicker, Billard …", vorgabe: 100, aufnahmen: [...reihe("wuerfel-wurf", 3), ...reihe("juhu", 3)] },
   // (geliefert am 26.11.2026)
   { id: "peitsche", name: "Peitsche, Schläge, Küsschen", vorgabe: 100, aufnahmen: ["peitsche", "schlag", "kuss"] },
   // (geliefert am 28.11.2026: eigener Regler, damit man es allein leiser stellen oder ausschalten kann)
@@ -23,6 +29,15 @@ export const TON_GRUPPEN = [
   { id: "sirene", name: "Sirene", vorgabe: 70, aufnahmen: ["sirene"] },
   // (seit 30.11.2026: Pfeifen beim Verstecken im Dunkeln)
   { id: "pfeife", name: "Trillerpfeife beim Verstecken", vorgabe: 80, aufnahmen: ["trillerpfeife"] },
+  // (Runde 72)
+  { id: "wetter", name: "Regen und Donner", vorgabe: 100, aufnahmen: ["regen", "donner"] },
+  { id: "sturm", name: "Tornado und Ufo", vorgabe: 100, aufnahmen: ["sturm", "ufo"] },
+  { id: "pool", name: "Platschen im Pool und bei der Flut", vorgabe: 100, aufnahmen: reihe("platsch", 2) },
+  { id: "baelle", name: "Bällebad", vorgabe: 100, aufnahmen: ["baellebad"] },
+  { id: "huepfburg", name: "Hüpfburg", vorgabe: 100, aufnahmen: ["huepfburg"] },
+  { id: "lukas", name: "Glocke am Hau den Lukas", vorgabe: 100, aufnahmen: ["glocke"] },
+  // (Runde 71: alle Klänge der Geisterbahn laufen über einen eigenen Ton-Kontext — ../geisterKlang.js fragt einzel("geisterbahn"))
+  { id: "geister", name: "Geisterbahn", vorgabe: 100, aufnahmen: ["geisterbahn"] },
   { id: "rest", name: "Sofa, Chips, Stange, Fotobox", vorgabe: 100, aufnahmen: [...reihe("kissen", 2), ...reihe("knusper", 7), ...reihe("knarzen", 2), ...reihe("schalter", 2), ...reihe("wusch", 3), ...reihe("staunen", 2)] },
 ];
 const KEY = "partykeller.toene";

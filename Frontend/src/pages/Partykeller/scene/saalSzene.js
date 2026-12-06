@@ -31,7 +31,7 @@ import { rauschJetzt } from "../rausch.js";
 import { CHIPS_NAH, CHIPS_ORTE, GETRAENKE, SCHLAF_AB, SITZE, bauchJetzt, flascheWinkel, naechsterSitz } from "../bar.js";
 import { FEUERSCHALE, MARSH_DOSE, RAMPE, TELESKOP, marshRoest } from "../dachSpiele.js";
 import { baueMarshSpiess, teleskopAuge } from "./dachDinge.js";
-import { DING, DING_BENUTZBAR, PARTNER, TEILE, hatTeile, sauberTeile } from "../teile.js";
+import { DING, DING_BENUTZBAR, PARTNER, STREAMER_OHNE, TEILE, hatTeile, sauberTeile } from "../teile.js";
 import { KREIS, STANGE, kreisMitte, kreisPlatz, tanzTempo } from "../tanzen.js";
 import { HOCKEY, begrenze, startPlatz } from "../hockey.js";
 import { PONG, TISCH as PONG_TISCH, endeBei, zugVon } from "../bierpong.js";
@@ -39,23 +39,33 @@ import { baueTeile, createKonfettiSchuesse } from "./partyTeile.js";
 import { baueBart } from "./partyBart.js";
 import { baueEffekte } from "./partyEffekte.js";
 import { baueEinsatz } from "./einsatz3d.js";
+import { baueSteherGeheim } from "./steherGeheim.js";
 import { baueCasino } from "./casino3d.js";
 import { CASINO, HALLE_DECKE, imCasino, inHalle } from "../casino.js";
 import { baueVerstecken } from "./verstecken3d.js";
 import { RAUSWURF_ZIEL, RAZZIA_T, SECURITY_T, razziaPlatz } from "../einsatz.js";
-import { KOTZ_S, baueBemalung, baueGlas, baueSchweber, baueWangen, createPfuetzen, createSchwall } from "./barDinge.js";
+import { KOTZ_S, baueBemalung, baueGlas, baueSchweber, baueWangen, createPfuetzen, createSchwall, glasSorte } from "./barDinge.js";
+import { HOCKER_HOCH, SCHICHT, TECHNIK_NAMEN, hinterBar, inHinterBar } from "../schicht.js";
+import { baueSchicht3d } from "./schicht3d.js";
+import { baueMixstation } from "./mixstation3d.js";
+import { drinkFuerServer, mixDeko, mixEis, mixGiessen, mixGlas, mixStueck, mixTechnik, mixWeg, mixZapfen, neuerMix } from "../mixen.js";
 import { STAEBE, stabNr } from "../staebe.js";
 import { normalizeSkin } from "../../Worldflip/skins.js";
 import { BAR_ZONE, BLOB, SAAL, baueSaal } from "./saal.js";
 import { BUEHNE, DJ_PLATZ, DJ_ZONE, DROP_S, SCHIRM, TANZFLAECHE, VIDEO_WAND, buehneHoch, plattformBei, plattformNah } from "./technik.js";
 import { landeAuf, oberflaecheBei, oberflaecheVon, ueberHindernis } from "../moebel.js";
+import { baueRaster, kuerze, sucheWeg, wegLaenge } from "../wegweiser.js";
+import { karteFuer } from "../orte.js";
 import { LUKE } from "./dach.js";
 import { flugJetzt } from "../flug.js";
 import { RUTSCH as KIPP_RUTSCH, rutschen as kippRutschen } from "../kippen.js";
 import { ZUG, zugMatrix } from "../achterbahn.js";
 import { RUTSCHE, rutscheBahn, rutscheDauer, rutscheStand } from "../rutsche.js";
 import { ABSTURZ, LOSE, drueckt as drueckLose, stueckStand } from "../absturz.js";
-import { BIERSTAND, RAD_FAHRT, SCHIESSBUDE, radSitz, wieseKamera } from "../festwiese.js";
+import { BIERSTAND, BUDEN, BUDEN_ESSEN, RAD_FAHRT, SCHIESSBUDE, SPEISEN, radSitz, wieseKamera } from "../festwiese.js";
+import { baueSpeiseHand, entsorgeSpeise, speiseKey } from "./budenEssen3d.js";
+import { GEISTER, sitzOrt as geisterSitz, wagenOrt as geisterWagen } from "../geisterbahn.js";
+import * as geisterKlang from "../geisterKlang.js";
 import * as aufzugR from "../aufzug.js";
 import { baueAufzug } from "./aufzug3d.js";
 import { BULLE, abgeworfen, abwurfRichtung, bulleLage, bulleRuhe, bulleSchub, gleichgewicht } from "../bulle.js";
@@ -66,8 +76,11 @@ import { HALLE } from "./unterwelt.js";
 import { baueBlitze } from "./blitze.js";
 import { baueWetter } from "./wetter3d.js";
 import { SCHALL, blitzeZwischen, wetterBei } from "../wetter.js";
-import { LUKAS, hammerLage } from "../lukas.js";
-import { HUEPFBURG, HUEPFEN, aufPolster, huepfHoehe } from "../huepfburg.js";
+import { baueFesttage } from "./festtage3d.js";
+import { festWetter } from "../festtage.js";
+import { hammerLage, lukasWelt } from "../lukas.js";
+import { HUEPFBURG, HUEPFEN, aufPolster, huepfStand, katapult, naechsteHoehe } from "../huepfburg.js";
+import { BAELLEBAD, badPlatz, badSoll, imBaellebad } from "../baellebad.js";
 import { TORNADO, tornadoBahn, tornadoStaerke } from "../tornado.js";
 import { FLUT, FLUT_DAUER, SCHWIMMTIERE, flutPegel, flutSchwall, tierLage } from "../flut.js";
 import { UFO, gastLage, ufoLage, ufoZiel } from "../ufo.js";
@@ -79,23 +92,28 @@ import { baueFlut } from "./flut3d.js";
 import { baueUfo } from "./ufo3d.js";
 import { baueFlieger } from "./flieger.js";
 import { baueOstereier } from "./ostereier.js";
+import { createGeschenkMoment } from "./partyGeschenke.js";
 import { KLO, imKlo } from "../klo.js";
 import { ANBAU, BILLARD_ORT, EISBAR as EISBAR_ORT, anbauKamera, anbauLaut, eckeFrei, imAnbau, inEisbar } from "../anbau.js";
 import { TISCH as BILLARD_TISCH } from "../billard.js";
 import { aufEis, gleite as eisGleite, SCHLITTSCHUH } from "../eishockey.js"; // (Runde 60: Eisfläche der Eisbar)
 import { ARM, ARM_ZIEL, GELD, ZWEI, ZWEI_ABSTAND, ZWEI_NAH, ZWEI_S } from "../zuzweit.js";
 import { baueKuss } from "./zweiDinge.js";
-import { DOENER, FLAECHEN, HOF, POOL, SPASS, SPRUECHE, STEHER, STRASSE, TUER_EINGANG, TUER_HOF, begehbar, musikFaktor, zoneBei } from "../aussen.js";
+import { DOENER, FLAECHEN, HOF, POOL, SPASS, SPRUECHE, STEHER, STRASSE, TUER_EINGANG, TUER_HOF, amNotausgang, begehbar, musikFaktor, notausgangKamera, zoneBei } from "../aussen.js";
 import { erreichbar } from "../raeume.js";
 import { baueDoenerHand, baueNass } from "./aussen3d.js";
 import { raumFaktor, stimmLaut } from "../sprach.js";
 import { baueKamera } from "./kamera3d.js";
 import { AUFZUG, BAR2, BAR3, BETT, BETT_OBEN, aufBett, inBettZone, KREUZ, kreuzManschette, VIP_PFAD, VIP_TANZ, DACH, EBENE, EMPORE, EMPORE2, KABINE, KABINEN, KAEFIG, KAEFIGE, TREPPE, UG, amTreppenfuss, anKabinenTuer, begrenzeOben, ebeneHoch, kabineBei, kaefigHoch, kaefigSchacht, poolTief, VIP_RAEUME, vipRaumBei } from "../ebenen.js";
-import { FOTOBOX, FOTO_ADRESSE, STREIFEN, STREIFEN_H, UMKLEIDE, ausschnitt, bildPlatz, fotoStand, inFotobox, inUmkleide } from "../fotobox.js";
+import { FOTO, FOTOBOX, FOTO_ADRESSE, STREIFEN, STREIFEN_H, UMKLEIDE, ausschnitt, bildPlatz, fotoStand, inFotobox, inUmkleide } from "../fotobox.js";
+import { WAND_STREIFEN, aufhaengen } from "../fotowand.js";
+import { stangenStand, stangenTempo } from "../stangenTanz.js";
+import { greifeStange, ladeStangenTanz, stangenHalter } from "./stangenTanz3d.js";
 
 const GROESSE = 1.25; // Blobs so groß wie im Spieleabend
 const FUSS = 0.55; // Halterhöhe, damit eine stehende Figur auf dem Boden steht
 const KOPF = 2.9; // Höhe des Namensschilds über dem Boden
+const SCHILD_GANZ = 0.68; // (Runde 75) so viel höher über dem Ganzkörper-Skin des Betreibers (über den Hornspitzen)
 const AUGE = 2.25; // Augenhöhe in der Ich-Sicht
 const LAUF = 3.6;
 const RENNEN = 1.6;
@@ -162,6 +180,9 @@ const FLUG_RAND = 0.4;
 const SPRUNG = { v: 6.4, g: 20, gLeicht: 3.1 };
 // Kamera von hinten und von vorn: so hoch springt die Figur im Bild, bevor die Kamera mit nach oben geht
 const SPRUNG_KAMERA_AB = 1.2;
+// Bällebad (Runde 69): Halbmesser des Kopfs im Bild (Kugel 0,43 in Worldflip/scene/avatars.js, mal GROESSE) — auf dem
+// Scheitel liegen nach dem Auftauchen ein paar Bälle
+const KOPF_HALB = 0.43 * GROESSE;
 // Zeitlupe vor dem Drop: Vom Beginn des Herunterzählens an läuft alles im Bild langsamer (Figuren, Tänze, Teilchen,
 // die eigenen Schritte) — erst wenig (von), zum Drop hin immer mehr (bis) — und der Blick wird enger; auf den Drop
 // schnappt es zurück. Die Musik läuft normal. (Erste Fassung: nur die letzte Sekunde — Nutzer 25.11.2026: „länger
@@ -291,6 +312,65 @@ export function createSaalSzene(canvas, opts = {}) {
     return Math.max(luft, bett, (s.von || 0) * Math.max(0, 1 - (time - s.ab) / dauer));
   };
   const figuren = new Map(); // id -> Figur
+  // Hüpfburg (Runde 71, Nutzer: „wirklich bouncy“, ../huepfburg.js): je Person der laufende Hüpfer
+  // { ab, h, y0, n (zählt die Hüpfer: Salto abwechselnd vor und zurück), naechst? (gemeldete Höhe für den nächsten),
+  // warLuft }. Die eigene Figur holt mit der Leertaste Schwung (huepfSchwung) und fliegt nach einer harten Landung
+  // daneben mit hoch (katapultIch).
+  const huepfVon = new Map();
+  let huepfSchwung = false;
+  let huepfTasteVor = false; // war die Leertaste im Bild davor schon unten? (frischer Druck)
+  let katapultIch = 0;
+  /** Jemand landet in der Hüpfburg (aus Höhe h): Delle und Wellen im Polster, Klang, Katapult für die eigene Figur. */
+  const huepfLandung = (f, h, time) => {
+    const staerke = Math.min(1, h / HUEPFEN.max);
+    saal.aussen.huepfburg.landung(f.x, f.z, staerke, time);
+    opts.onHuepfLandung?.(f.id, staerke);
+    if (f.id === ich) return;
+    const me = figuren.get(ich);
+    // (gilt für den nächsten eigenen Absprung — zuerst nur, wer gerade unten war: das traf bloß 4 von 10 Landungen daneben)
+    if (huepfVon.has(ich) && me) katapultIch = Math.max(katapultIch, katapult(h, Math.hypot(f.x - me.x, f.z - me.z)));
+  };
+  /**
+   * Ein Bild Hüpfburg für Figur f (aufP: steht auf dem Polster) → Stand des Hüpfers (../huepfburg.js huepfStand, dazu
+   * tempo in m/s und salto = Winkel) oder null. Wer aufs Polster kommt, beginnt zu hüpfen; wer im Flug durch die Öffnung
+   * hinaus ist, fällt bis auf den Hof und hört dann auf. Nach jeder Landung (Einsinken) beginnt der nächste Hüpfer: die
+   * eigene Figur rechnet seine Höhe (Schwung, Katapult) und meldet sie, wenn sie über der Grundhöhe liegt; für die anderen
+   * gilt die gemeldete Höhe, sonst klingt es ab wie bei ihnen selbst.
+   */
+  const huepfSchritt = (f, aufP, time) => {
+    let s = huepfVon.get(f.id);
+    if (!s) {
+      if (!aufP) return null;
+      s = { ab: time, h: HUEPFEN.basis, y0: 0, n: f.id, warLuft: true };
+      huepfVon.set(f.id, s);
+    }
+    let st = huepfStand(s, time, aufP ? 0 : -HUEPFBURG.polster);
+    if (st.fertig) {
+      if (!aufP) {
+        huepfVon.delete(f.id);
+        return null;
+      }
+      let h;
+      if (f.id === ich) {
+        h = naechsteHoehe(s.h, huepfSchwung, katapultIch);
+        huepfSchwung = false;
+        katapultIch = 0;
+        if (h > HUEPFEN.basis + 0.01) opts.onHuepf?.(h);
+      } else h = s.naechst ?? naechsteHoehe(s.h, false);
+      s = { ab: time, h, y0: 0, n: s.n + 1, warLuft: true };
+      huepfVon.set(f.id, s);
+      st = huepfStand(s, time, 0);
+    }
+    if (s.warLuft && !st.luft && aufP) huepfLandung(f, s.h, time);
+    s.warLuft = st.luft;
+    // auf dem Weg nach unten (oder eingesunken): dann zählt eine gehaltene Leertaste als Schwung
+    s.unten = !st.luft || time - s.ab > Math.sqrt((2 * Math.max(0, s.h - Math.min(s.y0 || 0, s.h))) / HUEPFEN.g);
+    st.tempo = st.luft ? Math.sqrt(2 * HUEPFEN.g * Math.max(0, s.h - st.y)) : 0;
+    // Salto ab HUEPFEN.salto: einmal ganz herum, zwischen Absprung und Landung (am Anfang und Ende gerade)
+    const u = Math.min(1, Math.max(0, (st.flug - 0.14) / 0.72));
+    st.salto = st.luft && s.h >= HUEPFEN.salto ? (s.n % 2 ? 1 : -1) * Math.PI * 2 * u * u * (3 - 2 * u) : 0;
+    return st;
+  };
   // gewählter Tanz je Person (fehlt = keiner) — nicht an der Figur: die Meldung kann vor der Figur ankommen, und beim
   // Umziehen wird die Figur neu gebaut
   const tanzVon = new Map();
@@ -390,6 +470,15 @@ export function createSaalSzene(canvas, opts = {}) {
   const rutschtIch = () => rutschVon.has(ich);
   // Festwiese (Runde 59): wer im Riesenrad sitzt — id → { gondel, platz, ab, bis } (Serverzeit; ../festwiese.js)
   const radVon = new Map();
+  // Geisterbahn (Runde 71): wer im Wagen sitzt — id → { ab, bis, ein, platz, wagen } (Serverzeit; ../geisterbahn.js)
+  const geisterVon = new Map();
+  /** Fährt diese Person gerade im Haus oder darunter? (dann scheint ihr Schild nicht hinaus und keins hinein) */
+  const geisterDrin = (id) => {
+    const g = geisterVon.get(id);
+    const ms = Date.now() + partyVersatz;
+    return !!g && ms >= g.ab && ms < g.bis && saal.geister.imHaus(geisterWagen(g.wagen, ms));
+  };
+  let geisterMein = null; // die eigene Fahrt in diesem Bild: { tau, platz } (ab dem Einsteigen) oder null
   // Aufzug (Runde 59): die laufende Fahrt { ab, von, nach, leute, stecken, bis } (Serverzeit; ../aufzug.js) oder null
   // (seit Runde 60 läuft man selbst in die Kabine: aufzugZ = Stand vom Server { wo, offen, fahrt, rev }, ../aufzug.js)
   let aufzugZ = { wo: 0, offen: null, fahrt: null, rev: 0 };
@@ -473,6 +562,7 @@ export function createSaalSzene(canvas, opts = {}) {
   const zugQ = new THREE.Quaternion();
   const zugS = new THREE.Vector3();
   let meinBoden = 0; // so hoch steht man selbst gerade über dem Saalboden (schwebende Plattform + DJ-Podest)
+  let badHinweis = false; // der Hinweis zum Bällebad kommt einmal je Besuch (Runde 69)
   let ichOben = false;
   let flugGesperrt = false;
   // (zwei Plattformen heben ab: die Tanzfläche und, getrennt davon, die des DJs auf der Bühne)
@@ -494,6 +584,8 @@ export function createSaalSzene(canvas, opts = {}) {
   const WURF_S = 0.5;
   // Runde 23: Döner in der Hand (id -> Bisse, die noch übrig sind), Musik draußen, Türsteher
   const doenerVon = new Map();
+  // Runde 84: was es ist, wenn es kein Döner ist — Zuckerwatte oder Crêpe von den Buden der Festwiese (id → { art, sorte })
+  const speiseVon = new Map();
   // Marshmallow am Spieß (Dach, Runde 55): id → { roest (s), halt (Serverzeit, seit der er über dem Feuer ist) | null }
   const marshVon = new Map();
   // Raketen von der Rampe (Dach, Runde 55), die im nächsten Bild starten: { ab (Serverzeit), farbe (Farbton 0…1), nr }
@@ -694,6 +786,9 @@ export function createSaalSzene(canvas, opts = {}) {
   // Hof, Dach, über den Dächern); drinnen hört man ihn leise aufs Dach trommeln, im Untergeschoss gar nicht.
   const wetter3d = baueWetter({ scene, low });
   renderer.compileAsync?.(wetter3d.regen, camera, scene)?.catch?.(() => {}); // (der Regen zeichnet sich ab dem ersten Bild nicht mehr: vorab übersetzen)
+  // ── Festtagsdeko (Runde 69, ../festtage.js, scene/festtage3d.js): im Dezember Weihnachten mit Schnee, im Oktober
+  // Halloween — nach dem Kalender in deutscher Zeit aus der Serverzeit; sonst wird nichts geladen ──
+  const festtage3d = baueFesttage({ scene, saal, renderer, camera, low });
   let wetterHell = 0;
   // ── Events der Runde 45 (seit 27.11.2026): Tornado, Flut, Ufo — Startzeit vom Server (pk:partyfx), Ablauf aus
   // ../tornado.js, ../flut.js, ../ufo.js; alle sehen dasselbe ──
@@ -856,7 +951,7 @@ export function createSaalSzene(canvas, opts = {}) {
   const wetterNachblitz = []; // [{ um (performance.now), hell }] — der Himmel flackert einmal nach
   function wetterSchritt(dt, time, schnitt, draussen) {
     const ms = Date.now() + partyVersatz + wetterVersatz;
-    const w = wetterBei(ms);
+    const w = festWetter(wetterBei(ms), festtage3d.festtag); // (im Dezember Schnee statt Regen, kein Gewitter)
     const zone = zoneBei(meinOrt.x, meinOrt.z);
     const imFreien = (!!schnitt || rutschtIch() || meineEbene === EBENE.dach || (meineEbene === EBENE.saal && draussen && (zone === "strasse" || zone === "hof" || zone === "festwiese")) || camera.position.y > SAAL.hoehe + 0.4) && !inKabineIch(); // (Runde 59: in der Aufzugkabine regnet es nicht)
     const unten = meineEbene === EBENE.keller;
@@ -889,7 +984,7 @@ export function createSaalSzene(canvas, opts = {}) {
     }
     wetterHell *= Math.exp(-dt * 3.5);
     saal.wetter(w.wolken, wetterHell * 1.6, time);
-    wetter3d.update(dt, time, { dichte: imFreien ? w.regen : 0, kamera: camera.position, hell: wetterHell });
+    wetter3d.update(dt, time, { dichte: imFreien ? w.regen : 0, schnee: imFreien ? w.schnee : 0, kamera: camera.position, hell: wetterHell, hoehePx: renderer.domElement.height });
     // Regen als Ton: draußen voll, drinnen trommelt er leise aufs Dach, unten in den Kabinen hört man nichts
     const laut = w.regen * (imFreien ? 1 : unten ? 0 : 0.25);
     if (Math.abs(laut - regenGemeldet) > 0.02 || (laut === 0 && regenGemeldet !== 0)) {
@@ -901,6 +996,8 @@ export function createSaalSzene(canvas, opts = {}) {
   const flieger = baueFlieger(scene, { low });
   // Geheimnisse: Spiegelregen, Kaugummiblase, Leuchten vom Hausdrink (scene/ostereier.js)
   const eier = baueOstereier(scene, { low });
+  // Geschenk vom Betreiber (Runde 69): Lichtkegel, Ring und Funken um die beschenkte Person (scene/partyGeschenke.js)
+  const geschenkMoment = createGeschenkMoment(scene, { low });
   // Echter Spiegel im WC: Für sein Bild wird die eigene Figur kurz eingeblendet — in der Ich-Sicht ist sie sonst
   // unsichtbar, und man sähe im Spiegel alle außer sich selbst.
   // ── Alles einmal an die Grafikkarte geben (Runde 61, Nutzer: „kurzer Hänger beim ersten Betreten vom Keller“) ──
@@ -925,6 +1022,20 @@ export function createSaalSzene(canvas, opts = {}) {
   function vorabLaden() {
     if (disposed || vorabLaeuft) return;
     vorabLaeuft = true;
+    vorabDurchgang(scene, {
+      melde: (was, anteil, fertig) => meldeLaden(was === "bilder" ? 0.35 + 0.27 * anteil : 0.62 + 0.38 * anteil, was, fertig),
+      ende: (stand) => {
+        vorabStand = stand;
+        texturenNachladen();
+      },
+    });
+  }
+  /**
+   * Ein Durchgang für alles unter `wurzel`: erst die Texturen, dann die Teile in Portionen (siehe oben).
+   * melde(was: "bilder" | "teile", anteil 0…1, fertig?) nach jedem Schritt, ende(stand) am Schluss.
+   * → false, wenn die Wurzel in einer ausgeblendeten Gruppe mit Licht hängt (dann geschieht nichts).
+   */
+  function vorabDurchgang(wurzel, { melde = null, ende = null } = {}) {
     const t0 = performance.now();
     const m = renderer.info.memory;
     const vor = { formen: m.geometries, texturen: m.textures };
@@ -935,6 +1046,19 @@ export function createSaalSzene(canvas, opts = {}) {
     kam.updateMatrixWorld(true);
     kam.layers.set(EBENE_VORAB);
     const ohneHaken = THREE.Object3D.prototype.onBeforeRender;
+    // ausgeblendete Vorfahren der Wurzel (das Innere der Geisterbahn ist aus, bis man drin ist)
+    const oben = [];
+    for (let p = wurzel.parent; p && p !== scene; p = p.parent) {
+      if (p.visible) continue;
+      if (enthaeltLicht(p)) return false;
+      oben.unshift(p);
+    }
+    // die Lichter der ganzen Szene auf die Ebene (auch bei einem Teilbaum: ihre Zahl bestimmt die Programme)
+    if (wurzel !== scene) {
+      scene.traverse((o) => {
+        if (o.isLight) o.layers.enable(EBENE_VORAB);
+      });
+    }
     const teile = []; // { o, zeigen: ausgeblendete Vorfahren (und o selbst) }
     const sammle = (o, zeigen) => {
       let z = zeigen;
@@ -950,7 +1074,7 @@ export function createSaalSzene(canvas, opts = {}) {
       if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.material) teile.push({ o, zeigen: z });
       for (const c of o.children) sammle(c, z);
     };
-    sammle(scene, []);
+    sammle(wurzel, oben);
     const bereich = new THREE.Vector4();
     const schnitt = new THREE.Vector4();
     let i = 0;
@@ -1002,27 +1126,24 @@ export function createSaalSzene(canvas, opts = {}) {
       if (import.meta.env.DEV) portionen.push([bis - i, Math.round(ms * 10) / 10]);
       bilder += 1;
       i = Math.max(i, bis);
-      meldeLaden(0.62 + 0.38 * (i / Math.max(1, teile.length)), "teile", i >= teile.length);
+      melde?.("teile", i / Math.max(1, teile.length), i >= teile.length);
       // die nächste Portion so groß, dass sie rund 5 ms braucht — sie wächst höchstens auf das Anderthalbfache (teure
       // Teile liegen in Haufen beieinander: 300 auf einmal brauchten gemessen bis zu 123 ms), zwischen 8 und 160 Teilen
       stueck = Math.max(8, Math.min(160, Math.round(stueck * Math.min(1.5, 5 / Math.max(0.5, ms)))));
       if (i < teile.length) requestAnimationFrame(schritt);
-      else {
-        vorabStand = { ms: Math.round(performance.now() - t0), bilder, teile: teile.length, formen: m.geometries - vor.formen, texturen: m.textures - vor.texturen, laengste: Math.round(laengste * 10) / 10, portionen };
-        texturenNachladen();
-      }
+      else ende?.({ ms: Math.round(performance.now() - t0), bilder, teile: teile.length, formen: m.geometries - vor.formen, texturen: m.textures - vor.texturen, laengste: Math.round(laengste * 10) / 10, portionen });
     };
     // zuerst die Texturen einzeln (sie sind das Teure: je Bild so viele, wie in rund 4 ms gehen, mindestens eine),
     // dann die Teile in Portionen
-    const offen = offeneTexturen();
+    const offen = offeneTexturen(wurzel);
     const texAlle = Math.max(1, offen.length);
-    meldeLaden(0.35, "bilder");
-    if (!teile.length) meldeLaden(1, "teile", true);
+    melde?.("bilder", 0, false);
+    if (!teile.length) melde?.("teile", 1, true);
     const texSchritt = () => {
       if (disposed) return;
       const tS = performance.now();
       while (offen.length && performance.now() - tS < 4) ladeTextur(offen.pop());
-      meldeLaden(0.35 + 0.27 * (1 - offen.length / texAlle), "bilder");
+      melde?.("bilder", 1 - offen.length / texAlle, false);
       const ms = performance.now() - tS;
       laengste = Math.max(laengste, ms);
       bilder += 1;
@@ -1030,13 +1151,14 @@ export function createSaalSzene(canvas, opts = {}) {
       requestAnimationFrame(offen.length ? texSchritt : schritt);
     };
     requestAnimationFrame(texSchritt);
+    return true;
   }
   const TEX_FELDER = ["map", "emissiveMap", "alphaMap", "normalMap", "roughnessMap", "metalnessMap", "bumpMap", "aoMap", "lightMap"];
-  /** Texturen an Materialien der Szene, deren Bild fertig ist und die noch nie auf der Grafikkarte waren. */
-  function offeneTexturen() {
+  /** Texturen an Materialien der Szene (oder unter `wurzel`), deren Bild fertig ist und die noch nie auf der Grafikkarte waren. */
+  function offeneTexturen(wurzel = scene) {
     const liste = [];
     const gesehen = new Set();
-    scene.traverse((o) => {
+    wurzel.traverse((o) => {
       if (!o.material) return;
       for (const mat of Array.isArray(o.material) ? o.material : [o.material]) {
         for (const feld of TEX_FELDER) {
@@ -1070,6 +1192,44 @@ export function createSaalSzene(canvas, opts = {}) {
       setTimeout(schritt, 400);
     };
     setTimeout(schritt, 400);
+  }
+  // ── Das Innere der Geisterbahn vorab (Runde 77, Nutzer: „beim ersten Einfahren hat es kurz gelagged (im ersten
+  // Fahrstuhl der Geisterbahn)“) ──
+  // Es entsteht erst beim Einsteigen (geisterbahn3d.js, je Bild ein Raum) — also lange nach dem Vorab-Laden beim Start.
+  // Gemessen ohne das hier: beim Einfahren durch Tür A 6 neue Programme, 94 Formen und 13 Texturen in EINEM Bild =
+  // 382 ms Standbild; in der Fahrt noch einmal bis 364 ms. Deshalb, sobald es gebaut ist (und noch einmal, wenn der
+  // Bausatz mit der Deko da ist): seine Programme im Hintergrund übersetzen (compileAsync nimmt auch Ausgeblendetes, und
+  // jedes Teil mit seiner eigenen Variante), danach alles in Portionen hochladen wie beim Start (vorabDurchgang).
+  let geisterVorab = 0; // Stand von saal.geister.innenNeu, für den vorbereitet wird
+  let geisterVorabLaeuft = false;
+  let geisterVorabStand = null; // Prüfstand: wie vorabStand, dazu gesamt (ms ab dem Anstoß) und stufe
+  function geisterVorbereiten() {
+    const neu = saal.geister.innenNeu;
+    if (disposed || geisterVorabLaeuft || neu === geisterVorab) return;
+    geisterVorab = neu;
+    geisterVorabLaeuft = true;
+    const t0 = performance.now();
+    const fertig = (stand) => {
+      geisterVorabLaeuft = false;
+      geisterVorabStand = { ...stand, gesamt: Math.round(performance.now() - t0), stufe: neu };
+    };
+    const innen = saal.geister.innen;
+    let uebersetzt;
+    try {
+      uebersetzt = Promise.resolve(renderer.compileAsync?.(innen, camera, scene));
+    } catch (e) {
+      uebersetzt = Promise.reject(e);
+    }
+    uebersetzt
+      .catch((e) => console.warn("[partykeller] Geisterbahn vorbereiten:", e?.message || e))
+      .then(() => {
+        if (disposed) return;
+        if (vorabDurchgang(innen, { ende: fertig }) === false) fertig({});
+      })
+      .catch((e) => {
+        console.warn("[partykeller] Geisterbahn vorab laden:", e?.message || e);
+        fertig({});
+      });
   }
   // Spiegel (WC, Wasser unten) zeichnen ihr Bild in ein eigenes Bild statt auf den Schirm — dafür braucht jedes Material
   // eine eigene Programm-Variante (ohne Tonemapping, anderer Farbraum). Beim ersten Spiegelbild wurden sie alle auf
@@ -1137,10 +1297,13 @@ export function createSaalSzene(canvas, opts = {}) {
     );
   }
   // Kamera-Leinwand (seit 27.11.2026, ../kamera.js, scene/kamera3d.js): eine zweite Kamera zeichnet den Saal in ein
-  // kleines Bild für die Leinwände an LED-Wand und Bühne. Sie braucht dieselben Programm-Varianten wie der Spiegel —
-  // deshalb erst, wenn der fertig vorbereitet ist (spiegelBereit), vorher bleibt ihr Feld schwarz. Im Sparmodus nicht.
+  // kleines Bild für die Leinwände an LED-Wand und Bühne. Erst, wenn der Spiegel fertig vorbereitet ist (spiegelBereit):
+  // Bis Runde 82 zeichnete sie in ein eigenes Bildziel und brauchte dessen Programm-Varianten; seitdem zeichnet sie in
+  // eine Ecke des Spielbilds und nutzt die des Hauptbilds — nur wenn das Kopieren dort nicht geht, wieder das Bildziel.
+  // Vorher bleibt ihr Feld schwarz. Im Sparmodus nicht.
   const kamera3d = low ? null : baueKamera({ renderer });
   let kamGezeigt = false; // hat die Leinwand schon ein Bild?
+  let kamTex = null; // das Bild, das die Leinwände gerade zeigen (wechselt, wenn sich die Größe des Spielbilds ändert)
   let kamUhr = 0; // Sekunden seit dem letzten Kamerabild
   let kamDt = 1 / 60; // geglättete Dauer eines Bilds
   let kamZeichnet = false; // für den Prüfstand: wurde im letzten Bild gezeichnet?
@@ -1148,40 +1311,74 @@ export function createSaalSzene(canvas, opts = {}) {
   let kamMs = 0; // für den Prüfstand: Zeit im Browser je Kamerabild (gleitender Schnitt)
   /**
    * Ein Kamerabild, wenn es Zeit ist und eine Fläche der Kamera im Blick liegt. draussen: man steht nicht im Saal;
-   * dt: echte Dauer des letzten Bilds.
+   * dt: echte Dauer des letzten Bilds. Gerufen VOR dem Hauptbild (Runde 82). → true, wenn gezeichnet wurde: Dann hat
+   * dieses Zeichnen die Matrizen der Szene schon gerechnet.
    * Gemessen (27.11.2026): Ein Kamerabild kostet 3–6 ms im Browser — fast nur Zeichenaufrufe (200–360), kaum Pixel.
    * Deshalb 24 Bilder je Sekunde wie Film statt jedes Bild, auf langsamen Rechnern weniger: unter 45 Bildern je
    * Sekunde 12, unter 28 nur 6 (dort kostet ein Kamerabild so viel wie ein halbes Hauptbild).
+   * Runde 82: Mit zwölf tanzenden Gästen zeigt die Publikumskamera rund 1000 Zeichenaufrufe (6–11 ms im Prüfstand) —
+   * deshalb bekommt sie höchstens ein Achtel der Zeit: Wird ein Kamerabild teuer, kommen weniger (mindestens 8 je
+   * Sekunde), statt dass das Spielbild langsamer wird.
    */
-  function kameraSchritt(draussen, ichZeigen, dt) {
-    kamZeichnet = false;
-    kamUhr += dt;
-    kamDt += (Math.min(dt, 0.2) - kamDt) * 0.05;
-    if (!kamera3d || !spiegelBereit || draussen || kamPause) return;
-    const k = saal.technik.kamera;
-    if (!k.imBild(camera)) return;
-    const abstand = kamDt > 1 / 28 ? 1 / 6 : kamDt > 1 / 45 ? 1 / 12 : 1 / 24;
-    if (kamGezeigt && kamUhr < abstand) return;
-    kamUhr = Math.min(kamUhr - abstand, abstand);
-    kamera3d.stelle(k.lage, k.bezug);
-    // aus: die Flächen selbst (die Grafikkarte läse und schriebe dasselbe Bild), alles an der Spielkamera (Gläser,
-    // Leuchtstäbe der Ich-Sicht) und der WC-Spiegel (zeichnete sonst sein eigenes Bild mit); an: die eigene Figur
-    const f = figuren.get(ich);
-    const aus = [...k.tafeln, camera];
+  /**
+   * Was beim Kamerabild aus sein muss: die Flächen selbst (die Grafikkarte läse und schriebe dasselbe Bild), alles an
+   * der Spielkamera (Gläser, Leuchtstäbe der Ich-Sicht) und der WC-Spiegel (zeichnete sonst sein eigenes Bild mit).
+   * r82: false nur für den Prüfstand (_kamVergleich) — ohne die Ausblendungen aus Runde 82.
+   */
+  function kamAus(r82 = true) {
+    // (und das Innere der Geisterbahn: Es liegt unter der Erde, keine Kamera im Saal sieht es — gezeichnet hätte es
+    // trotzdem, sobald es im Blickwinkel lag, und dafür neue Programm-Varianten gebraucht: gemessen 285 ms Standbild im
+    // zweiten Aufzug der Geisterbahn, Runde 77)
+    const aus = [...saal.technik.kamera.tafeln, ...saal.wiese.kameraTafeln, camera, saal.geister.innen];
     if (saal.kloSpiegel) aus.push(saal.kloSpiegel);
     // (die Kamera steht im Saal: Untergeschoss, Leute darin und auf dem Dach sieht sie nicht — außer bei einem Flug)
     if (!fl) {
       aus.push(...sichtGruppen().saal.filter((o) => o.visible));
       for (const fg of figuren.values()) if (fg.id !== ich && fg.holder.visible && figurVerdeckt(fg, "saal")) aus.push(fg.holder);
+      // (Runde 82) wie sichtAus("saal"): die Barkeeper auf dem Dach und im Keller, das Casino hinter der geschlossenen
+      // Tür des Foyers — gemessen gut 30 Aufrufe je Kamerabild, mit _kamVergleich 0 Bildpunkte anders. Nur unsichtbar,
+      // nicht ohne Matrix wie dort: Das Kamerabild rechnet die Matrizen für das ganze Bild (das Hauptbild danach nicht).
+      if (r82) {
+        for (const npc of [keeperDach, keeperKeller]) if (npc.holder.visible) aus.push(npc.holder);
+        if (saal.oben.vipTuerOffen(2) < 0.02 && casino3d.gruppe.visible) aus.push(casino3d.gruppe);
+      }
     }
+    return aus;
+  }
+  function kameraSchritt(draussen, ichZeigen, dt) {
+    kamZeichnet = false;
+    kamUhr += dt;
+    kamDt += (Math.min(dt, 0.2) - kamDt) * 0.05;
+    if (!kamera3d || !spiegelBereit || kamPause) return false;
+    // (Runde 77) in der Geisterbahn hinter geschlossenen Türen oder unter der Erde sieht man keine der Flächen —
+    // kameraImBild prüft nur den Blickwinkel, nicht, ob Erde dazwischen liegt
+    if (sichtJetzt === "geister") return false;
+    const k = saal.technik.kamera;
+    // (seit 3.12.2026 zeigt auch der Bildschirm der Festwiese das Kamerabild — Nutzer: „beim Screen die Kamera vom DJ
+    // abgebildet, damit man es besser sieht“. Draußen also nur, wenn man ihn sieht; drinnen wie bisher die Flächen an
+    // LED-Wand und Bühne, beim Fliegen auch er.)
+    const wieseSieht = saal.wiese.kameraImBild(camera);
+    if (draussen ? !wieseSieht : !wieseSieht && !k.imBild(camera)) return false;
+    // (draußen höchstens 12: gemessen 3.12.2026 vor dem Wiesen-Bildschirm kostete das Kamerabild bei 24 je Sekunde
+    // rund 5 ms je Hauptbild, und man steht dort mindestens 8 m davor — 12 Bilder reichen, um den DJ zu erkennen)
+    const knapp = kamMs > 0 ? 1 / Math.max(8, Math.min(24, 125 / kamMs)) : 0; // (Runde 82: 125 ms je Sekunde)
+    const abstand = Math.max(knapp, kamDt > 1 / 28 ? 1 / 6 : kamDt > 1 / 45 || draussen ? 1 / 12 : 1 / 24);
+    if (kamGezeigt && kamUhr < abstand) return false;
+    kamUhr = Math.min(kamUhr - abstand, abstand);
+    kamera3d.stelle(k.lage, k.bezug);
+    const f = figuren.get(ich);
     const t0 = performance.now();
-    kamera3d.zeichne(scene, aus, f && ichZeigen ? [f.holder] : []);
+    const gezeichnet = kamera3d.zeichne(scene, kamAus(), f && ichZeigen ? [f.holder] : []);
     kamMs += (performance.now() - t0 - kamMs) * 0.1;
+    if (!gezeichnet) return false; // (Spielbild zu klein für die Ecke)
     kamZeichnet = true;
-    if (!kamGezeigt) {
+    if (kamera3d.textur !== kamTex) {
+      kamTex = kamera3d.textur;
       kamGezeigt = true;
-      k.bild(kamera3d.textur);
+      k.bild(kamTex);
+      saal.wiese.setKamera(kamTex);
     }
+    return true;
   }
   // ── Nicht zeichnen, was man von hier aus nicht sehen kann (Leistung, seit 29.11.2026, Nutzer: „Performance schärfen,
   // alles soll gleich aussehen“) ──
@@ -1226,8 +1423,20 @@ export function createSaalSzene(canvas, opts = {}) {
       // 264) — bei offener Tür könnte man durch den Saal und die Fensterfront der Sitzecken hineinsehen, dann bleibt er.
       draussen: ohneLicht([keller]),
       strasseZu: ohneLicht([g(saal.spass), keller]),
+      // (Runde 76, Leistungs-Check: im Hof die meisten Zeichenaufrufe überhaupt, gut 1900) im Hof bei geschlossener Tür
+      // auch die Geisterbahn — sie steht hinter dem Haus, von drei Stellen im Hof in je acht Blicken 0 Bildpunkte
+      // Unterschied (rund 90 Aufrufe). Von der Straße sieht man sie am rechten Ende (128 Bildpunkte): dort bleibt sie.
+      // Casino, Spaßraum und Bühnentechnik sieht man vom Hof aus über das Dach bzw. durch die Halle — bleiben.
+      hof: ohneLicht([keller, g(saal.geister)]),
+      // (Runde 82, Leistungs-Check: der Spaßraum war mit gut 2100 Aufrufen der teuerste Ort — ohne eigene Regel) im
+      // Spaßraum bei geschlossener Tür sieht man durch die Fensterfront in den Saal und durch die Fenster vorn in den
+      // Hof — Untergeschoss und Geisterbahn (hinter dem Haus) nie. Das Casino darüber blendet sichtAus aus. Die Stadt
+      // bleibt: Durch die Hoffenster sieht man Hof und Himmel.
+      spass: ohneLicht([keller, g(saal.geister)]),
       // im Anbau rechts neben der Bar bei geschlossener Saaltür (Runde 60): nur Flur, Billardzimmer und Eisbar
       anbau: ohneLicht(saal.root.children.filter((o) => !saal.anbau.gruppen.includes(o))),
+      // (Runde 71) in der Geisterbahn bei geschlossenen Türen bzw. unter der Erde: nur die Geisterbahn selbst
+      geister: ohneLicht(saal.root.children.filter((o) => o !== saal.geister.gruppe)),
     };
     return sichtListen;
   }
@@ -1236,12 +1445,19 @@ export function createSaalSzene(canvas, opts = {}) {
    * (dann wird alles gezeichnet): bei jedem Flug (Dach auf, Abfahrt, Achterbahn, Kippboden), in der Fotobox, draußen.
    */
   let sichtAbgeschaltet = false; // Prüfstand: Ausblenden aus (_sichtAbschalten), um Bilder mit und ohne zu vergleichen
+  /** (Runde 82) Steht man im Spaßraum, die Kamera auch, und ist seine Tür zum Hof zu? (nicht auf der Rutsche, nicht im Flug) */
+  function spassZu() {
+    if (meineEbene !== EBENE.saal || fl || foto || rutschtIch() || zoneBei(meinOrt.x, meinOrt.z) !== "spass") return false;
+    const k = camera.position;
+    return saal.aussen.spassOffen < 0.02 && k.x > SPASS.x0 + 0.02 && k.x < SPASS.x1 - 0.02 && k.z > SPASS.z0 + 0.02 && k.z < SPASS.z1 - 0.02 && k.y > -SPASS.tief && k.y < SPASS.decke - 0.05;
+  }
   function sichtOrt() {
     // in der Kabine bei geschlossener Tür sieht man nur die Kabine — außer in der letzten halben Sekunde der Fahrt: Da
     // wird die Ziel-Etage schon hinter der geschlossenen Tür gezeichnet, damit ihr erstes Bild (Matrizen, Texturen)
     // nicht in den Moment fällt, in dem die Tür aufgeht (gemessen: sonst 70–95 ms Lücke beim Öffnen)
     if (kabineZu() && !sichtAbgeschaltet && !(aufzugZ.fahrt && Date.now() + partyVersatz > aufzugZ.fahrt.an - 500)) return "kabine";
     if (foto || fl || sichtAbgeschaltet) return null;
+    if (geisterVon.has(ich) && saal.geister.kameraDrin(camera.position, Date.now() + partyVersatz)) return "geister"; // (Runde 71)
     if (meineEbene === EBENE.keller) return camera.position.y < UG.hoch + KABINE.hoch - 0.05 ? "keller" : null;
     if (meineEbene === EBENE.dach) return camera.position.y > DACH.hoch + 0.3 ? "dach" : null;
     // (Runde 60) auf der Festwiese, unterhalb der Dachkante und nicht im Riesenrad: auf dem Platz hinter dem Haus
@@ -1250,11 +1466,12 @@ export function createSaalSzene(canvas, opts = {}) {
     if (meineEbene === EBENE.empore && inHalle(camera.position.x, camera.position.z, EBENE.empore) && camera.position.y > CASINO.boden + 0.1 && camera.position.y < HALLE_DECKE - 0.1 && saal.oben.vipTuerOffen(2) < 0.02) return "casino";
     if (meineEbene === EBENE.saal && saal.anbau.tuerOffen < 0.02 && saal.anbau.kameraDrin(camera.position)) return "anbau"; // (Runde 60)
     if ((meineEbene === EBENE.saal || meineEbene === EBENE.empore) && zoneBei(meinOrt.x, meinOrt.z) === "saal" && camera.position.y > 0.2 && camera.position.y < SAAL.hoehe - 0.2) return "saal";
+    if (spassZu()) return "spass"; // (Runde 82)
     // (Runde 61) zu Fuß auf Straße oder Hof (nicht auf der Rutsche, nicht über der Dachkante): sichtGruppen draussen / strasseZu
     if (meineEbene === EBENE.saal && !rutschtIch() && camera.position.y > 0.3 && camera.position.y < SAAL.hoehe - 1) {
       const zn = zoneBei(meinOrt.x, meinOrt.z);
       if (zn === "strasse") return saal.aussen.offen.every((v) => v < 0.02) ? "strasseZu" : "draussen";
-      if (zn === "hof") return "draussen";
+      if (zn === "hof") return saal.aussen.offen[1] < 0.02 ? "hof" : "draussen";
     }
     return null;
   }
@@ -1265,12 +1482,14 @@ export function createSaalSzene(canvas, opts = {}) {
     if (ort === "keller") return eb !== EBENE.keller;
     if (ort === "dach") return eb === EBENE.keller || eb === EBENE.empore || (eb === EBENE.saal && ["saal", "spass"].includes(zoneBei(f.x, f.z)));
     if (ort === "saal") return eb === EBENE.keller || eb === EBENE.dach;
+    if (ort === "spass") return eb === EBENE.keller || imCasino(f.x, f.z, eb); // (Runde 82: das Casino liegt darüber)
     if (ort === "wiese") return eb === EBENE.keller;
     if (ort === "wieseOst" || ort === "strasseZu") return eb === EBENE.keller || (eb === EBENE.saal && zoneBei(f.x, f.z) === "spass");
-    if (ort === "draussen") return eb === EBENE.keller;
+    if (ort === "draussen" || ort === "hof") return eb === EBENE.keller;
     if (ort === "casino") return !imCasino(f.x, f.z, eb);
     if (ort === "anbau") return !(eb === EBENE.saal && imAnbau(f.x, f.z));
     if (ort === "kabine") return !((f.ebene || 0) === meineEbene && aufzugR.inKabine(meineEbene, f.x, f.z));
+    if (ort === "geister") return !geisterVon.has(f.id);
     return false;
   }
   /**
@@ -1302,11 +1521,15 @@ export function createSaalSzene(canvas, opts = {}) {
     }
     if (ort === "keller") for (const npc of [keeper, keeperDach, steher, doenerMann]) aus(npc.holder);
     else if (ort === "dach") for (const npc of [keeper, keeperKeller]) aus(npc.holder);
-    else if (ort === "saal") for (const npc of [keeperDach, keeperKeller]) aus(npc.holder);
-    else if (ort === "draussen" || ort === "strasseZu") aus(keeperKeller.holder);
+    // (Runde 82, Spaßraum: den Dach-Barkeeper verdeckt die Saalwand vor den Hoffenstern — nachgerechnet und 0 Bildpunkte)
+    else if (ort === "saal" || ort === "spass") for (const npc of [keeperDach, keeperKeller]) aus(npc.holder);
+    else if (ort === "draussen" || ort === "strasseZu" || ort === "hof") aus(keeperKeller.holder);
     else if (ort === "casino" || ort === "anbau") for (const npc of [keeper, keeperDach, keeperKeller, steher, doenerMann]) aus(npc.holder);
-    // das Casino ist vom Saal aus nur durch die offene Tür des Foyers zu sehen (Runde 59)
-    if (ort === "saal" && saal.oben.vipTuerOffen(2) < 0.02 && casino3d.gruppe.visible) {
+    // (Runde 78: Stammgäste, Zapfanlage und Schilder der Barkeeper-Schicht — wie der Barkeeper)
+    if (ort === "keller" || ort === "dach" || ort === "casino" || ort === "anbau" || ort === "kabine") aus(schicht3d.gruppe);
+    // das Casino ist vom Saal aus nur durch die offene Tür des Foyers zu sehen (Runde 59), aus dem Spaßraum darunter nie
+    // (Runde 82: seine Fassade liegt in der Ebene der Hoffenster; gut 160 Aufrufe)
+    if (((ort === "saal" && saal.oben.vipTuerOffen(2) < 0.02) || ort === "spass") && casino3d.gruppe.visible) {
       aus(casino3d.gruppe);
       casino3d.gruppe.updateMatrixWorld = KEINE_MATRIX;
     }
@@ -1344,7 +1567,7 @@ export function createSaalSzene(canvas, opts = {}) {
         holder.add(av.group);
         holder.position.set(0, -400, 0);
         scene.add(holder);
-        probe = { av, holder, teile: baueTeile(av, satz, 9100 + k, {}) };
+        probe = { av, holder, teile: baueTeile(av, satz, 9100 + k, { vorab: true }) };
         probe.teile.update?.(0, 0.016, { kick: 0, geht: false });
         await renderer.compileAsync(holder, camera, scene);
         if (ziel) {
@@ -1453,6 +1676,7 @@ export function createSaalSzene(canvas, opts = {}) {
   // ihrer Figur (f.ebene, kommt mit der gemeldeten Stelle). Gogo-Käfige: id -> 0 (rechts) | 1 (links).
   let meineEbene = EBENE.saal;
   let darfVip = false; // Pass oder Betreiber: nur dann geht es die Treppe hinauf
+  let sichtfeld = 70; // Blickwinkel der Kamera in Grad (Runde 85: Regler „Sichtfeld“ im Menü, 60–100)
   let vipNeinAb = 0;
   const kaefigVon = new Map();
   const hochBei = (x, z) => teilHoch(plattformBei(x, z));
@@ -1545,7 +1769,7 @@ export function createSaalSzene(canvas, opts = {}) {
   // Streamer-Modus (eigene Einstellung, nur im eigenen Bild): Pimmel und Brüste sieht man bei niemandem — auch nicht
   // an der Stange und nicht an sich selbst. Der Satz der anderen bleibt, wie er ist; er wird nur anders gezeichnet.
   let streamer = !!opts.streamer;
-  const STREAMER_OHNE = ["brust", "unten", "kostuem"];
+  // (welche Plätze: ../teile.js STREAMER_OHNE — dieselbe Liste markiert die Umkleide, Runde 75)
   const zahm = (satz) => {
     if (!streamer || !satz || !STREAMER_OHNE.some((p) => satz[p])) return satz;
     const aus = { ...satz };
@@ -1723,6 +1947,12 @@ export function createSaalSzene(canvas, opts = {}) {
   let foto = null;
   function fotoStart() {
     if (foto) return;
+    foto = { ab: zeitJetzt, gemacht: 0, key: "", streifen: neuerStreifen() };
+    auto = null;
+    opts.onFotoLos?.(); // (die anderen machen die Bilder für ihre Fotowand mit — Runde 69)
+  }
+  /** Leerer Streifen mit Fuß: Name, darunter die Adresse der Seite, dann das Datum. */
+  function neuerStreifen() {
     const streifen = document.createElement("canvas");
     streifen.width = STREIFEN.b;
     streifen.height = STREIFEN_H;
@@ -1739,14 +1969,141 @@ export function createSaalSzene(canvas, opts = {}) {
     c.font = "500 13px Rubik, Arial, sans-serif";
     c.fillStyle = "#5c5661";
     c.fillText(`Fotobox · ${new Date().toLocaleDateString("de-DE")}`, STREIFEN.b / 2, STREIFEN_H - 9);
-    foto = { ab: zeitJetzt, gemacht: 0, key: "", streifen };
-    auto = null;
+    return streifen;
+  }
+  // ── Fotowand im Eingang (Runde 69, ../fotowand.js): die Streifen des Abends, neuester links ──
+  // Eigene Streifen hängen, sobald sie fertig sind. Löst jemand anderes aus (pk:foto), macht diese Szene dieselben vier
+  // Bilder aus der Kamera der Box mit (fremdFoto) — es geht kein Bild über den Server.
+  let wandListe = [];
+  /** Verkleinert an die Wand hängen (ein ganzer Streifen hat 520 × 1594 Bildpunkte, an der Wand reichen 218 × 668). */
+  function anWand(streifen, name) {
+    const klein = document.createElement("canvas");
+    klein.width = WAND_STREIFEN.b;
+    klein.height = WAND_STREIFEN.h;
+    klein.getContext("2d").drawImage(streifen, 0, 0, klein.width, klein.height);
+    wandListe = aufhaengen(wandListe, { bild: klein, name: name || "" });
+    saal.fotowand.haenge(wandListe);
+  }
+  const fremde = []; // laufende Aufnahmen anderer: { ab, gemacht, streifen, name }
+  const fotoKam = new THREE.PerspectiveCamera(66, STREIFEN.bildB / STREIFEN.bildH, 0.05, 80);
+  fotoKam.position.set(FOTOBOX.kamera.x, FOTOBOX.kamera.y, FOTOBOX.kamera.z);
+  fotoKam.lookAt(FOTOBOX.x, FOTOBOX.blick.y, FOTOBOX.blick.z);
+  const fotoGroesse = new THREE.Vector2();
+  /**
+   * Vor dem Hauptbild: fällige Bilder fremder Aufnahmen machen. Gezeichnet wird in eine Ecke des Spielbilds (nur
+   * dieses Rechteck, Schere an) und sofort in den Streifen kopiert; das Hauptbild danach malt die Ecke wieder ganz
+   * über. So gilt dasselbe wie beim eigenen Foto: Belichtung 2,5, Tonemapping, keine neuen Programm-Varianten (ein
+   * eigenes Bildziel bräuchte die — siehe kamera3d.js). Kostet ein kleines Bild, viermal je Streifen.
+   */
+  function fremdSchritt(time) {
+    for (let i = fremde.length - 1; i >= 0; i -= 1) {
+      const fr = fremde[i];
+      const st = fotoStand(time - fr.ab);
+      if (!st) {
+        // (fehlt ein Bild — die Seite lag im Hintergrund —, hängt der Streifen nicht)
+        if (fr.gemacht === FOTO.bilder) anWand(fr.streifen, fr.name);
+        fremde.splice(i, 1);
+        continue;
+      }
+      if (fr.gemacht >= st.nr) continue;
+      const leinwand = renderer.domElement;
+      const pr = renderer.getPixelRatio();
+      const b = Math.min(STREIFEN.bildB, leinwand.width);
+      const h = Math.min(Math.round((b * STREIFEN.bildH) / STREIFEN.bildB), leinwand.height);
+      renderer.getSize(fotoGroesse);
+      const f = figuren.get(ich);
+      const warIch = f ? f.holder.visible : false;
+      const warKam = camera.visible;
+      const belichtung = renderer.toneMappingExposure;
+      const schatten = renderer.shadowMap.autoUpdate;
+      try {
+        if (f) f.holder.visible = true; // (in der Ich-Sicht sonst unsichtbar)
+        camera.visible = false; // (was an der Spielkamera hängt: Gläser, Leuchtstäbe)
+        renderer.toneMappingExposure = 2.5; // wie beim eigenen Foto
+        renderer.shadowMap.autoUpdate = false;
+        renderer.setScissorTest(true);
+        renderer.setScissor(0, 0, b / pr, h / pr);
+        renderer.setViewport(0, 0, b / pr, h / pr);
+        renderer.render(scene, fotoKam);
+        while (fr.gemacht < st.nr) {
+          const p = bildPlatz(fr.gemacht);
+          fr.streifen.getContext("2d").drawImage(leinwand, 0, leinwand.height - h, b, h, p.x, p.y, STREIFEN.bildB, STREIFEN.bildH);
+          fr.gemacht += 1;
+        }
+      } catch (e) {
+        console.warn("[partykeller] Fotowand:", e?.message || e);
+        fremde.splice(i, 1);
+      } finally {
+        renderer.setScissorTest(false);
+        renderer.setViewport(0, 0, fotoGroesse.x, fotoGroesse.y);
+        renderer.toneMappingExposure = belichtung;
+        renderer.shadowMap.autoUpdate = schatten;
+        camera.visible = warKam;
+        if (f) f.holder.visible = warIch;
+      }
+    }
+  }
+  // ── Bild der eigenen Figur fürs Geschenk-Fenster (Runde 75, Nutzer: „ein richtiges Aufploppfenster … mit dem Bild,
+  // was man bekommen hat“) ── Eine Kamera kreist langsam um die eigene Figur; ihr Bild entsteht wie die Fotowand in einer
+  // Ecke des Spielbilds (Schere, vor dem Hauptbild) und wird sofort in die Leinwand des Fensters kopiert. Kein eigenes
+  // Bildziel: das bräuchte neue Programm-Varianten (kamera3d.js). Die nahe Ebene liegt kurz vor der Figur — eine Wand
+  // zwischen Kamera und Figur schneidet sie weg. Gezeichnet wird jedes zweite Bild (im Sparmodus jedes vierte).
+  const portraetKam = new THREE.PerspectiveCamera(36, 1, 1, 30);
+  let portraet = null; // { leinwand, start (Winkel zur Blickrichtung der Figur), ab (Uhr der Szene) } oder null
+  const PORTRAET = { abstand: 4.4, mitte: 1.55, hoch: 0.55, nah: 1.35, tempo: 0.42 };
+  function portraetSchritt(time) {
+    const ziel = portraet.leinwand;
+    const f = figuren.get(ich);
+    if (!ziel?.isConnected || !f) return;
+    if (bild % (low ? 4 : 2) !== 0) return;
+    const leinwand = renderer.domElement;
+    const pr = renderer.getPixelRatio();
+    const b = Math.min(ziel.width, leinwand.width, leinwand.height);
+    if (b < 8) return;
+    const p = f.holder.position;
+    const w = f.holder.rotation.y + portraet.start + (time - portraet.ab) * PORTRAET.tempo;
+    portraetKam.position.set(p.x + Math.sin(w) * PORTRAET.abstand, p.y + PORTRAET.mitte + PORTRAET.hoch, p.z + Math.cos(w) * PORTRAET.abstand);
+    portraetKam.near = PORTRAET.abstand - PORTRAET.nah;
+    portraetKam.far = PORTRAET.abstand + 30;
+    portraetKam.aspect = ziel.width / ziel.height;
+    portraetKam.updateProjectionMatrix();
+    portraetKam.lookAt(p.x, p.y + PORTRAET.mitte, p.z);
+    renderer.getSize(fotoGroesse);
+    const warIch = f.holder.visible;
+    const warKam = camera.visible;
+    const belichtung = renderer.toneMappingExposure;
+    const schatten = renderer.shadowMap.autoUpdate;
+    try {
+      f.holder.visible = true; // (in der Ich-Sicht sonst unsichtbar)
+      camera.visible = false; // (was an der Spielkamera hängt: Gläser, Leuchtstäbe)
+      // (etwas heller als das Spielbild, damit die Figur auch in dunklen Ecken erkennbar ist — nicht 2,2 wie vor dem Spiegel
+      // der Umkleide: im Lichtkegel des Geschenk-Moments brannte die Figur damit weiß aus, Prüfstand Runde 75)
+      renderer.toneMappingExposure = Math.max(belichtung, 1.4);
+      renderer.shadowMap.autoUpdate = false;
+      const h = Math.round((b * ziel.height) / ziel.width);
+      renderer.setScissorTest(true);
+      renderer.setScissor(0, 0, b / pr, h / pr);
+      renderer.setViewport(0, 0, b / pr, h / pr);
+      renderer.render(scene, portraetKam);
+      ziel.getContext("2d").drawImage(leinwand, 0, leinwand.height - h, b, h, 0, 0, ziel.width, ziel.height);
+    } catch (e) {
+      console.warn("[partykeller] Bild fürs Geschenk:", e?.message || e);
+      portraet = null;
+    } finally {
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, fotoGroesse.x, fotoGroesse.y);
+      renderer.toneMappingExposure = belichtung;
+      renderer.shadowMap.autoUpdate = schatten;
+      camera.visible = warKam;
+      f.holder.visible = warIch;
+    }
   }
   /** Nach dem Zeichnen eines Bilds: fällige Aufnahmen aus dem Spielbild in den Streifen kopieren, Stand melden. */
   function fotoSchritt(time) {
     const st = fotoStand(time - foto.ab);
     if (!st) {
       const bild = foto.streifen.toDataURL("image/jpeg", 0.9);
+      anWand(foto.streifen, namen.get(ich));
       foto = null;
       opts.onFotoStand?.(null);
       opts.onFoto?.(bild);
@@ -1794,6 +2151,48 @@ export function createSaalSzene(canvas, opts = {}) {
     scene.add(holder);
     return { av, holder, x: saal.bar.keeper.x, z: saal.bar.keeper.z, r: -Math.PI / 2, gibt: 0 };
   })();
+  // Barkeeper-Schicht (Runde 78, scene/schicht3d.js): Stammgäste auf den Barhockern mit Schildern, die Zapfanlage, was
+  // die Schicht mit den Händen tut, und der Barkeeper, der in der Pause auf dem letzten Hocker sitzt
+  const schicht3d = baueSchicht3d({
+    scene,
+    groesse: GROESSE,
+    fuss: FUSS,
+    kopf: KOPF,
+    // (auf dem Hocker wie auf dem Sofa: dort trägt die Sitzfläche auf 0,55 m den Halter bei FUSS + SITZ_HOCH)
+    sitzHoch: FUSS + SITZ_HOCH + HOCKER_HOCH - 0.55,
+    vorbereiten: (holder) => {
+      schattenNurGrosses(holder);
+      saal.unterwelt.fuerSpiegel(renderer, camera, scene, holder);
+    },
+    figurVon: (id) => figuren.get(id),
+    keeperOrt: saal.bar.keeper,
+  });
+  /** Hat man selbst gerade Schicht hinter der großen Bar? */
+  const schichtIch = () => meineEbene === EBENE.saal && schicht3d.dran(ich);
+  // Mixstation an der Rückwand (Runde 82, scene/mixstation3d.js): Fass, Gläser, Flaschen, Eis, Schalen, Deko — man
+  // mixt mit dem Fadenkreuz. Was im Glas ist, steht in mixStand (../mixen.js); die Seite bekommt es über onMix.
+  let mixStand = neuerMix();
+  let mixHalt = null; // wer gerade hält: "maus", "e", "finger<id>", "test"
+  let mixFinger = null; // Finger, der hält (Handy)
+  let mixSendet = false;
+  let mixSlotGezeigt = null;
+  let mixRevGezeigt = -1;
+  let mixMeldeKey = "";
+  let mixMeldeT = -1;
+  let mixAbstandVorher = 0; // Abstand der Kamera vor der Schicht (auf Schicht: Ich-Sicht)
+  let schichtStand = null; // letzter pk:schicht (für das Servieren per Fadenkreuz)
+  const mixstation = baueMixstation({
+    eltern: schicht3d.gruppe,
+    onFluss: (art, id, dt) => {
+      if (art === "zapfen") mixZapfen(mixStand, dt);
+      else mixGiessen(mixStand, id, dt);
+    },
+    onFertig: (id) => {
+      mixTechnik(mixStand, id);
+      mixHalt = null;
+      opts.onTut?.(null);
+    },
+  });
   // Barkeeperin der kleinen Bar auf der Dachterrasse (Nutzer 29.11.2026: „Bar im Dachgeschoss muss Barkeeper haben“):
   // steht zwischen Tresen (Hinterkante z 11,85, oben3d.js) und Rückwand (z 13,0), im Hawaiihemd, und schaut sonst zur
   // Terrasse (−z).
@@ -1855,6 +2254,10 @@ export function createSaalSzene(canvas, opts = {}) {
     scene.add(holder);
     return { av, holder, x: STEHER.x, z: STEHER.z, r: 0 };
   })();
+  // GEHEIMNIS „Polizei“ (Runde 70): Holster an seiner Hüfte; gefesselt die Hände hinter dem Rücken (scene/steherGeheim.js).
+  // tuerStand: was der Server schickt (pk:keller tuer) — null = frei, Pistole im Holster
+  const steherGeheim = baueSteherGeheim(steher.av);
+  let tuerStand = null;
   // Dönermann in der Bude: gebräunt, Schnurrbart und Vollbart, Kochmütze. Er hält einen Döner bereit und reicht ihn
   // über die Theke, wenn jemand bestellt.
   const doenerMann = (() => {
@@ -1885,6 +2288,39 @@ export function createSaalSzene(canvas, opts = {}) {
     av.hands[0].add(baueDoenerHand());
     return { av, holder, x: DOENER.mann.x, z: DOENER.mann.z, r: Math.PI, gibt: 0 };
   })();
+  // Verkäufer in den Buden der Festwiese (Runde 84, Nutzer 4.12.2026: „die stände von der festwiese sollten auch sachen
+  // verkaufen (zuckerwatte und crepe)“): wie der Dönermann — sie leuchten leicht (in der Bude kommt kein Licht an),
+  // halten ihre Ware und reichen sie beim Kaufen über die Theke. Rosa mit Schleife an der Zuckerwatte, Türkis mit
+  // Kochmütze an den Crêpes. Sie stehen in der Gruppe der Wiese (saal.wiese.budenLeute): sichtbar wie die Buden;
+  // gezeichnet und gerechnet nur, wenn man draußen nah genug ist.
+  const budenKam = new THREE.Vector3(); // (wo die Kamera steht — entscheidet, ob die Verkäufer gezeichnet werden)
+  const budenVerkaeufer = Object.fromEntries(
+    BUDEN.filter((b) => b.essen).map((b, k) => {
+      const seed = 9010 + k;
+      const skin = b.essen === "zuckerwatte" ? { c: 1, h: 24, f: 9, m: 0, o: 0, a: 0 } : { c: 2, h: 14, f: 9, m: 0, o: 0, a: 0 };
+      const av = createAvatar(seed, normalizeSkin(skin, seed));
+      av.group.traverse((o) => {
+        if (!o.isMesh || Array.isArray(o.material) || !o.material?.color) return;
+        o.material = o.material.clone(); // (eigene Kopien: kein Gast in derselben Farbe leuchtet mit)
+        if (o.material.emissive) {
+          o.material.emissive.copy(o.material.color);
+          o.material.emissiveIntensity = 0.42;
+        }
+      });
+      const holder = new THREE.Group();
+      holder.scale.setScalar(GROESSE);
+      holder.add(av.group);
+      av.group.position.y = -FUSS / GROESSE;
+      schattenNurGrosses(holder);
+      // Mitte der Bude, auf ihrem Boden (Oberkante 9 cm); die Theke steht 0,6 m davor
+      holder.position.set(b.x, FUSS + 0.09, b.z);
+      holder.rotation.y = -Math.PI / 2;
+      saal.wiese.budenLeute.add(holder);
+      const ware = baueSpeiseHand({ art: b.essen, sorte: BUDEN_ESSEN[b.essen].sorten[0] });
+      av.hands[0].add(ware.group);
+      return [b.essen, { av, holder, x: b.x, z: b.z, r: -Math.PI / 2, gibt: 0 }];
+    }),
+  );
   let echtSkin = null; // das eigene Aussehen, wie es der Server kennt
   let anprobe = null; // Aussehen, das man gerade anprobiert (Umziehen): die Kamera schaut dann von vorn auf den eigenen Blob
   /** Steht jemand anderes am Pult? Dann ist die Fläche dahinter für mich gesperrt. */
@@ -1984,6 +2420,8 @@ export function createSaalSzene(canvas, opts = {}) {
   function setze(v, meineId) {
     if (disposed || !v) return;
     if (v.aufzug) aufzugSetze(v.aufzug); // (Runde 60: wo die Kabine steht — auch für alle, die später kommen)
+    tuerStand = v.tuer || null;
+    steherGeheim.setze(tuerStand);
     const erstes = ich !== meineId;
     ich = meineId;
     // Verstecken im Dunkeln: beginnt eine neue Runde und man spielt mit, stellt man sich an seinen Platz an der Tafel
@@ -2119,6 +2557,8 @@ export function createSaalSzene(canvas, opts = {}) {
       if (!istFrisch("doener", p.id)) {
         if (p.doener > 0) doenerVon.set(p.id, p.doener);
         else doenerVon.delete(p.id);
+        if (p.doener > 0 && p.speise && SPEISEN[p.speise.art]) speiseVon.set(p.id, { art: p.speise.art, sorte: p.speise.sorte });
+        else speiseVon.delete(p.id);
       }
       if (!istFrisch("marsh", p.id)) {
         if (p.marsh) marshVon.set(p.id, { roest: Number(p.marsh.roest) || 0, halt: Number.isFinite(p.marsh.halt) ? p.marsh.halt : null });
@@ -2156,6 +2596,11 @@ export function createSaalSzene(canvas, opts = {}) {
       }
       // Riesenrad (Runde 59): wer später kommt, sieht die Mitfahrenden in ihren Gondeln
       if (p.rad && Number.isFinite(p.rad.bis) && !radVon.has(p.id)) radVon.set(p.id, p.rad);
+      // Geisterbahn (Runde 71): ebenso — wer neu lädt, sitzt wieder im Wagen (der Blick zählt dann vom Wagen aus)
+      if (p.geister && Number.isFinite(p.geister.bis) && !geisterVon.has(p.id)) {
+        geisterVon.set(p.id, p.geister);
+        if (p.id === ich) meinOrt.r = 0;
+      }
       // mechanischer Bulle: wer oben sitzt (der Abwurf kommt als eigenes Ereignis — hier nur, falls es verloren ging)
       if (p.bulle && (!reiter || reiter.id !== p.id || reiter.ab !== p.bulle.ab)) bulleAuf(p.id, p.bulle.ab, p.bulle.seed);
       else if (!p.bulle && reiter && reiter.id === p.id) reiter = null;
@@ -2199,7 +2644,7 @@ export function createSaalSzene(canvas, opts = {}) {
       entsorge(f);
       figuren.delete(id);
       rauschVon.delete(id);
-      for (const m of [glasVon, sitzVon, bauchVon, gemaltVon, isst, kotzt, teileVon, nutzt, folgtVon, stangeVon, sprungVon, zweiVon, kussVon, armVon, wirft, doenerVon, kaefigVon, bettVon, kreuzVon, fesselVon, ruettelt, zuckt, rolltBis, haltungVon, tierVon]) m.delete(id);
+      for (const m of [glasVon, sitzVon, bauchVon, gemaltVon, isst, kotzt, teileVon, nutzt, folgtVon, stangeVon, sprungVon, zweiVon, kussVon, armVon, wirft, doenerVon, speiseVon, kaefigVon, bettVon, kreuzVon, fesselVon, ruettelt, zuckt, rolltBis, haltungVon, tierVon, huepfVon]) m.delete(id);
       tabletVon.delete(id);
       trinkt.delete(id);
       stabVon.delete(id);
@@ -2450,6 +2895,153 @@ export function createSaalSzene(canvas, opts = {}) {
     const [zx, zz] = kollision(x, z);
     auto = { punkte: weg(meinOrt.x, meinOrt.z, zx, zz), danach, stau: 0 };
   }
+
+  // ── Wege über Türen und Ebenen (Runde 85: Karte im Tablet, „Hingehen“ in der Leute-Liste — ../wegweiser.js) ──
+  // Das Raster je Ebene entsteht beim ersten Weg dorthin (und neu, wenn der Pass dazukommt oder geht: ohne ihn zählt der
+  // Spaßraum nicht). frei: dieselben Flächen und Möbel wie beim Laufen (kollision), aber ohne Nebenwirkungen und ohne
+  // das, was sich bewegt (Schwimmtiere, DJ-Fläche, Illusionswürfel) — daran gleitet man beim Laufen wie sonst entlang.
+  const raster = new Map();
+  let rasterMs = 0; // wie lange das letzte Raster gebraucht hat (Prüfstand)
+  function freiAuf(e, x, z) {
+    if (e === EBENE.saal) {
+      const b = begehbar(x, z, darfVip ? flaechen : flaechenOhneSpass);
+      if (b.x !== x || b.z !== z) return false;
+      for (const k of hind.kreise) if (!k.weg && !ueberHindernis(k, 0) && Math.hypot(x - k.x, z - k.z) < k.r) return false;
+      for (const r of hind.rechtecke) if (!r.weg && !ueberHindernis(r, 0) && x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return false;
+      return true;
+    }
+    const b = begrenzeOben(e, x, z, false, 0);
+    return b.ebene === e && Math.abs(b.x - x) < 1e-6 && Math.abs(b.z - z) < 1e-6;
+  }
+  function rasterAuf(e) {
+    const key = `${e}:${darfVip ? 1 : 0}`;
+    if (!raster.has(key)) {
+      const t0 = performance.now();
+      raster.set(key, baueRaster((x, z) => freiAuf(e, x, z), karteFuer(e).rahmen));
+      rasterMs = performance.now() - t0;
+    }
+    return raster.get(key);
+  }
+  /** Bedienung mit dem Finger? (Hinweise der Wegsuche nennen dann keine Tasten — Handy-Durchgang Runde 85) */
+  const amHandy = () => !!window.matchMedia?.("(pointer: coarse)").matches;
+  /** Ist man gerade an etwas gebunden, von dem man nicht einfach loslaufen kann? → Satz dazu oder null */
+  function gebunden() {
+    const handy = amHandy();
+    if (radVon.has(ich) || geisterVon.has(ich)) return "Erst endet die Fahrt.";
+    if (reiter && reiter.id === ich) return handy ? "Erst vom Bullen absteigen." : "Erst vom Bullen absteigen (Leertaste).";
+    if (inKabineIch()) return handy ? "Du bist im Aufzug: Tipp ins Bild und wähl eine Etage." : "Du bist im Aufzug: Wähl mit E eine Etage.";
+    if (fesselVon.has(ich)) return handy ? "Gefesselt kommst du nicht weg — rüttel mit dem Knopf „Rütteln“ an den Handschellen." : "Gefesselt kommst du nicht weg — rüttel mit der Leertaste an den Handschellen.";
+    if (liegtJetzt === ich) return "Du liegst am Boden, bis die Krankenschwestern da sind.";
+    if (versteck.blind()) return "Beim Verstecken wartest du an der Tafel, bis gesucht wird.";
+    if (schichtIch()) return handy ? "Du hast Schicht hinter der Bar. Feierabend machst du am Tresen." : "Du hast Schicht hinter der Bar. Feierabend machst du mit E am Tresen.";
+    if (geraetVon.has(ich) || dartsIch !== null) return "Hör erst an dem Spiel auf, an dem du gerade stehst.";
+    if (tierVon.has(ich)) return "Steig erst aus dem Schwimmtier.";
+    return null;
+  }
+  /** Was einen festhält und sich ohne Weiteres beenden lässt (wie vor der Razzia): aufstehen, loslassen, raus. */
+  function loesen() {
+    if (sitzVon.has(ich)) opts.onAufstehen?.();
+    if (stangeVon.has(ich) || kaefigVon.has(ich)) opts.onStange?.(false);
+    if (hockeyVon.has(ich)) opts.onHockey?.({ art: "ab" });
+    if (armVon.has(ich)) opts.onArm?.({ art: "ab" });
+    if (bettVon.has(ich) && !fesselVon.has(ich)) opts.onBett?.(false);
+    if (kreuzVon.has(ich)) opts.onKreuz?.(false);
+    if (kreis?.leute.includes(ich)) opts.onKreis?.("raus");
+    if (folgtVon.has(ich)) opts.onFolgen?.(null);
+  }
+  const AUFZUG_VOR = { [EBENE.saal]: AUFZUG.unten, [EBENE.dach]: AUFZUG.oben, [EBENE.keller]: AUFZUG.keller };
+  const ETAGE_ZIEL = { [EBENE.saal]: "in den Saal", [EBENE.empore]: "in den Saal (von dort die Treppe hinauf)", [EBENE.dach]: "aufs Dach", [EBENE.keller]: "ins Untergeschoss" };
+  const TREPPE_X = (TREPPE.x0 + TREPPE.x1) / 2;
+  /** Eine Strecke auf der eigenen Ebene als Fahrplan (auto); danach: was am Ende passiert. → false: kein Weg */
+  function etappe(e, nach, abstand, navi, danach) {
+    let punkte = sucheWeg(rasterAuf(e), meinOrt, nach);
+    if (!punkte) return false;
+    if (abstand > 0) punkte = kuerze(meinOrt, punkte, abstand);
+    if (!punkte.length) {
+      auto = null;
+      danach?.();
+      return true;
+    }
+    auto = { punkte: punkte.map((p) => new THREE.Vector2(p.x, p.z)), danach, stau: 0, navi, rennen: wegLaenge(meinOrt, punkte) > 12 };
+    return true;
+  }
+  /** Gerade Strecke (Treppe hinauf oder hinunter: dort wechselt kollision die Ebene). */
+  function gerade(x, z, navi, danach) {
+    auto = { punkte: [new THREE.Vector2(x, z)], danach, stau: 0, navi };
+  }
+  /**
+   * Zu einer Stelle laufen, auch durch Türen und über die Treppe zur Empore (Runde 85). ziel: { x, z, e }; abstand:
+   * so weit davor stehen bleiben (zu einer Person). Zu Dach und Untergeschoss führt der Weg bis vor den Aufzug.
+   * → { ok, hinweis? } (hinweis: was man selbst noch tun muss, oder warum es nicht geht)
+   */
+  function geheZu(ziel, { abstand = 0, versuche = 0, stufe = 0 } = {}) {
+    const halt = gebunden();
+    if (halt) return { ok: false, hinweis: halt };
+    if (stufe > 4) return { ok: false, hinweis: "Hier geht es nicht weiter — lauf das letzte Stück selbst." };
+    loesen();
+    if (fernrohr) teleskopAus();
+    rutsch = null;
+    const zielE = ziel.e === EBENE.treppe ? EBENE.empore : ziel.e || 0;
+    const navi = { ziel, abstand, versuche, stufe };
+    const weiter = () => {
+      const r = geheZu(ziel, { abstand, stufe: stufe + 1 });
+      if (!r.ok && r.hinweis) opts.onHinweis?.(r.hinweis);
+    };
+    if (zielE === EBENE.empore && !darfVip) return { ok: false, hinweis: "Auf die VIP-Empore kommst du nur mit VIP-Pass." };
+    // auf der Treppe: erst an das Ende, das zum Ziel führt
+    if (meineEbene === EBENE.treppe) {
+      gerade(TREPPE_X, zielE === EBENE.empore ? TREPPE.oben - 0.4 : TREPPE.unten + 0.7, navi, weiter);
+      return { ok: true };
+    }
+    if (meineEbene === zielE) {
+      if (!etappe(zielE, ziel, abstand, navi, null)) {
+        return { ok: false, hinweis: zielE === EBENE.saal && !darfVip && zoneBei(ziel.x, ziel.z) === "spass" ? "In den Spaßraum kommst du nur mit VIP-Pass." : "Dorthin finde ich keinen Weg." };
+      }
+      return { ok: true };
+    }
+    // Empore ↔ Saal über die Treppe
+    if (meineEbene === EBENE.empore) {
+      const ok = etappe(EBENE.empore, { x: TREPPE_X, z: TREPPE.oben - 0.25 }, 0, navi, () => gerade(TREPPE_X, TREPPE.unten + 0.7, navi, weiter));
+      return ok ? { ok: true } : { ok: false, hinweis: "Zur Treppe finde ich keinen Weg." };
+    }
+    if (meineEbene === EBENE.saal && zielE === EBENE.empore) {
+      const ok = etappe(EBENE.saal, { x: TREPPE_X, z: TREPPE.unten + 0.55 }, 0, navi, () => gerade(TREPPE_X, TREPPE.oben - 0.4, navi, weiter));
+      return ok ? { ok: true } : { ok: false, hinweis: "Zur Treppe finde ich keinen Weg." };
+    }
+    // Dach und Untergeschoss: bis vor den Aufzug, fahren muss man selbst
+    const vor = AUFZUG_VOR[meineEbene];
+    if (!vor) return { ok: false, hinweis: "Dorthin finde ich keinen Weg." };
+    const text = amHandy() ? `Steig in den Aufzug, tipp ins Bild und fahr ${ETAGE_ZIEL[zielE] || "weiter"}.` : `Steig in den Aufzug und fahr mit E ${ETAGE_ZIEL[zielE] || "weiter"}.`;
+    const ok = etappe(meineEbene, vor, 0, navi, () => opts.onHinweis?.(text));
+    return ok ? { ok: true, hinweis: `Der Weg führt zum Aufzug. ${text}` } : { ok: false, hinweis: "Zum Aufzug finde ich keinen Weg." };
+  }
+  /** Festgelaufen (stau): einen neuen Weg von hier suchen — zweimal, dann aufgeben. */
+  function festgelaufen() {
+    const n = auto?.navi;
+    auto = null;
+    if (!n) return;
+    if (n.versuche < 2) {
+      const r = geheZu(n.ziel, { abstand: n.abstand, versuche: n.versuche + 1, stufe: n.stufe });
+      if (!r.ok && r.hinweis) opts.onHinweis?.(r.hinweis);
+    } else opts.onHinweis?.("Hier geht es nicht weiter — lauf das letzte Stück selbst.");
+  }
+  /**
+   * „Ich stecke fest“ (Runde 85): zurück an den Eingang im Saal. Was sich beenden lässt (Sofa, Stange, Tanzkreis …),
+   * endet dabei; Fahrten, Aufzug, Schicht und Fesseln nicht — dafür ein Satz, was man stattdessen tun kann.
+   */
+  function rausHelfen() {
+    const halt = gebunden();
+    if (halt) return { ok: false, hinweis: halt };
+    loesen();
+    if (fernrohr) teleskopAus();
+    rutsch = null;
+    auto = null;
+    meineEbene = EBENE.saal;
+    Object.assign(meinOrt, { x: 0, z: 11.6, r: Math.PI });
+    neigung = 0;
+    ortOffen = true;
+    return { ok: true };
+  }
   function blickAuf(x, y, z) {
     const dx = x - meinOrt.x;
     const dz = z - meinOrt.z;
@@ -2478,7 +3070,7 @@ export function createSaalSzene(canvas, opts = {}) {
     if (Math.abs(nz - sz) > 1e-4) eisV.z *= -SCHLITTSCHUH.bande;
     if (auto && Math.hypot(nx - meinOrt.x, nz - meinOrt.z) < 0.004) {
       auto.stau += dt;
-      if (auto.stau > 0.5) auto = null; // festgelaufen: Ziel aufgeben
+      if (auto.stau > 0.5) festgelaufen(); // festgelaufen: Ziel aufgeben (ein Weg aus der Karte sucht neu)
     }
     meinOrt.x = nx;
     meinOrt.z = nz;
@@ -2598,6 +3190,18 @@ export function createSaalSzene(canvas, opts = {}) {
         f.z = meinOrt.z;
         ortOffen = true;
       }
+      // Geisterbahn (Runde 71): nach der Fahrt am Ausstieg neben dem Bahnsteig (wie der Server, Blick zum Platz)
+      const gb = geisterVon.get(ich);
+      if (gb && jetzt >= gb.bis) {
+        geisterVon.delete(ich);
+        geisterKlang.ende();
+        meineEbene = EBENE.saal;
+        Object.assign(meinOrt, { x: GEISTER.aus.x + gb.platz * 0.9, z: GEISTER.aus.z, r: 0 });
+        f.x = meinOrt.x;
+        f.z = meinOrt.z;
+        neigung = 0;
+        ortOffen = true;
+      }
       // Aufzug (Runde 60): Abfahrt — die Tür ist zu. Wer mitfährt, steht ab jetzt an derselben Stelle der Kabine der
       // Ziel-Etage (derselbe Raum, der Blick dreht mit dem Halt: im Bild ändert sich nichts). Die anderen Mitfahrenden
       // werden im selben Bild umgesetzt (ihre eigene Meldung käme ein paar Bilder später). Wer drin steht, aber nicht
@@ -2632,7 +3236,7 @@ export function createSaalSzene(canvas, opts = {}) {
           opts.onAufzugDa?.(af.nach);
         }
       }
-      if (radVon.has(ich) || schiessIch) {
+      if (radVon.has(ich) || schiessIch || geisterVon.has(ich)) {
         auto = null;
         rutsch = null;
         f.geht = 0;
@@ -3088,12 +3692,12 @@ export function createSaalSzene(canvas, opts = {}) {
       // (im Becken schwimmt man: gut halb so schnell)
       // nach dem Hausdrink: man rollt — und zwar sehr schnell (Nutzer 27.11.2026: „extrem schnell“)
       const rollt = (rolltBis.get(ich) || 0) > zeitJetzt && !figuren.get(ich)?.imPool;
-      const tempo = rollt ? LAUF * ROLL_TEMPO : LAUF * (tasten.has("sprint") && !pausiert ? RENNEN : 1) * (tanzVon.has(ich) ? TANZ_LAUF : 1) * (figuren.get(ich)?.imPool ? 0.55 : 1) * (flutPegelJetzt > FLUT.watenAb && meineEbene === EBENE.saal && zoneBei(meinOrt.x, meinOrt.z) === "saal" ? FLUT.waten : 1);
+      const tempo = rollt ? LAUF * ROLL_TEMPO : LAUF * ((tasten.has("sprint") && !pausiert) || auto?.rennen ? RENNEN : 1) * (tanzVon.has(ich) ? TANZ_LAUF : 1) * (figuren.get(ich)?.imPool ? 0.55 : 1) * (figuren.get(ich)?.imBad ? BAELLEBAD.lauf : 1) * (flutPegelJetzt > FLUT.watenAb && meineEbene === EBENE.saal && zoneBei(meinOrt.x, meinOrt.z) === "saal" ? FLUT.waten : 1);
       const [nx, nz] = kollision(meinOrt.x + (vx / l) * tempo * dt, meinOrt.z + (vz / l) * tempo * dt);
       const bewegt = Math.hypot(nx - meinOrt.x, nz - meinOrt.z);
       if (auto && bewegt < tempo * dt * 0.25) {
         auto.stau += dt;
-        if (auto.stau > 0.5) auto = null; // festgelaufen: Ziel aufgeben
+        if (auto.stau > 0.5) festgelaufen(); // festgelaufen: Ziel aufgeben (ein Weg aus der Karte sucht neu)
       }
       meinOrt.x = nx;
       meinOrt.z = nz;
@@ -3124,6 +3728,15 @@ export function createSaalSzene(canvas, opts = {}) {
       if (Math.hypot(nx - meinOrt.x, nz - meinOrt.z) > 1e-4) {
         meinOrt.x = nx;
         meinOrt.z = nz;
+        ortOffen = true;
+      }
+    }
+    // Barkeeper-Schicht (Runde 78): hinter dem Tresen bleibt man im Gang zwischen Theke und Regal (../schicht.js)
+    if (schichtIch()) {
+      const [hx, hz] = inHinterBar(meinOrt.x, meinOrt.z);
+      if (hx !== meinOrt.x || hz !== meinOrt.z) {
+        meinOrt.x = hx;
+        meinOrt.z = hz;
         ortOffen = true;
       }
     }
@@ -3212,8 +3825,151 @@ export function createSaalSzene(canvas, opts = {}) {
       const af = aufzugR.standBei(aufzugZ, Date.now() + partyVersatz).fahrt;
       return { aufzug: !af ? "wahl" : aufzugR.fahrtStand(af, Date.now() + partyVersatz)?.phase === "steckt" ? "notruf" : "faehrt" };
     }
+    if (schichtIch()) return zielSchicht(strahlAusMitte); // (Runde 82: Mixstation, Gäste, Tresen — statt des Mixfensters)
     const z = zielImRoh(strahlAusMitte);
     return z && imRaum(z) && !wuerfelZielWeg(z) ? z : null;
+  }
+  // ── Barkeeper-Schicht an der Mixstation (Runde 82) ──
+  const mixAuge = new THREE.Vector3();
+  // der vordere Tresen (Platte x 15,83–16,88): dorthin schauen und E — die Karte der Schicht (Feierabend)
+  const TRESEN_BOX = new THREE.Box3(new THREE.Vector3(15.8, 0, -7.6), new THREE.Vector3(16.9, 1.45, 3.6));
+  /** Was hinter der Bar unter dem Fadenkreuz liegt: etwas an der eigenen Station, ein Gast mit Bestellung, der Tresen. */
+  function zielSchicht(strahlAusMitte) {
+    if (strahlAusMitte) ndc.set(0, 0);
+    ray.setFromCamera(ndc, camera);
+    const slot = schicht3d.slotVon(ich);
+    mixAuge.set(meinOrt.x, meinBoden + AUGE, meinOrt.z);
+    const m = slot === null ? null : mixstation.ziel(ray.ray, slot, mixAuge);
+    if (m) return { mix: m.key, art: m.art, id: m.id, text: m.text, halten: m.halten };
+    const s = servierZiel();
+    if (s !== null) return { servieren: s };
+    if (ray.ray.intersectBox(TRESEN_BOX, tmpV) && tmpV.distanceTo(ray.ray.origin) < 4.5) return { bar: true };
+    return null;
+  }
+  /** Bestellung, deren Gast unter dem Strahl ist (Stammgast auf dem Hocker oder jemand aus dem Saal). → nr oder null */
+  function servierZiel() {
+    const jetzt = Date.now() + partyVersatz;
+    let beste = null;
+    let besteW = Infinity;
+    for (const b of schichtStand?.bestellungen || []) {
+      let o = null;
+      if (b.gast !== null && b.gast !== undefined) {
+        if (jetzt < b.ab) continue; // (setzt sich noch)
+        o = schicht3d.ortVon(b.gast);
+      } else {
+        const f = figuren.get(b.von);
+        if (f) o = { x: f.x, y: FUSS + (f.hoch || 0), z: f.z };
+      }
+      if (!o || Math.hypot(o.x - meinOrt.x, o.z - meinOrt.z) > 4.5) continue;
+      const w = Math.min(ray.ray.distanceToPoint(tmpV.set(o.x, o.y + 0.85, o.z)) / 0.7, ray.ray.distanceToPoint(tmpV.set(o.x, o.y + 1.6, o.z)) / 0.6);
+      if (w < 1 && w < besteW) {
+        beste = b.nr;
+        besteW = w;
+      }
+    }
+    return beste;
+  }
+  /** Kurz etwas tun, das andere an den Händen sehen (ein Stück nehmen). */
+  function mixTutKurz(was) {
+    opts.onTut?.(was);
+    setTimeout(() => {
+      if (!disposed && !mixHalt) opts.onTut?.(null);
+    }, 450);
+  }
+  /** An der Station etwas benutzen (z aus zielSchicht). quelle: was hält — "maus", "e", "finger<id>", "tipp". */
+  function mixBenutze(z, quelle) {
+    const slot = schicht3d.slotVon(ich);
+    if (slot === null || !z?.mix) return;
+    const m = mixStand;
+    const sag = (t) => {
+      if (t) opts.onHinweis?.(t);
+      return !!t;
+    };
+    if (z.art === "glas") {
+      if (!sag(mixGlas(m, z.id))) mixstation.nimmGlas(slot, z.id);
+      return;
+    }
+    if (z.art === "weg") {
+      mixWegkippen();
+      return;
+    }
+    if (!m.drink.glas) {
+      sag("Erst ein Glas nehmen — die Gläser stehen auf dem Brett über der Station.");
+      return;
+    }
+    if (z.art === "eis") {
+      if (!sag(mixEis(m, z.id)) && m.drink.eis === z.id) mixstation.wirf(slot, "eis", z.id);
+      return;
+    }
+    if (z.art === "stueck") {
+      if (!sag(mixStueck(m, z.id))) {
+        mixstation.wirf(slot, "stueck", z.id);
+        mixTutKurz("stueck");
+      }
+      return;
+    }
+    if (z.art === "deko") {
+      if (!sag(mixDeko(m, z.id)) && m.drink.deko.includes(z.id)) mixstation.wirf(slot, "deko", z.id);
+      return;
+    }
+    // Flasche, Zapfhahn, Shaken, Rühren: solange man hält (ein kurzes Tippen am Handy hält nicht)
+    if (!z.halten || quelle === "tipp") return;
+    if (mixstation.halten(slot, z.art, z.id)) {
+      mixHalt = quelle;
+      opts.onTut?.(z.art === "flasche" ? "giessen" : z.art === "zapfen" ? "zapfen" : z.id);
+    }
+  }
+  /** Loslassen (quelle "alle": egal, wer hält). */
+  function mixLoslassen(quelle) {
+    if (!mixHalt || (quelle !== "alle" && quelle !== mixHalt)) return;
+    mixHalt = null;
+    mixFinger = null;
+    const r = mixstation.loslassen();
+    opts.onTut?.(null);
+    if (r?.art === "technik" && r.anteil < 1 && r.anteil > 0) opts.onHinweis?.(`${TECHNIK_NAMEN[r.id]}: länger halten.`);
+  }
+  /** Das Glas in die Spüle kippen (Taste R oder die Spüle anklicken). */
+  function mixWegkippen() {
+    const slot = schicht3d.slotVon(ich);
+    if (slot === null) return;
+    mixLoslassen("alle");
+    if (!mixStand.drink.glas) {
+      opts.onHinweis?.("Da ist kein Glas zum Wegkippen.");
+      return;
+    }
+    mixstation.kippe(slot);
+    mixWeg(mixStand);
+  }
+  /** Servieren: das Glas geht an den Gast, den man anschaut — der Server bewertet und zahlt das Trinkgeld. */
+  function mixServieren(nr) {
+    if (mixSendet) return;
+    if (!mixStand.drink.glas) {
+      opts.onHinweis?.("Erst ein Getränk mixen — dann den Gast anschauen und klicken.");
+      return;
+    }
+    mixLoslassen("alle");
+    mixSendet = true;
+    const m = mixStand;
+    Promise.resolve(opts.onServieren?.(nr, drinkFuerServer(m)))
+      .then((res) => {
+        if (disposed) return;
+        if (res?.ok && mixStand === m) mixWeg(m);
+        else if (res && !res.ok && res.error) opts.onHinweis?.(res.error);
+      })
+      .catch(() => {})
+      .finally(() => {
+        mixSendet = false;
+      });
+  }
+  /** Der Seite sagen, was im Glas ist (höchstens zehnmal je Sekunde). */
+  function mixMelden(time) {
+    const h = mixstation.haltStand();
+    const key = `${mixStand.rev}|${h ? `${h.art}:${h.id}:${h.anteil === null ? "" : Math.round(h.anteil * 25)}` : ""}`;
+    if (key === mixMeldeKey || time - mixMeldeT < 0.1) return;
+    mixMeldeKey = key;
+    mixMeldeT = time;
+    const d = mixStand.drink;
+    opts.onMix?.({ drink: { ...d, zutaten: { ...d.zutaten }, deko: [...d.deko] }, gemischt: mixStand.gemischt, halt: h });
   }
   /** Liegt das Ziel z im Raum, in dem man steht (in einer Tür: in einem der beiden)? */
   function imRaum(z) {
@@ -3224,7 +3980,7 @@ export function createSaalSzene(canvas, opts = {}) {
       return !f || erreichbar(ichDa, { x: f.x, z: f.z });
     }
     if (z.geld) return erreichbar(ichDa, { x: stangeX(z.geld - 1), z: STANGE.z });
-    if ((z.chips && !z.ort) || z.kreis || z.steherKippe) return true; // (im Sitzen, um einen herum, beim Türsteher)
+    if ((z.chips && !z.ort) || z.kreis || z.steherKippe || z.steherFessel || z.steherWaffe) return true; // (im Sitzen, um einen herum, beim Türsteher)
     if (z.tier !== undefined || z.tierRaus) return true; // (Schwimmtier: nach Abstand gewählt, ohne Strahl)
     const p = zielTreffer?.point;
     return !p || erreichbar(ichDa, { x: p.x, z: p.z });
@@ -3233,10 +3989,13 @@ export function createSaalSzene(canvas, opts = {}) {
   function zielWiese(strahlAusMitte) {
     const W = saal.wiese.ziele;
     const dran = (h, mehr) => h && (!strahlAusMitte || h.distance < GREIFWEITE + mehr);
-    if (!freiIch() || radVon.has(ich) || schiessIch) return null;
+    if (!freiIch() || radVon.has(ich) || schiessIch || geisterVon.has(ich)) return null;
     if (dran(ray.intersectObject(W.rad, false)[0], 3)) return { rad: true };
+    if (dran(ray.intersectObject(saal.geister.ziele.kasse, false)[0], 3)) return { geister: true }; // (Runde 71: Kasse der Geisterbahn)
     if (dran(ray.intersectObject(W.schiess, false)[0], 4)) return { schiess: true };
     if (dran(ray.intersectObject(W.bar, false)[0], 2)) return { wiesenbar: true }; // (Runde 60: Bierstand)
+    // (Runde 84: Theken der Zuckerwatte- und der Crêpe-Bude — nur mit leerer Hand, wie der Döner)
+    if (!doenerVon.has(ich)) for (const was of Object.keys(BUDEN_ESSEN)) if (W[was] && dran(ray.intersectObject(W[was], false)[0], 2)) return { bude: was };
     return null;
   }
   function zielImRoh(strahlAusMitte) {
@@ -3349,6 +4108,11 @@ export function createSaalSzene(canvas, opts = {}) {
     if (lift && (!strahlAusMitte || lift.distance < GREIFWEITE + 1) && freiIch()) return { aufzug: aufzugZiel() };
     // Geheimnisse draußen: dem Türsteher die Kippe aus der eigenen Hand hinhalten; am Kaugummiautomaten ziehen
     if (strahlAusMitte && steherWeg === 0 && teileVon.get(ich)?.ding === DING.kippe && Math.hypot(meinOrt.x - steher.x, meinOrt.z - steher.z) < 4 && ray.ray.distanceToPoint(tmpV.set(steher.x, 1.9, steher.z)) < 1.2) return { steherKippe: true };
+    // GEHEIMNIS „Polizei“: mit den Handschellen in der Hand ihn fesseln; ist er gefesselt, die Pistole aus dem Holster
+    if (strahlAusMitte && steherWeg === 0 && Math.hypot(meinOrt.x - steher.x, meinOrt.z - steher.z) < 4 && ray.ray.distanceToPoint(tmpV.set(steher.x, 1.5, steher.z)) < 1.3) {
+      if (!tuerStand && teileVon.get(ich)?.ding === DING.handschellen) return { steherFessel: true };
+      if (tuerStand?.gefesselt && tuerStand.waffe) return { steherWaffe: true };
+    }
     const kg = ray.intersectObject(saal.aussen.ziele.kaugummi, false)[0];
     if (kg && (!strahlAusMitte || kg.distance < GREIFWEITE + 1.5)) return { kaugummi: true };
     // Spaßraum (Runde 38): Dartscheibe (von weiter weg: man geht an die Wurflinie), Greifautomat, Kicker (die angesehene
@@ -3488,6 +4252,19 @@ export function createSaalSzene(canvas, opts = {}) {
   }
   function benutze(z) {
     if (!z) return;
+    // Barkeeper-Schicht (Runde 82): an der Station, beim Gast, am Tresen (dort die Karte mit „Feierabend“)
+    if (z.mix) {
+      mixBenutze(z, "tipp");
+      return;
+    }
+    if (z.servieren !== undefined) {
+      mixServieren(z.servieren);
+      return;
+    }
+    if (z.bar && schichtIch()) {
+      opts.onBar?.();
+      return;
+    }
     // ohne Pass (Runde 39): wer durchs Fenster auf ein Gerät im Spaßraum zielt, erfährt gleich, warum er nicht hinkommt
     if (!darfVip && (z.darts !== undefined || z.greifer || z.flipper !== undefined || z.kicker !== undefined || z.bulle || z.lukas)) {
       opts.onVipNein?.("spass");
@@ -3614,6 +4391,11 @@ export function createSaalSzene(canvas, opts = {}) {
       opts.onKippeGeben?.();
       return;
     }
+    if (z.steherFessel || z.steherWaffe) {
+      if (z.steherFessel) opts.onSteherFesseln?.();
+      else opts.onSteherWaffe?.();
+      return;
+    }
     if (z.kaugummi) {
       opts.onKaugummi?.();
       return;
@@ -3627,6 +4409,21 @@ export function createSaalSzene(canvas, opts = {}) {
       const T = RAD_FAHRT.tor;
       if (Math.hypot(T.x - meinOrt.x, T.z - meinOrt.z) < RAD_FAHRT.nah) opts.onRad?.();
       else geheNach(T.x, T.z, () => opts.onRad?.());
+      return;
+    }
+    // Geisterbahn (Runde 71): an die Kasse, dann setzt der Server einen in den nächsten Wagen
+    if (z.geister) {
+      const K = GEISTER.kasse;
+      if (Math.hypot(K.stand.x - meinOrt.x, K.stand.z - meinOrt.z) < K.nah) opts.onGeister?.();
+      else geheNach(K.stand.x, K.stand.z, () => opts.onGeister?.());
+      return;
+    }
+    if (z.bude) {
+      // Buden der Festwiese (Runde 84): an die Theke, dann die Karte mit den Sorten
+      const B = BUDEN_ESSEN[z.bude];
+      const auf = () => opts.onBude?.(z.bude);
+      if (Math.hypot(B.x - meinOrt.x, B.z - meinOrt.z) < B.nah) auf();
+      else geheNach(B.x, B.z, auf);
       return;
     }
     if (z.wiesenbar) {
@@ -3919,8 +4716,24 @@ export function createSaalSzene(canvas, opts = {}) {
         return;
       }
       if (geraetAktion()) return;
-      benutze(zielIm(true));
+      const z = zielIm(true);
+      if (z?.mix) mixBenutze(z, "maus"); // (Runde 82: gedrückt halten an der Mixstation)
+      else benutze(z);
       return;
+    }
+    // Handy auf Schicht (Runde 82): ein Finger auf Flasche, Zapfhahn, Shaker oder Löffel hält, solange er liegt
+    if (schichtIch() && mixFinger === null) {
+      const r = canvas.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      const z = zielIm(false);
+      if (z?.mix && z.halten) {
+        mixBenutze(z, `finger${e.pointerId}`);
+        if (mixHalt) {
+          mixFinger = e.pointerId;
+          canvas.setPointerCapture?.(e.pointerId);
+          return;
+        }
+      }
     }
     finger = { id: e.pointerId, x: e.clientX, y: e.clientY, weit: 0 };
   }
@@ -3969,6 +4782,12 @@ export function createSaalSzene(canvas, opts = {}) {
       drehZug = null;
       return;
     }
+    // (Runde 82: losgelassen — die Flasche geht zurück, der Hahn zu)
+    if (mixFinger !== null && e.pointerId === mixFinger) {
+      mixLoslassen(`finger${e.pointerId}`);
+      return;
+    }
+    if (e.pointerType === "mouse" && e.button === 0) mixLoslassen("maus");
     if (e.pointerType === "mouse") {
       if (e.button === 0) mausL = false;
       if (e.button === 2) mausR = false;
@@ -4024,11 +4843,16 @@ export function createSaalSzene(canvas, opts = {}) {
         else if (aufzugR.fahrtStand(af, Date.now() + partyVersatz)?.phase === "steckt") opts.onAufzugNotruf?.();
         return;
       }
-      if (radVon.has(ich) || schiessIch) return;
+      if (radVon.has(ich) || schiessIch || geisterVon.has(ich)) return;
       // jemand hat einen gefragt (Umarmen, High five, Küsschen): E macht mit — das geht allem anderen vor
       if (frageOffen) opts.onJa?.();
       else if (geraetAktion()) return;
-      else if (!vonVorn() && !foto) benutze(zielIm(true)); // von vorn zeigt die Bildmitte auf einen selbst, nicht auf Pult oder Bar
+      else if (!vonVorn() && !foto) {
+        // von vorn zeigt die Bildmitte auf einen selbst, nicht auf Pult oder Bar
+        const z = zielIm(true);
+        if (z?.mix) mixBenutze(z, "e"); // (Runde 82: E gedrückt halten an der Mixstation)
+        else benutze(z);
+      }
       return;
     }
     // C halten: sich von vorne ansehen
@@ -4039,6 +4863,12 @@ export function createSaalSzene(canvas, opts = {}) {
     if (taste === "g" && !e.repeat) {
       e.preventDefault();
       opts.onTanzRad?.();
+      return;
+    }
+    // J: Stimm-Rad (Runde 86 — die Stimm-Effekte vom Startbildschirm des Tablets auf eine eigene Taste)
+    if (taste === "j" && !e.repeat) {
+      e.preventDefault();
+      opts.onStimmRad?.();
       return;
     }
     // P: pfeifen beim Verstecken im Dunkeln (nur wer versteckt ist, während gesucht wird — der Server prüft)
@@ -4072,12 +4902,23 @@ export function createSaalSzene(canvas, opts = {}) {
     // R (Runde 60): den Trichter wieder wegstecken — er geht nur zu zweit, und allein wurde man ihn nicht mehr los
     // (X ist die Durchsage des DJs)
     if (taste === "r" && !e.repeat) {
+      // (Runde 82: hinter der Bar kippt R das Glas an der Mixstation weg)
+      if (schichtIch()) {
+        mixWegkippen();
+        return;
+      }
       if (glasVon.get(ich)?.art === "trichter" && !glasVon.get(ich).leer) opts.onTrichterWeg?.();
       return;
     }
     // H (Runde 49): am Boden hinsetzen, noch einmal: hinlegen, noch einmal: aufstehen
     if (taste === "h" && !e.repeat) {
       const jetzt = haltungVon.get(ich) || null;
+      // (Runde 73: beim Verstecken im Bällebad nicht abtauchen — gleich obenauf treiben)
+      if (jetzt === null && versteck.versteckt(ich) && meineEbene === EBENE.saal && imBaellebad(meinOrt.x, meinOrt.z)) {
+        opts.onHinweis?.("Beim Verstecken kannst du im Bällebad nicht abtauchen. Du treibst obenauf.");
+        opts.onHaltung?.("liegt");
+        return;
+      }
       opts.onHaltung?.(jetzt === null ? "sitzt" : jetzt === "sitzt" ? "liegt" : null);
       return;
     }
@@ -4146,6 +4987,7 @@ export function createSaalSzene(canvas, opts = {}) {
   }
   function tasteHoch(e) {
     if (e.key.toLowerCase() === "c") vornTaste = false;
+    if (e.key.toLowerCase() === "e") mixLoslassen("e");
     // Marshmallow: F losgelassen — kurz gedrückt heißt essen, lang heißt „aus dem Feuer nehmen“
     if (e.key.toLowerCase() === "f" && fHalt !== null) {
       const kurz = performance.now() - fHalt < 280;
@@ -4157,6 +4999,7 @@ export function createSaalSzene(canvas, opts = {}) {
     if (was) tasten.delete(was);
   }
   const onBlur = () => {
+    mixLoslassen("alle");
     if (fHalt !== null) {
       fHalt = null;
       opts.onMarsh?.("los");
@@ -4203,6 +5046,7 @@ export function createSaalSzene(canvas, opts = {}) {
   function setPause(an) {
     pausiert = !!an;
     if (pausiert) {
+      mixLoslassen("alle");
       tasten.clear();
       vornTaste = false; // das Loslassen der Taste käme im Fenster nicht mehr an
       // ein Fenster braucht den Zeiger: die gefangene Maus freigeben (ohne dass dabei das Menü aufgeht)
@@ -4250,13 +5094,16 @@ export function createSaalSzene(canvas, opts = {}) {
     if ((imAnbau(f.x, f.z) || imAnbau(meinOrt.x, meinOrt.z)) && !erreichbar({ x: meinOrt.x, z: meinOrt.z, ebene: EBENE.saal }, { x: f.x, z: f.z })) return null;
     // zwischen Untergeschoss und dem Rest liegt der Boden: keine Namen hindurch
     if (f.id !== ich && ((f.ebene || 0) === EBENE.keller) !== (meineEbene === EBENE.keller)) return null;
+    // Geisterbahn (Runde 71): aus dem Haus und unter der Wiese scheint kein Schild hinaus und keins hinein — nur wer im selben Wagen sitzt
+    if (f.id !== ich && (geisterDrin(f.id) || geisterDrin(ich)) && geisterVon.get(f.id)?.ab !== geisterVon.get(ich)?.ab) return null;
     // Achterbahn: weit weg vom Saal sieht man nur die Namen derer, mit denen man fährt (oder die, die im Saal blieben)
     if (zugFern && !!f.imZug !== !!figuren.get(ich)?.imZug) return null;
     // (wer getragen wird oder durch die Luft fliegt, ist nicht dort, wo er zuletzt stand: das Schild folgt dem Körper)
-    if (f.schildAmHalter) tmpV.set(f.holder.position.x, f.holder.position.y + 1.2, f.holder.position.z).project(camera);
-    else if (f.imZug) tmpV.set(f.x, KOPF + (f.hoch || 0) + (f.luft || 0), f.z).applyMatrix4(zugM).project(camera);
-    else if (f.aufKipp && fl?.kipp) kippAuf(tmpV.set(f.x, KOPF + (f.hoch || 0) + (f.luft || 0), f.z)).project(camera);
-    else tmpV.set(f.x, KOPF + (f.hoch || 0) + (f.luft || 0) + (f.tauch || 0), f.z).project(camera);
+    const plus = f.schildPlus || 0; // (Runde 75: Höllenfürst — Hörner und Krone ragen übers Schild hinaus)
+    if (f.schildAmHalter) tmpV.set(f.holder.position.x, f.holder.position.y + 1.2 + plus, f.holder.position.z).project(camera);
+    else if (f.imZug) tmpV.set(f.x, KOPF + plus + (f.hoch || 0) + (f.luft || 0), f.z).applyMatrix4(zugM).project(camera);
+    else if (f.aufKipp && fl?.kipp) kippAuf(tmpV.set(f.x, KOPF + plus + (f.hoch || 0) + (f.luft || 0), f.z)).project(camera);
+    else tmpV.set(f.x, KOPF + plus + (f.hoch || 0) + (f.luft || 0) + (f.tauch || 0), f.z).project(camera);
     if (tmpV.z > 1 || tmpV.z < -1) return null;
     return { x: (tmpV.x * 0.5 + 0.5) * canvas.clientWidth, y: (-tmpV.y * 0.5 + 0.5) * canvas.clientHeight };
   }
@@ -4323,9 +5170,10 @@ export function createSaalSzene(canvas, opts = {}) {
    */
   function glasAn(f) {
     const g = glasVon.get(f.id);
-    if ((g?.art || null) !== (f.glas?.art || null)) {
+    // (neu auch bei einer anderen Cocktail-Sorte — Barkeeper-Schicht, Runde 78)
+    if ((g?.art || null) !== (f.glas?.art || null) || (g ? glasSorte(g.art, g.sorte) : null) !== (f.glas?.sorte ?? null)) {
       if (f.glas) raeumGlas(f.glas);
-      f.glas = g ? baueGlas(g.art) : null;
+      f.glas = g ? baueGlas(g.art, g.sorte) : null;
       if (f.glas) f.av.hands[1].add(f.glas.group); // linke Hand: die rechte hält die Party-Sache
     }
     if (f.glas) {
@@ -4339,12 +5187,13 @@ export function createSaalSzene(canvas, opts = {}) {
   function glasInSicht() {
     const g = glasVon.get(ich);
     const art = g && ichSicht() && !tabletVon.has(ich) && !schiessIch ? g.art : null; // (an der Schießbude hält man das Gewehr)
-    if (art !== (sichtGlas?.art || null)) {
+    const sorte = art ? glasSorte(art, g.sorte) : null;
+    if (art !== (sichtGlas?.art || null) || sorte !== (sichtGlas?.sorte ?? null)) {
       if (sichtGlas) {
         raeumGlas(sichtGlas);
         sichtGlas.halter.removeFromParent();
       }
-      sichtGlas = art ? baueGlas(art) : null;
+      sichtGlas = art ? baueGlas(art, sorte) : null;
       if (sichtGlas) {
         sichtGlas.halter = new THREE.Group();
         sichtGlas.halter.scale.setScalar(0.62);
@@ -4368,16 +5217,27 @@ export function createSaalSzene(canvas, opts = {}) {
   // der eigene Döner in der Ich-Sicht: hängt wie das Glas an der Kamera, rechts unten; beim Biss kommt er zum Mund.
   // (Bis 25.11.2026 fehlte das: In der Ich-Sicht ist die eigene Figur ausgeblendet — der Döner war dann einfach weg.)
   let sichtDoener = null;
+  let sichtDoenerKey = null; // (Runde 84) was gerade an der Kamera hängt: "doener" oder Art und Sorte
+  let sichtSpeise = null; // (Runde 84) Zuckerwatte oder Crêpe: { setze(anteil) }
   function doenerInSicht() {
     const an = doenerVon.has(ich) && ichSicht() && !tabletVon.has(ich);
+    const sp = speiseVon.get(ich) || null;
+    const key = speiseKey(sp);
+    if (an && sichtDoener && sichtDoenerKey !== key) {
+      entsorgeSpeise({ group: sichtDoener });
+      sichtDoener = null;
+    }
     if (an && !sichtDoener) {
       sichtDoener = new THREE.Group();
       sichtDoener.scale.setScalar(0.62);
-      sichtDoener.add(baueDoenerHand());
+      sichtSpeise = sp ? baueSpeiseHand(sp) : null;
+      sichtDoener.add(sichtSpeise ? sichtSpeise.group : baueDoenerHand());
+      sichtDoenerKey = key;
       camera.add(sichtDoener);
     }
     if (sichtDoener) sichtDoener.visible = an;
     if (!an) return;
+    if (sichtSpeise && sp) sichtSpeise.setze((doenerVon.get(ich) || 0) / BUDEN_ESSEN[sp.art].bisse);
     const biss = isst.get(ich) || 0;
     const p = biss > 0 ? Math.min(1, (ESS_S - biss) / 0.25, biss / 0.25) : 0;
     const w = p * p * (3 - 2 * p);
@@ -4579,13 +5439,29 @@ export function createSaalSzene(canvas, opts = {}) {
       if (m) f.marsh.faerben(marshRoest(m, Date.now() + partyVersatz), !!m.halt, time);
     }
     // Döner in der rechten Hand: da, solange Bisse übrig sind — und bis der letzte Biss getan ist
+    // (Runde 84: oder Zuckerwatte bzw. Crêpe von den Buden der Festwiese — speiseVon sagt, was; neu gebaut, wenn es
+    // wechselt; die Wolke schrumpft und der Crêpe wird kürzer mit jedem Biss)
     if (doenerVon.has(f.id) || f.doener) {
-      if (doenerVon.get(f.id) === 0 && !isst.has(f.id)) doenerVon.delete(f.id);
-      if (!f.doener) {
-        f.doener = baueDoenerHand();
+      if (doenerVon.get(f.id) === 0 && !isst.has(f.id)) {
+        doenerVon.delete(f.id);
+        speiseVon.delete(f.id);
+      }
+      const sp = speiseVon.get(f.id) || null;
+      const key = speiseKey(sp);
+      if (f.doener && doenerVon.has(f.id) && f.doenerKey !== key) {
+        entsorgeSpeise({ group: f.doener });
+        f.doener = null;
+      }
+      if (!f.doener && doenerVon.has(f.id)) {
+        f.doenerDing = sp ? baueSpeiseHand(sp) : null;
+        f.doener = f.doenerDing ? f.doenerDing.group : baueDoenerHand();
+        f.doenerKey = key;
         re.add(f.doener);
       }
-      f.doener.visible = doenerVon.has(f.id);
+      if (f.doener) {
+        f.doener.visible = doenerVon.has(f.id);
+        if (f.doenerDing && sp && f.doener.visible) f.doenerDing.setze((doenerVon.get(f.id) || 0) / BUDEN_ESSEN[sp.art].bisse);
+      }
     }
     // Aufteilung: Die rechte Hand hält die Party-Sache (Tröte, Ballon …) und greift in die Chips; die linke hält das
     // Glas. (Bis 24.11. war es umgekehrt — der Nutzer wollte die Sachen rechts.)
@@ -4701,10 +5577,10 @@ export function createSaalSzene(canvas, opts = {}) {
       reAn = true;
       liAn = true;
     }
-    // Stange: beide Hände greifen sie (sie steht links von der Figur), eine über Kopf, eine vor der Brust
-    if (stangeVon.has(f.id)) {
-      re.position.set(0.36, 1.22, 0.16);
-      li.position.set(0.44, 1.86, 0.02);
+    // Stange (Runde 79): die Hände greifen sie, wo die Kür es will (../stangenTanz.js) — die freie geht in die Ruhelage,
+    // dann führt die Bewegung den Arm. (Lage und Drehung des Halters stehen schon: haltung kommt danach.)
+    if (stangeVon.has(f.id) && f.stangeStand) {
+      greifeStange(f.av, f.holder, f.stangeStand, stangeX(stangeVon.get(f.id)), STANGE.z, !!stangeVon.get(f.id), f.holder.position.y - FUSS);
       reAn = true;
       liAn = true;
     }
@@ -4823,6 +5699,11 @@ export function createSaalSzene(canvas, opts = {}) {
       reAn = true;
       liAn = true;
     }
+    // Barkeeper-Schicht (Runde 78): hinter dem Tresen shaken, eingießen, zapfen, rühren, ein Stück nehmen, ein Glas
+    // über den Tresen reichen (scene/schicht3d.js — mit Shaker, Flasche, Löffel und Glas in den Händen)
+    const schichtHaende = schicht3d.haende(f, time);
+    if (schichtHaende & 1) reAn = true;
+    if (schichtHaende & 2) liAn = true;
     if (!reAn && f.reAn) re.position.copy(HAND_RUHE[0]);
     if (!liAn && f.liAn) li.position.copy(HAND_RUHE[1]);
     f.reAn = reAn;
@@ -5000,9 +5881,15 @@ export function createSaalSzene(canvas, opts = {}) {
         ortOffen = true;
       }
     }
+    // Hüpfburg (Runde 71): auf dem Polster holt die Leertaste Schwung für den nächsten Hüpfer, statt zu springen — wie
+    // auf dem Trampolin beim Herunterkommen: gehalten zählt sie nur auf dem Weg nach unten und im Polster (wer loslässt,
+    // hört sofort auf), ein frischer Druck und der Knopf am Handy werden für den nächsten Absprung gemerkt
+    const ichHuepft = huepfVon.has(ich);
+    if (ichHuepft && !pausiert && ((sprungTaste && !huepfTasteVor) || sprungWunsch || (sprungTaste && huepfVon.get(ich).unten))) huepfSchwung = true;
+    huepfTasteVor = sprungTaste;
     // Absprung: nur aus dem Stand oder Lauf (nicht im Sitzen, an der Stange, am Tisch, beim Ausrutschen oder vor einer Kamera)
     // (am Flipper zieht die Leertaste den Abzug — dort springt man nicht mit)
-    if ((sprungTaste || sprungWunsch) && !pausiert && figuren.has(ich) && !reitetTier() && !geraetVon.has(ich) && !(reiter && reiter.id === ich) && !rutschtIch() && !sprungVon.has(ich) && !sitzVon.has(ich) && !stangeVon.has(ich) && !hockeyVon.has(ich) && !rutsch && !foto && !anprobe && !kotztGerade(ich, Date.now() + partyVersatz)) {
+    if ((sprungTaste || sprungWunsch) && !ichHuepft && !pausiert && figuren.has(ich) && !reitetTier() && !geraetVon.has(ich) && !(reiter && reiter.id === ich) && !rutschtIch() && !sprungVon.has(ich) && !sitzVon.has(ich) && !stangeVon.has(ich) && !hockeyVon.has(ich) && !rutsch && !foto && !anprobe && !kotztGerade(ich, Date.now() + partyVersatz)) {
       const leicht = ichOben && !!fl && Math.abs(fl.hoehe) > 2; // über dem Dach und in der Halle unter dem Keller
       // (im dichten Illusionswürfel: langsam hinauf und wieder herunter — für die anderen zählt es als „leicht“)
       const imW = wuerfelZu && ichImWuerfel;
@@ -5044,6 +5931,7 @@ export function createSaalSzene(canvas, opts = {}) {
     // Wasser sähe man sie sonst durch den Boden, der nur von oben eine Fläche hat
     const zugUnten = zugAn && fl.bahn.tief && ichOben;
     for (const npc of [keeper, keeperDach, keeperKeller, steher, doenerMann]) npc.holder.visible = !zugUnten;
+    schicht3d.gruppe.visible = !zugUnten; // (Runde 78: Stammgäste der Schicht ebenso)
     // (der Barkeeper im Untergeschoss wird nur gezeichnet, wenn man selbst unten ist — von oben sieht man ihn nie)
     if (meineEbene !== EBENE.keller) keeperKeller.holder.visible = false;
     // mechanischer Bulle: bockt, solange jemand oben sitzt, sonst wiegt er sich leicht
@@ -5060,15 +5948,20 @@ export function createSaalSzene(canvas, opts = {}) {
       if (sw.t > LUKAS_SCHWUNG_S) lukasSchwung.delete(id);
     }
     let lukasSpielt = false;
-    let huepfer = 0;
     for (const f of figuren.values()) {
       if (geraetVon.get(f.id)?.art === "lukas") lukasSpielt = true;
-      if ((f.id === ich ? meineEbene : f.ebene || 0) === EBENE.saal && aufPolster(f.x, f.z)) huepfer += 1;
       if (f.lukasHammer && geraetVon.get(f.id)?.art !== "lukas") f.lukasHammer.visible = false;
       else if (f.lukasHammer) f.lukasHammer.visible = true;
     }
     saal.spass.lukas.update(dt, { spielt: lukasSpielt });
-    saal.aussen.huepfburg.update(dt, time, huepfer);
+    // Hüpfburg: wer gerade einsinkt, drückt das Polster ein (so tief, wie die Füße unter der Oberfläche sind)
+    const huepfKontakte = [];
+    for (const [id, s] of huepfVon) {
+      const f = figuren.get(id);
+      const y = f ? huepfStand(s, time).y : 0;
+      if (y < 0) huepfKontakte.push({ x: f.x, z: f.z, tief: -y });
+    }
+    saal.aussen.huepfburg.update(dt, time, huepfKontakte);
     // Spaßraum-Spiele: Pfeile fliegen, Kran fährt, Stangen und Ball; beim Zielen der Punkt auf der Scheibe (wackelt)
     // (nur, wenn man hineinsehen kann — saal.js blendet die Geräte sonst aus; alles läuft nach der Uhr weiter)
     if (saal.spass.spiele.gruppe.visible) saal.spass.spiele.update(dt, time, serverJetzt);
@@ -5087,6 +5980,7 @@ export function createSaalSzene(canvas, opts = {}) {
     // Druckwelle unten in der Halle: Trifft ihre Wand die Tanzfläche, wirft sie alle darauf um (vom Kern weg)
     const umwurf = saal.unterwelt.umwerfen(time);
     if (umwurf) for (const f of figuren.values()) if (f.flug < -3 && !faellt.has(f.id)) umfallen(f.id, umwurf.richtung + (Math.random() - 0.5) * 0.5, false, 2.6 + Math.random() * 0.6);
+    const badLeute = []; // wer gerade im Bällebad steckt (die Bälle weichen ihnen aus; Runde 69)
     for (const f of figuren.values()) {
       let lauftempo = selbstSchnell ? LAUF * RENNEN : LAUF;
       if (f.id !== ich && f.ziel) {
@@ -5129,20 +6023,27 @@ export function createSaalSzene(canvas, opts = {}) {
         f.r = armPlatz ? Math.PI : 0; // fest gesetzt: weich gedreht zöge die alte gemeldete Richtung jedes Bild dagegen
         f.geht = 0;
       }
-      // an der Stange: im Kreis um sie herum (sie bleibt links), dabei hinauf und wieder herunter
+      // an der Stange (seit Runde 79, 4.12.2026): eine Kür aus Stangen-Figuren statt im Kreis herum (../stangenTanz.js) —
+      // Stangenlauf, Feuerwehrmann, Rücken an der Stange, Klettern, kopfüber, Spirale hinunter, auf den Knien. Jeder
+      // beginnt beim Stangenlauf, wenn er an die Stange geht; gezählt wird im Tempo der Musik. An der linken Stange
+      // läuft alles gespiegelt.
       const anStange = stangeVon.has(f.id);
       let stangeHoch = 0;
       if (anStange) {
-        // langsam (vorher drehte sie sich so schnell, dass man nichts erkannte — Nutzer 24.11.2026)
-        const w = time * 0.85 + f.id;
-        const hoch = Math.max(0, Math.sin(time * 0.3 + f.id)); // die halbe Zeit oben
-        // an der linken Stange läuft alles gespiegelt: andersherum im Kreis, nach der anderen Seite gelehnt
-        const sp = stangeVon.get(f.id) ? -1 : 1;
-        f.x = stangeX(stangeVon.get(f.id)) + sp * Math.sin(w) * 0.56;
-        f.z = STANGE.z + Math.cos(w) * 0.56;
-        f.r = sp * (w + Math.PI / 2);
+        ladeStangenTanz();
+        f.stangeZaehl = (f.stangeZaehl || 0) + dt * stangenTempo(bpm, taktJetzt !== null);
+        f.stangeStand = stangenStand(f.stangeZaehl);
+        const links = !!stangeVon.get(f.id);
+        f.stangeHalter = stangenHalter(f.stangeStand, stangeX(stangeVon.get(f.id)), STANGE.z, links, GROESSE);
+        f.x = f.stangeHalter.x;
+        f.z = f.stangeHalter.z;
+        f.r = f.stangeHalter.r;
         f.geht = 0;
-        stangeHoch = STANGE.podestH + hoch * 1.15;
+        stangeHoch = STANGE.podestH + f.stangeHalter.hoch;
+      } else if (f.stangeZaehl !== undefined) {
+        f.stangeZaehl = undefined;
+        f.stangeStand = null;
+        f.stangeHalter = null;
       }
       // im Gogo-Käfig: auf dem Podest in der Mitte
       const imKaefig = kaefigVon.get(f.id);
@@ -5189,9 +6090,12 @@ export function createSaalSzene(canvas, opts = {}) {
       f.hoch = f.flug;
       if (f.id === ich) meinBoden = f.hoch;
       // eigener Sprung (Leertaste): in der Luft streckt sich die Figur ein wenig
-      // Hüpfburg (seit 27.11.2026): auf dem Polster hüpft man von selbst, mit der Leertaste fast doppelt so hoch
-      const huepft = !sitzt && !anStange && (f.id === ich ? meineEbene : f.ebene || 0) === EBENE.saal && aufPolster(f.x, f.z);
-      f.luft = sitzt || anStange || amBoden ? 0 : sprungHoch(f.id, time) * (huepft ? HUEPFEN.sprungMal : 1) + (huepft ? HUEPFBURG.polster + huepfHoehe(time, f.id) : 0);
+      // Hüpfburg (seit 27.11.2026; federt seit Runde 71 wie echt — huepfSchritt, ../huepfburg.js): auf dem Polster hüpft
+      // man von selbst und sinkt bei jeder Landung ein; wer dort sitzt oder liegt, tut das oben auf dem Polster
+      const aufP = !sitzt && !anStange && (f.id === ich ? meineEbene : f.ebene || 0) === EBENE.saal && aufPolster(f.x, f.z);
+      if (sitzt || anStange || amBoden) huepfVon.delete(f.id);
+      const hz = sitzt || anStange || amBoden ? null : huepfSchritt(f, aufP, time);
+      f.luft = sitzt || anStange ? 0 : amBoden ? (aufP ? HUEPFBURG.polster : 0) : sprungHoch(f.id, time) + (hz ? HUEPFBURG.polster + hz.y : 0);
       // auf dem Bett (Runde 48): man steht auf der Matratze; ein Sprung zeigt nur, was über sie hinausgeht (so hüpft man
       // auf ihr, ohne an die Decke zu stoßen). Herunter geht es weich (fallen statt springen)
       // (seit 29.11.2026 genauso auf Sofas und Tischen, ../moebel.js: wer in der Fläche oben steht, steht auf dem Möbel —
@@ -5203,7 +6107,8 @@ export function createSaalSzene(canvas, opts = {}) {
       f.bettH = bettSoll >= (f.bettH || 0) ? bettSoll : Math.max(bettSoll, (f.bettH || 0) - dt * 3.2);
       if (f.bettH > 0) f.luft = Math.max(f.luft, f.bettH);
       if (!sitzt && !anStange && !amBoden && sprungVon.get(f.id)?.von) f.luft = Math.max(f.luft, fussHoch(f.id, time));
-      const streck = Math.min(1, f.luft / 0.5);
+      // (in der Hüpfburg nach dem Tempo: schnell gestreckt, im Scheitel rund, beim Einsinken gestaucht — hockeG unten)
+      const streck = hz ? Math.min(1, hz.tempo / 7) : Math.min(1, f.luft / 0.5);
       // Illusionswürfel: wer drin ist, schwebt eine Handbreit über dem Boden und wiegt sich dabei (jeder in seinem Takt)
       if (wf && wf.hell > 0 && !sitzt && !anStange && !amBoden && imWuerfelJetzt(f)) f.luft += wf.hell * (SCHWEBEN.hoch + SCHWEBEN.wiegen * Math.sin(time * 0.9 + f.id * 1.7));
       // Pool: wer im Becken steht, sinkt bis zur Brust ein und treibt leicht auf und ab; wer hineinkommt, platscht
@@ -5213,7 +6118,31 @@ export function createSaalSzene(canvas, opts = {}) {
         opts.onPlatsch?.(f.id);
       }
       f.imPool = imPool;
-      f.tauch = (f.tauch || 0) + ((imPool ? -POOL.tief + Math.sin(time * 1.7 + f.id) * 0.05 : 0) - (f.tauch || 0)) * Math.min(1, dt * (imPool ? 6 : 10));
+      // Bällebad (Runde 69, ../baellebad.js): wer drin steht, steckt bis zum Hals in den Bällen, abgetaucht (Haltung
+      // „sitzt“) ganz, obenauf (Haltung „liegt“) halb; auf dem Kissenrand steht man etwas höher. Wer hineinkommt — aus
+      // dem Sprung oder über den Rand —, bringt die Bälle zum Spritzen; wer auftaucht, trägt ein paar auf dem Kopf.
+      // (Im Sprung zählt das Bad nicht: badSoll ist dann 0 — man schießt aus den Bällen und taucht beim Landen ein.)
+      const badFrei = !sitzt && !anStange && imKaefig === undefined && ebF === EBENE.saal;
+      // (Runde 73, Nutzer: „Bällebad müssen wir aufpassen für Verstecken, da man dort komplett untergeht“ — wer versteckt
+      // ist, taucht nicht ab: im Sitzen treibt er obenauf wie im Liegen, der Kopf bleibt in jedem Browser sichtbar)
+      const badHaltung = amBoden === "sitzt" && versteck.versteckt(f.id) ? "liegt" : amBoden;
+      const badZiel = badFrei ? badSoll(f.x, f.z, badHaltung, f.luft) : 0;
+      const imBad = badFrei && imBaellebad(f.x, f.z) && f.luft < 0.3;
+      if (imBad && !f.imBad) {
+        const staerke = (f.badLuft || 0) >= 0.3 ? 1 : 0.3;
+        saal.aussen.baellebad.spritz(f.x, f.z, staerke);
+        opts.onBaelle?.(f.id, staerke);
+        if (f.id === ich && !badHinweis) {
+          badHinweis = true;
+          opts.onHinweis?.("Bällebad: H taucht ab, noch einmal H treibt obenauf, Leertaste springt heraus.");
+        }
+      }
+      if (imBad && f.badTaucht && amBoden === null) saal.aussen.baellebad.kopfBaelle(f.id);
+      f.badTaucht = imBad && badHaltung === "sitzt";
+      f.imBad = imBad;
+      f.badHaltung = badHaltung;
+      f.badLuft = f.luft;
+      f.tauch = (f.tauch || 0) + ((imPool ? -POOL.tief + Math.sin(time * 1.7 + f.id) * 0.05 : badZiel + (imBad ? Math.sin(time * 1.3 + f.id) * 0.03 : 0)) - (f.tauch || 0)) * Math.min(1, dt * (imPool ? 6 : imBad ? 5 : 10));
       // … und ist danach eine Weile nass: es tropft, und auf dem Boden bleiben nasse Tritte
       if (imPool) f.nassBis = time + NASS_S;
       else if (time < (f.nassBis || 0) && !sitzt) {
@@ -5231,7 +6160,8 @@ export function createSaalSzene(canvas, opts = {}) {
       // unter der niedrigen Decke des Untergeschosses (2,9 m): Wer auf einem Sofa oder einer Bank steht, zieht den Kopf
       // ein — die Figur ist 2,6 m groß, auf 0,42 m Polster stieße sie sonst durch die Decke (../moebel.js)
       const unterDecke = (f.id === ich ? meineEbene : f.ebene || 0) === EBENE.keller && f.bettH > 0.05 ? Math.min(1, Math.max(0, (1 - (KABINE.hoch - 0.12 - f.bettH) / 2.6) / 0.24)) : 0;
-      const hockeG = Math.max(hocke, unterDecke);
+      // (Hüpfburg: gestaucht beim Einsinken, im Salto zusammengekauert)
+      const hockeG = Math.max(hocke, unterDecke, hz ? hz.quetsch * 0.85 + 0.45 * Math.abs(Math.sin(hz.salto / 2)) : 0);
       f.holder.scale.set(GROESSE * (1 + 0.13 * hockeG - 0.05 * streck), GROESSE * (1 - 0.24 * hockeG + 0.08 * sprung + 0.09 * streck), GROESSE * (1 + 0.13 * hockeG - 0.05 * streck));
       f.holder.rotation.y = f.r;
       // ausgerutscht: die eigene Figur kippt nach hinten weg
@@ -5239,6 +6169,16 @@ export function createSaalSzene(canvas, opts = {}) {
       f.holder.rotation.x = 0;
       f.holder.rotation.z = 0; // (die Achterbahn dreht den Halter am Ende des Bilds mit — das nicht ins nächste mitnehmen)
       if (f.imPool && f.geht) f.holder.rotation.x = 0.4; // schwimmen: nach vorn gelegt
+      if (f.imBad) {
+        // im Bällebad: wer geht, stapft vorgebeugt und schwankt von Seite zu Seite
+        if (f.geht && !amBoden) {
+          f.holder.rotation.x = 0.16;
+          f.holder.rotation.z = Math.sin(time * 6.5 + f.id) * 0.1;
+        }
+        // (Scheitel: wie hoch der Kopf im letzten Bild über dem Halter saß — so wackelt er mit Tanz und Gang — plus Halbmesser)
+        const kopfUeber = f.av?.kopf ? f.av.kopf.matrixWorld.elements[13] - f.holder.matrixWorld.elements[13] : 2.2 - FUSS;
+        badLeute.push({ id: f.id, x: f.x, z: f.z, r: badPlatz(f.badHaltung ?? amBoden), laeuft: !!f.geht && !amBoden, kopf: f.holder.position.y + kopfUeber + KOPF_HALB });
+      }
       // in der Ich-Sicht stünde die eigene Figur vor der Kamera
       // am Airhockey-Tisch stünde die eigene Figur zwischen Kamera und Tisch
       // vor dem Spiegel der Umkleide sieht man nur sich: die anderen liefen sonst durchs Bild (Nutzer 24.11.2026)
@@ -5319,7 +6259,7 @@ export function createSaalSzene(canvas, opts = {}) {
         }
       }
       const amTablet = haltung(f, dt, time, suff, serverJetzt, pennt);
-      if (anStange) f.holder.rotation.z = stangeVon.get(f.id) ? -0.32 : 0.32; // hängt sich von der Stange weg nach außen
+      if (anStange) f.holder.rotation.z = 0; // (die Kür lehnt sich selbst — und die Griffe sind mit geradem Halter gerechnet)
       // ── rotes Zimmer und Hausdrink (seit 27.11.2026) ──
       // Auf dem Bett: auf dem Rücken, der Kopf am Kopfteil (gefesselt: Arme über dem Kopf zu den Pfosten — haltung);
       // rüttelt man an den Handschellen, ruckt der ganze Körper. Nach dem Hausdrink rollt man wie eine Kugel: Die Figur
@@ -5453,6 +6393,16 @@ export function createSaalSzene(canvas, opts = {}) {
       // (am Boden liegen braucht „YXZ“ — mit „XYZ“ kippte man je nach Blickrichtung auf die Seite statt auf den Rücken;
       // Nutzer 29.11.2026: „sollte auf dem Rücken liegen statt auf der Seite“)
       if (!liegt && amBoden !== "liegt" && !rollt && !fallend && f.holder.rotation.order !== "XYZ") f.holder.rotation.order = "XYZ";
+      // Hüpfburg (Runde 71): Salto bei hohen Hüpfern — um die Querachse in Hüfthöhe (der Halter steht an den Füßen, darum
+      // mitversetzen). Die eigene Figur nicht in der Ich-Sicht (die Kamera dreht nicht mit).
+      if (hz && hz.salto && !liegt && !rollt && !fallend && !(f.id === ich && ichSicht())) {
+        const c = 1.15;
+        const th = hz.salto;
+        f.holder.rotation.set(th, f.r, 0, "YXZ");
+        f.holder.position.x -= c * Math.sin(th) * Math.sin(f.r);
+        f.holder.position.y += c * (1 - Math.cos(th));
+        f.holder.position.z -= c * Math.sin(th) * Math.cos(f.r);
+      }
       if (!rollt && !rolltGetragen && f.av.group.position.y !== -FUSS / GROESSE) f.av.group.position.y = -FUSS / GROESSE;
       // Ich-Sicht beim Fliegen, Fallen und Getragenwerden: die Kamera hängt dann am Kopf der eigenen Figur (unten)
       if (f.id === ich) {
@@ -5496,7 +6446,7 @@ export function createSaalSzene(canvas, opts = {}) {
       else if (amBoden === "liegt") f.av.bewegung("idle");
       else if (liegt || rollt || fallend || amKreuz) f.av.bewegung("idle");
       else if (imKaefig !== undefined) f.av.bewegung(tanzVon.get(f.id) || "shuffle", tanzArt(0.3, f.id % 4));
-      else if (anStange) f.av.bewegung("jog", { tempo: 0.45 });
+      else if (anStange) f.av.bewegung(f.stangeHalter.clip, { fade: 0, takt: f.stangeStand.b });
       else if (amTablet && !f.geht) f.av.bewegung("idle");
       // Tanzkreis: in der Mitte der eigene Tanz (ohne Wahl: Toprock), am Ring klatschen alle im selben Takt
       else if (inMitte) f.av.bewegung(tanzVon.get(f.id) || "toprock", tanzArt(0.3, 0));
@@ -5552,6 +6502,24 @@ export function createSaalSzene(canvas, opts = {}) {
           f.schildAmHalter = true;
           f.av.bewegung("sit");
           if (f.id === ich) f.holder.visible = false; // (man schaut aus den eigenen Augen)
+        }
+      }
+      // Geisterbahn (Runde 71): im Wagen sitzend, ab `ein` (der Wagen steht am Einstieg) — Lage aus der Serverzeit
+      const gbF = geisterVon.get(f.id);
+      if (gbF) {
+        if (serverJetzt >= gbF.bis) {
+          if (f.id !== ich) geisterVon.delete(f.id);
+        } else if (serverJetzt >= gbF.ein) {
+          const s = geisterSitz(geisterWagen(gbF.wagen, serverJetzt), gbF.platz);
+          // (die Sitzhaltung trägt den Kopf gut 0,5 m vor den Halter — er hing über der Brüstung und füllte beim Nachbarn
+          // ein Drittel des Bildes; Prüfstand 3.12. Halter darum 0,4 m zurück, dann sitzt die Figur auf der Bank)
+          f.holder.position.set(s.x - Math.sin(s.r) * 0.4, s.y - 0.2 + FUSS, s.z - Math.cos(s.r) * 0.4);
+          f.holder.rotation.set(0, s.r, 0);
+          f.x = s.x;
+          f.z = s.z;
+          f.schildAmHalter = true;
+          f.av.bewegung("sit");
+          if (f.id === ich) f.holder.visible = false;
         }
       }
       // Aufzug (Runde 59): wer mitfährt, steht in der Kabine (weit draußen, ../aufzug.js KABINE_RAUM) — zu sehen nur für
@@ -5610,6 +6578,8 @@ export function createSaalSzene(canvas, opts = {}) {
         f.teile?.dispose();
         f.teile = satz ? baueTeile(f.av, satz, f.id, { stange: anStange }) : null;
         f.teileKey = satzKey;
+        // (Runde 75: über dem Höllenfürsten hängt das Schild höher — sonst säße es zwischen Hörnern und Flammenkrone)
+        f.schildPlus = satz?.ganz ? SCHILD_GANZ : 0;
         if (f.teile) kleineOhneSchatten(f.holder);
       }
       if (f.teile && !ruht) {
@@ -5640,6 +6610,8 @@ export function createSaalSzene(canvas, opts = {}) {
         else if (seit > 0) schwallFaelle.push({ x: f.x + Math.sin(f.r) * 0.75, y: (sitzt ? 1.5 : 1.7) + f.hoch, z: f.z + Math.cos(f.r) * 0.75, r: f.r, seit, boden: bodenBei(f.x + Math.sin(f.r) * 1.15, f.z + Math.cos(f.r) * 1.15) });
       }
     }
+    // Bällebad: Bälle weichen aus, Spritzer fliegen (liegt alles still und ist keiner drin, rechnet es nichts)
+    saal.aussen.baellebad.update(dt, time, badLeute, camera.position);
     // Ketten der Handschellen: an die Hände dessen, der gefesselt auf dem Bett liegt (die Zeit kennt der Server)
     let gefesselt = null;
     for (const [id, fe] of fesselVon) if (bettVon.has(id) && fe.bis > serverJetzt && figuren.has(id)) gefesselt = figuren.get(id);
@@ -5698,27 +6670,47 @@ export function createSaalSzene(canvas, opts = {}) {
     }
 
     // Barkeeper: schaut zum nächsten Gast vor der Bar (sonst in den Saal), reicht beim Bestellen das Glas herüber
-    let gast = null;
-    let gastWeit = 6.5;
-    for (const f of figuren.values()) {
-      const d = Math.hypot(f.x - keeper.x, f.z - keeper.z);
-      if (f.x < keeper.x - 0.8 && d < gastWeit) {
-        gast = f;
-        gastWeit = d;
+    // (Runde 78: hat jemand Schicht, geht er auf den letzten Hocker und macht Pause — das rechnet scene/schicht3d.js)
+    if (!schicht3d.keeper(keeper, time, dt)) {
+      let gast = null;
+      let gastWeit = 6.5;
+      for (const f of figuren.values()) {
+        const d = Math.hypot(f.x - keeper.x, f.z - keeper.z);
+        if (f.x < keeper.x - 0.8 && d < gastWeit) {
+          gast = f;
+          gastWeit = d;
+        }
       }
+      keeper.r = winkelLerp(keeper.r, gast ? Math.atan2(gast.x - keeper.x, gast.z - keeper.z) : -Math.PI / 2, 1 - Math.exp(-dt * 5));
+      keeper.holder.rotation.y = keeper.r;
+      if (keeper.gibt > 0) {
+        keeper.gibt = Math.max(0, keeper.gibt - dt);
+        const p = Math.min(1, keeper.gibt / 0.25, (1 - keeper.gibt) / 0.25);
+        keeper.av.hands[0].position.set(lerp(HAND_RUHE[0].x, -0.25, p), lerp(HAND_RUHE[0].y, 1.3, p), lerp(HAND_RUHE[0].z, 1.05, p));
+        if (keeper.gibt === 0) keeper.av.hands[0].position.copy(HAND_RUHE[0]);
+      }
+      // Geheimnis: hat jemand an der Bar „tanz“ gesagt, legt er ein paar Sekunden los (im Takt, wenn Musik läuft)
+      if (time < keeperTanzBis) keeper.av.bewegung("twist", { fade: 0.3, bpm: saal.technik.spielt ? saal.technik.stand.tempo : 0, takt: saal.technik.spielt ? saal.technik.takt : null });
+      else keeper.av.bewegung("idle");
+      keeper.av.update(time, dt);
     }
-    keeper.r = winkelLerp(keeper.r, gast ? Math.atan2(gast.x - keeper.x, gast.z - keeper.z) : -Math.PI / 2, 1 - Math.exp(-dt * 5));
-    keeper.holder.rotation.y = keeper.r;
-    if (keeper.gibt > 0) {
-      keeper.gibt = Math.max(0, keeper.gibt - dt);
-      const p = Math.min(1, keeper.gibt / 0.25, (1 - keeper.gibt) / 0.25);
-      keeper.av.hands[0].position.set(lerp(HAND_RUHE[0].x, -0.25, p), lerp(HAND_RUHE[0].y, 1.3, p), lerp(HAND_RUHE[0].z, 1.05, p));
-      if (keeper.gibt === 0) keeper.av.hands[0].position.copy(HAND_RUHE[0]);
+    // Stammgäste der Schicht: kommen, sitzen, trinken, gehen; ihre Schilder nur, wo man die Bar sehen kann (auf der
+    // Saalebene im Saal — nicht von der Empore, aus dem Anbau, der Kabine, dem geschlossenen Würfel oder der Bahn)
+    schicht3d.update(time, dt, serverJetzt, {
+      schilder: meineEbene === EBENE.saal && Math.abs(meinBoden) < 2.5 && zoneBei(meinOrt.x, meinOrt.z) === "saal" && !imAnbau(meinOrt.x, meinOrt.z) && !kabineZu() && !spiegel && !foto && !zugFern && !geisterDrin(ich) && !(wf && wf.wand > 0.4 && wuerfelInnen()),
+      kamera: camera,
+      hoehe: canvas.clientHeight,
+    });
+    // Mixstation (Runde 82): Flaschen, Hahn, Shaker und Löffel bewegen; was dabei ins Glas läuft, zählt ../mixen.js
+    mixstation.update(dt, time, camera);
+    const mixSlot = schichtIch() ? schicht3d.slotVon(ich) : null;
+    if (mixSlot === null && mixHalt) mixLoslassen("alle");
+    if (mixSlot !== mixSlotGezeigt || mixStand.rev !== mixRevGezeigt) {
+      mixSlotGezeigt = mixSlot;
+      mixRevGezeigt = mixStand.rev;
+      mixstation.zeige(mixSlot, mixStand);
     }
-    // Geheimnis: hat jemand an der Bar „tanz“ gesagt, legt er ein paar Sekunden los (im Takt, wenn Musik läuft)
-    if (time < keeperTanzBis) keeper.av.bewegung("twist", { fade: 0.3, bpm: saal.technik.spielt ? saal.technik.stand.tempo : 0, takt: saal.technik.spielt ? saal.technik.takt : null });
-    else keeper.av.bewegung("idle");
-    keeper.av.update(time, dt);
+    if (mixSlot !== null) mixMelden(time);
     // Barkeeperin auf dem Dach und Barkeeper in der Karaoke-Lobby (Runde 55): dasselbe für Gäste vor ihrem Tresen. Nur
     // rechnen, wenn man selbst auf der Ebene ist oder sie im Bild sein kann (bei „Dach auf“ fliegt man an der Terrasse
     // vorbei) — sonst stehen sie still.
@@ -5782,6 +6774,7 @@ export function createSaalSzene(canvas, opts = {}) {
     if (steherGeht) steher.av.bewegung("jog", { tempo: 1.3 });
     else if (steherWeg > 0) steher.av.bewegung("shuffle", { fade: 0.3, bpm: saal.technik.spielt ? saal.technik.stand.tempo : 0, takt: saal.technik.spielt ? saal.technik.takt : null });
     else steher.av.bewegung("idle");
+    steherGeheim.update(); // (gefesselt: die Hände bleiben hinter dem Rücken)
     steher.av.update(time, dt);
     // Dönermann: schaut dem Nächsten vor der Theke entgegen, hält den Döner vor sich und reicht ihn beim Bestellen hinaus
     let kunde = null;
@@ -5800,11 +6793,38 @@ export function createSaalSzene(canvas, opts = {}) {
     doenerMann.av.hands[0].position.set(lerp(-0.32, -0.12, reicht), lerp(1.18, 1.3, reicht), lerp(0.62, 1.2, reicht));
     doenerMann.av.bewegung("idle");
     doenerMann.av.update(time, dt);
+    // Verkäufer der Festwiese (Runde 84): schauen dem Nächsten vor ihrer Theke entgegen und reichen beim Kaufen die Ware
+    // hinaus — wie der Dönermann. Gezeichnet und gerechnet nur, wenn die Kamera in der Budengasse oder an ihren beiden
+    // Enden steht: Die Buden öffnen sich zur Gasse, von Platz und Weg verdecken Zaun und Seitenwände sie (gemessen: beide
+    // zusammen 45 Zeichenaufrufe und 0,5 ms je Bild, wenn man vor ihnen steht)
+    const kp = camera.getWorldPosition(budenKam);
+    const budenNah = meineEbene === EBENE.saal && kp.x > 43.5 && kp.z > -26 && kp.z < 22;
+    for (const v of Object.values(budenVerkaeufer)) {
+      const nah = budenNah && Math.hypot(kp.x - v.x, kp.z - v.z) < 30;
+      v.holder.visible = nah;
+      if (!nah) continue;
+      let vorn = null;
+      let vornWeit = 5;
+      for (const f of figuren.values()) {
+        const d = Math.hypot(f.x - v.x, f.z - v.z);
+        if (f.x < v.x - 1.2 && d < vornWeit && (f.ebene || 0) === EBENE.saal) {
+          vorn = f;
+          vornWeit = d;
+        }
+      }
+      v.r = winkelLerp(v.r, vorn ? Math.atan2(vorn.x - v.x, vorn.z - v.z) : -Math.PI / 2, 1 - Math.exp(-dt * 4));
+      v.holder.rotation.y = v.r;
+      v.gibt = Math.max(0, v.gibt - dt);
+      const gibt = v.gibt > 0 ? Math.sin((1 - v.gibt / 0.9) * Math.PI) : 0;
+      v.av.hands[0].position.set(lerp(-0.32, -0.12, gibt), lerp(1.18, 1.3, gibt), lerp(0.62, 1.2, gibt));
+      v.av.bewegung("idle");
+      v.av.update(time, dt);
+    }
     const zumSteher = Math.hypot(meinOrt.x - STEHER.x, meinOrt.z - STEHER.z);
     if (zumSteher > STEHER.fern) steherScharf = true;
     else if (steherScharf && steherWeg === 0 && zumSteher < STEHER.nah && meinOrt.z > TUER_EINGANG.z + 0.6) {
       steherScharf = false;
-      opts.onSteher?.(Math.floor(Math.random() * SPRUECHE.length));
+      opts.onSteher?.(Math.floor(Math.random() * SPRUECHE.length), steherGeheim.gefesselt);
     }
 
     // Kamera
@@ -5842,7 +6862,8 @@ export function createSaalSzene(canvas, opts = {}) {
     const vTZ = vR ? (vR.z0 + vR.z1) / 2 : 0;
     const imDurchgang = !!vR && meinOrt.x > VIP_RAEUME.x1 - 0.9;
     // im Anbau rechts neben der Bar (Runde 59): in dessen Räumen bzw. im Gang durch die Tür und den Vorhang
-    const anbauAus = meineEbene === EBENE.saal && Math.abs(fh) < 0.3 ? anbauKamera(meinOrt.x, meinOrt.z) : null;
+    // (Runde 81: am Notausgang hinten rechts genauso — ein schmaler Gang durch die Tür bis auf die Festwiese)
+    const anbauAus = meineEbene === EBENE.saal && Math.abs(fh) < 0.3 ? anbauKamera(meinOrt.x, meinOrt.z) || notausgangKamera(meinOrt.x, meinOrt.z) : null;
     // im dichten Illusionswürfel bleibt die Kamera zwischen dessen Wänden (sonst sähe man von hinten auf die Bildschirme)
     const wuerfelAus = wf && wf.wand > 0.4 && wuerfelInnen() ? { x0: WUERFEL.x0 - 0.1, x1: WUERFEL.x1 + 0.1, z0: WUERFEL.z0 - 0.1, z1: WUERFEL.z1 + 0.1 } : null;
     const AUS = wuerfelAus ? wuerfelAus : anbauAus ? anbauAus : imDurchgang ? { x0: VIP_RAEUME.x0 - 0.15, x1: -19.25, z0: vTZ - 0.9, z1: vTZ + 0.9 } : vR ? (vR.id === "casino" ? { x0: CASINO.halle.x0 - 0.15, x1: imHalleIch ? -26.51 : VIP_RAEUME.x1 + 0.15, z0: (imHalleIch ? CASINO.halle.z0 : vR.z0) - 0.15, z1: vR.z1 + 0.15 } : { x0: VIP_RAEUME.x0 - 0.15, x1: VIP_RAEUME.x1 + 0.15, z0: vR.z0 - 0.15, z1: vR.z1 + 0.15 }) : kabIch >= 0 ? { x0: KABINEN[kabIch].x0 - 0.15, x1: KABINEN[kabIch].x1 + 0.15, z0: KABINEN[kabIch].z0 - 0.15, z1: KABINEN[kabIch].z1 + 0.15 } : meineEbene === EBENE.keller ? { x0: UG.x0 - 0.15, x1: UG.x1 + 0.15, z0: UG.flurZ - 0.15, z1: UG.z1 + 0.15 } : zoneIch === "festwiese" ? wieseKamera(meinOrt.x, meinOrt.z) : zoneIch === "strasse" ? { x0: STRASSE.x0, x1: STRASSE.x1, z0: STRASSE.z0 + 0.45, z1: STRASSE.z1 + 0.4 } : meineEbene === EBENE.saal && zoneIch === "spass" ? { x0: SPASS.x0, x1: SPASS.x1, z0: SPASS.z0, z1: SPASS.z1 + 0.4 } : zoneIch === "hof" ? { x0: HOF.x0, x1: meinOrt.z > TUER_EINGANG.z ? -20.95 : HOF.x1 - 0.45, z0: HOF.z0, z1: HOF.z1 } : meineEbene === EBENE.dach ? { x0: DACH.x0 - 2.5, x1: DACH.x1 + 2.5, z0: DACH.z0 - 3, z1: DACH.z1 + 2.5 } : null;
@@ -5870,8 +6891,9 @@ export function createSaalSzene(canvas, opts = {}) {
       camera.position.set(KICKER.x, mh + 4.2, KICKER.z + s * (KICKER.steh - 0.35));
     } else if (geraetVon.get(ich)?.art === "lukas") {
       // Hau den Lukas: von hinten rechts, damit man Hammer, Klotz und Glocke zugleich sieht
-      // (man schaut zur Rückwand: die Kamera steht dahinter, über den ersten Stufen zum Hof)
-      camera.position.set(LUKAS.steh.x - 2.0, mh + 2.8, LUKAS.steh.z + 2.5);
+      // (Abstände wie beim ungedrehten Lukas: 2 m links vom Stehplatz, 2,5 m dahinter — seit Runde 73 mit ihm gedreht)
+      const kp = lukasWelt(-0.06 - 2.0, 1.94 + 2.5);
+      camera.position.set(kp.x, mh + 2.8, kp.z);
     } else if (geraetVon.get(ich)?.art === "flipper") {
       // Flipper: knapp über dem eigenen Kopf, steil auf das Spielfeld — Klappen unten im Bild, Pilze oben, der Aufsatz
       // bleibt darüber (die Punkte stehen im Kasten oben)
@@ -5926,12 +6948,19 @@ export function createSaalSzene(canvas, opts = {}) {
     }
     // in der Halle bleibt die Kamera unter deren Decke (außerhalb des Schachts wäre darüber nichts)
     if (SCH && frei > 0) camera.position.y = Math.min(camera.position.y, HALLE.decke - 0.6);
+    // Bällebad (Runde 69): wer darin steckt, dessen Kamera bleibt über den Bällen — unter ihrer Fläche (und unter dem
+    // Hof) wäre nichts zu sehen. Abgetaucht schaut man so knapp über die Bälle. (Höhe vor dem Ausrichten setzen: der
+    // Blick unten geht von der Kamera aus.)
+    if (figuren.get(ich)?.imBad && meineEbene === EBENE.saal) camera.position.y = Math.max(camera.position.y, BAELLEBAD.oben + (imBaellebad(camera.position.x, camera.position.z) ? 0.26 : 0.3));
     if (foto) camera.lookAt(FOTOBOX.x, FOTOBOX.blick.y, FOTOBOX.blick.z);
     else if (anprobe) camera.lookAt(meinOrt.x - s * 0.9, 1.5 + mh, meinOrt.z - c * 0.9);
     else if (dartsIch !== null) camera.lookAt(DARTS[dartsIch].x, mh + DARTS_HOCH, DARTS[dartsIch].z);
     else if (geraetVon.get(ich)?.art === "greifer") camera.lookAt(GREIFER.x, mh + 1.25, GREIFER.z);
     else if (geraetVon.get(ich)?.art === "kicker") camera.lookAt(KICKER.x, mh + KICKER.hoch - 0.05, KICKER.z + (geraetVon.get(ich).seite ? -0.1 : 0.1));
-    else if (geraetVon.get(ich)?.art === "lukas") camera.lookAt(LUKAS.x + 0.3, mh + 2.0, LUKAS.z - 0.6);
+    else if (geraetVon.get(ich)?.art === "lukas") {
+      const lz = lukasWelt(0.3, -0.6);
+      camera.lookAt(lz.x, mh + 2.0, lz.z);
+    }
     else if (geraetVon.get(ich)?.art === "flipper") camera.lookAt(FLIPPER.mitteX - 0.25, mh + 1.16, FLIPPER.orte[geraetVon.get(ich).nr].z);
     else if (billardKam) camera.lookAt(billardKam.ziel.x, billardKam.ziel.y, billardKam.ziel.z);
     else if (hockeyVon.has(ich)) camera.lookAt(HOCKEY.x - (hockeyVon.get(ich) ? 1 : -1) * 0.25, HOCKEY.hoch - 0.1, HOCKEY.z);
@@ -5983,6 +7012,23 @@ export function createSaalSzene(canvas, opts = {}) {
         const s = radSitz(rd.gondel, rd.platz, serverJetzt);
         camera.position.set(s.x, s.y + AUGE * 0.62, s.z);
         camera.rotation.set(neigung, meinOrt.r + Math.PI, 0, "YXZ");
+      }
+      // Geisterbahn (Runde 71): aus den eigenen Augen nach vorn, der Blick dreht mit Wagen und Sitz; die Maus schaut
+      // sich um (meinOrt.r zählt ab dem Einsteigen vom Wagen aus). Bei Schrecks und Stößen wackelt die Kamera.
+      const gb = geisterVon.get(ich);
+      geisterMein = null;
+      if (gb && serverJetzt >= gb.ein && serverJetzt < gb.bis) {
+        const s = geisterSitz(geisterWagen(gb.wagen, serverJetzt), gb.platz);
+        const w = saal.geister.wackeln;
+        const zz = () => (Math.random() - 0.5) * w;
+        // Auge 14 cm nach außen (weg vom Nachbarn) und 12 cm nach vorn: sonst füllte die Figur daneben ein Drittel des Bildes
+        const aus = gb.platz === 1 ? 0.14 : -0.14;
+        const ax = -Math.cos(s.r) * aus + Math.sin(s.r) * 0.12;
+        const az = Math.sin(s.r) * aus + Math.cos(s.r) * 0.12;
+        camera.position.set(s.x + ax + zz() * 0.05, s.y + AUGE * 0.62 + zz() * 0.06, s.z + az + zz() * 0.05);
+        camera.rotation.set(neigung + zz() * 0.03, s.r + meinOrt.r + Math.PI + zz() * 0.03, 0, "YXZ");
+        geisterMein = { tau: (serverJetzt - gb.ab) / 1000, platz: gb.platz };
+        geisterKlang.schritt(geisterMein.tau, camera);
       }
       // Aufzug (Runde 60): Türen, Anzeigen, Kabinenraum am richtigen Halt. Steht man drin, bleibt die Kamera im Raum
       // (weich hineingeholt, damit sie beim Durchgehen nicht springt); steht man davor, steht sie nicht im Schacht.
@@ -6126,7 +7172,7 @@ export function createSaalSzene(canvas, opts = {}) {
       fHalt = null;
       opts.onMarsh?.("los");
     }
-    const blickwinkel = (foto ? 66 : fernrohr ? 9 : dartsIch !== null ? 30 : geraetVon.get(ich)?.art === "flipper" ? 44 : 70) - beben * BEBEN.weit - lupeAnteil * ZEITLUPE.enger + (suff > 0.05 ? Math.sin(time * 0.5) * 0.8 * suff : 0);
+    const blickwinkel = (foto ? 66 : fernrohr ? 9 : dartsIch !== null ? 30 : geraetVon.get(ich)?.art === "flipper" ? 44 : sichtfeld) - beben * BEBEN.weit - lupeAnteil * ZEITLUPE.enger + (suff > 0.05 ? Math.sin(time * 0.5) * 0.8 * suff : 0);
     if (Math.abs(camera.fov - blickwinkel) > 0.01) {
       camera.fov = blickwinkel;
       camera.updateProjectionMatrix();
@@ -6140,7 +7186,7 @@ export function createSaalSzene(canvas, opts = {}) {
     // Fadenkreuz: was liegt in Reichweite? (jedes dritte Bild)
     if (gesperrt && !pausiert && bild % 3 === 0) {
       const z = vonVorn() || foto ? null : zielIm(true);
-      const key = z ? z.knopf || (z.tier !== undefined ? `tier${z.tier}` : z.tierRaus ? "tierraus" : z.person !== undefined ? `person${z.person}` : z.geld ? `geld${z.geld}` : z.arm !== undefined ? `arm${z.arm}` : z.doener ? "doener" : z.laden ? "laden" : z.tafel ? "tafel" : z.marshNehmen ? "marsh" : z.teleskop ? "teleskop" : z.rakete ? "rakete" : z.kippe ? "kippe" : z.kaefig ? `kaefig${z.kaefig}` : z.aufzug ? `aufzug${z.aufzug}` : z.rutsche ? "rutsche" : z.lukas ? "lukas" : z.bulle ? "bulle" : z.taxi ? "taxi" : z.rad ? "rad" : z.schiess ? "schiess" : z.wiesenbar ? "wiesenbar" : z.konfetti ? "konfetti" : z.bar2 ? "bar2" : z.bar3 ? "bar3" : z.eisbar ? "eisbar" : z.billard ? "billard" : z.bar ? "bar" : z.sofa !== undefined ? `sofa${z.sofa}` : z.chips ? "chips" : z.malen !== undefined ? `malen${z.malen}` : z.fotobox ? "fotobox" : z.umkleide ? "umkleide" : z.klo ? `klo${z.klo}` : z.flasche ? "flasche" : z.anstossen !== undefined ? `prost${z.anstossen}` : z.anhaengen !== undefined ? `an${z.anhaengen}` : z.stange ? `stange${z.stange}` : z.pong ? `pong${z.pong.zug || ""}` : z.pongHin !== undefined ? "ponghin" : z.hockey !== undefined ? `hockey${z.hockey}` : "pult") : "";
+      const key = z ? z.knopf || (z.mix ? `mix:${z.mix}` : z.servieren !== undefined ? `serv${z.servieren}` : z.tier !== undefined ? `tier${z.tier}` : z.tierRaus ? "tierraus" : z.person !== undefined ? `person${z.person}` : z.geld ? `geld${z.geld}` : z.arm !== undefined ? `arm${z.arm}` : z.doener ? "doener" : z.laden ? "laden" : z.tafel ? "tafel" : z.marshNehmen ? "marsh" : z.teleskop ? "teleskop" : z.rakete ? "rakete" : z.kippe ? "kippe" : z.kaefig ? `kaefig${z.kaefig}` : z.aufzug ? `aufzug${z.aufzug}` : z.rutsche ? "rutsche" : z.lukas ? "lukas" : z.bulle ? "bulle" : z.taxi ? "taxi" : z.geister ? "geister" : z.rad ? "rad" : z.schiess ? "schiess" : z.bude ? `bude${z.bude}` : z.wiesenbar ? "wiesenbar" : z.konfetti ? "konfetti" : z.bar2 ? "bar2" : z.bar3 ? "bar3" : z.eisbar ? "eisbar" : z.billard ? "billard" : z.bar ? "bar" : z.sofa !== undefined ? `sofa${z.sofa}` : z.chips ? "chips" : z.malen !== undefined ? `malen${z.malen}` : z.fotobox ? "fotobox" : z.umkleide ? "umkleide" : z.klo ? `klo${z.klo}` : z.flasche ? "flasche" : z.anstossen !== undefined ? `prost${z.anstossen}` : z.anhaengen !== undefined ? `an${z.anhaengen}` : z.stange ? `stange${z.stange}` : z.pong ? `pong${z.pong.zug || ""}` : z.pongHin !== undefined ? "ponghin" : z.hockey !== undefined ? `hockey${z.hockey}` : z.steherKippe ? "steherKippe" : z.steherFessel ? "steherFessel" : z.steherWaffe ? "steherWaffe" : z.kaugummi ? "kaugummi" : "pult") : "";
       if (key !== zielKey) {
         zielKey = key;
         opts.onZiel?.(z);
@@ -6152,10 +7198,13 @@ export function createSaalSzene(canvas, opts = {}) {
     const punktMass = renderer.domElement.height / (2 * Math.tan((camera.fov * Math.PI) / 360));
     // Eingang und Hoftür fahren auf, solange jemand davor oder dahinter steht
     const tuerNah = [false, false];
+    let notNah = false;
     const hofTuerZ = (TUER_HOF.z0 + TUER_HOF.z1) / 2;
     for (const f of figuren.values()) {
       if (Math.abs(f.z - TUER_EINGANG.z) < 2.0 && Math.abs(f.x) < 2.6) tuerNah[0] = true; // (die Ankommenden stehen ab 2,2 m davor: sie halten die Tür nicht offen)
       if (Math.abs(f.x - TUER_HOF.x) < 2.5 && Math.abs(f.z - hofTuerZ) < 2.3) tuerNah[1] = true;
+      // (Runde 81: der Notausgang hinten rechts schwingt nach außen auf — nur auf Höhe des Saals, nicht von der Empore)
+      if (!notNah && (f.id === ich ? meineEbene : f.ebene || 0) === EBENE.saal && amNotausgang(f.x, f.z)) notNah = true;
     }
     // Razzia: Zwischensequenz — alle sehen dieselbe Kamerafahrt auf der Straße (die Stadt wird dafür mit gezeichnet)
     const schnitt = einsatz.kamera(time);
@@ -6176,7 +7225,8 @@ export function createSaalSzene(canvas, opts = {}) {
     // leiser, wenn die Tür geschlossen ist“; die Türlage vom vorigen Bild reicht). Das WC zählt in zoneBei zum Saal —
     // deshalb hier nach seinen eigenen Maßen (KLO) fragen; die erste Fassung fragte nach einer Zone „klo“, die es nie gab.
     const ichImKlo = meineEbene === EBENE.saal && imKlo(meinOrt.x, meinOrt.z);
-    const lautSoll = meineEbene === EBENE.dach ? 0.45 : meineEbene === EBENE.keller ? (kabJetzt >= 0 ? 0 : 0.3) : ichImKlo ? (kloTuerVorher ? 0.75 : 0.18) : meineEbene === EBENE.saal && imAnbau(meinOrt.x, meinOrt.z) ? anbauLaut(meinOrt.x, meinOrt.z, saal.anbau.tuerOffen) : musikFaktor(meinOrt.x, meinOrt.z, saal.aussen.offen);
+    // (Runde 71: in der Geisterbahn, im Haus und darunter, hört man von der Party fast nichts)
+    const lautSoll = geisterVon.has(ich) && saal.geister.imHaus(camera.position) ? 0.03 : meineEbene === EBENE.dach ? 0.45 : meineEbene === EBENE.keller ? (kabJetzt >= 0 ? 0 : 0.3) : ichImKlo ? (kloTuerVorher ? 0.75 : 0.18) : meineEbene === EBENE.saal && imAnbau(meinOrt.x, meinOrt.z) ? anbauLaut(meinOrt.x, meinOrt.z, saal.anbau.tuerOffen) : musikFaktor(meinOrt.x, meinOrt.z, saal.aussen.offen);
     aussenLaut += (lautSoll - aussenLaut) * Math.min(1, dt * 4);
     if (Math.abs(lautSoll - aussenLaut) < 0.01) aussenLaut = lautSoll;
     if (Math.abs(aussenLaut - aussenGemeldet) > 0.03 || (aussenLaut === lautSoll && aussenGemeldet !== lautSoll)) {
@@ -6228,8 +7278,16 @@ export function createSaalSzene(canvas, opts = {}) {
       }
     }
     gewitter.update(dt);
+    // (Runde 71: in der Geisterbahn ist von der Deko nichts zu sehen — festtage3d kennt "geister" nicht, "kabine" blendet
+    // dort alles aus. Sonst sah man aus Schacht A von unten die Schneehaufen, die unter dem Haus im Boden stecken.)
+    festtage3d.update(dtEcht, time, { ms: Date.now() + partyVersatz, sicht: sichtJetzt === "geister" ? "kabine" : sichtJetzt });
     wetterSchritt(dtEcht, time, schnitt, draussenIch);
     eier.update(dtEcht, time, figurOrt, mundWelt);
+    geschenkMoment.update(time, (id) => {
+      const o = figurOrt(id);
+      if (o) o.zeigen = id === ich || !!figuren.get(id)?.holder.visible; // (in der Ich-Sicht ist die eigene Figur aus)
+      return o;
+    });
     // der echte Spiegel im WC wird nur gezeichnet, solange man selbst dort steht (er kostet ein zweites Bild) — und erst,
     // wenn seine Programme im Hintergrund fertig sind (siehe spiegelVorbereiten; angestoßen 4 s nach dem Start, wenn der
     // Saal steht)
@@ -6242,11 +7300,12 @@ export function createSaalSzene(canvas, opts = {}) {
     flieger.update(dtEcht);
     gewitterHell *= Math.exp(-dtEcht * 9);
     kloTuerVorher = kloTuer;
-    saal.update(dt, time, { uhr: Date.now() + partyVersatz, himmelFest: pruefHimmelFest, jetzt: Date.now() + partyVersatz + tonVersatz, daempfen: blitzDaempfen, gesperrt: zoneGesperrt(), punktMass, flug: fl, kloTuer, kabTueren, vipTueren, tueren: tuerNah, spassTuer: spassTuerAuf(), aussen: draussenIch, kaefige: [0, 1].map((nr) => [...kaefigVon.values()].includes(nr)), kameraY: camera.position.y, kamera: camera.position, kameraObj: camera, blitzHell: Math.max(gewitterHell, wetterHell), blaulicht: einsatzBlau });
+    saal.update(dt, time, { uhr: Date.now() + partyVersatz, himmelFest: pruefHimmelFest, jetzt: Date.now() + partyVersatz + tonVersatz, daempfen: blitzDaempfen, gesperrt: zoneGesperrt(), punktMass, flug: fl, kloTuer, kabTueren, vipTueren, tueren: tuerNah, notausgang: notNah, spassTuer: spassTuerAuf(), aussen: draussenIch, kaefige: [0, 1].map((nr) => [...kaefigVon.values()].includes(nr)), kameraY: camera.position.y, kamera: camera.position, kameraObj: camera, geister: geisterMein, blitzHell: Math.max(gewitterHell, wetterHell), blaulicht: einsatzBlau });
+    geisterVorbereiten(); // (Runde 77: das eben gebaute Innere der Geisterbahn vorab übersetzen und hochladen)
     // Casino (Runde 59): nur rechnen, wenn es zu sehen sein kann — sonst stehen Dealer, Kugel und Pferde still
     {
       const nahGenug = Math.hypot(camera.position.x + 32, camera.position.z + 5.5) < 70;
-      const sicht = nahGenug && sichtJetzt !== "keller" && !(sichtJetzt === "saal" && saal.oben.vipTuerOffen(2) < 0.02);
+      const sicht = nahGenug && sichtJetzt !== "keller" && sichtJetzt !== "spass" && !(sichtJetzt === "saal" && saal.oben.vipTuerOffen(2) < 0.02);
       let leute = null;
       if (sicht) {
         leute = [];
@@ -6293,16 +7352,29 @@ export function createSaalSzene(canvas, opts = {}) {
     if (saal.schattenLicht) saal.schattenLicht.shadow.autoUpdate = dt < 0.022 || bild % 2 === 0;
     nass.update(dt, time, nasse);
     nasse.length = 0;
+    // fremde Aufnahmen für die Fotowand: vor dem Hauptbild (es malt die Ecke danach wieder über)
+    if (fremde.length) fremdSchritt(time);
+    if (portraet) portraetSchritt(time); // (Runde 75: Bild der eigenen Figur im Geschenk-Fenster — ebenso vor dem Hauptbild)
+    versteck.vorRender(); // (Verstecken: Lampen und Selbstleuchtendes nur fürs Zeichnen dimmen — danach zurück)
+    // Kamera-Leinwand (Runde 82): ihr Bild VOR dem Hauptbild in eine Ecke des Spielbilds (das Hauptbild malt sie wieder
+    // über), mit allem, was sichtAus gleich verbirgt; die eigene Figur nur, wenn sie nicht unter der Erde mitfährt.
+    // Hat sie gezeichnet, stehen alle Matrizen schon — das Hauptbild rechnet sie nicht ein zweites Mal (zwischen beiden
+    // bewegt sich nichts: sichtAus schaltet nur Sichtbarkeit, die Geisterbahn nur Lampen).
+    const matrizenFertig = kameraSchritt(draussenIch, !zugUnten, dtEcht);
     // Verdecktes ausblenden (sichtAus); der Schatten der Spots fällt im Untergeschoss und auf dem Dach nirgends hin, wo
     // man hinsieht — dort wird er nicht neu gerechnet (zurück im Saal im nächsten Bild wieder)
     const sichtWeg = sichtJetzt ? sichtAus(sichtJetzt) : null;
     if (saal.schattenLicht && (sichtJetzt === "keller" || sichtJetzt === "dach")) saal.schattenLicht.shadow.autoUpdate = false;
-    versteck.vorRender(); // (Verstecken: Lampen und Selbstleuchtendes nur fürs Zeichnen dimmen — danach zurück)
-    renderer.render(scene, camera);
+    saal.geister.vorRender(scene); // (Runde 71: in der Geisterbahn die Figuren so dunkel wie der Raum)
+    const matrizen = scene.matrixWorldAutoUpdate;
+    if (matrizenFertig) scene.matrixWorldAutoUpdate = false;
+    try {
+      renderer.render(scene, camera);
+    } finally {
+      scene.matrixWorldAutoUpdate = matrizen;
+    }
+    saal.geister.nachRender();
     if (sichtWeg) sichtZurueck(sichtWeg);
-    // Kamera-Leinwand: ihr Bild NACH dem Hauptbild — dessen Matrizen gelten dann schon und werden nicht ein zweites Mal
-    // gerechnet; die Leinwand zeigt es im nächsten Bild (die eigene Figur nur, wenn sie nicht unter der Erde mitfährt)
-    kameraSchritt(draussenIch, !zugUnten, dtEcht);
     versteck.nachRender();
     // Kater-Brille: ab Stufe 5 sieht man doppelt (im Sparmodus nicht — dort verschwimmen nur die Namen)
     doppelt(low ? 0 : Math.max(0, Math.min(1, (suff - 4.7) / 0.8)), time);
@@ -6316,6 +7388,7 @@ export function createSaalSzene(canvas, opts = {}) {
     kamera3d?.dispose();
     versteck.dispose();
     wetter3d.dispose();
+    festtage3d.dispose();
     tornado3d.dispose();
     wuerfel3d.dispose();
     for (const x of [handTab.plattenGeo, handTab.schirmGeo, handTab.gehaeuse, handTab.bild, handTab.tex]) x.dispose();
@@ -6324,6 +7397,7 @@ export function createSaalSzene(canvas, opts = {}) {
     ufo3d.dispose();
     opts.onRegen?.(0);
     cancelAnimationFrame(raf);
+    geisterKlang.ende();
     ro.disconnect();
     document.removeEventListener("pointerlockchange", onSperre);
     document.removeEventListener("mousemove", onMaus);
@@ -6339,6 +7413,8 @@ export function createSaalSzene(canvas, opts = {}) {
     window.removeEventListener("keyup", tasteHoch);
     window.removeEventListener("blur", onBlur);
     if (document.pointerLockElement === canvas) document.exitPointerLock?.();
+    mixstation.dispose();
+    schicht3d.dispose(); // (vor den Figuren: Shaker & Co. hängen an deren Händen)
     for (const f of figuren.values()) entsorge(f);
     einsatz.dispose();
     entsorge(keeper);
@@ -6349,6 +7425,8 @@ export function createSaalSzene(canvas, opts = {}) {
     entsorge(steher);
     nass.dispose();
     entsorge(doenerMann);
+    for (const v of Object.values(budenVerkaeufer)) entsorge(v);
+    if (sichtDoener) entsorgeSpeise({ group: sichtDoener });
     for (const m of sichtStaebe) {
       m.geometry.dispose();
       m.material.dispose();
@@ -6358,6 +7436,7 @@ export function createSaalSzene(canvas, opts = {}) {
     konfetti.dispose();
     flieger.dispose();
     eier.dispose();
+    geschenkMoment.dispose();
     kreisRing.geometry.dispose();
     kreisRing.material.dispose();
     for (const k of ketten) k.geometry.dispose();
@@ -6372,6 +7451,26 @@ export function createSaalSzene(canvas, opts = {}) {
     setze,
     ortVon,
     bildschirm,
+    /** Runde 85: zu einer Stelle laufen (Karte, Leute-Liste). ziel { x, z, e }, { abstand } → { ok, hinweis? } */
+    geheZu: (ziel, o = {}) => geheZu(ziel, o),
+    /** Runde 85: „Ich stecke fest“ — zurück an den Eingang. → { ok, hinweis? } */
+    rausHelfen: () => rausHelfen(),
+    /** Runde 85: wo man selbst steht (Karte): { x, z, r, e }; laeuft: ein Weg aus der Karte läuft gerade */
+    meinOrt: () => ({ x: meinOrt.x, z: meinOrt.z, r: meinOrt.r, e: meineEbene, laeuft: !!auto?.navi }),
+    /**
+     * Runde 85: wo die anderen gerade stehen (Karte, „Hingehen“): [{ id, x, z, e }]. Wer sich beim Verstecken versteckt,
+     * fehlt — bei allen, nicht nur beim Sucher (sonst könnte jemand es ihm sagen).
+     */
+    leuteOrte: () => [...figuren.values()].filter((f) => f.id !== ich && Number.isFinite(f.x) && Number.isFinite(f.z) && !versteck.versteckt(f.id)).map((f) => ({ id: f.id, x: f.x, z: f.z, e: f.ebene || 0 })),
+    /** Runde 85: versteckt sich diese Person gerade beim Verstecken? (Leute-Liste: dann kein Ort, kein „Hingehen“) */
+    versteckt: (id) => versteck.versteckt(id),
+    /** Runde 85: Möbel einer Ebene für die Karte (nur das Erdgeschoss hat sie in der Szene): { rechtecke, kreise } */
+    karteMoebel: (e) => (e === EBENE.saal ? { rechtecke: hind.rechtecke.filter((r) => !r.weg && Number.isFinite(r.x0 + r.x1 + r.z0 + r.z1)).map((r) => ({ x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1 })), kreise: hind.kreise.filter((k) => !k.weg).map((k) => ({ x: k.x, z: k.z, r: k.r })) } : { rechtecke: [], kreise: [] }),
+    /** Runde 85: Sichtfeld in Grad (60–100) */
+    setSichtfeld: (grad) => {
+      const g = Number(grad);
+      sichtfeld = Number.isFinite(g) ? Math.max(60, Math.min(100, g)) : 70;
+    },
     dispose,
     setAnsicht,
     setPause,
@@ -6388,6 +7487,63 @@ export function createSaalSzene(canvas, opts = {}) {
     setMausTempo: (f) => {
       mausTempo = Math.max(0.2, Math.min(4, Number(f) || 1));
     },
+    /**
+     * Barkeeper-Schicht (pk:schicht, Runde 78): wer hinter dem Tresen steht, Stammgäste, Zettel, Pause des Barkeepers.
+     * versatzMs: Abstand der Serveruhr. Wer die Schicht übernimmt, steht danach an seinem Platz hinter dem Tresen; wer
+     * Feierabend hat, wieder davor (wie der Server — die eigene Figur läuft im eigenen Browser).
+     */
+    schicht: (st, versatzMs) => {
+      if (disposed) return;
+      if (Number.isFinite(versatzMs)) partyVersatz = versatzMs;
+      const war = schicht3d.slotVon(ich);
+      schicht3d.setze(st, Date.now() + partyVersatz);
+      schichtStand = st || null;
+      const slot = schicht3d.slotVon(ich);
+      if (slot !== null && (meineEbene !== EBENE.saal || !hinterBar(meinOrt.x, meinOrt.z, 0.3))) {
+        const pl = SCHICHT.plaetze[slot];
+        Object.assign(meinOrt, { x: pl.x, z: pl.z, r: Math.PI * 1.5 });
+        meineEbene = EBENE.saal;
+        auto = null;
+        ortOffen = true;
+      } else if (slot === null && war !== null && meineEbene === EBENE.saal && hinterBar(meinOrt.x, meinOrt.z, 0.3)) {
+        Object.assign(meinOrt, { x: SCHICHT.vor, z: Math.max(-7.0, Math.min(3.0, meinOrt.z)), r: Math.PI * 1.5 });
+        auto = null;
+        ortOffen = true;
+      }
+      // (Runde 82) Schicht beginnt: Blick auf die Mixstation hinter einem, in der Ich-Sicht. Feierabend: Kamera wie
+      // vorher, das Glas an der Station ist weg.
+      if (war === null && slot !== null) {
+        meinOrt.r = Math.PI * 0.5;
+        neigung = -0.55;
+        ortOffen = true;
+        mixStand = neuerMix();
+        if (abstand > 0) {
+          mixAbstandVorher = abstand;
+          setAbstand(0);
+        }
+      } else if (war !== null && slot === null) {
+        mixLoslassen("alle");
+        mixStand = neuerMix();
+        if (mixAbstandVorher && abstand === 0) setAbstand(mixAbstandVorher);
+        mixAbstandVorher = 0;
+        mixMeldeKey = "";
+        opts.onMix?.(null);
+      }
+    },
+    /** Einmaliges Ereignis am Tresen (pk:schichtfx): serviert (Gast reagiert, Schicht reicht), sauer, tut. */
+    schichtFx: (d) => {
+      if (disposed || !d) return;
+      schicht3d.fx(d, Number.isFinite(d.serverNow) ? d.serverNow : Date.now() + partyVersatz);
+    },
+    /** Was man selbst hinter dem Tresen gerade tut (von der Mixstation über onTut): shaken, zapfen, giessen, ruehren, stueck, null. */
+    schichtTut: (was) => {
+      if (!disposed) schicht3d.tut(ich, was ?? null);
+    },
+    /**
+     * Steht man an der großen Bar (gleiche Regel wie der Server, Backend keller.js) oder hinter ihr auf Schicht? Die
+     * Seite zeigt damit die Cocktail-Sorten und „Schicht übernehmen“ nur dort (nicht an Bar 2, Bar 3, Eisbar, Wiese).
+     */
+    anSchichtBar: () => schichtIch() || (meineEbene === EBENE.saal && meinOrt.x >= 13.2 && meinOrt.x <= 20.15 && meinOrt.z >= -8.6 && meinOrt.z <= 4.6 && !imAnbau(meinOrt.x, meinOrt.z)),
     /** Stand des Pults (pk:party) samt Abstand der Serveruhr zur eigenen (ms). */
     party: (stand, versatzMs = 0) => {
       if (stand) saal.technik.setze(stand);
@@ -6420,6 +7576,22 @@ export function createSaalSzene(canvas, opts = {}) {
     glitzer: () => eier.glitzer(tmpV.copy(KUGEL_ORT).setY(KUGEL_ORT.y + hochBei(KUGEL_ORT.x, KUGEL_ORT.z) * 0)),
     /** Geheimnis: Kaugummiblase vor dem Gesicht der Figur id. */
     kaugummi: (id) => eier.kaugummi(id),
+    /**
+     * Geschenk-Fenster (Runde 75): leinwand (Canvas im Fenster) bekommt laufend das Bild der eigenen Figur, von einer
+     * Kamera, die langsam um sie kreist; hinten: beginnt hinter ihr (Umhang). null hört auf.
+     */
+    portraet: (leinwand, { hinten = false } = {}) => {
+      portraet = leinwand ? { leinwand, start: hinten ? Math.PI - 0.7 : 0.55, ab: zeitJetzt } : null;
+    },
+    /** Geschenk vom Betreiber (Runde 69): der Moment für alle — Lichtkegel um die Figur id, zwei Konfetti-Schüsse. */
+    geschenk: (id) => {
+      geschenkMoment.start(id, zeitJetzt);
+      const f = figuren.get(id);
+      if (!f || (id !== ich && !f.holder.visible)) return;
+      const y = f.holder.position.y + 2.4;
+      konfetti.schuss(f.holder.position.x, y, f.holder.position.z, f.r || 0, zeitJetzt);
+      konfetti.schuss(f.holder.position.x, y, f.holder.position.z, (f.r || 0) + Math.PI, zeitJetzt + 0.25);
+    },
     /** Geheimnis: die Figur id leuchtet (Hausdrink getrunken). */
     // Hausdrink: Funken um die Figur — und genauso lange rollt sie (Nutzer 27.11.2026)
     glanz: (id, sek) => {
@@ -6518,9 +7690,29 @@ export function createSaalSzene(canvas, opts = {}) {
         ueberladung = { um, bis: um + UEBERLADUNG_SCHLAEGE * Math.max(250, Math.min(1000, Number(d?.schlagMs) || 400)) };
       } else saal.technik.effekt(art);
     },
+    /**
+     * Jemand anderes hat in der Fotobox ausgelöst (pk:foto, Runde 69): dieselben vier Bilder aus der Kamera der Box
+     * mitmachen und den Streifen an die Fotowand hängen. Höchstens drei zugleich.
+     */
+    fremdFoto: (id, name) => {
+      if (id === ich || fremde.length >= 3) return;
+      fremde.push({ ab: zeitJetzt, gemacht: 0, streifen: neuerStreifen(), name: String(name || "") });
+    },
     /** Jemand anderes springt (pk:sprung); leicht: mit wenig Schwerkraft (über dem Dach). */
     sprung: (id, leicht = false) => {
       if (id !== ich && figuren.has(id)) sprungVon.set(id, { ab: zeitJetzt, leicht: !!leicht, von: figuren.get(id).bettH || 0, ...(leicht && imWuerfelJetzt(figuren.get(id)) ? WUERFEL_SPRUNG : {}) });
+    },
+    /**
+     * Jemand anderes hüpft in der Hüpfburg mit Schwung (pk:huepf, Runde 71): h = Höhe des Hüpfers, der bei ihm gerade
+     * beginnt. Gerade eingesunken oder eben erst abgesprungen: von dort aus mit dieser Höhe; sonst beim nächsten Absprung.
+     */
+    huepf: (id, h) => {
+      if (id === ich || !figuren.has(id) || !(h > 0)) return;
+      const s = huepfVon.get(id);
+      if (!s) return; // (steht bei mir noch nicht auf dem Polster: dort beginnt er in der Grundhöhe)
+      const st = huepfStand(s, zeitJetzt);
+      if (!st.fertig && (!st.luft || zeitJetzt - s.ab < 0.35)) huepfVon.set(id, { ab: zeitJetzt, h, y0: st.y, n: s.n + 1, warLuft: true });
+      else s.naechst = h;
     },
     /** Selbst springen (Knopf am Handy; am Rechner die Leertaste). */
     springe: () => {
@@ -6660,16 +7852,30 @@ export function createSaalSzene(canvas, opts = {}) {
     /** Aus dem Teleskop zurück (Knopf am Handy). */
     teleskopZu: () => teleskopAus(),
     /** Prüfstand: das Teleskop schwenken (gier, nick: Bogenmaß gegen die Rohrrichtung). */
+    /** Prüfstand (Runde 84): Verkäufer der Festwiese — wo, ob gezeichnet, ob sie gerade etwas reichen. */
+    _buden: () => Object.fromEntries(Object.entries(budenVerkaeufer).map(([k, v]) => [k, { x: v.x, z: v.z, sichtbar: v.holder.visible, gibt: Math.round(v.gibt * 100) / 100, r: Math.round(v.r * 100) / 100 }])),
+    /** Prüfstand (Runde 84): die Gruppe der Verkäufer (für _sichtVergleich: was sie an Zeichenaufrufen kosten). */
+    _budenGruppe: () => saal.wiese.budenLeute,
+    /** Prüfstand (Runde 84): was man selbst in der Hand isst. */
+    _speise: () => ({ rest: doenerVon.get(ich) ?? null, speise: speiseVon.get(ich) || null, sicht: sichtDoenerKey }),
     _teleskop: (gier = 0, nick = 0) => {
       if (!fernrohr) teleskopAn();
       fernrohr.gier = gier;
       fernrohr.nick = nick;
     },
-    doener: (id, rest, biss = false) => {
+    // speise (Runde 84): beim Holen an den Buden der Festwiese { art: "zuckerwatte" | "crepe", sorte } — sonst Döner
+    doener: (id, rest, biss = false, speise = null) => {
       merkeFrisch("doener", id);
       if (rest > 0 || biss) doenerVon.set(id, Math.max(0, rest));
       else doenerVon.delete(id);
-      if (rest > 0 && !biss) doenerMann.gibt = 0.9; // gerade geholt: er reicht ihn über die Theke
+      if (rest > 0 && !biss) {
+        // gerade geholt: wer es verkauft, reicht es über die Theke
+        if (speise && SPEISEN[speise.art]) speiseVon.set(id, { art: speise.art, sorte: speise.sorte });
+        else speiseVon.delete(id);
+        const v = speise ? budenVerkaeufer[speise.art] : null;
+        if (v) v.gibt = 0.9;
+        else doenerMann.gibt = 0.9;
+      }
       if (biss) isst.set(id, ESS_S);
     },
     /** Rausch ohne Schluck setzen (der Döner macht nüchterner). */
@@ -6683,7 +7889,9 @@ export function createSaalSzene(canvas, opts = {}) {
         return { id: f.id, hand: f.av.hands[0].getWorldPosition(new THREE.Vector3()).toArray().map(r2), mund: f.av.kopf.localToWorld(new THREE.Vector3(0, -0.17, 0.42)).toArray().map(r2), doener: [doenerVon.get(f.id) ?? null, f.doener ? f.doener.visible : null, f.doener ? f.doener.parent === f.av.hands[0] : null, f.av.hands[0].geometry?.boundingSphere?.radius ?? null] };
       }),
     _pool: () => [...figuren.values()].map((f) => ({ id: f.id, imPool: !!f.imPool, tauch: Math.round((f.tauch || 0) * 100) / 100, nass: (f.nassBis || 0) > zeitJetzt, sitz: sitzVon.get(f.id) ?? null })),
-    _aussen: () => ({ zone: zoneBei(meinOrt.x, meinOrt.z), offen: saal.aussen.offen.map((v) => Math.round(v * 100) / 100), laut: Math.round(aussenLaut * 100) / 100, doener: [...doenerVon] }),
+    /** Bällebad (Runde 69): wer steckt wie tief, wie hoch ist die Kamera, was fliegt. */
+    _bad: () => ({ leute: [...figuren.values()].map((f) => ({ id: f.id, imBad: !!f.imBad, tauch: Math.round((f.tauch || 0) * 100) / 100, haltung: haltungVon.get(f.id) ?? null, kopf: f.av?.kopf ? Math.round((f.av.kopf.getWorldPosition(new THREE.Vector3()).y + KOPF_HALB) * 100) / 100 : null, hoehe: Math.round((new THREE.Box3().setFromObject(f.holder).max.y - f.holder.position.y + FUSS) * 100) / 100 })), kameraY: Math.round(camera.position.y * 100) / 100, ...saal.aussen.baellebad.stand() }),
+    _aussen: () => ({ zone: zoneBei(meinOrt.x, meinOrt.z), offen: saal.aussen.offen.map((v) => Math.round(v * 100) / 100), notausgang: Math.round(saal.notausgang.offen * 100) / 100, laut: Math.round(aussenLaut * 100) / 100, doener: [...doenerVon] }),
     /** Knutschflecken einer Figur (nach dem Waschbecken: 0). */
     kuss: (id, zahl) => {
       merkeFrisch("kuss", id);
@@ -6774,14 +7982,23 @@ export function createSaalSzene(canvas, opts = {}) {
         merkeFrisch("glas", id);
         const alt = glasVon.get(id);
         if (r.glas && GETRAENKE[r.glas.art]) glasVon.set(id, r.glas);
-        else if (alt) glasVon.set(id, { art: alt.art, rest: 0, leer: true });
+        else if (alt) glasVon.set(id, { art: alt.art, sorte: alt.sorte, rest: 0, leer: true });
       }
     },
-    /** Jemand hat an der Bar ein Glas bekommen (pk:glas): der Barkeeper reicht es herüber. */
-    glas: (id, glas, neu = false) => {
+    /**
+     * Jemand hat an der Bar ein Glas bekommen (pk:glas): der Barkeeper reicht es herüber. von (Barkeeper-Schicht,
+     * Runde 78): wer es über den Tresen reicht — dann die Schicht, nicht der Barkeeper.
+     */
+    glas: (id, glas, neu = false, von = null) => {
       merkeFrisch("glas", id);
       if (glas && GETRAENKE[glas.art]) glasVon.set(id, glas);
       else glasVon.delete(id);
+      if (neu && Number.isInteger(von) && schicht3d.dran(von)) {
+        schicht3d.reiche(von, glas);
+        return;
+      }
+      // (der Kurze, den ein Stammgast der Schicht ausgibt: kommt vom Gast, nicht vom Barkeeper auf seinem Hocker)
+      if (neu && schicht3d.dran(id)) return;
       // wer auf der Dachterrasse bestellt, bekommt das Glas von der Barkeeperin dort
       if (neu) {
         const eb = id === ich ? meineEbene : figuren.get(id)?.ebene || 0;
@@ -6817,13 +8034,17 @@ export function createSaalSzene(canvas, opts = {}) {
       if (hatTeile(satz)) teileVon.set(id, sauberTeile(satz));
       else teileVon.delete(id);
     },
-    /** Jemand benutzt die Sache in seiner Hand (pk:ding): Tröte ausrollen, Konfetti-Kanone abfeuern. */
-    ding: (id, was, an) => {
+    /**
+     * Jemand benutzt die Sache in seiner Hand (pk:ding): Tröte ausrollen, Konfetti-Kanone abfeuern. zucken: wen der
+     * Server nennt, der zuckt zusammen (der Schuss aus der Pistole des Türstehers — wer in der Nähe steht).
+     */
+    ding: (id, was, an, zucken) => {
       const f = figuren.get(id);
       if (!f) return;
       nutzt.set(id, NUTZ_S);
       // Peitsche: wen der Server als getroffen nennt, der zuckt zusammen
       if (was === DING.peitsche && an !== undefined && an !== null) zuckt.set(an, ZUCK_S);
+      if (Array.isArray(zucken)) for (const wer of zucken) zuckt.set(wer, ZUCK_S + 0.2);
       f.teile?.benutze(zeitJetzt + 0.2); // erst heben, dann wirkt es
       if (was === DING.kanone) konfetti.schuss(f.x + Math.sin(f.r) * 0.4, 2.3 + (f.hoch || 0), f.z + Math.cos(f.r) * 0.4, f.r, zeitJetzt + 0.2);
     },
@@ -6831,6 +8052,8 @@ export function createSaalSzene(canvas, opts = {}) {
      * Wie laut und von wo man etwas hört, das bei dieser Person geschieht: → { laut (0,12…1), pan (−1 links … 1 rechts) }.
      * Bei einem selbst: volle Lautstärke aus der Mitte.
      */
+    /** Steht man beim Türsteher (und er an seinem Platz)? — F mit den Handschellen fesselt dann ihn (Runde 70). */
+    amSteher: () => steherWeg === 0 && Math.hypot(meinOrt.x - steher.x, meinOrt.z - steher.z) < 4,
     klangVon: (id) => {
       const f = figuren.get(id);
       if (!f || id === ich) return { laut: 1, pan: 0 };
@@ -6970,6 +8193,17 @@ export function createSaalSzene(canvas, opts = {}) {
         neigung = -0.05;
       }
     },
+    /** Geisterbahn (pk:partyfx geister, Runde 71): id sitzt ab d.ein im Wagen d.wagen (Platz d.platz), Abfahrt d.ab, bis d.bis. */
+    geister: (id, d) => {
+      if (!d || !Number.isFinite(d.ab) || !Number.isFinite(d.bis) || !Number.isFinite(d.ein)) return;
+      geisterVon.set(id, { ab: d.ab, bis: d.bis, ein: d.ein, platz: d.platz === 1 ? 1 : 0, wagen: d.wagen });
+      if (id === ich) {
+        auto = null;
+        rutsch = null;
+        meinOrt.r = 0; // (ab jetzt zählt der Blick vom Wagen aus: geradeaus nach vorn)
+        neigung = -0.04;
+      }
+    },
     /** Aufzug (pk:partyfx aufzug, Runde 59): die Fahrt für alle — wer mitfährt, steht bis d.bis in der Kabine. */
     aufzugStand: (z) => aufzugSetze(z),
     /** Kann man in der Kabine gerade eine Etage wählen? (man steht drin und sie fährt nicht) */
@@ -7005,6 +8239,8 @@ export function createSaalSzene(canvas, opts = {}) {
     /** Prüfstand */
     _ort: () => ({ ...meinOrt }),
     _gehe: (x, z) => geheNach(x, z),
+    _rasterMs: () => rasterMs,
+    _auto: () => (auto ? { punkte: auto.punkte.map((p) => [Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100]), rennen: !!auto.rennen, navi: !!auto.navi } : null),
     _blick: (r, n = -0.05) => {
       meinOrt.r = r;
       neigung = n;
@@ -7058,7 +8294,11 @@ export function createSaalSzene(canvas, opts = {}) {
       wetterVersatz = ms - (Date.now() + partyVersatz);
       wetterZuletzt = null;
     },
-    _kamLeinwand: (pause) => ((kamPause = typeof pause === "boolean" ? pause : kamPause), { art: saal.technik.kamera.art, lage: { ...saal.technik.kamera.lage }, an: kamGezeigt, zeichnet: kamZeichnet, ms: Math.round(kamMs * 100) / 100, bildMs: Math.round(kamDt * 1000 * 10) / 10, pos: kamera3d ? kamera3d.kamera.position.toArray() : null }),
+    /** Prüfstand: Festtagsdeko erzwingen ("weihnachten" | "halloween" | null = keine; undefined = nach dem Kalender). */
+    _festtag: (f) => festtage3d.zwinge(f),
+    /** Prüfstand: { festtag, bereit, erzwungen, orte } der Festtagsdeko. */
+    _festtagStand: () => festtage3d.stand(),
+    _kamLeinwand: (pause, weg) => ((kamPause = typeof pause === "boolean" ? pause : kamPause), weg && kamera3d && (kamera3d.weg = weg), { art: saal.technik.kamera.art, lage: { ...saal.technik.kamera.lage }, an: kamGezeigt, zeichnet: kamZeichnet, ms: Math.round(kamMs * 100) / 100, bildMs: Math.round(kamDt * 1000 * 10) / 10, pos: kamera3d ? kamera3d.kamera.position.toArray() : null, weg: kamera3d?.weg ?? null, bild: kamTex ? [kamTex.image.width, kamTex.image.height] : null }),
     _info: () => ({ ...renderer.info.render, geometrien: renderer.info.memory.geometries, programme: renderer.info.programs?.length ?? null, figuren: figuren.size }),
     /** Nur für den Prüfstand (Leistungsmessung): die Szene selbst, um Gruppen probeweise auszublenden. */
     _scene: () => scene,
@@ -7071,6 +8311,7 @@ export function createSaalSzene(canvas, opts = {}) {
     _teileVorbereitet: () => teileVorbereitet,
     /** Prüfstand (Leistung, Runde 61): was der Durchgang „alles einmal an die Grafikkarte“ gekostet und geladen hat. */
     _vorabLaden: () => vorabStand,
+    _geisterVorab: () => geisterVorabStand,
     /**
      * Prüfstand (Leistung): dasselbe Bild mit neu gerechnetem Schatten zweimal — alle Schattenwerfer gegen ohne die
      * kleinen Teile der Figuren (Radius in Metern unter grenze). → { kleine, anders, pixel }
@@ -7120,6 +8361,40 @@ export function createSaalSzene(canvas, opts = {}) {
      * Prüfstand (Leistung): das jetzige Bild zweimal in ein Ziel zeichnen — mit und ohne Ausblenden des Verdeckten —
      * und die Pixel vergleichen. → { ort, pixel, anders, aufrufeMit, aufrufeOhne }
      */
+    /** Prüfstand (Runde 82): das Kamerabild mit und ohne die Ausblendungen aus Runde 82, Pixel für Pixel. */
+    _kamVergleich: () => {
+      if (!kamera3d) return null;
+      const k = saal.technik.kamera;
+      kamera3d.stelle(k.lage, k.bezug);
+      const w = 512;
+      const h = 288;
+      const rt = new THREE.WebGLRenderTarget(w, h);
+      const bilder = [new Uint8Array(w * h * 4), new Uint8Array(w * h * 4)];
+      const aufrufe = [];
+      const schatten = renderer.shadowMap.autoUpdate;
+      renderer.shadowMap.autoUpdate = false;
+      const vorher = renderer.getRenderTarget();
+      try {
+        [false, true].forEach((r82, i) => {
+          const aus = kamAus(r82);
+          const war = aus.map((o) => o.visible);
+          aus.forEach((o) => (o.visible = false));
+          renderer.setRenderTarget(rt);
+          renderer.render(scene, kamera3d.kamera);
+          aufrufe.push(renderer.info.render.calls);
+          renderer.readRenderTargetPixels(rt, 0, 0, w, h, bilder[i]);
+          aus.forEach((o, j) => (o.visible = war[j]));
+        });
+      } finally {
+        renderer.setRenderTarget(vorher);
+        renderer.shadowMap.autoUpdate = schatten;
+        rt.dispose();
+      }
+      const [a, b] = bilder;
+      let anders = 0;
+      for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 6) anders += 1;
+      return { art: k.art, anders, aufrufeOhne: aufrufe[0], aufrufeMit: aufrufe[1], vipTuer: saal.oben.vipTuerOffen(2) };
+    },
     _sichtVergleich: (nur = null) => {
       const ort = sichtOrt();
       const w = 480;
@@ -7172,6 +8447,29 @@ export function createSaalSzene(canvas, opts = {}) {
     _figuren: () => [...figuren.values()].map((f) => ({ id: f.id, x: f.x, z: f.z, geht: f.geht, tempo: f.tempo, tanz: tanzVon.get(f.id) || null, glas: glasVon.get(f.id) || null, sitz: sitzVon.get(f.id) ?? null, haltung: haltungVon.get(f.id) || null, dick: Math.round((f.dick || 0) * 100) / 100, gemalt: gemaltVon.get(f.id) || [], teile: teileVon.get(f.id) || null, folgt: folgtVon.get(f.id) ?? null, stange: stangeVon.has(f.id), hockey: hockeyVon.get(f.id) ?? null, luft: Math.round((f.luft || 0) * 100) / 100 })),
     _hockey: () => ({ stand: hockeyStand, ziel: hockeyZiel, puck: saal.hockey._puck() }),
     /** Prüfstand: wo die Kamera steht und was an der Bildstelle (nx, ny: −1 … 1) als Erstes getroffen wird. */
+    /**
+     * Prüfstand (Runde 79): Kür an der Stange messen — Figur und Zählzeit, waagrechter Abstand von Rumpf, Kopf und den
+     * greifenden Händen zur Mitte der Stange (Saal-Meter), Höhe von Kopf und Füßen.
+     */
+    _stange: (id) => {
+      const f = figuren.get(id);
+      if (!f?.stangeStand || !stangeVon.has(id)) return null;
+      const sx = stangeX(stangeVon.get(id));
+      const welt = (o) => o.getWorldPosition(new THREE.Vector3());
+      const achse = (p) => Math.round(Math.hypot(p.x - sx, p.z - STANGE.z) * 1000) / 1000;
+      const links = !!stangeVon.get(id);
+      const kopf = welt(f.av.kopf);
+      return {
+        figur: f.stangeStand.figur,
+        b: Math.round(f.stangeStand.b * 100) / 100,
+        clip: f.stangeHalter.clip,
+        rumpf: achse(welt(f.av.rumpf)),
+        kopf: achse(kopf),
+        kopfY: Math.round(kopf.y * 100) / 100,
+        haende: f.av.hands.map((h, i) => (f.stangeStand.griffe[links ? 1 - i : i] === null ? null : achse(welt(h)))),
+        fuesse: f.av.fuesse.map((o) => Math.round(welt(o).y * 100) / 100),
+      };
+    },
     _kamera: (nx = 0, ny = 0) => {
       const strahl = new THREE.Raycaster();
       strahl.setFromCamera(new THREE.Vector2(nx, ny), camera);
@@ -7206,8 +8504,77 @@ export function createSaalSzene(canvas, opts = {}) {
       if (w !== undefined) wuerfelProbe = w ? { w, ms } : null;
       return { ...wuerfel3d._info(), zu: wuerfelZu, drin: ichImWuerfel, stand: wf };
     },
+    // (Prüfstand) Stand der Geisterbahn; { weg: true } nimmt sie für einen Bildzeit-Vergleich aus der Szene, { weg: false } zurück
+    _geister: import.meta.env.DEV
+      ? (o = {}) => {
+          if (o.weg === true) saal.root.remove(saal.geister.gruppe);
+          if (o.weg === false) saal.root.add(saal.geister.gruppe);
+          // { strahl: [x, y] } (Bildkoordinaten −1…1): was dort zuerst getroffen wird (nur Sichtbares)
+          let strahl;
+          if (o.strahl) {
+            const rc = new THREE.Raycaster();
+            rc.setFromCamera(new THREE.Vector2(o.strahl[0], o.strahl[1]), camera);
+            const sichtbar = (x) => {
+              for (let p = x; p; p = p.parent) if (!p.visible) return false;
+              return true;
+            };
+            strahl = rc
+              .intersectObject(scene, true)
+              .filter((h) => sichtbar(h.object))
+              .slice(0, 4)
+              .map((h) => ({ figur: (() => { for (const [id, f] of figuren) for (let p = h.object; p; p = p.parent) if (p === f.holder) return id; return null; })(), kette: (() => { const k = []; for (let p = h.object; p && k.length < 7; p = p.parent) k.push(`${p.type}:${p.name}:${Object.keys(p.userData || {}).join("+")}`); return k.join(" < "); })(), welt: (() => { const v = new THREE.Vector3(); h.object.getWorldPosition(v); return [v.x, v.y, v.z].map((x) => +x.toFixed(2)); })(), d: +h.distance.toFixed(2), p: [h.point.x, h.point.y, h.point.z].map((v) => +v.toFixed(2)), typ: h.object.type, name: h.object.name, eltern: h.object.parent?.name || h.object.parent?.type, farbe: h.object.material?.color?.getHexString?.(), seite: h.object.material?.side, punkte: h.object.geometry?.attributes?.position?.count }));
+          }
+          // { figuren: true }: wo die Figuren im Wagen sitzen (Halter) und wo ihr Körper wirklich ist (Hülle)
+          const figurenLage = o.figuren
+            ? [...geisterVon.keys()].map((id) => {
+                const f = figuren.get(id);
+                if (!f) return { id, fehlt: true };
+                const b = new THREE.Box3().setFromObject(f.holder);
+                const r = (v) => [v.x, v.y, v.z].map((x) => +x.toFixed(2));
+                return { id, halter: r(f.holder.position), dreh: +f.holder.rotation.y.toFixed(2), sichtbar: f.holder.visible, min: r(b.min), max: r(b.max) };
+              })
+            : undefined;
+          return { strahl, figurenLage, von: [...geisterVon.entries()], mein: geisterMein, stand: saal.geister._stand(), sicht: sichtOrt(), kamera: [camera.position.x, camera.position.y, camera.position.z], jetzt: Date.now(), versatz: partyVersatz };
+        }
+      : undefined,
     _flaechen: import.meta.env.DEV ? async (o = {}) => (await import("./flaechenPruefung.js")).findeFlaechen(scene, o.x !== undefined ? { ...o, bei: { x: o.x, z: o.z, r: o.r, y: o.y } } : o) : undefined,
     _benutze: () => benutze(zielIm(true)),
+    _schicht: () => ({ gaeste: schicht3d._gaeste(), keeper: schicht3d._keeper(), ich: schicht3d.slotVon(ich), pause: schicht3d.pause() }),
+    // Runde 82: Mixstation — stand(), ziele(), schau(key) richtet die Kamera auf ein Ziel (mehrmals rufen: die Kamera
+    // steht vor der Figur), ziel() was das Fadenkreuz trifft, druck(key)/los() halten und loslassen wie mit der Maus
+    _mix: {
+      stand: () => ({ ...mixstation._stand(), drink: JSON.parse(JSON.stringify(mixStand.drink)), gemischt: mixStand.gemischt, rev: mixStand.rev, abstand }),
+      ziele: () => mixstation._ziele(schicht3d.slotVon(ich) ?? 0),
+      schau: (key) => {
+        const slot = schicht3d.slotVon(ich);
+        const p = key === "tresen" ? new THREE.Vector3(16.3, 1.2, meinOrt.z) : mixstation._zielMitte(slot ?? 0, key);
+        if (!p) return false;
+        const c = camera.position;
+        meinOrt.r = Math.atan2(p.x - c.x, p.z - c.z);
+        neigung = Math.max(NEIGUNG_MIN, Math.min(NEIGUNG_MAX, Math.atan2(p.y - c.y, Math.max(0.05, Math.hypot(p.x - c.x, p.z - c.z)))));
+        ortOffen = true;
+        return true;
+      },
+      schauAuf: (x, y, z) => {
+        const c = camera.position;
+        meinOrt.r = Math.atan2(x - c.x, z - c.z);
+        neigung = Math.max(NEIGUNG_MIN, Math.min(NEIGUNG_MAX, Math.atan2(y - c.y, Math.max(0.05, Math.hypot(x - c.x, z - c.z)))));
+        ortOffen = true;
+      },
+      ziel: () => {
+        const z = zielIm(true);
+        return z ? { mix: z.mix, servieren: z.servieren, bar: z.bar, text: z.text } : null;
+      },
+      druck: () => {
+        const z = zielIm(true);
+        if (z?.mix) mixBenutze(z, "test");
+        else benutze(z);
+        return z ? z.mix || (z.servieren !== undefined ? `serv${z.servieren}` : z.bar ? "bar" : "?") : null;
+      },
+      los: () => mixLoslassen("test"),
+      kippen: () => mixWegkippen(),
+      gruppe: () => mixstation.gruppe,
+    },
     /** Prüfstand: bei Einsätzen am Platz bleiben (um Feuerwehr und Schwestern aus der Nähe zu fotografieren). */
     _zuschauer: (an) => {
       pruefZuschauer = !!an;
@@ -7230,6 +8597,8 @@ export function createSaalSzene(canvas, opts = {}) {
     _effekte: () => effekte._stand(),
     _technik: () => saal.technik,
     _foto: () => fotoStart(),
+    /** Prüfstand: Namen an der Fotowand (neuester zuerst) und wie viele fremde Aufnahmen gerade laufen. */
+    _fotowand: () => ({ namen: wandListe.map((e) => e.name), laufen: fremde.length }),
     _zeit: () => zeitBild,
     _flug: () => (fl ? { ...fl, ichOben, eigeneHoehe: ichHoch(), kamera: camera.position.toArray().map((n) => Math.round(n * 100) / 100) } : null),
   };

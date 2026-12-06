@@ -8,11 +8,39 @@ import { ohneOrtsDing, sauberTeile } from "./teile.js";
 import { filterId, mikroLaut, pttTaste, stimmenLaut, torWert } from "./sprach.js";
 
 const PARTY_KEY = "partykeller.prefs";
+
+/**
+ * Streamer-Modus (Nutzer 3.12.2026: „Im Streamer-Modus sollte der Code der Lobby hidden sein, auch der Invite-Link“):
+ * Die Adresse /partykeller/CODE ist der Einladungslink — sie stünde im Stream in der Adresszeile. Im Streamer-Modus
+ * steht dort deshalb /partykeller/stream; der echte Code liegt nur in diesem Tab (sessionStorage), damit Neuladen
+ * im selben Saal landet. Saal-Codes haben fünf Zeichen (Backend keller.js CODE_CHARS) — „stream“ ist nie einer.
+ */
+export const STREAM_PFAD = "stream";
+const VERDECKT_KEY = "partykeller.verdeckt";
+/** Der Code hinter /partykeller/stream in diesem Tab, oder null (fremder Tab, abgelaufen, Unsinn). */
+export function verdeckterCode() {
+  try {
+    const c = String(sessionStorage.getItem(VERDECKT_KEY) || "");
+    return /^[A-Z0-9]{5}$/.test(c) ? c : null;
+  } catch {
+    return null;
+  }
+}
+/** Diesen Code hinter /partykeller/stream merken (nur dieser Tab). */
+export function merkeVerdeckt(code) {
+  try {
+    sessionStorage.setItem(VERDECKT_KEY, String(code || "").toUpperCase());
+  } catch {
+    // (ohne sessionStorage landet Neuladen im Startbildschirm — der Code bleibt trotzdem verdeckt)
+  }
+}
 /**
  * Eigene Einstellungen für den Partykeller: musik = YouTube darf geladen werden (erst nach dem Knopf „Musik
  * einschalten“), laut = eigene Musik-Lautstärke (0–100, zusätzlich zum Regler des DJs), blitz = Blitzlicht dämpfen
- * (keine harten Blitze), wackeln = das Bild wackelt im Bass mit, stab = Leuchtstäbe in den Händen. Wer im System „Bewegung reduzieren“ eingestellt hat,
- * startet mit gedämpftem Blitzlicht. Das Bildwackeln ist für alle an, bis man es im Menü ausschaltet.
+ * (keine harten Blitze), wackeln = das Bild wackelt im Bass mit, stab = Leuchtstäbe in den Händen. Blitzlicht und
+ * Bildwackeln sind für alle an, bis man sie im Menü ändert. Die Systemeinstellung „Bewegung reduzieren“ (Windows:
+ * Animationseffekte) fragt der Partykeller seit 3.12.2026 nicht mehr ab (Nutzer: Bei ihm fehlten deshalb Animationen,
+ * die andere sahen) — wer weniger will, hat die eigenen Schalter im Spiel.
  */
 export function ladePartyPrefs() {
   let p = null;
@@ -21,17 +49,11 @@ export function ladePartyPrefs() {
   } catch {
     p = null;
   }
-  let ruhig = false;
-  try {
-    ruhig = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  } catch {
-    ruhig = false;
-  }
   const laut = Number(p?.laut);
   return {
     musik: p?.musik === true,
     laut: Number.isFinite(laut) && laut >= 0 && laut <= 100 ? laut : 80,
-    blitz: typeof p?.blitz === "boolean" ? p.blitz : ruhig,
+    blitz: p?.blitz === true,
     wackeln: typeof p?.wackeln === "boolean" ? p.wackeln : true,
     videoWand: typeof p?.videoWand === "boolean" ? p.videoWand : true, // Musikvideo unten links an der LED-Wand hinter dem DJ (sonst gar kein Bild)
     streamer: p?.streamer === true, // Streamer-Modus: Pimmel und Brüste werden im eigenen Bild bei niemandem gezeichnet
@@ -56,11 +78,19 @@ export function ladePartyPrefs() {
     mikroEcho: p?.mikroEcho === true,
     mikroRausch: p?.mikroRausch !== false,
     mikroAgc: p?.mikroAgc === true,
+    // Runde 85: Sichtfeld der Kamera in Grad (60–100, Regler unter „Bild“) und ob der Foto-Modus (Taste O) die Namen zeigt
+    sichtfeld: sichtfeldWert(p?.sichtfeld),
+    fotoNamen: p?.fotoNamen === true,
   };
+}
+/** Sichtfeld in Grad: ganze Zahl von 60 bis 100, sonst die Vorgabe 70. */
+export function sichtfeldWert(v) {
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 60 && n <= 100 ? Math.round(n) : 70;
 }
 export function speicherePartyPrefs(p) {
   try {
-    localStorage.setItem(PARTY_KEY, JSON.stringify({ musik: !!p.musik, laut: p.laut, blitz: !!p.blitz, wackeln: p.wackeln !== false, videoWand: p.videoWand !== false, streamer: !!p.streamer, hinweis: !!p.hinweis, gefragt: !!p.gefragt, stab: stabNr(p.stab), stabFarbe: stabNr(p.stabFarbe) || 1, teile: ohneOrtsDing(sauberTeile(p.teile)), stimmen: stimmenLaut(p.stimmen), stimmFilter: filterId(p.stimmFilter), mikro: mikroLaut(p.mikro), mikroGeraet: typeof p.mikroGeraet === "string" ? p.mikroGeraet : "", ptt: !!p.ptt, pttTaste: pttTaste(p.pttTaste), durchsagen: p.durchsagen !== false, tor: torWert(p.tor), mikroEcho: p.mikroEcho === true, mikroRausch: p.mikroRausch !== false, mikroAgc: p.mikroAgc === true }));
+    localStorage.setItem(PARTY_KEY, JSON.stringify({ musik: !!p.musik, laut: p.laut, blitz: !!p.blitz, wackeln: p.wackeln !== false, videoWand: p.videoWand !== false, streamer: !!p.streamer, hinweis: !!p.hinweis, gefragt: !!p.gefragt, stab: stabNr(p.stab), stabFarbe: stabNr(p.stabFarbe) || 1, teile: ohneOrtsDing(sauberTeile(p.teile)), stimmen: stimmenLaut(p.stimmen), stimmFilter: filterId(p.stimmFilter), mikro: mikroLaut(p.mikro), mikroGeraet: typeof p.mikroGeraet === "string" ? p.mikroGeraet : "", ptt: !!p.ptt, pttTaste: pttTaste(p.pttTaste), durchsagen: p.durchsagen !== false, tor: torWert(p.tor), mikroEcho: p.mikroEcho === true, mikroRausch: p.mikroRausch !== false, mikroAgc: p.mikroAgc === true, sichtfeld: sichtfeldWert(p.sichtfeld), fotoNamen: p.fotoNamen === true }));
   } catch {
     /* nicht gemerkt */
   }
@@ -231,6 +261,28 @@ export function ladeEigenFarben() {
 export function speichereEigenFarben(paar) {
   try {
     localStorage.setItem(EIGEN_KEY, JSON.stringify(paar));
+  } catch {
+    /* nicht gemerkt */
+  }
+}
+
+// Pult-Look (seit 3.12.2026, VIP): Gold, Holz oder Neon — gilt, solange man auflegt. Der Server setzt bei jedem neuen DJ
+// auf „standard“ zurück; die eigene Wahl merkt sich der Browser und schickt sie beim Antreten von selbst (Keller.jsx).
+// Server: Backend/partykeller/party.js PULT_LOOKS — gleich halten (der Test vergleicht).
+export const PULT_LOOKS = ["standard", "gold", "holz", "neon"];
+const PULT_KEY = "partykeller.pultlook";
+export function ladePultLook() {
+  // (nicht über lies(): das gibt nur Objekte zurück — ein gemerkter Text fiel dort immer auf „standard“ zurück)
+  try {
+    const v = JSON.parse(localStorage.getItem(PULT_KEY) || "null");
+    return PULT_LOOKS.includes(v) ? v : "standard";
+  } catch {
+    return "standard";
+  }
+}
+export function merkePultLook(look) {
+  try {
+    localStorage.setItem(PULT_KEY, JSON.stringify(PULT_LOOKS.includes(look) ? look : "standard"));
   } catch {
     /* nicht gemerkt */
   }

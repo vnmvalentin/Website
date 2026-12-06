@@ -43,6 +43,7 @@ export const NAV_EN = {
     "flick-soccer": { label: "Flick Soccer", description: "Turn-based disc football: pick a formation, pull back the bottle cap and shoot. Against the AI, two on one device or online." },
     worldflip: { label: "Worldflip", description: "3D card game: play cards while four worlds tilt and erupt around the table. Against bots, online with four or 2 vs 2." },
     "lights-out": { label: "Lights Out", description: "Horror across four levels: forest, asylum, cellar, garden. Ration your flashlight, solve puzzles and escape four monsters — alone or in co-op with up to four people." },
+    royallion: { label: "Royallion", description: "Daily game all about Clash Royale: five prompts, name the answer hardly anyone else thinks of. The rarer it is, the higher it climbs the trophy road." },
 
     abstimmungen: { label: "Polls", description: "Vote on current questions and have your say." },
     giveaways: { label: "Giveaways", description: "Current giveaways — joining pays off." },

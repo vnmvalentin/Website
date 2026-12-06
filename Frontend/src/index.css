@@ -87,10 +87,6 @@
 .site .tile3d-kicker { color: var(--color-accent-soft); }
 .site .tile3d--farbe .tile3d-kicker { color: rgb(20 17 10 / 0.62); }
 
-/* Startseite: zwei Bilder im Kopf — hinten der Stream, vorn wechselnde Spielbilder (pages/Website/Home.jsx) */
-.heldbild img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.6s ease; }
-.heldbild img.is-on { opacity: 1; }
-
 /* Tailwind v4 setzt Buttons bewusst auf `cursor: default` (in v3 war das noch der
    Browser-Standard `pointer`). Ergebnis: Schaltflächen fühlen sich beim Überfahren
    tot an, weil der Mauszeiger sich nicht ändert. Hier global zurückgeholt —
@@ -1698,6 +1694,245 @@ html[data-cr-anim="lite"] .cr-mw-unmask { animation-name: crUnmaskLite; }
   50% { transform: rotateY(90deg); }
   100% { transform: none; }
 }
+
+/* ── Royallion (Dez. 2026, eigenes Spiel /royallion: clash/Royallion.jsx + royallion/TrophyRoad.jsx) ───────────────
+   Vollbild wie Krillion/Minellion (Nutzer-Rückmeldung): hinten die Szene (.ryw-*), darüber die eigene Leiste, oben
+   mittig Frage + Suchfeld, unten die Tafel für Start und Wertung, am Ende die Ergebnistafel (breit rechts, schmal unten).
+   Die Bewegung der Szene schreibt TrophyRoad.jsx je Bild (transform, clip-path), hier steht nur das Aussehen.
+   Stufenfarben kommen als --ry aus royallion/stufen.js. Legendär trägt den Regenbogenrahmen der Legendären aus dem Spiel;
+   Champion steht darüber: laufender Goldrahmen, Lichtstrahlen, Krone und Glitzer (Rückmeldung: Champion wirkte schlichter).
+   Sparsame Fassung (data-cr-anim="lite"): kein Weichzeichner, keine Dauerschleifen; „off“: gar keine Bewegung. */
+.ry-seite { position: relative; flex: 1; min-height: 0; overflow: hidden; isolation: isolate; }
+.ry-leiste {
+  position: absolute; z-index: 20; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 8px;
+  padding: 12px 12px 0;
+}
+@media (min-width: 768px) { .ry-leiste { padding: 18px 24px 0; gap: 10px; } }
+.ry-logo {
+  display: flex; align-items: center; gap: 6px; margin: 0 0 0 4px; min-width: 0;
+  font-family: var(--font-cr); font-weight: 400; font-size: 24px; line-height: 1; color: #ffe27a;
+  text-shadow: var(--cr-text-outline-thick); white-space: nowrap;
+}
+.ry-logo img { width: 34px; height: 34px; object-fit: contain; filter: drop-shadow(0 3px 0 rgba(2, 8, 20, 0.5)); }
+@media (min-width: 768px) { .ry-logo { font-size: 32px; } .ry-logo img { width: 44px; height: 44px; } }
+
+.ry-oben { position: absolute; z-index: 15; top: 66px; left: 0; right: 0; width: min(720px, calc(100% - 24px)); margin: 0 auto; }
+@media (min-width: 768px) { .ry-oben { top: 82px; } }
+.ry-frage {
+  position: relative; padding: 12px 18px 14px; border-radius: 20px; text-align: center;
+  background: linear-gradient(to bottom, rgba(29, 58, 107, 0.95), rgba(18, 38, 74, 0.95));
+  border: 3px solid var(--cr-panel-edge);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -3px 0 rgba(2, 8, 20, 0.35), 0 6px 0 rgba(2, 8, 20, 0.55);
+}
+.ry-frage-text {
+  font-family: var(--font-cr); color: #fff; text-shadow: var(--cr-text-outline-thick);
+  font-size: clamp(1.35rem, 3.6vw, 2.2rem); line-height: 1.15; margin-top: 4px; text-wrap: balance;
+}
+.ry-prompt-in { animation: ryPromptIn 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards; }
+@keyframes ryPromptIn {
+  0% { opacity: 0; transform: translateY(-26px) scale(1.12); }
+  60% { opacity: 1; transform: translateY(3px) scale(0.99); }
+  100% { opacity: 1; transform: none; }
+}
+.ry-zeit { position: relative; flex: 1; height: 14px; border-radius: 999px; overflow: hidden;
+  background: rgba(2, 8, 20, 0.55); box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35); }
+.ry-zeit-bar { position: absolute; inset: 0; border-radius: inherit; transform-origin: left center;
+  background: linear-gradient(to bottom, #ffe27a, #f2b423); }
+.ry-zeit-bar.is-knapp { background: linear-gradient(to bottom, #ff8a8c, #e03b3e); }
+.ry-suche { margin-top: 10px; }
+.ry-suche .crq-input { height: 54px; font-size: 17px; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 5px 0 rgba(2, 8, 20, 0.5); }
+/* Falscher Versuch (Royallion.jsx, wackeln): Feld wackelt kurz rot, die Frage bleibt offen. Nicht erkannt: nur wackeln */
+.ry-suche .crq-input.is-falsch { border-color: #ff6b6d; animation: crShake 0.32s linear 2; }
+.ry-suche .crq-input.is-unbekannt { animation: crShake 0.32s linear 2; }
+/* Abschicken-Knopf im Feld rechts (für Handys ohne sichtbare Enter-Taste) */
+.ry-suche .ry-eingabe { padding-right: 56px; }
+.ry-abschicken { position: absolute; z-index: 10; right: 7px; top: 50%; translate: 0 -50%; display: grid; place-items: center;
+  width: 40px; height: 40px; border-radius: 10px; color: #1a1200; background: linear-gradient(to bottom, #ffe27a, #f2b423);
+  box-shadow: inset 0 -3px 0 rgba(120, 70, 0, 0.45), 0 2px 0 rgba(2, 8, 20, 0.5); }
+.ry-abschicken:disabled { opacity: 0.35; }
+/* Die Liste steht frei über der Szene (helle Straße): dunkler, fast deckender Grund statt des durchscheinenden Chips */
+.ry-falsch-neu { animation: crq-in 0.3s cubic-bezier(.2, .8, .2, 1) both; background: rgba(48, 8, 14, 0.88);
+  border: 1px solid rgba(255, 107, 109, 0.55); color: #ffd0d1; font-weight: 600; }
+html[data-cr-anim="off"] .ry-suche .crq-input.is-falsch, html[data-cr-anim="off"] .ry-suche .crq-input.is-unbekannt,
+html[data-cr-anim="off"] .ry-falsch-neu { animation: none; }
+
+.ry-dock {
+  position: absolute; z-index: 15; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom));
+  width: min(560px, calc(100% - 24px)); margin: 0 auto; padding: 16px; max-height: calc(100% - 200px); overflow-y: auto;
+}
+@media (min-width: 640px) { .ry-dock { padding: 20px; bottom: 22px; } }
+.ry-dock--knapp { padding-top: 12px; padding-bottom: 12px; }
+.ry-dock.is-champion { border-color: #ffcc3d; box-shadow: 0 0 0 3px rgba(255, 204, 61, 0.4), 0 0 30px rgba(255, 204, 61, 0.45), 0 6px 0 rgba(2, 8, 20, 0.55); }
+.ry-wertung-in { animation: ryRise 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards; }
+@keyframes ryRise { 0% { opacity: 0; transform: translateY(18px); } 100% { opacity: 1; transform: none; } }
+
+.ry-ende {
+  position: absolute; z-index: 18; left: 0; right: 0; bottom: 0; max-height: 62%; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 12px; padding: 14px 12px calc(14px + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, rgba(16, 33, 60, 0.97), rgba(9, 19, 37, 0.98));
+  border-top: 3px solid var(--cr-panel-edge); border-radius: 22px 22px 0 0; box-shadow: 0 -10px 30px rgba(2, 8, 20, 0.55);
+  animation: ryEndeUnten 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.05) backwards;
+}
+@media (min-width: 1024px) {
+  .ry-ende { left: auto; right: 20px; top: 84px; bottom: 20px; width: 440px; max-height: none; padding: 14px;
+    border: 3px solid var(--cr-panel-edge); border-radius: 22px; animation-name: ryEndeSeite; }
+}
+@keyframes ryEndeUnten { from { opacity: 0; transform: translateY(30%); } to { opacity: 1; transform: none; } }
+@keyframes ryEndeSeite { from { opacity: 0; transform: translateX(30%); } to { opacity: 1; transform: none; } }
+.ry-ende-kopf, .ry-ende-teil { padding: 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); }
+
+.ry-chip {
+  display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.5;
+  color: #fff; background: var(--ry-dunkel, #1e2633); border: 2px solid var(--ry, #64748b); white-space: nowrap;
+}
+.ry-chip.is-regenbogen { border-color: transparent;
+  background: linear-gradient(var(--ry-dunkel), var(--ry-dunkel)) padding-box,
+    linear-gradient(115deg, #4fe3ff, #ff6ad5, #ffd84a, #7cff8a, #4fe3ff) border-box; }
+/* Champion: Gold mit durchlaufendem Glanz, dunkle Schrift */
+.ry-chip.is-champion { color: #3a2500; border-color: #fff3b0;
+  background: linear-gradient(110deg, #c8901a 0%, #ffd34d 28%, #fff6c8 42%, #ffd34d 56%, #c8901a 80%, #c8901a 100%);
+  background-size: 250% 100%; animation: ryGoldGlanz 2.4s linear infinite; }
+@keyframes ryGoldGlanz { from { background-position: 0 0; } to { background-position: 166.667% 0; } }
+.ry-kaestchen.is-regenbogen { background: linear-gradient(135deg, #4fe3ff, #ff6ad5, #ffd84a, #7cff8a) !important; }
+.ry-kaestchen.is-gold { background: linear-gradient(135deg, #fff1b0, #ffcc3d 45%, #c8901a) !important; box-shadow: inset 0 0 0 1.5px #fff6c8; }
+
+/* Szene */
+.ryw { position: absolute; inset: 0; z-index: 0; overflow: hidden; --ry-anker: 42%;
+  background: radial-gradient(ellipse at 50% 40%, #1d3a6b, #0b1a30 70%); }
+@media (min-width: 768px) { .ryw { --ry-anker: 44%; } }
+.ryw-himmel { position: absolute; inset: 0; pointer-events: none; }
+.ryw-hg { position: absolute; inset: -12%; background-position: center; background-size: cover; background-repeat: no-repeat;
+  filter: blur(34px) saturate(1.5) brightness(0.62); transform: scale(1.15); }
+.ryw-hg.is-neu { animation: ryHimmel 0.9s ease-out backwards; }
+@keyframes ryHimmel { from { opacity: 0; } to { opacity: 1; } }
+.ryw-schleier { position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 75% 60% at 50% 55%, transparent 0%, rgba(4, 10, 24, 0.5) 100%),
+    linear-gradient(to bottom, rgba(4, 10, 24, 0.6), transparent 24%, transparent 72%, rgba(4, 10, 24, 0.65)); }
+.ryw-staub span { position: absolute; bottom: -12px; border-radius: 50%; background: rgba(255, 236, 170, 0.6);
+  animation-name: ryStaub; animation-timing-function: linear; animation-iteration-count: infinite; }
+@keyframes ryStaub {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  12% { opacity: 0.9; }
+  100% { transform: translate3d(28px, -105vh, 0); opacity: 0; }
+}
+.ryw-buehne { position: absolute; inset: 0; transition: transform 0.7s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.ryw-welt { position: absolute; left: 50%; will-change: transform; }
+.ryw-strasse, .ryw-gold { position: absolute; left: 0; top: 0; }
+.ryw-gold { right: 0; bottom: 0; }
+.ryw-strasse path, .ryw-gold path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ryw-strasse .s-schatten { stroke: rgba(2, 8, 20, 0.45); transform: translateY(10px); }
+.ryw-strasse .s-rand { stroke: #3d2614; }
+.ryw-strasse .s-stein { stroke: #a8743d; }
+.ryw-strasse .s-licht { stroke: #c99a5e; }
+.ryw-strasse .s-noppen { stroke: rgba(255, 238, 200, 0.5); stroke-dasharray: 0 24; }
+.ryw-gold .g-schein { stroke: rgba(255, 211, 77, 0.4); }
+.ryw-gold .g-gold { stroke: #f2b423; }
+.ryw-gold .g-licht { stroke: #ffe27a; }
+.ryw-kerbe { position: absolute; width: 22px; height: 22px; margin: 0 0 -11px -11px; border-radius: 50%;
+  background: #6b4622; border: 3px solid #2a190b; box-shadow: 0 3px 0 rgba(2, 8, 20, 0.35); }
+.ryw-kerbe.is-erreicht { background: #fff1b0; border-color: #a86f0c; }
+.ryw-turm { position: absolute; transform: translateX(-50%); filter: drop-shadow(0 6px 0 rgba(2, 8, 20, 0.45)); }
+.ryw-ziel { position: absolute; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, 50%); }
+.ryw-ziel img { width: 104px; filter: drop-shadow(0 6px 0 rgba(2, 8, 20, 0.45)); }
+.ryw-ziel span { font-family: var(--font-cr); font-size: 24px; line-height: 1; color: #ffe27a; text-shadow: var(--cr-text-outline-thick); }
+
+.ryw-arena { position: absolute; display: flex; flex-direction: column; align-items: center;
+  filter: grayscale(0.85) brightness(0.55); transition: filter 0.4s ease; }
+.ryw-arena.is-naechste { filter: grayscale(0.35) brightness(0.85); }
+.ryw-arena.is-erreicht { filter: none; }
+.ryw-arena-bild { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 8px 0 rgba(2, 8, 20, 0.4)); }
+.ryw-arena.is-erreicht .ryw-arena-bild { animation: ryArenaPop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.4) backwards; }
+@keyframes ryArenaPop { 0% { transform: scale(0.8); } 60% { transform: scale(1.08); } 100% { transform: none; } }
+/* Schild unter dem Bild, nicht darüber: Die Arena-Bilder reichen fast bis an ihren unteren Rand (0–8 % durchsichtig),
+   ein negativer Abstand legte das Schild über den Sockel der Arena (Nutzer-Rückmeldung Dez. 2026) */
+.ryw-schild { display: flex; flex-direction: column; align-items: center; margin-top: 4px; padding: 3px 10px 4px;
+  border-radius: 10px; background: linear-gradient(to bottom, #2c62b3, #1a3f7a); border: 2px solid #0b1f40;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 3px 0 rgba(2, 8, 20, 0.5); }
+.ryw-schild-name { font-family: var(--font-cr); font-size: 15px; line-height: 1.1; color: #fff; text-shadow: var(--cr-text-outline); white-space: nowrap; }
+.ryw-schild-min { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: #ffe27a; }
+.ryw-schild-min img { width: 14px; height: 14px; }
+@media (max-width: 559px) { .ryw-schild { padding: 2px 7px 3px; margin-top: 3px; } .ryw-schild-name { font-size: 12px; } }
+
+.ryw-marker { position: absolute; z-index: 3; left: 50%; bottom: var(--ry-anker); width: 0; height: 0; will-change: transform; }
+.ryw-figur { position: absolute; left: 0; bottom: 0; transform: translate(-50%, 50%); }
+.ryw-karte { position: relative; z-index: 2; display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: 12px; padding: 3px;
+  background: rgba(7, 16, 31, 0.9); border: 3px solid rgba(255, 255, 255, 0.3); box-shadow: 0 6px 0 rgba(2, 8, 20, 0.5); }
+.ryw-karte.has-ring { border-color: var(--ry); }
+.ryw-karte.is-regenbogen { border-color: transparent;
+  background: linear-gradient(#07101f, #07101f) padding-box,
+    linear-gradient(115deg, #4fe3ff, #ff6ad5, #ffd84a, #7cff8a, #4fe3ff) border-box;
+  background-size: 100% 100%, 300% 100%; animation: ryRainbow 2.4s linear infinite; }
+@keyframes ryRainbow { to { background-position: 0 0, 300% 0; } }
+.ryw-karte.is-gold { border-color: transparent;
+  background: linear-gradient(#07101f, #07101f) padding-box,
+    linear-gradient(110deg, #a86f0c 0%, #ffd34d 25%, #fff8d6 40%, #ffd34d 55%, #a86f0c 80%, #a86f0c 100%) border-box;
+  background-size: 100% 100%, 250% 100%; animation: ryGoldRahmen 1.6s linear infinite;
+  box-shadow: 0 0 0 3px rgba(255, 211, 77, 0.4), 0 0 28px rgba(255, 204, 61, 0.8), 0 6px 0 rgba(2, 8, 20, 0.5); }
+@keyframes ryGoldRahmen { to { background-position: 0 0, 166.667% 0; } }
+.ryw-koenig { width: 100%; height: 100%; object-fit: contain; }
+/* Antworten, die keine Karten sind (royallion/AntwortBild.jsx: Arena, Profi, Creator …): eigene Marke in Kartengröße,
+   blau wie eine Kartenrückseite, Symbol der Art, auf der Straße mit Namen */
+.ry-marke { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 100%;
+  aspect-ratio: 4 / 5; padding: 7%; border-radius: 8px; overflow: hidden;
+  background: linear-gradient(180deg, #2f68b5 0%, #1a427f 55%, #0f2a58 100%);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.18), inset 0 -4px 0 rgba(2, 8, 20, 0.35); }
+.ry-marke img { width: 80%; min-height: 0; flex: 1 1 auto; object-fit: contain; filter: drop-shadow(0 2px 0 rgba(2, 8, 20, 0.55)); }
+.ry-marke--arena img { width: 100%; }
+.ry-marke.has-name { container-type: inline-size; }
+.ry-marke.has-name img { flex: 0 1 auto; max-height: 60%; }
+.ry-marke-name { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow-wrap: anywhere; text-align: center; font-family: var(--font-cr); font-size: 12px; line-height: 1.05; color: #fff;
+  text-shadow: var(--cr-text-outline); }
+.ryw-schatten { position: absolute; z-index: 1; left: 50%; bottom: -8px; width: 92%; height: 14px; translate: -50% 0;
+  border-radius: 50%; background: rgba(2, 8, 20, 0.45); }
+/* width: max-content — sonst begrenzt die schmale Karte (Bezugsrahmen) die Blase, und die Zahl lief rechts hinaus */
+.ryw-zahl { position: absolute; z-index: 2; top: 100%; left: 50%; margin-top: 7px; translate: -50% 0; white-space: nowrap; width: max-content;
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 11px 2px 8px; border-radius: 999px; line-height: 1.2;
+  font-family: var(--font-cr); font-size: 16px; color: #fff; text-shadow: var(--cr-text-outline);
+  background: #07101f; border: 2px solid #f2b423; }
+.ryw-zahl img { width: 16px; height: 16px; }
+/* Champion-Schmuck: Strahlen, Schein, Krone, Glitzer */
+.ryw-figur.is-champion::before { content: ''; position: absolute; z-index: 0; inset: -45%; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 214, 92, 0.6), rgba(255, 214, 92, 0) 65%); }
+.ryw-strahlen { position: absolute; z-index: 0; left: 50%; top: 45%; width: 360%; aspect-ratio: 1; translate: -50% -50%;
+  border-radius: 50%; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 224, 120, 0.6) 0deg 8deg, rgba(255, 224, 120, 0) 8deg 22.5deg);
+  -webkit-mask-image: radial-gradient(circle, #000 16%, transparent 68%); mask-image: radial-gradient(circle, #000 16%, transparent 68%);
+  animation: ryStrahlen 14s linear infinite; }
+@keyframes ryStrahlen { to { rotate: 360deg; } }
+.ryw-krone { position: absolute; z-index: 3; left: 50%; bottom: 100%; width: 74%; translate: -50% 30%;
+  filter: drop-shadow(0 4px 0 rgba(2, 8, 20, 0.45));
+  animation: ryKrone 2.4s ease-in-out 0.6s infinite, ryKroneRein 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.4) backwards; }
+@keyframes ryKrone { 50% { transform: translateY(-5px) rotate(-4deg); } }
+@keyframes ryKroneRein { from { opacity: 0; transform: translateY(-46px) scale(1.7); } to { opacity: 1; transform: none; } }
+.ryw-glitzer { position: absolute; z-index: 3; width: 18px; height: 18px; background: #fffbe6;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  animation: ryGlitzer 1.7s ease-in-out infinite; }
+.ryw-glitzer.g1 { left: -22%; top: 8%; }
+.ryw-glitzer.g2 { right: -24%; top: 42%; width: 14px; height: 14px; animation-delay: 0.55s; }
+.ryw-glitzer.g3 { left: -14%; bottom: 4%; width: 12px; height: 12px; animation-delay: 1.1s; }
+@keyframes ryGlitzer { 0%, 100% { opacity: 0; transform: scale(0.2) rotate(0deg); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }
+
+html[data-cr-anim="off"] .ry-prompt-in, html[data-cr-anim="off"] .ry-wertung-in, html[data-cr-anim="off"] .ry-ende,
+html[data-cr-anim="off"] .ry-chip.is-champion, html[data-cr-anim="off"] .ryw-hg.is-neu,
+html[data-cr-anim="off"] .ryw-arena-bild, html[data-cr-anim="off"] .ryw-karte.is-regenbogen,
+html[data-cr-anim="off"] .ryw-karte.is-gold, html[data-cr-anim="off"] .ryw-strahlen, html[data-cr-anim="off"] .ryw-krone,
+html[data-cr-anim="off"] .ryw-glitzer { animation: none; }
+html[data-cr-anim="off"] .ryw-glitzer { opacity: 1; }
+html[data-cr-anim="off"] .ryw-buehne, html[data-cr-anim="off"] .ryw-arena { transition: none; }
+html[data-cr-anim="off"] .ryw-staub, html[data-cr-anim="lite"] .ryw-staub { display: none; }
+/* Sparsam: kein weichgezeichneter Himmel (der Prozessor müsste ihn malen), Arenen ohne Filter, Schmuck steht still */
+html[data-cr-anim="lite"] .ryw-hg { display: none; }
+html[data-cr-anim="lite"] .ryw-arena { filter: none; opacity: 0.5; transition: none; }
+html[data-cr-anim="lite"] .ryw-arena.is-naechste { opacity: 0.75; }
+html[data-cr-anim="lite"] .ryw-arena.is-erreicht { opacity: 1; }
+html[data-cr-anim="lite"] .ryw-arena-bild, html[data-cr-anim="lite"] .ryw-turm, html[data-cr-anim="lite"] .ryw-ziel img,
+html[data-cr-anim="lite"] .ryw-krone { filter: none; }
+html[data-cr-anim="lite"] .ryw-karte.is-regenbogen, html[data-cr-anim="lite"] .ryw-karte.is-gold,
+html[data-cr-anim="lite"] .ry-chip.is-champion, html[data-cr-anim="lite"] .ryw-strahlen,
+html[data-cr-anim="lite"] .ryw-glitzer { animation: none; }
+html[data-cr-anim="lite"] .ryw-glitzer { opacity: 1; }
 
 /* ===================================================================
    SCROLLBARS (wird seitenweit als .custom-scrollbar benutzt)

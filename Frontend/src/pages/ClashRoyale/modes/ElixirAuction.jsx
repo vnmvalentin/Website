@@ -99,20 +99,21 @@ const AUCTION_I18N = {
     viewMode: 'Ansicht',
     roundLabel: 'Runde',
     nextIn: (s) => `Weiter in ${s}s`,
-    allBid: 'Alle haben geboten',
-    bidProgress: (n, total) => `${n} von ${total} geboten`,
+    allBid: 'Alle haben gewählt – kurz noch umentscheiden',
+    bidProgress: (n, total) => `${n} von ${total} haben gewählt`,
     notAwarded: 'Nicht vergeben',
     revealing: 'Hexenmutter deckt auf…',
     championLimit: 'Champion-Limit',
-    bidFor: (n) => `Für ${n} bieten`,
+    bidFor: (n) => `Wählen · ${n}`,
     bonusHeading: 'Bonuskarten — außerhalb des Pools',
     bonusNote: 'Zufällig · kein Champion möglich',
     spectator: 'Zuschauer — kein Bieten möglich',
-    bidPlaced: (name, amount) => `Geboten auf ${name} · ${amount} Elixier`,
-    setBidHint: 'Gebot festlegen, dann Karte wählen',
+    bidPlaced: (name, amount) => `Gewählt: ${name} · ${amount} Elixier`,
+    setBidHint: 'Karte antippen und Gebot einstellen – die Reihenfolge ist egal',
+    changeHint: 'Bis die Zeit abläuft, kannst du alles ändern. Dieselbe Karte noch einmal antippen = abwählen.',
     elixirAvailable: 'Elixier verfügbar',
     finalRoundTitle: 'Letzte Runde — alles oder nichts',
-    finalRoundHint: 'Übriges Elixier ist danach wertlos: Dein Gebot ist automatisch dein gesamtes Guthaben. Wähle einfach eine Karte.',
+    finalRoundHint: 'Übriges Elixier ist danach wertlos: Dein Gebot ist automatisch dein gesamtes Guthaben. Wähle einfach eine Karte – wechseln geht, bis die Zeit abläuft.',
     spectatorsHeading: 'Zuschauer',
     you: 'DU',
     sold: 'VERKAUFT!',
@@ -126,20 +127,21 @@ const AUCTION_I18N = {
     viewMode: 'View',
     roundLabel: 'Round',
     nextIn: (s) => `Next in ${s}s`,
-    allBid: 'Everyone has bid',
-    bidProgress: (n, total) => `${n} of ${total} bid`,
+    allBid: 'Everyone has picked – last chance to change',
+    bidProgress: (n, total) => `${n} of ${total} have picked`,
     notAwarded: 'Not awarded',
     revealing: 'The Mother Witch reveals…',
     championLimit: 'Champion limit',
-    bidFor: (n) => `Bid ${n}`,
+    bidFor: (n) => `Pick · ${n}`,
     bonusHeading: 'Bonus cards — outside the pool',
     bonusNote: 'Random · no champion possible',
     spectator: 'Spectator — bidding not possible',
-    bidPlaced: (name, amount) => `Bid on ${name} · ${amount} elixir`,
-    setBidHint: 'Set your bid, then pick a card',
+    bidPlaced: (name, amount) => `Picked: ${name} · ${amount} elixir`,
+    setBidHint: 'Tap a card and set your bid – in any order',
+    changeHint: 'You can change everything until time runs out. Tap the same card again to unpick it.',
     elixirAvailable: 'elixir available',
     finalRoundTitle: 'Final round — all or nothing',
-    finalRoundHint: 'Leftover elixir is worthless afterwards: your bid is automatically your entire balance. Just pick a card.',
+    finalRoundHint: 'Leftover elixir is worthless afterwards: your bid is automatically your entire balance. Just pick a card – you can switch until time runs out.',
     spectatorsHeading: 'Spectators',
     you: 'YOU',
     sold: 'SOLD!',
@@ -153,20 +155,21 @@ const AUCTION_I18N = {
     viewMode: 'Vista',
     roundLabel: 'Ronda',
     nextIn: (s) => `Siguiente en ${s}s`,
-    allBid: 'Todos han pujado',
-    bidProgress: (n, total) => `${n} de ${total} han pujado`,
+    allBid: 'Todos han elegido – última oportunidad de cambiar',
+    bidProgress: (n, total) => `${n} de ${total} han elegido`,
     notAwarded: 'Sin adjudicar',
     revealing: 'La Madre Bruja revela…',
     championLimit: 'Límite de campeones',
-    bidFor: (n) => `Pujar ${n}`,
+    bidFor: (n) => `Elegir · ${n}`,
     bonusHeading: 'Cartas de bonificación — fuera del pool',
     bonusNote: 'Aleatorio · ningún campeón posible',
     spectator: 'Espectador — no se puede pujar',
-    bidPlaced: (name, amount) => `Puja por ${name} · ${amount} de elixir`,
-    setBidHint: 'Fija tu puja y luego elige una carta',
+    bidPlaced: (name, amount) => `Elegida: ${name} · ${amount} de elixir`,
+    setBidHint: 'Toca una carta y fija tu puja – en cualquier orden',
+    changeHint: 'Puedes cambiarlo todo hasta que se acabe el tiempo. Toca la misma carta otra vez para quitarla.',
     elixirAvailable: 'elixir disponible',
     finalRoundTitle: 'Última ronda — todo o nada',
-    finalRoundHint: 'El elixir sobrante no valdrá nada después: tu puja es automáticamente todo tu saldo. Solo elige una carta.',
+    finalRoundHint: 'El elixir sobrante no valdrá nada después: tu puja es automáticamente todo tu saldo. Solo elige una carta – puedes cambiar hasta que se acabe el tiempo.',
     spectatorsHeading: 'Espectadores',
     you: 'TÚ',
     sold: '¡VENDIDA!',
@@ -306,10 +309,17 @@ export default function ElixirAuction(props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealCards ? `${state?.round}:${revealCards.length}` : null]);
 
-  // Bieten: Elixier fließt sichtbar vom eigenen Vorrat auf die Karte
-  const bidWithFlight = (idx, amount) => {
-    const from = elixirRef.current?.getBoundingClientRect();
-    const to = show3d ? stage3dRef.current?.getCardRect(idx) : cardRefs.current[idx]?.getBoundingClientRect();
+  // Karte antippen: wählen, wechseln oder (dieselbe noch einmal) abwählen — nichts davon legt fest.
+  // Das Elixier fließt sichtbar vom eigenen Vorrat bzw. von der bisher gewählten Karte auf die neue.
+  const cardRect = (idx) => (show3d ? stage3dRef.current?.getCardRect(idx) : cardRefs.current[idx]?.getBoundingClientRect());
+  const chooseWithFlight = (idx) => {
+    const prevIdx = myBid?.cardIndex;
+    const amount = v.bidAmount;
+    const from = prevIdx != null && prevIdx !== idx ? cardRect(prevIdx) : elixirRef.current?.getBoundingClientRect();
+    const to = cardRect(idx);
+    const action = v.chooseCard(idx);
+    if (!action) return;
+    if (action === 'clear') { playSound('tap'); return; }
     const flightMs = flyParticles({ from, to, src: elixirIcon, size: 24, count: Math.max(3, Math.min(14, Math.ceil(amount / 6))) });
     if (flightMs > 0) {
       const f = { bidState: props.auctionState };
@@ -319,7 +329,6 @@ export default function ElixirAuction(props) {
       setTimeout(() => sparkBurst(to, { colors: ['#e879f9', '#c026d3', '#f5d0fe'], count: 14, spread: 80 }), flightMs - 120);
     }
     playSound('pour');
-    v.placeBid(idx);
   };
 
   if (!v.ready) {
@@ -509,13 +518,13 @@ export default function ElixirAuction(props) {
                 bidStates={v.currentCards.map((card, idx) => (
                   myBid?.cardIndex === idx ? 'mine'
                     : card.isChampion && !card.isPig && v.myChampCount >= 2 ? 'locked'
-                      : !myBid && !v.amSpectator && !v.isReveal ? 'open' : 'none'))}
-                myBidAmount={myBid?.amount}
+                      : !v.amSpectator && !v.isReveal ? 'open' : 'none'))}
+                myBidAmount={v.bidAmount}
                 witch={!!motherWitchVisit && witchAnsweredFor !== motherWitchVisit}
                 witchImg={MOTHER_WITCH_IMG}
                 pigImg={PIG_IMG}
                 labels={{ title: t.auctionTitle, championLimit: t.championLimit, notAwarded: t.notAwarded, you: t.you, noBids: t.noBids }}
-                onCardClick={(idx) => bidWithFlight(idx, v.finalRound ? v.myElixir : v.bidAmount)}
+                onCardClick={chooseWithFlight}
                 onUnsupported={() => setWebglFailed(true)}
                 bottomInset={footerH}
                 afterReveal={bonusResults.length > 0 ? <div className="cr-arcade-panel p-4 max-w-full overflow-x-auto">{bonusBlock}</div> : null} />
@@ -556,7 +565,8 @@ export default function ElixirAuction(props) {
               // ── Bieten ───────────────────────────────────────────────────
               const mine = myBid?.cardIndex === idx;
               const locked = card.isChampion && v.myChampCount >= 2;
-              const clickable = !myBid && !locked && !v.amSpectator;
+              // Jede Karte bleibt antippbar: wechseln geht bis zum Ablauf, die eigene nimmt die Wahl zurück
+              const clickable = !locked && !v.amSpectator;
 
               return (
                 // Eine einzige umrandete Kachel statt drei lose schwebender Teile (Karte,
@@ -566,7 +576,8 @@ export default function ElixirAuction(props) {
                   // key mit Runde: neue Karten = neues Element → die Aufdreh-Animation läuft jede Runde
                   key={`${v.round}-${idx}`}
                   ref={(el) => { cardRefs.current[idx] = el; }}
-                  onClick={() => clickable && bidWithFlight(idx, v.finalRound ? v.myElixir : v.bidAmount)}
+                  onClick={() => clickable && chooseWithFlight(idx)}
+                  title={mine ? t.changeHint : undefined}
                   disabled={!clickable}
                   className={`cr-auction-deal group rounded-2xl overflow-hidden text-left shadow-[0_10px_30px_rgba(2,8,20,0.5)] ${
                     clickable ? 'cursor-pointer cr-card-hover' : 'cursor-default'
@@ -615,7 +626,7 @@ export default function ElixirAuction(props) {
                     <div className="h-5 flex items-center justify-center w-full">
                       {mine ? (
                         <span className="cr-elixir-pill text-sm cr-win-pop">
-                          <CrCheck size={16} /> <Elixir size={15} /> {myBid.amount}
+                          <CrCheck size={16} /> <Elixir size={15} /> {v.bidAmount}
                         </span>
                       ) : locked ? (
                         <span className="text-white/40 text-xs">{t.championLimit}</span>
@@ -649,23 +660,7 @@ export default function ElixirAuction(props) {
           </GameFooter>
         )}
 
-        {!v.isReveal && !v.amSpectator && myBid && (
-          <GameFooter>
-            {/* Gleiche Höhe wie die Regler-Fußzeile: sonst ändert sich nach dem Gebot die Größe der
-                3D-Szene, die Kamera springt und das Bild blitzt kurz auf */}
-            <div className="max-w-4xl mx-auto min-h-[100px] flex items-center justify-between gap-4 flex-wrap">
-              <span className="flex items-center gap-2 text-fuchsia-300 text-sm font-semibold min-w-0">
-                <CrCheck size={21} className="shrink-0" />
-                <span className="truncate">
-                  {t.bidPlaced(v.currentCards[myBid.cardIndex]?.name || '?', myBid.amount)}
-                </span>
-              </span>
-              <ElixirAmount value={v.myElixir} size={40} />
-            </div>
-          </GameFooter>
-        )}
-
-        {!v.isReveal && !v.amSpectator && !myBid && (
+        {!v.isReveal && !v.amSpectator && (
           <GameFooter>
             {v.finalRound ? (
               /* Letzte Runde: Der Server bietet automatisch das gesamte Restguthaben —
@@ -674,6 +669,10 @@ export default function ElixirAuction(props) {
                 <div className="min-w-0 flex-1">
                   <p className="text-white text-sm font-semibold">{t.finalRoundTitle}</p>
                   <p className="text-white/40 text-xs leading-relaxed mt-0.5">{t.finalRoundHint}</p>
+                  {myBid && <p className="flex items-center gap-1.5 text-fuchsia-300 text-xs font-semibold mt-1">
+                    <CrCheck size={15} className="shrink-0" />
+                    <span className="truncate">{t.bidPlaced(v.currentCards[myBid.cardIndex]?.name || '?', v.bidAmount)}</span>
+                  </p>}
                 </div>
                 <span ref={elixirRef} className="shrink-0"><ElixirAmount value={v.myElixir} size={64} /></span>
               </div>
@@ -687,7 +686,18 @@ export default function ElixirAuction(props) {
               <div className="max-w-4xl mx-auto space-y-3">
                 {/* Gebot mittig über dem Regler — rechts lag es auf dem Handy unter dem Emote-Knopf */}
                 <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                  <span className="text-white/55 text-xs">{t.setBidHint}</span>
+                  {/* Links steht, was gerade gewählt ist — rechts liegt auf dem Handy der Emote-Knopf */}
+                  {myBid ? (
+                    <span className="min-w-0" title={t.changeHint}>
+                      <span className="flex items-center gap-1.5 text-fuchsia-300 text-xs font-semibold min-w-0">
+                        <CrCheck size={15} className="shrink-0" />
+                        <span className="truncate">{v.currentCards[myBid.cardIndex]?.name || '?'}</span>
+                      </span>
+                      <span className="block text-white/40 text-xs leading-snug">{t.changeHint}</span>
+                    </span>
+                  ) : (
+                    <span className="text-white/55 text-xs">{t.setBidHint}</span>
+                  )}
                   <span className="cr-elixir-pill text-2xl !px-3 !py-1">
                     <Elixir size={26} />
                     <span className="tabular-nums">{v.bidAmount}</span>

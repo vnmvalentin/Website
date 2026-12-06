@@ -171,7 +171,7 @@ export default function CategoryPage({ categoryKey }) {
                 onClick={link.action === "feedback" ? openFeedback : undefined}
                 title={link.label}
                 text={link.description}
-                images={kartenBilder(link)}
+                images={kartenBilder(link, lang)}
                 icon={link.icon}
                 color={kartenFarbe(link.id)}
                 hoverShow={Boolean(kartenFarbe(link.id))}

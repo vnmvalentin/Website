@@ -2,7 +2,7 @@
 // (nicht im Bierpong-Tisch, nicht in der Umkleide, nicht vor der Wand) und im Saal.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TAFEL, VERSTECK, imKegel, laeuft, mutigster, restSek, rolle, stand, uhr } from "../verstecken.js";
+import { LAMPE, TAFEL, VERSTECK, imKegel, laeuft, mutigster, restSek, rolle, stand, uhr } from "../verstecken.js";
 import { PONG, TISCH } from "../bierpong.js";
 import { UMKLEIDE } from "../fotobox.js";
 import { begehbar, zoneBei } from "../aussen.js";
@@ -11,7 +11,8 @@ test("Lichtkegel: vorn ja, hinten/zu weit/zu schräg nein; Neigung zählt", () =
   // Lampe bei (0, 1.5, 0), Blick nach +z, waagrecht
   assert.ok(imKegel(0, 1.5, 0, 0, 0, 0, 1.5, 5) > 0);
   assert.equal(imKegel(0, 1.5, 0, 0, 0, 0, 1.5, -5), -1);
-  assert.equal(imKegel(0, 1.5, 0, 0, 0, 0, 1.5, 12), -1);
+  assert.equal(imKegel(0, 1.5, 0, 0, 0, 0, 1.5, VERSTECK.finden.weit + 2), -1, "zu weit");
+  assert.ok(imKegel(0, 1.5, 0, 0, 0, 0, 1.5, 15) > 0, "15 m quer durch den Saal (Runde 70)");
   assert.equal(imKegel(0, 1.5, 0, 0, 0, 3, 1.5, 5), -1, "gut 31° daneben");
   assert.ok(imKegel(0, 1.5, 0, 0, 0, 1, 1.5, 5) > 0, "gut 11° daneben");
   // nach unten geneigt: eine Figur am Boden vor einem
@@ -19,6 +20,26 @@ test("Lichtkegel: vorn ja, hinten/zu weit/zu schräg nein; Neigung zählt", () =
   assert.equal(imKegel(0, 1.5, 0, 0, 0.5, 0, 0.3, 4), -1, "Lampe zur Decke");
   // r wie bei den Figuren: π/2 = +x
   assert.ok(imKegel(0, 1.5, 0, Math.PI / 2, 0, 6, 1.5, 0) > 0);
+});
+
+test("Taschenlampe und Finden passen zusammen (Runde 70: leuchtet durch den Saal)", () => {
+  // gefunden wird nur, was die Lampe noch deutlich anleuchtet — die Reichweite des Lichts liegt weit darüber
+  assert.ok(VERSTECK.finden.weit >= 15, "quer durch den Saal");
+  assert.ok(LAMPE.weit >= VERSTECK.finden.weit * 1.5);
+  // der Fleck: Öffnung der Lampe weiter als der Fundkegel, weicher Rand, Licht klingt sanft ab
+  assert.ok(LAMPE.winkel > VERSTECK.finden.winkel);
+  assert.ok(LAMPE.rand > 0 && LAMPE.rand <= 1);
+  assert.ok(LAMPE.abfall > 0 && LAMPE.abfall < 1.5);
+  // Helligkeit über die Entfernung wie bei three.js (Abklingen, weich bis zur Reichweite): bis finden.weit fast so hell
+  // wie bei 15 m; Orte bekommt der Sucher so weit, wie noch sichtbar Licht hinfällt (dahinter unter 30 % von 15 m)
+  const hell = (d) => (d ** -LAMPE.abfall) * Math.max(0, 1 - (d / LAMPE.weit) ** 4) ** 2;
+  assert.ok(hell(VERSTECK.finden.weit) / hell(15) > 0.8);
+  assert.ok(hell(VERSTECK.sichtNah) / hell(15) < 0.3, "hinter sichtNah ist es dunkel");
+  assert.ok(hell(VERSTECK.sichtNah - 3) / hell(15) > 0.4, "kurz davor noch hell — da muss man Versteckte sehen");
+  assert.ok(VERSTECK.sichtNah >= VERSTECK.finden.weit);
+  // der Server rechnet etwas großzügiger nach
+  assert.ok(VERSTECK.pruefen.weit >= VERSTECK.finden.weit + 1);
+  assert.ok(VERSTECK.pruefen.winkel > VERSTECK.finden.winkel);
 });
 
 test("Rollen, Stand, Uhr, Mutigster", () => {

@@ -1,0 +1,34 @@
+/* ui/betreiber.css — Abzeichen des Betreibers (Runde 74, ui/BetreiberAbzeichen.jsx): Pille am Namensschild in Rot oder
+   Schatten. (.sa-name small aus Spieleabend/ui/theme.css macht Schrift klein, blass und groß geschrieben — die Pille
+   überschreibt Farbe und Größe wie das VIP-Feld .pk-vip.) Bewegt sich immer — der Partykeller fragt „Animationen aus“
+   nicht ab (Nutzer, 3.12.2026). */
+.pk-chef-zeichen { display: inline-block; flex: none; vertical-align: -3px; overflow: visible; }
+
+.pk-chef {
+  position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 0 7px 0 2px; overflow: hidden;
+  border-radius: 99px; font-size: 12px !important; font-weight: 800; letter-spacing: 0.07em; opacity: 1 !important;
+}
+.pk-chef .pk-chef-zeichen { border-radius: 99px; padding: 1px; box-sizing: content-box; vertical-align: 0; position: relative; z-index: 1; }
+.pk-chef > span { position: relative; z-index: 1; }
+
+/* Rot: kräftiges Rot mit dunklem Rand, alle paar Sekunden wandert ein Glanz darüber */
+.pk-chef-rot {
+  background: linear-gradient(180deg, #ff3b4e 0%, #c8122a 55%, #8e0a1b 100%); color: #fff3f4 !important;
+  box-shadow: 0 0 0 1px #4d0410, 0 0 9px rgba(255, 36, 58, 0.6); text-shadow: 0 1px 0 rgba(60, 0, 8, 0.7);
+}
+.pk-chef-rot .pk-chef-zeichen { background: #3a0009; }
+.pk-chef-rot::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.6) 48%, transparent 66%);
+  transform: translateX(-130%); animation: pk-chef-glanz 3.4s ease-in-out infinite;
+}
+@keyframes pk-chef-glanz { 0%, 58% { transform: translateX(-130%); } 88%, 100% { transform: translateX(130%); } }
+
+/* Schatten: fast schwarz, darin zieht Rauch; ein dunkler Hof um die Pille, rot schimmernde Schrift */
+.pk-chef-schatten {
+  background: linear-gradient(90deg, #08080b 0%, #24252c 22%, #0b0b0f 45%, #1d1e24 70%, #08080b 100%); background-size: 260% 100%;
+  color: #e4e6ec !important; box-shadow: 0 0 0 1px #3a3d46, 0 2px 12px 4px rgba(0, 0, 0, 0.85);
+  text-shadow: 0 0 4px #000, 0 0 9px rgba(255, 34, 52, 0.75); animation: pk-chef-rauch 7s linear infinite;
+}
+.pk-chef-schatten .pk-chef-zeichen { background: #000; }
+@keyframes pk-chef-rauch { to { background-position: 260% 0; } }

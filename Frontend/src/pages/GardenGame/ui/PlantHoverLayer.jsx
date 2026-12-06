@@ -4,7 +4,7 @@
 import React, { useSyncExternalStore } from 'react';
 import PlantHoverCard from './PlantHoverCard';
 
-export default function PlantHoverLayer({ store, getPlant, getOwner, xpJeSorte = null }) {
+export default function PlantHoverLayer({ store, getPlant, getOwner, xpJeSorte = null, genetik = null, logbuch = null }) {
     const hover = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
     if (!hover?.key) return null;
     // Bewusst nur der Schluessel: die Karte holt sich die Pflanze bei jedem eigenen
@@ -18,6 +18,8 @@ export default function PlantHoverLayer({ store, getPlant, getOwner, xpJeSorte =
             y={hover.y}
             owner={getOwner?.(hover.key) || null}
             xpJeSorte={xpJeSorte}
+            genetik={genetik}
+            logbuch={logbuch}
         />
     );
 }

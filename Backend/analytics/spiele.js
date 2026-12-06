@@ -17,6 +17,8 @@ const SPIELE = [
   // Spieleabend ersetzt Connect 4 (17.11.2026); alte /connect4-Links leiten dorthin weiter und zählen mit
   { id: "spieleabend", name: "Spieleabend", praefixe: ["/spieleabend", "/connect4"] },
   { id: "partykeller", name: "Partykeller", praefixe: ["/partykeller"] },
+  // Tagesspiel „Nenne die seltenste Karte“, eigene Seite seit Dez. 2026 (lag kurz unter /clash/royallion, das weiterleitet)
+  { id: "royallion", name: "Royallion", praefixe: ["/royallion", "/clash/royallion"] },
   // Der Minigame-Hub selbst; Turniere und Win Tracker unter /clash-royale/… sind keine Spiele
   { id: "cr-minigames", name: "CR-Minigames", exakt: ["/clash-royale"] },
   { id: "cr-wer-bin-ich", name: "Wer bin ich?", praefixe: ["/clash/wer-bin-ich"] },

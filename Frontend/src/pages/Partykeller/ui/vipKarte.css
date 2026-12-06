@@ -1,0 +1,41 @@
+/* ui/vipKarte.css — die VIP-Karte oben rechts auf dem Startbildschirm des Menü-Tablets (ui/VipKarte.jsx, Runde 86).
+   Gold wie die App „VIP“ (#e9b93a, Schrift darauf #1c1403). Flach: kein Verlauf, kein Leuchten — nur die Bilder
+   blenden ineinander über. Unterschrift, Preis und Punkte liegen auf flachen dunklen Flächen über dem Bild. */
+.pk-vk { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 9px; height: 100%; padding: 10px; border-radius: 20px; background: rgb(14 14 19 / 0.9); border: 1px solid rgb(233 185 58 / 0.55); }
+.pk-vk-buehne { position: relative; min-height: 164px; border-radius: 13px; overflow: hidden; background: #08080c; }
+.pk-vk-bild { position: absolute; inset: 0; display: block; width: 100%; padding: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; }
+.pk-vk-bild img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 600ms ease; }
+.pk-vk-bild img.an { opacity: 1; }
+.pk-vk-bild:focus-visible { outline: 2px solid #e9b93a; outline-offset: -2px; }
+/* Unterschrift unten links */
+.pk-vk-text { position: absolute; left: 8px; bottom: 8px; display: grid; gap: 1px; max-width: calc(100% - 100px); padding: 6px 10px 7px; border-radius: 9px; background: rgb(10 10 14 / 0.84); text-align: left; }
+.pk-vk-text b { font-family: Gabarito, "DM Sans", sans-serif; font-size: 16px; font-weight: 800; line-height: 1.15; color: #f6f1e4; }
+.pk-vk-text small { font-size: 12px; line-height: 1.3; color: rgb(246 241 228 / 0.78); }
+/* oben: wer man ist (Stufe) oder „VIP-Pass“, rechts der Preis */
+.pk-vk-kopf { position: absolute; left: 8px; top: 8px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px; border-radius: 99px; background: #e9b93a; color: #1c1403; font-size: 12px; font-weight: 900; letter-spacing: 0.05em; text-transform: uppercase; pointer-events: none; }
+.pk-vk-kopf .pk-vip-abz { flex: none; }
+.pk-vk-preis { position: absolute; right: 8px; top: 8px; padding: 4px 10px; border-radius: 99px; background: rgb(10 10 14 / 0.84); color: #f6f1e4; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; pointer-events: none; }
+/* Punkte unten rechts: welches Bild (das aktuelle als goldener Strich) */
+.pk-vk-punkte { position: absolute; right: 6px; bottom: 6px; display: flex; padding: 0 2px; border-radius: 99px; background: rgb(10 10 14 / 0.84); }
+.pk-vk-punkte button { display: grid; place-items: center; width: 22px; height: 24px; padding: 0; background: none; }
+.pk-vk-punkte i { width: 8px; height: 8px; border-radius: 99px; background: rgb(246 241 228 / 0.5); transition: width 200ms, background-color 200ms; }
+.pk-vk-punkte button.an i { width: 16px; background: #e9b93a; }
+.pk-vk-punkte button:hover i { background: #f6f1e4; }
+/* unten: was er sonst bringt (oder seit wann man dabei ist) und die Knöpfe */
+.pk-vk-fuss { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pk-vk-fuss small { flex: 1; min-width: 0; font-size: 12px; line-height: 1.35; color: var(--t-dim); }
+.pk-vk-fuss small.pk-vk-fehler { color: #ffb4a8; }
+.pk-vk-knopf { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 7px 12px; border-radius: 11px; background: #e9b93a; color: #1c1403; font-size: 13px; font-weight: 800; }
+.pk-vk-knopf:hover { background: #f2c24a; }
+.pk-vk-knopf.zweit { background: transparent; color: #f2c24a; box-shadow: inset 0 0 0 1px rgb(233 185 58 / 0.6); }
+.pk-vk-knopf.zweit:hover { background: rgb(233 185 58 / 0.14); }
+.pk-vk-knopf:focus-visible { outline: 2px solid #f6f1e4; outline-offset: 2px; }
+
+/* Handy (und Handy quer): die Karte steht unter den Apps, so breit wie der Bildschirm — das Bild im Format 16 : 9 */
+@media (max-width: 640px), (max-height: 500px) {
+  .pk-vk-buehne { min-height: 0; aspect-ratio: 16 / 9; }
+  .pk-vk { height: auto; }
+}
+@media (max-height: 500px) {
+  .pk-vk-buehne { aspect-ratio: 21 / 9; }
+}

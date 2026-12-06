@@ -8,6 +8,7 @@
 //       (statt einer id gehen auch mehrere, mit Komma getrennt: dreh dach-auf,flut,tornado)
 //       --sichtbar    mit Fenster aufnehmen (nur falls die unsichtbare Aufnahme ruckelt; das Fenster holt sich den Fokus)
 //       --aus=<ordner>  Zielordner (sonst <Benutzer>/Videos/vnmvalentin/partykeller)
+//       --quer        nur mit bilder: Standbilder quer in 1440 × 900 (Hintergrund fürs Titelbild, scripts/titelbilder.cjs)
 //
 // Aufbau: Attrappe (attrappe.cjs, Port 3366) + eigener Vite (vite.video.mjs, Port 5366) + Chrome über Puppeteer.
 // Die Kamera ist die eigene Figur im Browser („ich“), gesteuert über die Prüf-Haken der Szene (__pkSzene._stell,
@@ -307,9 +308,11 @@ async function schritt(s, ctx) {
 // ── Ein Clip ───────────────────────────────────────────────────────────────────────────────────────────────
 async function drehe(browser, c, nurBilder) {
   console.log(`\n▶ ${c.id} — ${c.titel} (${c.dauer} s${nurBilder ? ", Standbilder" : ""})`);
-  const breit = nurBilder ? 540 : 1080;
+  const quer = nurBilder && schalter.quer === true;
+  const breit = quer ? 1440 : nurBilder ? 540 : 1080;
+  const hoch = quer ? 900 : (breit * 16) / 9;
   const page = await browser.newPage();
-  await page.setViewport({ width: breit, height: (breit * 16) / 9, deviceScaleFactor: 1 });
+  await page.setViewport({ width: breit, height: hoch, deviceScaleFactor: 1 });
   const fehler = [];
   page.on("pageerror", (e) => { fehler.push(e.message); console.log("   ! Seitenfehler:", e.message.slice(0, 160)); });
   await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
@@ -334,10 +337,13 @@ async function drehe(browser, c, nurBilder) {
       [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Nur mit Link")).click();
       [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Aufschließen")).click();
     });
-    await page.waitForFunction(() => /\/partykeller\/[A-Z2-9]{4,8}$/.test(location.pathname) && window.__pkSzene && window.__pkView && window.__pkView(), { timeout: 90000 });
-    const code = await page.evaluate(() => location.pathname.split("/").pop());
+    // (den Code aus dem Saal lesen, nicht aus der Adresse: Im Streamer-Modus steht dort seit 3.12.2026 /partykeller/stream)
+    await page.waitForFunction(() => window.__pkSzene && window.__pkView && /^[A-Z2-9]{4,8}$/.test(window.__pkView()?.code || ""), { timeout: 90000 });
+    const code = await page.evaluate(() => window.__pkView().code);
     await page.evaluate(seitenHilfen);
     if (!c.hud) await page.addStyleTag({ content: ".sa-hud, .sa-toasts, .sa-topbar { display: none !important; }" });
+    // (Titelbild: auch ohne Namensschilder über den Köpfen)
+    if (quer) await page.addStyleTag({ content: ".sa-name { display: none !important; }" });
 
     // Besetzung
     const b = c.besetzung || {};
@@ -358,7 +364,7 @@ async function drehe(browser, c, nurBilder) {
     await warte(600);
     // (Kamera-Schritte des Aufbaus noch einmal: der erste _stell nach dem Laden geht manchmal verloren)
     for (const s of (c.aufbau || []).filter((x) => !x.wer && ["stell", "blick", "abstand", "vorn"].includes(x.tu))) await schritt(s, ctx);
-    await page.mouse.click(breit / 2, breit * 0.9);
+    await page.mouse.click(breit / 2, hoch * 0.5);
     await warte((c.vorlauf ?? 4) * 1000); // Shader, Figuren und Lichter einschwingen lassen
 
     // Aufnahme
@@ -384,7 +390,7 @@ async function drehe(browser, c, nurBilder) {
     const sek = () => (Date.now() - t0) / 1000;
     const plan = [
       ...(c.ablauf || []).map((s) => ({ t: s.t, lauf: () => schritt(s, ctx).catch((e) => { fehler.push(e.message); console.log("   ! Schritt:", e.message); }) })),
-      ...(nurBilder ? c.passagen.map((p, i) => ({ t: (p.von + p.bis) / 2, lauf: () => page.screenshot({ path: path.join(bildOrdner, `p${String(i + 1).padStart(2, "0")}.jpg`), type: "jpeg", quality: 72 }) })) : []),
+      ...(nurBilder ? c.passagen.map((p, i) => ({ t: (p.von + p.bis) / 2, lauf: () => page.screenshot({ path: path.join(bildOrdner, `p${String(i + 1).padStart(2, "0")}.jpg`), type: "jpeg", quality: quer ? 92 : 72 }) })) : []),
     ].sort((a, b2) => a.t - b2.t);
     for (const p of plan) {
       const rest = p.t - sek();

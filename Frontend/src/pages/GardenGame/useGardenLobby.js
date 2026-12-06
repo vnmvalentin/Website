@@ -38,7 +38,7 @@ export function vergissWelt() {
     try { localStorage.removeItem(WELT_SPEICHER); } catch { /* egal */ }
 }
 
-export default function useGardenLobby({ enabled, worldCode, createWorld, appearance, badge, onMail, onNotify, onAdminUpdate, onServerVersion, onSplatter, onKicked, onVeredelt, onWelt }) {
+export default function useGardenLobby({ enabled, worldCode, createWorld, appearance, badge, onMail, onNotify, onAdminUpdate, onServerVersion, onSplatter, onKicked, onVeredelt, onWelt, onDorf }) {
     const socketRef = useRef(null);
     /** twitchId -> { name, slotIndex, x, y, tx, ty, facingRight, isMoving, appearance, badge } */
     const remotePlayersRef = useRef(new Map());
@@ -70,6 +70,7 @@ export default function useGardenLobby({ enabled, worldCode, createWorld, appear
     const onKickedRef = useRef(onKicked);
     const onVeredeltRef = useRef(onVeredelt);
     const onWeltRef = useRef(onWelt);
+    const onDorfRef = useRef(onDorf);
     /**
      * Aussehen und Abzeichen als Ref.
      *
@@ -89,6 +90,7 @@ export default function useGardenLobby({ enabled, worldCode, createWorld, appear
     useEffect(() => { onKickedRef.current = onKicked; }, [onKicked]);
     useEffect(() => { onVeredeltRef.current = onVeredelt; }, [onVeredelt]);
     useEffect(() => { onWeltRef.current = onWelt; }, [onWelt]);
+    useEffect(() => { onDorfRef.current = onDorf; }, [onDorf]);
 
     const syncOnlineList = useCallback(() => {
         const naechste = [...remotePlayersRef.current.values()].map((p) => ({
@@ -300,6 +302,11 @@ export default function useGardenLobby({ enabled, worldCode, createWorld, appear
         // Wetter oder Party wurden von Hand gesetzt (Admin-Menü).
         socket.on("garden:welt", (welt) => {
             onWeltRef.current?.(welt || {});
+        });
+
+        // Dorf-Ausbau (Backend world/dorf.js): jemand hat gespendet oder eine Stufe ist fertig.
+        socket.on("garden:dorf", (stand) => {
+            if (stand && typeof stand === "object") onDorfRef.current?.(stand);
         });
 
         socket.on("garden:chat", (nachricht) => {

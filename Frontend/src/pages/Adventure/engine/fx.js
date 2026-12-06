@@ -45,6 +45,24 @@ export function death(g, e, kind, fromX, fromY) {
   list.push({ seq: ++g.fx.deathSeq, x: e.x, y: e.y, r: e.r, type: e.type, bossId: e.bossId || null, kind, dirX: Math.cos(a), dirY: Math.sin(a), big: !!(e.isBoss || e.giant || e.champion) });
 }
 
+// Pixel-Effekte aus utils/pixelfx (Lichtsäule beim Stufenaufstieg, Boss-Portal, Funkeln beim Item): hier stehen nur
+// Art, Ort und Uhr — wie sie aussehen, entscheidet render/pixelFx.js. Die Uhr läuft mit dem Spiel (updateFx), damit
+// ein Effekt bei Pause, Treffer-Stopp und der Stufenwahl mit anhält. life = Dauer des Effekts dort (meta.duration).
+// extra.folgt: "spieler" → der Effekt läuft mit der Figur mit. extra.einzeln → ersetzt einen laufenden derselben Art
+// (zwei Lichtsäulen mit verschiedenen Zahlen übereinander wären nicht lesbar).
+const MAX_PIX = 24;
+export function pixel(g, art, x, y, life, extra = {}) {
+  let list = g.fx.pix || (g.fx.pix = []);
+  if (extra.einzeln) list = g.fx.pix = list.filter((e) => e.art !== art);
+  else {
+    // Dasselbe im selben Augenblick zweimal (mehrere Start-Items) wäre nur doppelt hell — einmal reicht
+    const last = list[list.length - 1];
+    if (last && last.art === art && last.t < 0.1 && last.farbe === extra.farbe && last.folgt === extra.folgt) return;
+  }
+  if (list.length >= MAX_PIX) list.shift();
+  list.push({ art, x, y, t: 0, life, ...extra });
+}
+
 export function shake(g, amount) {
   g.fx.shake = Math.min(18, Math.max(g.fx.shake, amount));
 }
@@ -61,5 +79,9 @@ export function updateFx(g, dt) {
   fx.bolts = fx.bolts.filter((b) => b.t < b.life);
   for (const s of fx.slashes) s.t += dt;
   fx.slashes = fx.slashes.filter((s) => s.t < s.life);
+  if (fx.pix?.length) {
+    for (const e of fx.pix) e.t += dt;
+    fx.pix = fx.pix.filter((e) => e.t < e.life);
+  }
   fx.shake = Math.max(0, fx.shake - dt * 40);
 }

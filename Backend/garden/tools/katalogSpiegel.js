@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // garden/tools/katalogSpiegel.js
-// Schreibt die Frontend-Spiegel der Spieldaten neu. Zwei Stück:
+// Schreibt die Frontend-Spiegel der Spieldaten neu. Vier Stück:
 //
-//   Samenkatalog   garden/core/catalogue.js  →  engine/PlantSystem.js
-//   Tageszeit      garden/core/tageszeit.js  →  engine/Tageszeit.js
+//   Samenkatalog   garden/core/catalogue.js      →  engine/PlantSystem.js
+//   Tageszeit      garden/core/tageszeit.js      →  engine/Tageszeit.js
+//   Meisterschaft  garden/core/meisterschaft.js  →  ui/meisterschaft.js
+//   Genetik        garden/core/genetik.js        →  ui/genetik.js
 //
 // WARUM ES DAS GIBT
 // Diese Daten stehen zwangsläufig zweimal da: der Server rechnet damit, der Browser
@@ -28,6 +30,12 @@ const KATALOG_QUELLE = path.join(WURZEL, "Backend", "garden", "core", "catalogue
 const KATALOG_SPIEGEL = path.join(FE_ENGINE, "PlantSystem.js");
 const ZEIT_QUELLE = path.join(WURZEL, "Backend", "garden", "core", "tageszeit.js");
 const ZEIT_SPIEGEL = path.join(FE_ENGINE, "Tageszeit.js");
+const MEISTER_QUELLE = path.join(WURZEL, "Backend", "garden", "core", "meisterschaft.js");
+const MEISTER_SPIEGEL = path.join(FE_ENGINE, "..", "ui", "meisterschaft.js");
+const GENETIK_QUELLE = path.join(WURZEL, "Backend", "garden", "core", "genetik.js");
+const GENETIK_SPIEGEL = path.join(FE_ENGINE, "..", "ui", "genetik.js");
+const DENKMAL_QUELLE = path.join(WURZEL, "Backend", "garden", "core", "denkmal.js");
+const DENKMAL_SPIEGEL = path.join(FE_ENGINE, "..", "ui", "denkmal.js");
 
 const MARKE_ANFANG = "// ─── SPIEGEL-ANFANG";
 const MARKE_ENDE = "// ─── SPIEGEL-ENDE";
@@ -69,6 +77,24 @@ const AUFTRAEGE = [
         name: "Tageszeit",
         quelle: ZEIT_QUELLE,
         spiegel: ZEIT_SPIEGEL,
+        ausschnitt: (text, datei) => markenText(text, datei),
+    },
+    {
+        name: "Meisterschaft",
+        quelle: MEISTER_QUELLE,
+        spiegel: MEISTER_SPIEGEL,
+        ausschnitt: (text, datei) => markenText(text, datei),
+    },
+    {
+        name: "Genetik",
+        quelle: GENETIK_QUELLE,
+        spiegel: GENETIK_SPIEGEL,
+        ausschnitt: (text, datei) => markenText(text, datei),
+    },
+    {
+        name: "Denkmal",
+        quelle: DENKMAL_QUELLE,
+        spiegel: DENKMAL_SPIEGEL,
         ausschnitt: (text, datei) => markenText(text, datei),
     },
 ];

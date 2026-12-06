@@ -22,7 +22,9 @@ import { flameTexture, smokeTexture } from "../../StreamScenes/partyTextures.js"
 import { TOR, zugMatrix } from "../achterbahn.js";
 import { KAMERA_SCHILD, kameraArt, kameraLage } from "../kamera.js";
 import { baueEffekte } from "./effekte.js";
+import { kamerabildAuf } from "./kamera3d.js";
 import { baueLaserKaefig } from "./laserKaefig.js";
+import { NEBEL_GLSL, baueFaecher, baueNebelBank, nebelUniforms, strahlMaterial } from "./nebelBank.js";
 import { verschmelze, verschmelzeTief } from "./verschmelzen.js";
 
 /** Farbstimmungen (Regler „Farbe“; Anzahl wie FARBEN in Backend/partykeller/party.js). farben: null = läuft durch alle. */
@@ -73,7 +75,7 @@ export const KAMERA_WAND = { b: 3.73, h: 2.1, rechts: 0.3, unten: 0.25 };
 // (seit 27.11.2026 8,4 statt 6,4 m breit: rechts neben dem Video läuft die Kamera-Leinwand — beim Fliegen sieht man die
 // LED-Wand nicht, die Drohne aber gerade dann. Kamera oben bündig mit dem Video, darunter die Balken der Leinwand.)
 export const SCHIRM = { b: 8.4, h: 3.6, unten: 2.9, z: -12.6, video: { b: 4.8, h: 2.7, x: -1.68, y: -0.33 }, kamera: { b: 3.2, h: 1.8, x: 2.48, y: 0.12 } };
-const VORGABE = { dj: null, djName: null, video: null, wuensche: [], laut: 60, rauch: 45, strobo: 0, tempo: 150, farbe: 0, eigen: null, laser: true, kugel: true, kegel: true, boden: true, beben: true, pyro: true, uv: false, bass: 60, wunschAn: true, wunschJe: 0, wunschOrt: "ende", kamera: "auto", sterne: null, drop: null, flug: null, flugNr: 0, taktAb: null, wechsel: null, rev: -1 };
+const VORGABE = { dj: null, djName: null, video: null, wuensche: [], laut: 60, rauch: 45, strobo: 0, tempo: 150, farbe: 0, eigen: null, laser: true, kugel: true, kegel: true, boden: true, beben: true, pyro: true, uv: false, bass: 60, wunschAn: true, wunschJe: 0, wunschOrt: "ende", kamera: "auto", sterne: null, drop: null, flug: null, flugNr: 0, taktAb: null, wechsel: null, pultLook: "standard", rev: -1 };
 // Drop: so lange vor dem Sprung zählt die Leinwand herunter (wie DROP_VORLAUF_MS in Backend/partykeller/party.js)
 export const DROP_S = 4;
 const UV_FARBE = "#5a1dff";
@@ -154,31 +156,41 @@ export const KNOEPFE = [
 export const KAMERA_FARBEN = { auto: "#ffffff", dj: "#ff3f9e", menge: "#19d3c5", drohne: "#ffd34d" };
 const KONFETTI_FARBEN = ["#ffd34d", "#ff5fa2", "#5fd0ff", "#7cff8a", "#ffffff", "#ff8a3d"];
 
-/** Lichtkegel: hell an der Lampe, weich an den Rändern, läuft zum Boden hin aus (wie im Party-Saal der Stream-Szenen). */
-function kegelMaterial() {
+/**
+ * Lichtkegel: hell an der Lampe, weich an den Rändern, läuft zum Boden hin aus (wie im Party-Saal der Stream-Szenen).
+ * Runde 77: in der Nebelbank (nebelBank.js) heller und bis zum Boden zu sehen — die Schwaden ziehen durch den Kegel.
+ * U: die gemeinsamen Nebel-Uniforms.
+ */
+function kegelMaterial(U) {
   return new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color() }, uOpacity: { value: 0.3 } },
+    uniforms: { ...U, uColor: { value: new THREE.Color() }, uOpacity: { value: 0.3 }, uImNebel: { value: 0.9 } },
     vertexShader: `
       varying float vAlong;
       varying vec3 vN;
       varying vec3 vView;
+      varying vec3 vWelt;
       void main() {
         vAlong = uv.y;
         vN = normalize(normalMatrix * normal);
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         vView = normalize(-mv.xyz);
+        vWelt = (modelMatrix * vec4(position, 1.0)).xyz;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
       uniform vec3 uColor;
       uniform float uOpacity;
+      uniform float uImNebel;
       varying float vAlong;
       varying vec3 vN;
       varying vec3 vView;
+      varying vec3 vWelt;
+      ${NEBEL_GLSL}
       void main() {
         float along = pow(clamp(vAlong, 0.0, 1.0), 1.6);
         float edge = clamp(abs(dot(normalize(vN), normalize(vView))), 0.0, 1.0);
-        float a = uOpacity * along * edge;
+        float nb = nebelDichte(vWelt).x;
+        float a = uOpacity * edge * (along * (1.0 + 0.6 * nb) + uImNebel * nb * (0.25 + 0.75 * along));
         gl_FragColor = vec4(uColor * a, a);
       }`,
     transparent: true,
@@ -443,8 +455,14 @@ export function baueTechnik({ root, hoch, low = false, halbX, halbZ, hoehe }) {
   const insel = new THREE.Group();
   insel.position.y = DECK;
   buehne.add(insel);
+  // Pult-Looks (Runde 69, 3.12.2026, VIP: Gold, Holz, Neon): Korpus und Tischplatte bekommen eigene Materialien, denn
+  // m.tolex und m.darkMetal tragen auch Boxentürme, Rahmen und die Anzeige. Player und Mischpult bleiben schwarz.
+  const pultKorpus = std({ color: "#17171c", roughness: 0.9 });
+  const pultPlatte = std({ color: "#1f2026", metalness: 0.6, roughness: 0.5 });
   const leiste = basis({ color: "#ffffff" });
-  const pult = buildDjBooth(m, leiste);
+  const pult = buildDjBooth({ ...m, tolex: pultKorpus }, leiste);
+  // die Tischplatte ist das einzige Teil auf 1,125 m (buildDjBooth: H + 0,025); Player und Mischpult stehen höher
+  for (const o of pult.group.children) if (o.isMesh && Math.abs(o.position.y - 1.125) < 1e-3) o.material = pultPlatte;
   pult.group.position.set(PULT.x, 0, PULT.z);
   insel.add(pult.group);
   // Das Bauteil kommt aus den Stream-Szenen und ist für den Blick von vorn gebaut: Laptop und Anzeigen zeigten in
@@ -456,6 +474,76 @@ export function baueTechnik({ root, hoch, low = false, halbX, halbZ, hoehe }) {
   // Leistung (27.11.2026): Am Pult bewegt sich nur die LED-Front (Instanzen, bleiben außen vor) — alles andere je
   // Material zu einer Form: rund 40 Zeichenaufrufe weniger, sobald die Bühne im Bild ist.
   geos.push(...verschmelzeTief(pult.group));
+  // Neon-Look: Leuchtröhren an den vier Ecken (knapp außerhalb der gerundeten Kanten, unter dem Überstand der Platte),
+  // am Boden vorn und an Vorder- und Hinterkante der Platte. Nur in diesem Look zu sehen; leuchten selbst (kein Licht).
+  const neonM = basis({ color: "#ffffff" });
+  const neonRohre = new THREE.Group();
+  neonRohre.visible = false;
+  const rohrSenk = new THREE.CylinderGeometry(0.018, 0.018, 1.06, 8);
+  const rohrQuer = new THREE.CylinderGeometry(0.013, 0.013, 3.2, 8).rotateZ(Math.PI / 2);
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const r = new THREE.Mesh(rohrSenk, neonM);
+      r.position.set(sx * 1.612, 0.56, sz * 0.512);
+      neonRohre.add(r);
+    }
+  }
+  for (const [y, zz] of [[0.03, 0.53], [1.125, 0.566], [1.125, -0.566]]) {
+    const r = new THREE.Mesh(rohrQuer, neonM);
+    r.position.set(0, y, zz);
+    neonRohre.add(r);
+  }
+  pult.group.add(neonRohre);
+  geos.push(...verschmelzeTief(neonRohre));
+  rohrSenk.dispose();
+  rohrQuer.dispose();
+  // Holz: Poly-Haven-Maserung (CC0, liegt schon für die CR-Szenen bereit), erst geladen, wenn jemand den Look wählt
+  let holzTex = null;
+  const holz = () => {
+    if (holzTex) return holzTex;
+    const lader = new THREE.TextureLoader();
+    const lade = (datei, farbe) => {
+      const t = lader.load(`/media/cr3d/tex/wood_table_001/${datei}`);
+      if (farbe) t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(2.5, 1);
+      t.anisotropy = 4;
+      texs.push(t);
+      return t;
+    };
+    holzTex = { map: lade("diff.webp", true), normalMap: lade("nor.webp", false) };
+    return holzTex;
+  };
+  // k: Korpus, p: Tischplatte. Ohne Umgebungsbild wirkt echtes Metall schwarz — Gold glänzt darum nur halb metallisch
+  // und leuchtet ein wenig von selbst.
+  const PULT_STOFF = {
+    standard: { k: ["#17171c", 0.9, 0, "#000000"], p: ["#1f2026", 0.5, 0.6, "#000000"] },
+    gold: { k: ["#c9962e", 0.32, 0.35, "#4a3008"], p: ["#e2b54a", 0.25, 0.4, "#5a3c0a"] },
+    // (Holz leuchtet mit seiner eigenen Maserung ein wenig: im Prüfstand war es vor der Bühne sonst fast schwarz)
+    holz: { k: ["#c49468", 0.7, 0, "#7a5a40"], p: ["#7a5232", 0.55, 0, "#4a3020"], holz: true },
+    neon: { k: ["#0b0b10", 0.3, 0.2, "#000000"], p: ["#101018", 0.25, 0.5, "#000000"] },
+  };
+  const GOLD_LEISTE = new THREE.Color("#ffd77a");
+  const HOLZ_LEISTE = new THREE.Color("#c9a24a");
+  let pultLookJetzt = "standard";
+  const setzePultLook = (look) => {
+    pultLookJetzt = PULT_STOFF[look] ? look : "standard";
+    const s = PULT_STOFF[pultLookJetzt];
+    for (const [mat, [farbe, rauh, metall, glut]] of [[pultKorpus, s.k], [pultPlatte, s.p]]) {
+      mat.color.set(farbe);
+      mat.roughness = rauh;
+      mat.metalness = metall;
+      mat.emissive.set(glut);
+      const tex = s.holz ? holz() : { map: null, normalMap: null };
+      if (mat.map !== tex.map) {
+        mat.map = tex.map;
+        mat.emissiveMap = tex.map;
+        mat.normalMap = tex.normalMap;
+        mat.needsUpdate = true; // (eine Textur dazu oder weg braucht einen neuen Shader)
+      }
+    }
+    neonRohre.visible = pultLookJetzt === "neon";
+  };
   // Anzeige vorn am Pult (seit 27.11.2026, Nutzer: „im Mischpult irgendwie eine Info von dem DJ, der dran ist, mit
   // Bewertung“ — vorher stand die Wertung an der LED-Wand, wo jetzt die Kamera läuft): wer auflegt, fünf Sterne, Schnitt
   // und Stimmen. Sitzt mitten auf der LED-Front des Pults (die läuft links und rechts weiter), zum Saal hin, und fliegt
@@ -650,7 +738,8 @@ export function baueTechnik({ root, hoch, low = false, halbX, halbZ, hoehe }) {
     c.fillText(text, 84, 50, 512 - 100);
     schildKTex.needsUpdate = true;
   }
-  const kamMat = new THREE.MeshBasicMaterial({ color: "#ffffff" }); // (Tonemapping wie das Hauptbild: das Kamerabild ist roh)
+  // (Tonemapping und Farbraum stellt kamerabildAuf je nach Herkunft des Bilds — scene/kamera3d.js)
+  const kamMat = new THREE.MeshBasicMaterial({ color: "#ffffff" });
   mats.push(kamMat);
   const schildMat = basis({ map: schildKTex, transparent: true, depthWrite: false });
   /** Fläche für das Kamerabild (b × h) mit Schild oben links; schaut nach +z. */
@@ -735,6 +824,50 @@ export function baueTechnik({ root, hoch, low = false, halbX, halbZ, hoehe }) {
     c.fillStyle = "#ff8fc7";
     c.fillText(werZeile(), 320, 312, 600);
     infoTex.needsUpdate = true;
+    bandMalen();
+  }
+  // ── Dasselbe als Laufzeile (seit 3.12.2026): Der Bildschirm der Festwiese zeigt das Kamerabild aus dem Saal (Nutzer:
+  // „beim Screen die Kamera vom DJ abgebildet, damit man es besser sieht“) — Lied und DJ stehen dann in einer Zeile
+  // unten im Bild statt auf dem ganzen Schirm ──
+  const bandCanvas = document.createElement("canvas");
+  bandCanvas.width = 1024;
+  bandCanvas.height = 112;
+  const bandTex = new THREE.CanvasTexture(bandCanvas);
+  bandTex.colorSpace = THREE.SRGBColorSpace;
+  texs.push(bandTex);
+  function bandMalen() {
+    const c = bandCanvas.getContext("2d");
+    c.clearRect(0, 0, 1024, 112);
+    c.fillStyle = "rgba(7, 6, 12, 0.86)";
+    c.fillRect(0, 0, 1024, 112);
+    c.fillStyle = "#ff3f9e";
+    c.fillRect(0, 0, 12, 112);
+    c.fillStyle = "#19d3c5";
+    c.fillRect(12, 0, 6, 112);
+    c.textBaseline = "middle";
+    c.textAlign = "left";
+    c.fillStyle = "rgba(255,255,255,0.66)";
+    c.font = "800 24px Rubik, Arial, sans-serif";
+    c.fillText(kopfZeile(), 40, 30, 560);
+    c.fillStyle = "#ffffff";
+    c.font = "900 42px Rubik, Arial, sans-serif";
+    const wer = werZeile();
+    // (der Titel bekommt, was die rechte Seite übrig lässt — zu lang endet er mit …)
+    c.font = "800 26px Rubik, Arial, sans-serif";
+    const werB = wer ? Math.min(340, c.measureText(wer).width) : 0;
+    c.font = "900 42px Rubik, Arial, sans-serif";
+    const titelB = 1024 - 40 - (werB ? werB + 60 : 30);
+    let titel = titelZeile();
+    while (titel.length > 1 && c.measureText(titel).width > titelB) titel = titel.slice(0, -1);
+    if (titel !== titelZeile()) titel = `${titel.trimEnd()}…`;
+    c.fillText(titel, 40, 74);
+    if (wer) {
+      c.textAlign = "right";
+      c.fillStyle = "#ff8fc7";
+      c.font = "800 26px Rubik, Arial, sans-serif";
+      c.fillText(wer, 1024 - 28, 74, 340);
+    }
+    bandTex.needsUpdate = true;
   }
 
   // ── Leinwand auf der DJ-Bühne: fährt bei „Dach auf“ und der Abfahrt hoch und fliegt mit (SCHIRM) ──
@@ -853,6 +986,15 @@ export function baueTechnik({ root, hoch, low = false, halbX, halbZ, hoehe }) {
     geos.push(...verschmelzeTief(n.group, { nehmen: (o) => o !== n.led }));
     return { n, r };
   });
+  // Nebel für alle, die ihn abfragen (Runde 77, nebelBank.js): Lichtkegel, Laser, Laserkäfig, Fächer und die Bank. Die
+  // Bank liegt zwischen den Maschinen und der Tanzfläche (bis knapp über ihre Ränder), der Dunst im ganzen Saal.
+  const nebelU = nebelUniforms({
+    quellen: nebler.map((q) => ({ x: q.n.group.position.x, z: q.n.group.position.z })),
+    mitte: { x: mitteX, z: (TANZFLAECHE.z0 + TANZFLAECHE.z1) / 2 - 0.8 },
+    halb: { x: (TANZFLAECHE.x1 - TANZFLAECHE.x0) / 2 + 0.7, z: (TANZFLAECHE.z1 - TANZFLAECHE.z0) / 2 + 0.8 },
+    saal: { x: halbX, z: halbZ },
+  });
+  texs.push(nebelU.uNebelTex.value);
 
   // ── Flammen: sechs Einheiten an der Bühnenkante ──
   // (die beiden inneren stehen neben der Plattform des DJs, nicht darauf)
@@ -873,7 +1015,7 @@ export function baueTechnik({ root, hoch, low = false, halbX, halbZ, hoehe }) {
   gruppe.add(feuer.punkte, dampf.punkte);
   // weitere Effekte (Funken, Seifenblasen, Luftballons, Schaum) — eigenes Bauteil
   // Laserkäfig (seit 27.11.2026): hängt an der Tanzfläche — fährt bei „Dach auf“, Abfahrt und Achterbahn mit ihr
-  const laserKaefig = baueLaserKaefig({ gruppe: flaeche, low, flaeche: TANZFLAECHE, hoehe });
+  const laserKaefig = baueLaserKaefig({ gruppe: flaeche, low, flaeche: TANZFLAECHE, hoehe, nebelU });
   // Funkenvorhang: an der Bühnenkante über die ganze Breite des Podests (±8,5 m), 15 cm hinter seiner weißen Kante —
   // vor dem Pult auf der Plattform des DJs (BUEHNE.x), daneben auf dem Podest (8 cm hoch)
   const vorhang = { halb: 8.1, z: -halbZ + 4.45, y: 0.08, plattformX: BUEHNE.x, deck: DECK };
@@ -959,7 +1101,7 @@ export function baueTechnik({ root, hoch, low = false, halbX, halbZ, hoehe }) {
     rig.base.position.copy(p);
     const linse = new THREE.Mesh(new THREE.CircleGeometry(0.14, 18), basis({ color: "#ffffff" }));
     linse.position.z = 0.02;
-    const km = kegelMaterial();
+    const km = kegelMaterial(nebelU);
     mats.push(km);
     const kegel = new THREE.Mesh(kegelGeo, km);
     kegel.frustumCulled = false;
@@ -1010,7 +1152,8 @@ export function baueTechnik({ root, hoch, low = false, halbX, halbZ, hoehe }) {
   // ── Laser: drei Quellen an der LED-Wand (Ecken und Mitte oben), Fächer in den Saal ──
   const LASER = low ? 6 : 10;
   const laserQuellen = [new THREE.Vector3(-7.2, 6.6, -halbZ + 0.4), new THREE.Vector3(7.2, 6.6, -halbZ + 0.4), new THREE.Vector3(0, 6.95, -halbZ + 0.4)];
-  const laserMat = new THREE.MeshBasicMaterial({ color: "#35ff7a", transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  // (Runde 77: im Nebel der Bank leuchten sie auf — nebelBank.js; Farbe uFarbe, Helligkeit uHell statt opacity)
+  const laserMat = strahlMaterial(nebelU, { farbe: "#35ff7a", hell: 0.75, imNebel: 1.2 });
   mats.push(laserMat);
   const laser = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.018, 0.034, 1, 5, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2), laserMat, LASER * laserQuellen.length);
   laser.frustumCulled = false;
@@ -1022,6 +1165,14 @@ export function baueTechnik({ root, hoch, low = false, halbX, halbZ, hoehe }) {
     gruppe.add(k);
   }
   const blick = new THREE.Object3D();
+  // Lichtfächer zwischen benachbarten Lasern einer Quelle (Runde 77, meine Zutat zu „wie in echt“: im Nebel sieht man
+  // zwischen den Strahlen Flächen aus Licht — Decke, Fächer, beim Tunnel ein Trichter). Nur im Nebel, im Sparmodus nicht.
+  const laserEnden = laserQuellen.map(() => Array.from({ length: LASER }, () => new THREE.Vector3()));
+  const faecher = low ? null : baueFaecher(nebelU, gruppe, laserQuellen.length * LASER);
+  if (faecher) {
+    mats.push(faecher.mesh.material);
+    geos.push(faecher.mesh.geometry);
+  }
 
   // ── Nebel: additiv und in der Farbe des Lichts (grau gemalt läge er wie Milchglas über dem Bild) ──
   const rauchTex = smokeTexture();
@@ -1120,6 +1271,33 @@ export function baueTechnik({ root, hoch, low = false, halbX, halbZ, hoehe }) {
   let stossRest = 0;
   let stossTakt = 0;
   const duese = new THREE.Vector3();
+  // ── Nebelbank (Runde 77, nebelBank.js): ein Nebelstoß füllt die Tanzfläche bis über die Köpfe ──
+  // Ablauf: quillt in gut 2 s aus den Maschinen, rollt in rund 6 s über die Fläche, steigt bis 4,6 m, hängt bis 24 s und
+  // löst sich bis 42 s auf; ein neuer Stoß, solange sie noch da ist, füllt sie wieder auf (ohne dass sie zusammensackt).
+  // Die Schwaden des Stoßes werden dann nur noch kurze Strahlen an den Düsen. Im Sparmodus keine Bank (dann wie bisher).
+  const nebelBank = low ? null : baueNebelBank({ U: nebelU, gruppe, stufen: 20, kegel: koepfe.map((k) => ({ o: k.pivot, km: k.km, kegel: k.kegel })), kegelTan: 0.95 / KEGEL_L });
+  if (nebelBank) {
+    mats.push(nebelBank.mesh.material);
+    geos.push(nebelBank.mesh.geometry);
+  }
+  const BANK_HALTEN = 24;
+  const BANK_AUS = 18;
+  const DUESE_S = 5; // so lange lebt eine Schwade des Stoßes, wenn es die Bank gibt
+  // Aussehen von Bank, Fächern und Strahlen im Nebel (Prüfstand: _nebelLook zum Abstimmen)
+  // grau/stimmung: Grundlicht im Nebel (grau, Farbe der Stimmung); boden: Licht von unten aus der Tanzfläche; sigma: wie
+  // stark er abdeckt; faecher: Helligkeit der Lichtfächer; laser/kegel: wie viel heller Strahlen und Lichtkegel im dichten Nebel werden
+  const nebelLook = { grau: 0.12, stimmung: 0.11, boden: 0.32, sigma: 0.11, faecher: 0.06, laser: 0.7, kegel: 0.9 };
+  const schubGewicht = nebelBank ? 0.3 : 0.8; // wie stark der Stoß Kegel, Laser und Käfig überall hebt
+  let bankT = 999; // Sekunden seit dem letzten Stoß (999: keine Bank)
+  let bankW = 0; // Sekunden, seit diese Bank wächst (Höhe, Ausbreitung)
+  let bankIst = 0; // Stärke 0…1 (geglättet)
+  const bankLage = new THREE.Matrix4();
+  const bankLicht = new THREE.Color();
+  const bankBoden = new THREE.Color();
+  const glatt01 = (x) => {
+    const t = Math.max(0, Math.min(1, x));
+    return t * t * (3 - 2 * t);
+  };
 
   // ── Konfetti ──
   const KONFETTI = low ? 120 : 320;
@@ -1137,7 +1315,7 @@ export function baueTechnik({ root, hoch, low = false, halbX, halbZ, hoehe }) {
   // ── Zustand ──
   let z = { ...VORGABE };
   let blitz = 0; // weißer Blitz in diesem Bild (0 | 1)
-  // „Blitzlicht dämpfen“ (eigene Einstellung, bei „Bewegung reduzieren“ von Anfang an an): statt des weißen Blitzes nur
+  // „Blitzlicht dämpfen“ (eigene Einstellung im Menü): statt des weißen Blitzes nur
   // ein farbiger Puls — vorher kam gar nichts, und es sah aus, als wäre das Blitzlicht kaputt (Nutzer 30.11.2026)
   let blitzSanft = false;
   // Lichtblitz (Effekt): seit 30.11.2026 eine kurze Salve statt eines einzelnen Blitzes von 0,14 s (Nutzer: „bei
@@ -1559,8 +1737,13 @@ export function baueTechnik({ root, hoch, low = false, halbX, halbZ, hoehe }) {
     holmM.color.copy(farbeB).lerp(weiss, 0.25).multiplyScalar(0.55 + 0.45 * kick);
     buHolm.color.copy(holmM.color);
 
+    if ((z.pultLook || "standard") !== pultLookJetzt) setzePultLook(z.pultLook);
     pult.update(time, farbeA, farbeB, kick);
-    leiste.color.copy(farbeA).lerp(farbeB, 0.5 + 0.5 * Math.sin(time * 0.8));
+    if (pultLookJetzt === "gold") leiste.color.copy(GOLD_LEISTE).multiplyScalar(0.75 + 0.25 * kick);
+    else if (pultLookJetzt === "holz") leiste.color.copy(HOLZ_LEISTE);
+    else leiste.color.copy(farbeA).lerp(farbeB, 0.5 + 0.5 * Math.sin(time * 0.8));
+    // Neon: Röhren laufen langsam durch alle Farben und schlagen mit
+    if (pultLookJetzt === "neon") neonM.color.setHSL((time * 0.07) % 1, 1, 0.55).multiplyScalar(0.55 + 0.45 * kick);
     kante.material.color.copy(farbeB).multiplyScalar(0.3 + 0.7 * kick);
     wandPuls.material.color.copy(b0 % 2 ? farbeB : farbeA).multiplyScalar(spielt ? kick * 0.3 : 0);
     for (const t of tuerme) {
@@ -1616,8 +1799,9 @@ export function baueTechnik({ root, hoch, low = false, halbX, halbZ, hoehe }) {
       k.rig.aim(zielHoch);
       const f = (k.i + (spielt ? b0 : 0)) % 2 ? farbeB : farbeA;
       k.km.uniforms.uColor.value.copy(f).lerp(uvFarbe, uvA);
+      k.km.uniforms.uImNebel.value = nebelLook.kegel;
       // im Nebel stehen die Kegel kräftig im Raum, ohne Nebel sind sie nur zu ahnen
-      k.km.uniforms.uOpacity.value = z.kegel ? (0.24 + 0.42 * kick) * (0.3 + 1.2 * Math.min(1.5, z.rauch / 100 + 0.8 * nebelSchub)) * (1 - 0.72 * uvA) + blitz * 0.25 : 0;
+      k.km.uniforms.uOpacity.value = z.kegel ? (0.24 + 0.42 * kick) * (0.3 + 1.2 * Math.min(1.5, z.rauch / 100 + schubGewicht * nebelSchub)) * (1 - 0.72 * uvA) + blitz * 0.25 : 0;
       k.kegel.visible = z.kegel;
       k.linse.material.color.copy(z.kegel ? f : tmpC.set("#22232a"));
     }
@@ -1674,13 +1858,29 @@ export function baueTechnik({ root, hoch, low = false, halbX, halbZ, hoehe }) {
           blick.scale.set(1, 1, laserQuellen[q].distanceTo(tmpV));
           blick.updateMatrix();
           laser.setMatrixAt(q * LASER + i, blick.matrix);
+          laserEnden[q][i].copy(tmpV);
         }
       }
       blick.scale.set(1, 1, 1);
       laser.instanceMatrix.needsUpdate = true;
-      laserMat.color.copy(farbeB).lerp(weiss, 0.15);
-      laserMat.opacity = Math.min(1, (0.4 + 0.45 * kick) * (0.5 + 0.9 * Math.min(1.5, z.rauch / 100 + 0.8 * nebelSchub)));
+      laserMat.uniforms.uFarbe.value.copy(farbeB).lerp(weiss, 0.15);
+      laserMat.uniforms.uImNebel.value = nebelLook.laser;
+      // (die Nebelbank hebt die Strahlen selbst, dort, wo sie liegt — der Stoß zählt hier nur noch wenig)
+      laserMat.uniforms.uHell.value = Math.min(1, (0.4 + 0.45 * kick) * (0.5 + 0.9 * Math.min(1.5, z.rauch / 100 + schubGewicht * nebelSchub)));
+      if (faecher) {
+        // je Quelle ein Dreieck zwischen benachbarten Strahlen; der Tunnel ist ein geschlossener Ring
+        let k = 0;
+        for (let q = 0; q < laserQuellen.length; q += 1) {
+          const e = laserEnden[q];
+          for (let i = 0; i < LASER - 1; i += 1) faecher.setze(k++, laserQuellen[q], e[i], e[i + 1]);
+          if (lfig === 2) faecher.setze(k++, laserQuellen[q], e[LASER - 1], e[0]);
+        }
+        faecher.fertig(k);
+        faecher.mesh.material.uniforms.uFarbe.value.copy(laserMat.uniforms.uFarbe.value);
+        faecher.mesh.material.uniforms.uHell.value = nebelLook.faecher * (0.6 + 0.6 * kick);
+      }
     }
+    if (faecher) faecher.mesh.visible = z.laser && (nebelU.uNebelBank.value > 0.01 || z.rauch > 5);
 
     // Flammen: auf Knopfdruck alle; mit Automatik zum Anfang jeder 32 Schläge alle, in der Mitte dazwischen ein Lauf
     // von links nach rechts (je halbem Schlag die nächste Einheit)
@@ -1815,6 +2015,35 @@ export function baueTechnik({ root, hoch, low = false, halbX, halbZ, hoehe }) {
     const summe = schwadenMat.color.r + schwadenMat.color.g + schwadenMat.color.b;
     if (summe > 1.1) schwadenMat.color.multiplyScalar(1.1 / summe);
     nebelSchub = Math.max(0, nebelSchub - dt / STOSS_S);
+    // Nebelbank (Runde 77): Stärke, Höhe, Ausbreitung; Lage und Licht (oben bei den Zahlen der Bank beschrieben)
+    nebelU.uNebelZeit.value = time;
+    nebelU.uNebelDunst.value = Math.min(1.5, dichte);
+    if (nebelBank) {
+      bankT = Math.min(999, bankT + dt);
+      bankW += dt;
+      const soll = bankT < BANK_HALTEN + BANK_AUS ? 1 - glatt01((bankT - BANK_HALTEN) / BANK_AUS) : 0;
+      bankIst = soll > bankIst ? bankIst + (soll - bankIst) * Math.min(1, dt / 0.9) : soll;
+      nebelU.uNebelBank.value = bankIst;
+      nebelU.uNebelOben.value = 0.9 + 3.7 * (1 - Math.exp(-bankW / 3.4));
+      nebelU.uNebelAus.value = 2 + 17 * (1 - Math.exp(-bankW / 2.4));
+      nebelBank.mesh.visible = bankIst > 0.003;
+      // in der Lage der Tanzfläche: Sie fliegt, kippt und fährt Achterbahn — die Bank mit ihr
+      flaeche.updateMatrix();
+      bankLage.multiplyMatrices(gruppe.matrixWorld, flaeche.matrix);
+      nebelU.uNebelInv.value.copy(bankLage).invert();
+      if (nebelBank.mesh.visible) {
+        // Licht im Nebel: schwach in der Farbe der Stimmung (beim Blitz hell, im Feuerschein orange, unter Schwarzlicht
+        // violett), von unten aus der Tanzfläche kräftiger; die Lichtkegel rechnet die Bank selbst
+        bankLicht.copy(schwadenMat.color).lerp(uvFarbe, uvA * 0.7).multiplyScalar(nebelLook.stimmung * (1 + kick));
+        bankLicht.r += nebelLook.grau;
+        bankLicht.g += nebelLook.grau;
+        bankLicht.b += nebelLook.grau * 1.1;
+        if (feuerHell > 0.02) bankLicht.lerp(tmpC.copy(orange).multiplyScalar(0.25), feuerHell * 0.6);
+        if (blitz) bankLicht.lerp(tmpC.setScalar(0.7), 0.8);
+        bankBoden.copy(schwadenMat.color).lerp(uvFarbe, uvA * 0.7).multiplyScalar(nebelLook.boden * (1 + 0.5 * kick));
+        nebelBank.update({ lage: bankLage, umgebung: bankLicht, boden: bankBoden, sigma: nebelLook.sigma });
+      }
+    }
     const nebelIst = Math.min(1.5, dichte + 0.8 * nebelSchub);
     // Bodennebel: Farbe des Lichts (vor dem Abdunkeln der Schwaden abgegriffen), pumpt mit dem Schlag
     for (const lage of bodenNebel) {
@@ -1852,10 +2081,13 @@ export function baueTechnik({ root, hoch, low = false, halbX, halbZ, hoehe }) {
         st2.s.visible = true;
       }
     }
+    // (mit der Nebelbank sind die Schwaden nur noch die kurzen Strahlen an den Düsen — den Raum füllt die Bank)
+    const leben = nebelBank ? DUESE_S : STOSS_S;
+    const ausS = nebelBank ? 2.5 : STOSS_AUS_S;
     for (const st2 of stoesse) {
-      if (st2.t > STOSS_S) continue;
+      if (st2.t > leben) continue;
       st2.t += dt;
-      if (st2.t > STOSS_S) {
+      if (st2.t > leben) {
         st2.s.visible = false;
         continue;
       }
@@ -1863,10 +2095,10 @@ export function baueTechnik({ root, hoch, low = false, halbX, halbZ, hoehe }) {
       st2.s.position.addScaledVector(st2.v, dt);
       // die Wolke quillt schnell auf und steht dann lange im Raum, statt immer weiter zu wachsen; je größer, desto
       // dünner (die Schwaden liegen additiv übereinander — groß UND dicht wäre eine helle Wand)
-      const gross = 1.2 + 10.5 * (1 - Math.exp(-st2.t / 3.2));
+      const gross = nebelBank ? 0.8 + 4.2 * (1 - Math.exp(-st2.t / 1.3)) : 1.2 + 10.5 * (1 - Math.exp(-st2.t / 3.2));
       st2.s.scale.setScalar(gross);
       // (bei 5,5 / gross und 0,9 wurde der Stoß in den ersten Sekunden bei viel Nebel zur weißen Wand)
-      st2.s.material.opacity = Math.min(1, st2.t * 5) * Math.min(1, (STOSS_S - st2.t) / STOSS_AUS_S) * 0.6 * Math.min(1, 2.6 / gross);
+      st2.s.material.opacity = Math.min(1, st2.t * 5) * Math.min(1, (leben - st2.t) / ausS) * 0.6 * Math.min(1, 2.6 / gross);
       st2.s.material.color.copy(schwadenMat.color).multiplyScalar(2.8);
     }
     for (const q of nebler) q.n.led.material.color.set(stossRest > 0 ? "#3dff6a" : "#ff2a2a");
@@ -1899,7 +2131,7 @@ export function baueTechnik({ root, hoch, low = false, halbX, halbZ, hoehe }) {
 
     extras.update(dt, time, time, spielt ? kick : 0, flugHoch, zugUnterwegs ? null : buehne.position.y, fxUnterwegs ? fxFahrt : null);
     // (in den Tunneln der Achterbahn nur bis knapp über die Köpfe — sonst stächen die Strahlen durch die Decke)
-    laserKaefig.update(dt, { spielt, takt, zeit: time }, spielt ? kick : 0.3, farbeA, farbeB, Math.min(1.5, z.rauch / 100 + 0.8 * nebelSchub), zugUnterwegs ? 3.6 : null);
+    laserKaefig.update(dt, { spielt, takt, zeit: time }, spielt ? kick : 0.3, farbeA, farbeB, Math.min(1.5, z.rauch / 100 + schubGewicht * nebelSchub), zugUnterwegs ? 3.6 : null);
 
     // LED-Wand: etwa zehnmal je Sekunde neu malen
     if (time >= wandAb || z.rev !== wandRev) {
@@ -1978,6 +2210,9 @@ export function baueTechnik({ root, hoch, low = false, halbX, halbZ, hoehe }) {
       stossRest = STOSS;
       stossTakt = 0;
       nebelSchub = 1;
+      // Nebelbank: von vorn anwachsen, wenn keine (mehr) da ist; sonst auffüllen und wieder halten
+      if (bankIst < 0.05) bankW = 0;
+      bankT = 0;
     } else if (art === "blitz") salveAb = zeit;
     else if (art === "feuer") feuerBis = zeit + 1.2;
     else if (art === "co2") co2Bis = zeit + 1.5;
@@ -2073,6 +2308,8 @@ export function baueTechnik({ root, hoch, low = false, halbX, halbZ, hoehe }) {
     },
     /** Titel und wer dran ist als Bild (der Bildschirm im Spaßraum zeigt es). */
     infoTex,
+    /** Titel und wer dran ist als Laufzeile (1024 × 112) — unten im Kamerabild auf der Festwiese. */
+    bandTex,
     /**
      * Kamera-Leinwand (../kamera.js): art/lage — welche Kamera gerade läuft und wo sie steht (jedes Bild neu, aus der
      * Serverzeit); bezug — die Gruppen, in deren Koordinaten lage rechnet; tafeln — die Flächen mit dem Kamerabild
@@ -2084,14 +2321,13 @@ export function baueTechnik({ root, hoch, low = false, halbX, halbZ, hoehe }) {
         return kamArtJetzt;
       },
       lage: kamLage,
+      /** Schild „DJ-KAMERA“ / „PUBLIKUM“ / „DROHNE“ als Bild (die Festwiese zeigt es mit). */
+      schild: schildKTex,
       bezug: { welt: gruppe, buehne, flaeche },
       tafeln: [kamWand, kamSchirm],
       bild(tex) {
         const an = !!tex;
-        if (an && kamMat.map !== tex) {
-          kamMat.map = tex;
-          kamMat.needsUpdate = true;
-        }
+        if (an) kamerabildAuf(kamMat, tex);
         if (an !== kamAn) {
           kamAn = an;
           wandAb = 0; // gleich neu malen (schwarzer Rahmen ums Feld)
@@ -2145,11 +2381,13 @@ export function baueTechnik({ root, hoch, low = false, halbX, halbZ, hoehe }) {
       return uvA;
     },
     /** Teile, die erst bei „Dach auf“ zu sehen sind (zum Vorab-Übersetzen). */
-    spaeter: [gelaender, buGelaender, ...laserKaefig.spaeter],
+    spaeter: [gelaender, buGelaender, ...laserKaefig.spaeter, ...(nebelBank ? [nebelBank.mesh] : []), ...(faecher ? [faecher.mesh] : [])],
     /** Was durch die Bildschirme des Illusionswürfels scheinen würde (durchsichtig, reicht von außen hinein): Wer drin steht, sieht es nicht (saalSzene sichtAus). */
-    wuerfelWeg: [laser, punkte, kugel, ...koepfe.map((k) => k.kegel), ...bodenNebel.map((b) => b.mesh), ...schwaden, ...stoesse.map((x) => x.s)],
+    wuerfelWeg: [laser, punkte, kugel, ...koepfe.map((k) => k.kegel), ...bodenNebel.map((b) => b.mesh), ...schwaden, ...stoesse.map((x) => x.s), ...(nebelBank ? [nebelBank.mesh] : []), ...(faecher ? [faecher.mesh] : [])],
     /** Die Gruppe mit der ganzen Technik (saal.js blendet für die Halle unter dem Keller alles andere aus). */
     gruppe,
+    /** Prüfstand: Aussehen der Nebelbank zum Abstimmen (Werte siehe nebelLook). */
+    _nebelLook: nebelLook,
     /** „Dach auf“: so hoch schwebt die Tanzfläche gerade (0 = am Boden). */
     get flugHoch() {
       return flugHoch;

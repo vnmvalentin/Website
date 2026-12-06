@@ -24,6 +24,15 @@ import { zeichneFigur } from './figurAnim';
 import { zeichneTeichLeben, zeichneAngelSzene } from './teichLeben';
 import { tuerLage, tuerMass, tuerPfad } from './hausTuer';
 import { partyTakt, tanzSchritt, zeichneFeuerwerk, zeichnePartyWelt } from './partyShow';
+import { PixelEffekte } from './pixelEffekte';
+import { zeichneDenkmal, denkmalFruchtPfad } from './denkmalBild';
+import { zeichneDorf, dorfLichter, zeichneLeuchtturmStrahl } from './dorfBild';
+import { zeichneWettermaschine, wettermaschineLichter } from './wettermaschineBild';
+
+/** Dorfgebäude (Backend world/dorf.js) in engine.areas — siehe GameContainer. */
+const DORF_KEYS = ["dorf_muehle", "dorf_gewaechshaus", "dorf_markthalle", "dorf_leuchtturm"];
+/** Alles im Dorf, das auf einem Fußpunkt steht: die vier Gebäude und die Wettermaschine (04.12.). */
+const DORF_OBJEKTE = [...DORF_KEYS, "wettermaschine"];
 
 // Schädlinge/Unkraut-Sprites (siehe _drawStoerer). Ein Zeichen = ein Pixel, "." leer.
 const KAEFER_MUSTER = [
@@ -449,6 +458,12 @@ export default class Renderer {
         this.frame = 0;
         this._weltCache = new Map(); // "sx_sy" -> { canvas, fertig }, siehe _weltStueck
         this._imageCache = new Map();
+        // Hof-Denkmal: ruhender Teil je Frucht und Stufe (engine/denkmalBild.js)
+        this._denkmalCache = new Map();
+        // Dorfgebäude: ruhender Teil je Gebäude (engine/dorfBild.js)
+        this._dorfCache = new Map();
+        this._dorfLichtCache = new Map();
+        this._nachtJetzt = 0;
         this._plantCache = new Map();
         this._atlasImage = null;
         this._atlasFrames = new Map();
@@ -521,6 +536,8 @@ export default class Renderer {
         // Leinwandgröße gebracht, damit sie tagsüber keinen Speicher belegt.
         this._nachtLayer = null;
         this._nachtLayerCtx = null;
+        // Effekte aus pixelfx: Level-Aufstieg, Platscher, Puff, Schmetterlinge, Vögel (engine/pixelEffekte.js)
+        this.pixelEffekte = new PixelEffekte();
         // Kein _loadAtlas() beim Start: Einen Atlas (garden-assets/atlas/) gibt es nicht und kein Werkzeug baut ihn.
         // Die Abfrage lief bei jedem Betreten ins Leere (404 in der Konsole). Alle Bilder kommen einzeln über
         // _imageCache. Wer einen Atlas baut, ruft _loadAtlas() hier wieder auf.
@@ -599,6 +616,7 @@ export default class Renderer {
         zeichneTeichLeben(ctx, layout, karte, this._teichLage(weather, nacht));
         this._drawWeatherGround(layout, player, weather);
         this._drawWegLaternen(layout, player, nacht);
+        this._nachtJetzt = Number(nacht) || 0;
 
         // Der Spieler wird in die Tiefensortierung des Grundstücks eingereiht, auf dem
         // er steht — damit läuft er hinter hohen Pflanzen vorbei statt immer davor.
@@ -616,7 +634,7 @@ export default class Renderer {
         // Die Schuppen der anderen kommen mit in die Tiefenliste: _collectPlotAreas
         // sortiert jeden Eintrag über seine Koordinaten dem richtigen Grundstück zu,
         // also landen sie automatisch beim jeweiligen Nachbarn.
-        this._plotAreas = [areas.shed, ...fremdeGebaeude]
+        this._plotAreas = [areas.shed, areas.denkmal, ...fremdeGebaeude]
             .filter((a) => a && a.aktiv !== false);
         // Referenz auf den EIGENEN Schuppen, getrennt von den fremden mit
         // gleicher Bauart ("shed") — sonst zeigte "Ei fertig" (siehe unten bei
@@ -641,6 +659,8 @@ export default class Renderer {
         if (!playerDrawn && !ohneSpieler) {
             this.drawPlayer(player, selectedTool, heldItem, localPlayerName, playerAppearance, playerBadge, "local", playerNameplate);
         }
+        // Wer hinter einem Dorfgebäude steht, verschwindet dahinter (die eigene Figur scheint durch)
+        this._drawDorfDavor(areas, ohneSpieler ? null : player, remotePlayers);
 
         // Käfer und Unkraut sitzen über den Pflanzen — man soll sie sehen und treffen.
         this._drawStoerer(state.stoerer, state.stoererSlot);
@@ -654,6 +674,11 @@ export default class Renderer {
         this._drawFeedback();
         this._drawFunken();
         this._drawVerkaufsBlasen();
+        {
+            const halbW = canvas.width / 2 / (zoom || 1), halbH = canvas.height / 2 / (zoom || 1);
+            this.pixelEffekte.zeichneLuft(ctx, karte, this._pixelLage(layout, weather, nacht, saison,
+                player.x - halbW, player.y - halbH, player.x + halbW, player.y + halbH));
+        }
         if (state.dekoVorschau) this._drawDekoVorschau(state.dekoVorschau);
         // Angel, Schnur und Schwimmer im Teich (ui/fenster/AngelFenster.jsx)
         if (state.angeln) zeichneAngelSzene(ctx, karte, state.angeln, player, this._frameNow);
@@ -679,6 +704,18 @@ export default class Renderer {
         // 1. ANPASSUNG: Player übergeben für Map-relativen Regen
         this._drawWeatherOverlay(weather, player, nacht);
         this._flushStandMarken();
+        // Strahl des Leuchtturms im Dorf: selbst Licht, also nach dem Schleier
+        if (this._nachtJetzt > 0.12) {
+            const turm = areas?.dorf_leuchtturm;
+            if (turm && this._dorfImBild(turm)) {
+                ctx.save();
+                ctx.translate(Math.round(canvas.width / 2), Math.round(canvas.height / 2));
+                ctx.scale(zoom, zoom);
+                ctx.translate(Math.round(-player.x), Math.round(-player.y));
+                zeichneLeuchtturmStrahl(ctx, turm.x, turm.fussY, turm.stufe, this._frameNow / 1000, Math.min(1, (this._nachtJetzt - 0.12) / 0.4));
+                ctx.restore();
+            }
+        }
         // Glühwürmchen sind selbst Licht — nach dem Schleier, wie die Laser.
         if (saison) {
             const scale = Math.max(0.15, Math.min(1, Number(this._renderProfile?.particleScale) || 1));
@@ -709,6 +746,22 @@ export default class Renderer {
         k.halbW = this.canvas.width / 2 / (zoom || 1) + 320;
         k.halbH = this.canvas.height / 2 / (zoom || 1) + 320;
         return k;
+    }
+
+    /** Was engine/pixelEffekte.js über Welt, Wetter und Tageszeit wissen muss (ein Objekt, je Bild neu befüllt). */
+    _pixelLage(layout, weather, nacht, saison, x0, y0, x1, y1, kern = null) {
+        const l = this._pixelLageBuf || (this._pixelLageBuf = { bereich: { x0: 0, y0: 0, x1: 0, y1: 0 } });
+        l.now = this._frameNow;
+        l.layout = layout;
+        l.wetter = weather?.type || "sun";
+        l.nacht = Number(nacht) || 0;
+        l.saison = saison;
+        l.einfach = Boolean(this._renderProfile?.simplifyPlantUi);
+        l.partikel = Math.max(0, Math.min(1, Number(this._renderProfile?.particleScale) || 1));
+        l.bereich.x0 = x0; l.bereich.y0 = y0; l.bereich.x1 = x1; l.bereich.y1 = y1;
+        // 2,5D: der Teil, der sicher im Bild liegt (welt3d.sichtGrenzen); in der Draufsicht ist bereich das Bild
+        l.kern = kern;
+        return l;
     }
 
     /** Was engine/teichLeben.js über Wetter und Tageszeit wissen muss. */
@@ -776,7 +829,7 @@ export default class Renderer {
         const { territoryWidth, territoryHeight, dirtOffsetX, baseDirtHeight, baseDirtWidth } = MAP_CONFIG;
         const T = TILE_SIZE;
 
-        this._plotAreas = [areas?.shed, ...fremdeGebaeude].filter((a) => a && a.aktiv !== false);
+        this._plotAreas = [areas?.shed, areas?.denkmal, ...fremdeGebaeude].filter((a) => a && a.aktiv !== false);
         this._ownShed = areas?.shed || null;
 
         const bucket = this._renderBucket;
@@ -810,6 +863,16 @@ export default class Renderer {
             e.baseY = area.y + (art.key === "questBoard" ? T : 105);
             e.cacheKey = art.key;
             bucket.push(e);
+        }
+        // Dorf-Ausbau: Gebäude stehen auf ihrem Fußpunkt (engine/dorfBild.js)
+        this._nachtJetzt = Number(nacht) || 0;
+        for (const key of DORF_OBJEKTE) {
+            const area = areas?.[key];
+            if (!area || !Number.isFinite(area.fussY)) continue;
+            const e = this._poolEntry();
+            e.kind = "area"; e.ref = area; e.x = area.x; e.baseY = area.fussY;
+            bucket.push(e);
+            this._dorfLichtDazu(area);
         }
         const ich = this._poolEntry();
         ich.kind = "player"; ich.x = player.x; ich.baseY = player.y + 20; ich.ghost = false;
@@ -922,6 +985,16 @@ export default class Renderer {
                     break;
                 case "area": {
                     if (!setze(e.x, e.baseY)) break;
+                    if (bauart(e.ref) === "denkmal") {
+                        durchsicht(e, 110, 200);
+                        this._drawDenkmal(e.ref);
+                        break;
+                    }
+                    if (bauart(e.ref) === "dorf" || bauart(e.ref) === "wettermaschine") {
+                        durchsicht(e, e.ref.breite || 192, e.ref._bild?.h || 200);
+                        this._zeichneDorfObjekt(e.ref);
+                        break;
+                    }
                     durchsicht(e, 192, 192);
                     const a = e.ref;
                     const ersatz = AREA_ERSATZ[bauart(a)] || AREA_ERSATZ.incubator;
@@ -984,6 +1057,8 @@ export default class Renderer {
             this._drawFunken();
             this._drawVerkaufsBlasen();
         }
+        ctx.globalAlpha = 1;
+        this.pixelEffekte.zeichneLuft(ctx, karte, this._pixelLage(layout, weather, nacht, saison, x0, y0, x1, y1, sicht.kern));
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.globalAlpha = 1;
         if (state.angeln) zeichneAngelSzene(ctx, karte, state.angeln, player, this._frameNow);
@@ -1038,6 +1113,16 @@ export default class Renderer {
                 ctx.fillRect(q.sx - rad, q.sy - rad, rad * 2, rad * 2);
             }
             ctx.restore();
+        }
+        // Strahl des Leuchtturms im Dorf — wie in der Draufsicht erst nach dem Abdunkeln.
+        // setze() stellt die Tiefe (Größe, Nebel) am Fußpunkt ein.
+        if ((Number(nacht) || 0) > 0.12) {
+            const turm = areas?.dorf_leuchtturm;
+            if (turm && Number.isFinite(turm.fussY) && setze(turm.x, turm.fussY)) {
+                zeichneLeuchtturmStrahl(ctx, turm.x, turm.fussY, turm.stufe, this._frameNow / 1000, Math.min(1, ((Number(nacht) || 0) - 0.12) / 0.4));
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                ctx.globalAlpha = 1;
+            }
         }
         // Lichtschein leuchtender Deko (Lampen, Feuerschale …). _collectDeco sammelt sie
         // auch hier in this._lichter, ausgewertet wurden sie aber nur in der Draufsicht
@@ -2445,6 +2530,8 @@ export default class Renderer {
                     this._drawPlant(entry.plant, entry.cellX, entry.cellY, entry.slotId, entry.cacheKey);
                 } else if (entry.kind === "deco") {
                     this._drawDecoItem(entry);
+                } else if (entry.kind === "area" && bauart(entry.ref) === "denkmal") {
+                    this._drawDenkmal(entry.ref);
                 } else if (entry.kind === "area") {
                     const a = entry.ref;
                     const ersatz = AREA_ERSATZ[bauart(a)] || AREA_ERSATZ.incubator;
@@ -2685,6 +2772,17 @@ export default class Renderer {
         if (status === "error") return base;          // Variante gibt es nicht
         if (!status) this._getImage(variant);         // Laden anstoßen
         return status === "ready" ? variant : base;
+    }
+
+    /**
+     * Hof-Denkmal (Backend core/denkmal.js) auf seinem Fußpunkt. `area.denkmal` =
+     * { stufe, frucht } — beim eigenen aus GameContainer, bei Nachbarn aus der Momentaufnahme.
+     */
+    _drawDenkmal(area) {
+        const d = area?.denkmal;
+        if (!d || !(d.stufe > 0) || !Number.isFinite(area.fussY)) return;
+        const img = this._getImage(denkmalFruchtPfad(d.frucht));
+        zeichneDenkmal(this.ctx, area.x, area.fussY, d.stufe, d.frucht, img, this._frameNow / 1000, this._denkmalCache);
     }
 
     _drawDecoItem(entry) {
@@ -4373,6 +4471,107 @@ export default class Renderer {
         // alle im selben Schuppen — readyEggsCount reicht durch, damit der Marker
         // weiß, ob über dem Dach ein "Ei fertig"-Schild schweben soll.
         if (!plotAreas.includes(areas.shed)) this._drawAreaBuilding(areas.shed, "#a16207", "🧰", "Schuppen", readyEggsCount);
+        // Dorf-Ausbau (04.12.): Mühle, Gewächshaus, Markthalle, Leuchtturm
+        for (const key of DORF_OBJEKTE) {
+            const a = areas[key];
+            if (!a || !this._dorfImBild(a)) continue;
+            this._zeichneDorfObjekt(a);
+            this._dorfLichtDazu(a);
+        }
+    }
+
+    /** Gebäude oder Wettermaschine, je nach Art. */
+    _zeichneDorfObjekt(area) {
+        if (area.type === "wettermaschine") this._drawWettermaschine(area);
+        else this._drawDorf(area);
+    }
+
+    /**
+     * Wettermaschine (engine/wettermaschineBild.js). `area.wetter` = laufende Bestellung, gesetzt
+     * von GameContainer; abgelaufen ist sie, sobald wetterBis vorbei ist.
+     */
+    _drawWettermaschine(area) {
+        const wetter = area.wetter && (Number(area.wetterBis) || 0) > Date.now() ? area.wetter : null;
+        const b = zeichneWettermaschine(
+            this.ctx, area.x, area.fussY, wetter, this._frameNow / 1000, this._nachtJetzt, this._dorfCache,
+        );
+        if (b) {
+            const ziel = area._bild || (area._bild = { x: 0, y: 0, w: 0, h: 0 });
+            ziel.x = b.x; ziel.y = b.y; ziel.w = b.w; ziel.h = b.h;
+            ziel.koerperY = b.koerperY;
+        }
+    }
+
+    /** Liegt das Dorfgebäude (samt Bild über dem Fußpunkt) ungefähr im sichtbaren Ausschnitt? */
+    _dorfImBild(a) {
+        if (!Number.isFinite(a?.fussY)) return false;
+        const k = this._eigeneFigur;
+        if (!k) return true;
+        const zoom = this._zoom || 1;
+        const halbW = this.canvas.width / 2 / zoom;
+        const halbH = this.canvas.height / 2 / zoom;
+        return Math.abs(a.x - k.x) < halbW + 320 && a.fussY > k.y - halbH - 40 && a.fussY - 480 < k.y + halbH;
+    }
+
+    /**
+     * Ein Dorfgebäude (engine/dorfBild.js) auf seinem Fußpunkt. `area.stufe` und
+     * `area.fortschritt` kommen vom Server (GameContainer, dorfStand). Merkt sich die
+     * Bildfläche für den Pfeil über dem Ziel (_zielSpitze) und die Durchsicht.
+     */
+    _drawDorf(area) {
+        const b = zeichneDorf(
+            this.ctx, area.gebaeude, area.x, area.fussY, area.stufe, area.fortschritt,
+            this._frameNow / 1000, this._nachtJetzt, this._dorfCache,
+        );
+        if (b) {
+            const ziel = area._bild || (area._bild = { x: 0, y: 0, w: 0, h: 0 });
+            ziel.x = b.x; ziel.y = b.y; ziel.w = b.w; ziel.h = b.h;
+        }
+    }
+
+    /** Nachts leuchten Fenster, Glas und die Lampe des Leuchtturms über der Dunkelheit. */
+    _dorfLichtDazu(area) {
+        if (this._nachtJetzt <= 0.12) return;
+        const maschine = area.type === "wettermaschine";
+        const wetter = maschine && area.wetter && (Number(area.wetterBis) || 0) > Date.now() ? area.wetter : null;
+        const schluessel = maschine ? `wm|${wetter || "-"}` : `${area.gebaeude}|${area.stufe}`;
+        let liste = this._dorfLichtCache.get(schluessel);
+        if (!liste) {
+            liste = (maschine ? wettermaschineLichter(wetter) : dorfLichter(area.gebaeude, area.stufe)).map((l) => ({
+                dx: l.dx, dy: l.dy,
+                licht: { radius: l.radius, farbe: [255, 222, 140], hoehe: -l.dy, flackern: 0.02 },
+            }));
+            this._dorfLichtCache.set(schluessel, liste);
+        }
+        for (const l of liste) this._lichter.push({ x: area.x + l.dx, y: area.fussY + l.dy, licht: l.licht });
+    }
+
+    /**
+     * Draufsicht: Dorfgebäude werden vor den Spielern gezeichnet (drawHubAreas). Steht
+     * jemand dahinter, kommt das Gebäude noch einmal obenauf — bei der eigenen Figur halb
+     * durchsichtig, damit man sieht, wo man läuft.
+     */
+    _drawDorfDavor(areas, ich, remotePlayers) {
+        if (!areas) return;
+        const { ctx } = this;
+        for (const key of DORF_OBJEKTE) {
+            const a = areas[key];
+            const b = a?._bild;
+            if (!b || !Number.isFinite(a.fussY) || !this._dorfImBild(a)) continue;
+            // Füße (Figurmitte + 20) hinter der Vorderkante und im gezeichneten Bild. Gebäude laufen oben
+            // spitz zu (30 px Rand), die Wettermaschine endet oben im breiten Trichter (Oberkante koerperY,
+            // ohne die Wolken darüber).
+            const oben = Number.isFinite(b.koerperY) ? b.koerperY + 6 : b.y + 30;
+            const dahinter = (p) => p && p.x > b.x + 12 && p.x < b.x + b.w - 12 && p.y + 20 < a.fussY - 6 && p.y + 20 > oben;
+            let fremd = false;
+            if (remotePlayers) for (const r of remotePlayers) if (dahinter(r)) { fremd = true; break; }
+            const selbst = dahinter(ich);
+            if (!selbst && !fremd) continue;
+            ctx.save();
+            if (selbst) ctx.globalAlpha = 0.5;
+            this._zeichneDorfObjekt(a);
+            ctx.restore();
+        }
     }
 
     _drawAreaBuilding(area, color, icon, label, readyEggsCount = 0) {

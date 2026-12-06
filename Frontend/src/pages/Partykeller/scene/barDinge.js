@@ -4,6 +4,7 @@
 // Maße der Figur-Teile in Einheiten des Blobs (Kopf: Kugel mit Radius 0,43, das Gesicht zeigt nach +z).
 import * as THREE from "three";
 import { GETRAENKE } from "../bar.js";
+import { DEKO, REZEPTE, rezeptFarbe } from "../schicht.js";
 
 // ── Glas ────────────────────────────────────────────────────────────────────────────────────────────────────────
 const GLAS_MAT = () => new THREE.MeshStandardMaterial({ color: "#dff2ff", roughness: 0.15, transparent: true, opacity: 0.32, depthWrite: false });
@@ -91,13 +92,57 @@ function fuellung(rOben, rUnten, h, seg) {
 }
 
 /**
- * Ein Glas für die Hand (art: jedes aus bar.js GETRAENKE). → { group, setze(anteil), leuchte?(zeit, takt) }
- * — anteil 0…1 ist der Füllstand; leuchte beim Hausdrink und bei allem, was dampft (jedes Bild). Der Nullpunkt liegt dort, wo die Hand greift.
+ * Welche Cocktail-Sorte ein Glas zeigt (Barkeeper-Schicht, Runde 78: pk:glas sorte = Rezept aus ../schicht.js). Nur
+ * bekannte Cocktails, sonst null — die Szene vergleicht damit, ob das Glas in der Hand neu gebaut werden muss.
  */
-export function baueGlas(art) {
+export const glasSorte = (art, sorte) => (art === "cocktail" && typeof sorte === "string" && Object.hasOwn(REZEPTE, sorte) && REZEPTE[sorte].art === "cocktail" ? sorte : null);
+
+/** Deko am Glasrand (Barkeeper-Schicht): kleine Stücke in der Farbe aus ../schicht.js DEKO. */
+function dekoAmRand(group, deko, rand, oben) {
+  const mat = (id) => new THREE.MeshStandardMaterial({ color: DEKO[id].farbe, roughness: 0.6 });
+  for (const id of deko) {
+    if (id === "minzzweig") {
+      // zwei Blätter, die über den Rand ragen
+      const m = mat(id);
+      [[0.3, 0.012, 0.4], [-0.5, -0.008, -0.9]].forEach(([w, dy, dreh]) => {
+        const blatt = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 6), m);
+        blatt.scale.set(1, 0.32, 0.55);
+        blatt.position.set(Math.cos(w) * rand * 0.55, oben + 0.02 + dy, Math.sin(w) * rand * 0.55);
+        blatt.rotation.set(0.5, dreh, 0.6);
+        group.add(blatt);
+      });
+    } else if (id === "orange") {
+      // Scheibe, die auf dem Rand steckt (halb außen, halb innen)
+      const scheibe = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.012, 16), mat(id));
+      scheibe.rotation.x = Math.PI / 2;
+      scheibe.position.set(rand - 0.004, oben - 0.012, 0);
+      group.add(scheibe);
+    } else if (id === "kirsche") {
+      const kirsche = new THREE.Mesh(new THREE.SphereGeometry(0.021, 10, 8), mat(id));
+      kirsche.position.set(-rand * 0.98, oben + 0.004, 0.01);
+      group.add(kirsche);
+    } else if (id === "ananasstueck") {
+      const stueck = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.04, 0.022), mat(id));
+      stueck.position.set(-rand + 0.012, oben - 0.006, 0);
+      stueck.rotation.z = 0.5;
+      group.add(stueck);
+    }
+    // (Schirmchen: hat der Kelch ohnehin; Kaffeebohnen schwimmen im Glas — siehe baueGlas)
+  }
+}
+
+/**
+ * Ein Glas für die Hand (art: jedes aus bar.js GETRAENKE). → { group, art, sorte, setze(anteil), leuchte?(zeit, takt) }
+ * — anteil 0…1 ist der Füllstand; leuchte beim Hausdrink und bei allem, was dampft (jedes Bild). Der Nullpunkt liegt dort, wo die Hand greift.
+ * sorte (nur beim Cocktail, Barkeeper-Schicht Runde 78): das Rezept aus ../schicht.js — Farbe aus den Zutaten, Glas
+ * wie im Rezept (Longdrink, Schale, sonst der Kelch mit Schirmchen), Eis und Deko.
+ */
+export function baueGlas(art, sorte = null) {
   const g = GETRAENKE[art] || GETRAENKE.bier;
+  const s = glasSorte(art, sorte);
+  const rezept = s ? REZEPTE[s] : null;
   const group = new THREE.Group();
-  const saft = new THREE.MeshStandardMaterial({ color: g.farbe, roughness: 0.35 });
+  const saft = new THREE.MeshStandardMaterial({ color: s ? rezeptFarbe(s) : g.farbe, roughness: 0.35 });
   let inhalt;
   let fuell;
   let schaum = null;
@@ -105,7 +150,57 @@ export function baueGlas(art) {
   let leuchte = null;
   let schwimmer = null; // was auf der Oberfläche treibt (Eisbrocken)
   let dampf = null; // heiße Getränke: Schwaden über dem Rand (läuft über `leuchte`, jedes Bild)
-  if (art === "cocktail") {
+  if (rezept?.glas === "longdrink") {
+    // Longdrink (Mojito, Tequila Sunrise, Cuba Libre, Blue Lagoon): hohes gerades Glas mit Halm, Eis obenauf
+    hoch = 0.21;
+    const glas = new THREE.Mesh(vomBoden(0.064, 0.058, 0.27, 16), GLAS_MAT());
+    fuell = fuellung(0.057, 0.052, hoch, 16);
+    inhalt = new THREE.Mesh(fuell.geo, saft);
+    inhalt.position.y = 0.012;
+    const halm = new THREE.Mesh(vomBoden(0.0065, 0.0065, 0.33, 6), new THREE.MeshStandardMaterial({ color: "#f4f1ea", roughness: 0.6 }));
+    halm.position.set(-0.022, 0.03, 0.012);
+    halm.rotation.z = 0.17;
+    group.add(glas, inhalt, halm);
+    if (rezept.eis === "wuerfel") {
+      const eis = EIS_MAT();
+      schwimmer = [[-0.018, 0.012, 0.5], [0.022, -0.016, 1.2]].map(([x, z, dreh]) => {
+        const w = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.04, 0.042), eis);
+        w.position.set(x, 0, z);
+        w.rotation.set(0.3, dreh, 0.2);
+        return w;
+      });
+    } else if (rezept.eis === "crushed") {
+      // gestoßenes Eis: eine unruhige helle Schicht obenauf
+      const brei = new THREE.Mesh(new THREE.DodecahedronGeometry(0.05, 0), EIS_MAT());
+      brei.scale.set(1, 0.38, 1);
+      schwimmer = [brei];
+    }
+    if (schwimmer) group.add(...schwimmer);
+    dekoAmRand(group, rezept.deko, 0.064, 0.282);
+    group.position.set(0, 0.06, 0.04);
+  } else if (rezept?.glas === "schale") {
+    // Cocktailschale (Espresso Martini): flache Schale auf dem Stiel, obenauf Crema mit drei Kaffeebohnen
+    hoch = 0.055;
+    const glasM = GLAS_MAT();
+    const stiel = new THREE.Mesh(vomBoden(0.011, 0.011, 0.1, 8), glasM);
+    const fuss = new THREE.Mesh(vomBoden(0.055, 0.06, 0.012, 14), glasM);
+    const schale = new THREE.Mesh(vomBoden(0.108, 0.03, 0.07, 18), glasM);
+    schale.position.y = 0.1;
+    fuell = fuellung(0.096, 0.03, hoch, 18);
+    inhalt = new THREE.Mesh(fuell.geo, saft);
+    inhalt.position.y = 0.104;
+    schaum = new THREE.Mesh(vomBoden(0.096, 0.095, 0.01, 18), new THREE.MeshStandardMaterial({ color: "#b98d61", roughness: 0.9 }));
+    const bohne = new THREE.MeshStandardMaterial({ color: DEKO.bohnen.farbe, roughness: 0.5 });
+    schwimmer = [[-0.022, 0.006], [0.018, 0.016], [0.006, -0.02]].map(([x, z], i) => {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), bohne);
+      b.scale.set(1, 0.7, 1.45);
+      b.position.set(x, 0, z);
+      b.rotation.y = i * 1.3;
+      return b;
+    });
+    group.add(fuss, stiel, schale, inhalt, schaum, ...schwimmer);
+    group.position.set(0, 0.02, 0.04);
+  } else if (art === "cocktail") {
     // Kelch auf einem Stiel, darin ein Schirmchen
     hoch = 0.13;
     const stiel = new THREE.Mesh(vomBoden(0.012, 0.012, 0.11, 8), GLAS_MAT());
@@ -122,6 +217,7 @@ export function baueGlas(art) {
     schirm.position.set(0.118, 0.33, 0);
     schirm.rotation.z = -0.35;
     group.add(fuss, stiel, kelch, inhalt, stock, schirm);
+    if (rezept) dekoAmRand(group, rezept.deko, 0.115, 0.26); // (Piña Colada: dazu das Ananasstück am Rand)
     group.position.set(0, 0.02, 0.04);
   } else if (art === "trichter") {
     // Trichter mit Schlauch: Die Hand greift am Hals; beim Trinken hält man ihn über den Kopf, der Schlauch reicht
@@ -299,6 +395,7 @@ export function baueGlas(art) {
   return {
     group,
     art,
+    sorte: s,
     setze(anteil) {
       const a = Math.max(0, Math.min(1, anteil));
       inhalt.visible = a > 0.02;

@@ -266,13 +266,16 @@ export function drawObstacle(c, o, biomeId) {
 // ── Kisten, Schreine, Teleporter ─────────────────────────────────────────
 const SHRINE_GEM = { luckShrine: "#86d05f", combatShrine: "#d9473a", healShrine: "#5ec8ff", fateShrine: "#f5cf4a", curseShrine: "#a07bff", diceShrine: "#ffffff" };
 
-export function drawInteractable(c, o, time) {
+// auf: Kiste beim Öffnen (render/kisteAuf.js) — rüttelt erst geschlossen, springt dann gestreckt auf und verblasst
+export function drawInteractable(c, o, time, auf = null) {
   c.save(); c.translate(o.x, o.y);
-  if (o.used) c.globalAlpha *= 0.4;
+  if (o.used && !auf?.zu) c.globalAlpha *= auf ? 0.7 : 0.4;
   ell(c, 0, 14, 32, 9, "rgba(0,0,0,0.25)");
   if (o.type === "chest" || o.type === "bigChest" || o.type === "equipChest") {
     const s = o.type === "bigChest" ? 1.35 : 1;
     const band = o.type === "bigChest" ? "#86d05f" : o.type === "equipChest" ? "#f0a33c" : "#f5cf4a";
+    // um die Bodenkante drehen und strecken, damit die Kiste nicht im Boden versinkt
+    if (auf) { c.translate(0, 12 - auf.hub * 38); c.rotate(auf.dreh); c.scale(auf.quer, auf.streck); c.translate(0, -12); }
     c.scale(s, s);
     twoTone(c, (c) => c.roundRect(-26, -26, 52, 38, 7), "#8a5a3a", "#6b4428", -4);
     rrect(c, -26, -14, 52, 7, 2, band);

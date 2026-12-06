@@ -13,7 +13,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Box, Check, Lock, Rotate3d, SlidersHorizontal, Blinds, Tornado, Droplets, Orbit, MessageSquarePlus, ArrowDownToLine, ArrowUpFromLine, ArrowUpToLine, Circle, Cloud, Disc3, PartyPopper, Plane, Sparkle, Sun, Waves, FastForward, Flame, Folder, GripVertical, Lightbulb, ListMusic, ListPlus, ListVideo, Loader2, Minus, Music2, Pause, Pencil, Play, Plus, Rewind, Search, Shuffle, SkipForward, Sparkles, Square, Star, TrainFront, Trash2, Wind, X, Zap } from "lucide-react";
 import { STIMMUNGEN, STROBO_NAMEN } from "../scene/technik.js";
-import { ladeDrops, ladeEigenFarben, ladeFavoriten, ladeTakte, merkeDropzeit, setzeOrdner, setzeTempo, speichereEigenFarben, speichereFavoriten } from "../prefs.js";
+import { ladeDrops, ladeEigenFarben, ladeFavoriten, ladeTakte, merkeDropzeit, merkePultLook, setzeOrdner, setzeTempo, speichereEigenFarben, speichereFavoriten } from "../prefs.js";
+
 import { FAVORITEN_FREI, FAVORITEN_MAX, ORDNER_FREI, ORDNER_VIP, ORDNER_NAME_MAX, favoritFrei, leseDropzeit, ordnerFrei, ordnerName, zeigeDropzeit } from "../kontoStand.js";
 import { holePlaylist, playlistId } from "../youtube.js";
 import { leseFehlerText, vieleText } from "../listeText.js";
@@ -27,6 +28,14 @@ import VipBand from "./VipBand.jsx";
 import TabletGeraet from "./TabletGeraet.jsx";
 import { KAMERAS } from "../kamera.js";
 import { useKonto } from "../../../utils/konto.js";
+
+/** Pult-Looks (Reihenfolge wie prefs.js PULT_LOOKS): Name im Tablet und Farbmuster der Kachel (wie scene/technik.js PULT_STOFF). */
+const PULT_LOOK_NAMEN = [
+  ["standard", "Standard", "linear-gradient(90deg, #17171c 55%, #3a3b44 55%)"],
+  ["gold", "Gold", "linear-gradient(90deg, #a87a22, #ffe39a 50%, #c9962e)"],
+  ["holz", "Holz", "repeating-linear-gradient(90deg, #7a5232 0 9px, #b27f52 9px 15px, #94653d 15px 22px)"],
+  ["neon", "Neon", "linear-gradient(90deg, #0b0b10 25%, #ff3f9e 25% 50%, #19d3c5 50% 75%, #0b0b10 75%)"],
+];
 
 // welche App beim Weglegen offen war (nur diese Sitzung; fehlt der Eintrag: Startbildschirm, "home" auch)
 const MERK = "partykeller.tablet.pult";
@@ -382,6 +391,14 @@ export default function PartyPult({ party, ich = null, vip = false, onEvent, ist
     const t = setTimeout(() => setVipText(""), 6000);
     return () => clearTimeout(t);
   }, [vipText]);
+  // Playlist leeren (Runde 76): erst fragt der Knopf „Wirklich alle?“, der zweite Klick leert; nach 4 s ohne Klick
+  // steht wieder „Leeren“ da (ein Fehlklick löscht so nie die ganze Liste)
+  const [leerSicher, setLeerSicher] = useState(false);
+  useEffect(() => {
+    if (!leerSicher) return undefined;
+    const t = setTimeout(() => setLeerSicher(false), 4000);
+    return () => clearTimeout(t);
+  }, [leerSicher]);
   const favorit = (id, titel) => {
     if (!istFavorit(id) && !favoritFrei(favoriten.length, vip)) {
       setGrenze(vip ? `Deine ${FAVORITEN_MAX} Favoriten sind voll — nimm erst einen heraus.` : `Ohne VIP-Pass merkst du dir ${FAVORITEN_FREI} Favoriten — mit Pass sind es ${FAVORITEN_MAX} (Menü, Reiter „VIP“).`);
@@ -510,7 +527,7 @@ export default function PartyPult({ party, ich = null, vip = false, onEvent, ist
     { id: "dach", name: "Dach auf", Icon: ArrowUpFromLine, farbe: "#ffb347", auf: "#1a1206", text: "Tanzfläche und Pult heben ab", sperre: brauchtMusik || (party.flugNr === v.nr ? "beim nächsten Lied wieder" : null), los: () => senden({ art: "flug" }) },
     { id: "abfahrt", name: "Abfahrt", Icon: ArrowDownToLine, farbe: "#6d4bff", auf: "#fff", vip: true, text: "hinunter in den Keller", los: () => onEvent?.("abfahrt") },
     { id: "bahn", name: "Achterbahn", Icon: TrainFront, farbe: "#19d3c5", auf: "#062320", vip: true, text: "als Zug durch die Stadt", los: () => onEvent?.("achterbahn") },
-    { id: "wuerfel", name: "Illusionswürfel", Icon: Box, farbe: "#ff3f9e", auf: "#14060d", text: "Welten um Tanzfläche und Pult", los: () => onEvent?.("wuerfel") },
+    { id: "wuerfel", vip: true, name: "Illusionswürfel", Icon: Box, farbe: "#ff3f9e", auf: "#14060d", text: "Welten um Tanzfläche und Pult", los: () => onEvent?.("wuerfel") },
     { id: "kippen", name: "Kippboden", Icon: Rotate3d, farbe: "#9be564", auf: "#0f1f05", vip: true, text: "die Tanzfläche kippt", los: () => onEvent?.("kippen") },
     { id: "tornado", name: "Tornado", Icon: Tornado, farbe: "#c9cedb", auf: "#12141a", vip: true, text: "wirbelt alle hoch", los: () => onEvent?.("tornado") },
     { id: "flut", name: "Flut", Icon: Droplets, farbe: "#3d8bff", auf: "#fff", vip: true, text: "der Saal läuft voll Wasser", los: () => onEvent?.("flut") },
@@ -645,6 +662,45 @@ export default function PartyPult({ party, ich = null, vip = false, onEvent, ist
             </button>
           )}
         </>
+      }
+      unten={
+        // Pult-Look (seit 3.12.2026, VIP): Gold, Holz oder Neon — alle sehen es, solange man auflegt; die Wahl merkt
+        // sich der Browser und schickt sie beim nächsten Auflegen von selbst (Keller.jsx). Runde 76 (Nutzer: „die Farben
+        // vom DJ-Pult als extra App oder direkt als Buttons im DJ-Tablet hinpacken, da ist eh viel Platz“): direkt auf
+        // dem Startbildschirm unter den Apps statt versteckt in „Licht“. Nur wer auflegt, sieht sie.
+        istDj && (
+          <>
+            <span className="pk-t-label" title="Wie dein Pult aussieht, solange du auflegst. Alle im Saal sehen es.">
+              Pult-Look
+            </span>
+            <div className="pk-t-farben vier" role="group" aria-label="Aussehen des Pults">
+              {PULT_LOOK_NAMEN.map(([look, name, muster]) => {
+                const zu = look !== "standard" && !vip;
+                return (
+                  <button
+                    key={look}
+                    type="button"
+                    className={zu ? "pk-vipzu" : ""}
+                    aria-pressed={(party.pultLook || "standard") === look}
+                    aria-disabled={zu || undefined}
+                    title={zu ? "Mit VIP-Pass" : undefined}
+                    onClick={() => {
+                      if (zu) return vipHinweis("Pult-Looks");
+                      merkePultLook(look);
+                      senden({ art: "pultlook", look });
+                    }}
+                  >
+                    <i style={{ background: muster }} />
+                    <span>{name}</span>
+                    {look !== "standard" && <VipBand zu={zu} klein />}
+                  </button>
+                );
+              })}
+            </div>
+            {/* (der VIP-Hinweis steht sonst nur in einer offenen App — hier auf dem Startbildschirm direkt darunter) */}
+            {vipText && <p className="pk-t-leer pk-t-vipzeile" role="status">{vipText}</p>}
+          </>
+        )
       }
       dockRechts={
         istDj && (
@@ -831,6 +887,22 @@ export default function PartyPult({ party, ich = null, vip = false, onEvent, ist
                     {istDj && party.wuensche.filter((x) => !x.wunsch).length > 1 && (
                       <button type="button" className="pk-t-btn pk-t-schmal" onClick={() => senden({ art: "mischen" })} title="Deine Lieder in zufällige Reihenfolge bringen — Wünsche der Gäste bleiben an ihrem Platz">
                         <Shuffle size={14} /><span>Mischen</span>
+                      </button>
+                    )}
+                    {/* Runde 76 (Nutzer: „als aktiver DJ die komplette Queue leeren können“): alles auf einmal, auch
+                        Wünsche der Gäste; das laufende Lied spielt weiter */}
+                    {istDj && party.wuensche.length > 0 && (
+                      <button
+                        type="button"
+                        className={`pk-t-btn pk-t-schmal${leerSicher ? " pk-t-warnknopf" : ""}`}
+                        onClick={() => {
+                          if (!leerSicher) return setLeerSicher(true);
+                          setLeerSicher(false);
+                          senden({ art: "leeren" });
+                        }}
+                        title="Die ganze Playlist leeren, auch die Wünsche der Gäste. Das laufende Lied spielt weiter."
+                      >
+                        <Trash2 size={14} /><span>{leerSicher ? `Wirklich alle ${party.wuensche.length}?` : "Leeren"}</span>
                       </button>
                     )}
                   </div>
@@ -1188,8 +1260,8 @@ export default function PartyPult({ party, ich = null, vip = false, onEvent, ist
                       ))}
                     </div>
                   </div>
-                  {/* (seit 30.11.2026: Wer „Bewegung reduzieren“ im System hat, startet gedämpft — dann pulst es bei ihm nur
-                      farbig, und am Tablet sah es aus, als wäre das Blitzlicht kaputt) */}
+                  {/* (wer im Menü „Blitzlicht dämpfen“ gewählt hat, sieht nur einen farbigen Puls — ohne diesen Hinweis sah
+                      es am Tablet aus, als wäre das Blitzlicht kaputt; Nutzer 30.11.2026) */}
                   {blitzGedaempft && (
                     <p className="pk-t-hinweis">
                       Bei dir gedämpft: farbiger Puls statt Blitzen.{" "}
@@ -1219,6 +1291,7 @@ export default function PartyPult({ party, ich = null, vip = false, onEvent, ist
                     </div>
                   </div>
                 </section>
+                {/* (der Pult-Look steht seit Runde 76 direkt auf dem Startbildschirm des Tablets — siehe `unten` oben) */}
               </>
             )}
 

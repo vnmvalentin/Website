@@ -257,7 +257,7 @@
 .pk-t-punkte i.an { background: var(--t-akzent); }
 .pk-t-punkte i:first-child.an { background: #fff; }
 .pk-t-koerper { display: grid; grid-template-columns: 168px 1fr; min-height: 0; }
-.pk-t-nav { display: flex; flex-direction: column; gap: 4px; padding: 10px 8px; border-right: 1px solid var(--t-linie); background: #0e0e13; }
+.pk-t-nav { display: flex; flex-direction: column; gap: 4px; padding: 10px 8px; border-right: 1px solid var(--t-linie); background: #0e0e13; overflow-y: auto; } /* (rollt, wenn das Tablet niedriger ist als die Liste — Handy quer, Handy-Durchgang Runde 85) */
 .pk-t-nav > button { position: relative; display: flex; align-items: center; gap: 9px; padding: 10px; border-radius: 10px; font-weight: 700; font-size: 14px; color: var(--t-dim); text-align: left; }
 .pk-t-nav > button svg { flex: none; }
 .pk-t-nav > button:hover { background: var(--t-fl); color: var(--t-text); }
@@ -273,6 +273,8 @@
 .pk-t-btn.an, .pk-t-haupt { background: var(--t-akzent); border-color: var(--t-akzent); color: var(--t-auf-akzent) !important; }
 .pk-t-btn.an:hover:not(:disabled), .pk-t-haupt:hover:not(:disabled) { background: #ff62b0; }
 .pk-t-schmal { padding: 6px 10px; font-size: 12.5px; }
+/* Runde 76: „Leeren“ der Playlist fragt einmal nach — so lange steht der Knopf rot da */
+.pk-t-btn.pk-t-warnknopf { background: #c73a3a; color: #fff; }
 .pk-t-gross { padding: 13px 20px; font-size: 16px; justify-self: start; }
 .pk-t-rund { display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 50%; background: var(--t-fl2); color: var(--t-dim) !important; transition: background-color 120ms, color 120ms; }
 .pk-t-rund:hover:not(:disabled) { background: var(--t-fl3); color: var(--t-text) !important; }
@@ -361,6 +363,7 @@
 .pk-t-regler output { font-variant-numeric: tabular-nums; color: var(--t-dim); font-size: 13px; }
 .pk-t-regler input { grid-column: 1 / -1; width: 100%; accent-color: var(--t-akzent); }
 .pk-t-farben { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.pk-t-farben.vier { grid-template-columns: repeat(4, 1fr); } /* Pult-Looks (Runde 69) */
 .pk-t-farben > button { display: grid; gap: 6px; padding: 7px; border-radius: 10px; background: var(--t-fl); border: 2px solid transparent; font-weight: 700; font-size: 12.5px; color: var(--t-dim); text-align: left; }
 .pk-t-farben > button:hover { color: var(--t-text); background: var(--t-fl2); }
 .pk-t-farben > button[aria-pressed="true"] { border-color: var(--t-text); color: var(--t-text); }
@@ -554,8 +557,8 @@
 /* (die Hülle des Rads ist 0 breit — ohne feste Breite schrumpfte der Umschalter auf nichts und verlor seinen Grund) */
 .pk-tanz-satz { position: absolute; left: 0; top: -292px; transform: translateX(-50%); flex-wrap: nowrap; width: max-content; max-width: none; pointer-events: auto; }
 /* am Handy passen 16 Felder nicht in einen Kreis: zwei Spalten in einem Kasten */
-.pk-tanz-kasten { display: grid; gap: 10px; justify-items: center; padding: 12px; border-radius: 12px; background: rgb(22 17 19 / 0.94); border: 1px solid var(--sa-line-2); }
-.pk-tanz-kasten .pk-tanz-satz { position: static; transform: none; }
+.pk-tanz-kasten { display: grid; gap: 10px; justify-items: center; padding: 12px; border-radius: 12px; background: rgb(22 17 19 / 0.94); border: 1px solid var(--sa-line-2); max-height: calc(100% - 12px); overflow-y: auto; overscroll-behavior: contain; } /* (rollt am Handy quer — Handy-Durchgang Runde 85) */
+.pk-tanz-kasten .pk-tanz-satz { position: static; transform: none; flex-wrap: wrap; width: auto; max-width: 100%; } /* (Handy-Durchgang Runde 85: ragte im Hochformat rechts hinaus) */
 /* Partykeller: Karte an der Bar, Knöpfe fürs Handy, Schleier beim Schlafen */
 .pk-bar-karte { min-width: min(92vw, 430px); }
 /* Fotobox: Zähler über dem Bild, während die vier Aufnahmen laufen; danach der Streifen */
@@ -757,6 +760,12 @@
 .pk-m-mehr[open] summary svg { transform: rotate(90deg); }
 .pk-m-mehr summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 6px; }
 .pk-m-mehr-inhalt { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
+/* zum Aufklappen innerhalb einer Karte (Partykeller Runde 80: „Einzelne Geräusche“ unter Ton) — die Überschrift sieht
+   aus wie die der anderen Karten, nur mit Pfeil davor */
+.pk-m-mehr.pk-m-klapp { border-top: 0; padding-top: 0; display: grid; gap: 9px; }
+.pk-m-mehr.pk-m-klapp summary { padding: 0; }
+.pk-m-karten > section > .pk-m-klapp > summary > .pk-t-label { font-size: 13px; letter-spacing: 0.08em; color: var(--kante, var(--t-text)); }
+.pk-m-karten > section > .pk-m-klapp > summary > svg { color: var(--kante, var(--t-text)); }
 .pk-m-taste { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 12px; border-radius: 10px; background: var(--t-fl); }
 .pk-m-taste > span { display: grid; gap: 2px; min-width: 0; }
 .pk-m-taste b { font-weight: 700; font-size: 14px; }
@@ -781,7 +790,6 @@
   -webkit-background-clip: text; background-clip: text; color: transparent; animation: pk-name-regen 5s linear infinite;
 }
 @keyframes pk-name-regen { to { background-position: 200% 0; } }
-@media (prefers-reduced-motion: reduce) { .sa-name.pk-name-regenbogen > span:not(.sa-chip) { animation: none; } }
 .pk-kater .pk-blase { filter: blur(0.8px); }
 .pk-doppelt { position: absolute; left: 0; top: 0; pointer-events: none; }
 .pk-faden-zwei { display: inline-flex; align-items: center; gap: 5px; }

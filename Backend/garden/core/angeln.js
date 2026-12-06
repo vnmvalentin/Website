@@ -31,6 +31,7 @@ const { gibXp } = require("./skills");
 const { findePet, petId, sattBisVon } = require("./pets");
 const { werkzeugVon } = require("./werkzeug");
 const { rucksackFrei } = require("./rucksack");
+const dorfWirkung = require("./dorfWirkung");
 
 /**
  * Farbvarianten (21.11.2026, Wunsch des Betreibers: „Fische mit Mutationen und
@@ -227,6 +228,15 @@ function beisst(f, { nacht, saison, wetter }) {
     return true;
 }
 
+/** Zwei Glücks-Tabellen (je Seltenheit) zu einer: die Faktoren multiplizieren sich. */
+function glueckZusammen(a, b) {
+    if (!a) return b || null;
+    if (!b) return a;
+    const aus = { ...a };
+    for (const [k, v] of Object.entries(b)) aus[k] = (aus[k] ?? 1) * v;
+    return aus;
+}
+
 function wuerfleFisch(now, koederId = null, bedingungen = null, glueck = null) {
     const b = bedingungen || { nacht: istNachtJetzt(now), saison: saisonJetzt(now), wetter: wetterJetzt(now) };
     const k = KOEDER[koederId];
@@ -274,7 +284,10 @@ function ziehen(state, id, now = Date.now()) {
     if (!Array.isArray(state.fische)) state.fische = [];
     if (rucksackFrei(state) <= 0) return { ok: true, fang: null, grund: "rucksackvoll" };
     const teichling = teichlingAktiv(now);
-    const fisch = wuerfleFisch(now, a.koeder, null, teichling ? TEICHLING_GLUECK : null);
+    // Leuchtturm im Dorf (core/dorfWirkung.js): nachts seltene Fische öfter, voll für
+    // Mitbauer, sonst halb. Multipliziert sich mit dem Glück des Teichlings.
+    const leuchtturm = istNachtJetzt(now) ? dorfWirkung.fischGlueck(dorfWirkung.persoenlich(state).fischGlueckNachts) : null;
+    const fisch = wuerfleFisch(now, a.koeder, null, glueckZusammen(teichling ? TEICHLING_GLUECK : null, leuchtturm));
     const schwierigkeit = fisch.kram ? 0.05 : SCHWIERIGKEIT[fisch.rarity] || 0.2;
     const profi = Boolean(werkzeugVon(state).hasProfiAngel);
     const basis = RINGE[fisch.kram ? "kram" : fisch.rarity] || RINGE.COMMON;

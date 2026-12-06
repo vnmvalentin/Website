@@ -828,6 +828,39 @@ export function buildLadenHut(kind) {
     for (const s of [-1, 1]) {
       for (const [x, y, z, r] of [[0, 0, 0, 0.13], [0.11, -0.01, 0.03, 0.1], [-0.11, -0.01, -0.02, 0.1], [0.02, 0.06, -0.05, 0.1]]) g.add(kugel(r, std('#ffffff'), s * 0.36 + x, 0.03 + y, z + 0.02));
     }
+  } else if (kind === 38) {
+    // Strohhut (4.12.2026, aus Blobby Volley): breite Krempe, runder Kopf, rotes Band, leicht nach hinten gekippt.
+    // Der Kopf des Blobs (Radius 0,43, Mitte 0,38 unter dem Ursprung) ist auf Höhe der Krempe 0,28 breit.
+    const hut = new THREE.Group();
+    hut.rotation.x = -0.1;
+    const stroh = std('#e8c873', { roughness: 0.85 });
+    hut.add(teil(new THREE.CylinderGeometry(0.62, 0.62, 0.025, 40), stroh, 0, -0.04, 0));
+    hut.add(teil(new THREE.CylinderGeometry(0.29, 0.31, 0.24, 32), stroh, 0, 0.07, 0));
+    hut.add(kugel(0.29, stroh, 0, 0.19, 0, 1, 0.3, 1));
+    hut.add(teil(new THREE.CylinderGeometry(0.31, 0.316, 0.07, 32), std('#d8343f', { roughness: 0.6 }), 0, 0.0, 0)); // rundum weiter als der Hutkopf, sonst flimmern die Flächen
+    // Geflecht: Ringe auf der Krempe, ein Wulst am Rand
+    const dunkel = std('#c9a552', { roughness: 0.9 });
+    for (const r of [0.4, 0.5]) hut.add(reif(r, 0.006, dunkel, -0.026));
+    hut.add(reif(0.62, 0.016, dunkel, -0.04));
+    g.add(hut);
+  } else if (kind === 39) {
+    // Sonnenbrille (4.12.2026, aus Blobby Volley): zwei dunkle Gläser vor den Augen (Augenhöhe 0,32 unter dem Ursprung),
+    // ein Bügel läuft vorn als Steg über die Gläser und an den Seiten bis hinter die Ohren. Die Augen darunter blendet
+    // avatars.js aus (ohneAugen), sonst stächen sie durch die Gläser.
+    const glas = std('#1b1f2a', { roughness: 0.12, metalness: 0.5 });
+    for (const s of [-1, 1]) {
+      const linse = kugel(0.15, glas, s * 0.165, -0.32, 0.43, 1, 0.78, 0.32);
+      linse.rotation.y = s * 0.4;
+      g.add(linse);
+    }
+    const buegel = new THREE.Group();
+    buegel.position.y = -0.28;
+    buegel.rotation.x = -Math.PI / 2;
+    const bogen = teil(new THREE.TorusGeometry(0.44, 0.018, 8, 48, Math.PI + 0.5), std('#2b2f3a', { roughness: 0.5 }));
+    bogen.rotation.z = Math.PI - 0.25; // vorn herum, von hinter dem einen Ohr bis hinter das andere
+    buegel.add(bogen);
+    g.add(buegel);
   }
-  return { group: g, tick };
+  // Sonnenbrille: die Augen des Gesichts gehören darunter (avatars.js blendet sie aus, solange der Hut sichtbar ist)
+  return { group: g, tick, ohneAugen: kind === 39 };
 }

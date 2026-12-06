@@ -68,11 +68,11 @@ export function createClashActions(emitToLobby, setMyBid) {
     setStartElixir: (amount) => emitToLobby('clash:setStartElixir', { amount }),
     setShowElixir: (show) => emitToLobby('clash:setShowElixir', { show }),
     setMotherWitch: (enabled) => emitToLobby('clash:setMotherWitch', { enabled }),
-    auctionBid: (cardIndex, amount) => {
-      // Sofort anzeigen — die Bestätigung des Servers kommt erst mit der Auflösung
-      // der Runde, bis dahin soll das eigene Gebot nicht "verschluckt" wirken.
-      setMyBid?.({ cardIndex, amount });
-      emitToLobby('clash:auction:bid', { cardIndex, amount });
+    // Auswahl setzen, ändern oder mit cardIndex -1 zurücknehmen — bis zum Ablauf der Uhr beliebig oft.
+    auctionSelect: (cardIndex, amount) => {
+      // Sofort anzeigen — der Server bestätigt die Auswahl nicht einzeln.
+      setMyBid?.(cardIndex >= 0 ? { cardIndex, amount } : null);
+      emitToLobby('clash:auction:select', { cardIndex, amount });
     },
     motherWitchRespond: (accept) => emitToLobby('clash:motherWitch:respond', { accept }),
 
@@ -150,6 +150,7 @@ export function createClashActions(emitToLobby, setMyBid) {
     // ── Speeddraft ──────────────────────────────────────────────────────────
     setSpeedCardCount: (count) => emitToLobby('clash:setSpeedCardCount', { count }),
     setSpeedTime: (seconds) => emitToLobby('clash:setSpeedTime', { seconds }),
+
     speedPick: (cellIndex) => emitToLobby('clash:speed:pick', { cellIndex }),
 
     // ── Lobby-Turnier ────────────────────────────────────────────────────────

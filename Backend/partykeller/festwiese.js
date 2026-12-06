@@ -23,6 +23,16 @@ const WIESE_FLAECHEN = [
 const aufWiese = (x, z) => (z < -15 && x > 8.5) || x > 44.85 || (x > 23.05 && z > 14.15);
 /** Bierstand am Platz: Stelle vor der Theke, so nah muss man stehen (Frontend festwiese.js BIERSTAND.bar). */
 const WIESE_BAR = { x: 57.6, z: -24, nah: 3 };
+/**
+ * Buden in der Gasse, die etwas zu essen verkaufen (Runde 84, Nutzer 4.12.2026: „die stände von der festwiese sollten
+ * auch sachen verkaufen (zuckerwatte und crepe)“). x/z: Stelle vor der Theke (Gasse, Vorderkante der Buden bei x 52,3),
+ * nah: so nah muss man stehen; sorten: was es dort gibt; bisse: so oft beißt man ab; nuechtern: so viel nimmt jeder
+ * Biss vom Rausch (Döner 0,5 — Zuckerwatte ist nur Zucker). Frontend festwiese.js BUDEN_ESSEN gleich halten (Test).
+ */
+const BUDEN_ESSEN = {
+  zuckerwatte: { x: 51.2, z: -8.5, nah: 2.6, bisse: 5, nuechtern: 0, sorten: ["rosa", "blau", "bunt"] },
+  crepe: { x: 51.2, z: 8.5, nah: 2.6, bisse: 4, nuechtern: 0.25, sorten: ["schoko", "zimt", "apfel"] },
+};
 
 const ZWEI_PI = Math.PI * 2;
 /** Winkel der Gondel k zur Serverzeit t (ms). */
@@ -78,4 +88,4 @@ function schiessErgebnis(daten, sek) {
   return { punkte, treffer };
 }
 
-module.exports = { RIESENRAD, RAD_FAHRT, RAD_RUNDE_MS, FESTWIESE, WIESE_FLAECHEN, WIESE_BAR, aufWiese, SCHIESSBUDE, SCHIESS_MAX, schiessPreis, gondelWinkel, gondelUnten, radPlatz, schiessErgebnis };
+module.exports = { RIESENRAD, RAD_FAHRT, RAD_RUNDE_MS, FESTWIESE, WIESE_FLAECHEN, WIESE_BAR, BUDEN_ESSEN, aufWiese, SCHIESSBUDE, SCHIESS_MAX, schiessPreis, gondelWinkel, gondelUnten, radPlatz, schiessErgebnis };

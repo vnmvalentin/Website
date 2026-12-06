@@ -3,10 +3,10 @@
 // Gebäude verschieben, Zoom per Mausrad, Hover. Ein großer Effekt, ausgelagert aus GameContainer.jsx, Code unverändert.
 import { vorabAbernten } from "./useErnte";
 import { useEffect } from "react";
-import { MAP_CONFIG, TILE_SIZE, kachelIstAcker, getMailboxHitArea, getHoveredRock, getHoveredCell, getDirtCellWorldPos } from "../engine/MapConfig";
+import { MAP_CONFIG, TILE_SIZE, kachelIstAcker, kachelIstAckerFlaeche, getMailboxHitArea, getHoveredRock, getHoveredCell, getDirtCellWorldPos } from "../engine/MapConfig";
 import { istBoden } from "../ui/deko";
 import {
-    SCHUPPEN_KACHELN, GEBAEUDE_NAMEN, PET_SLOTS, getPetEmoji, buildPetPreviewImage,
+    SCHUPPEN_KACHELN, GEBAEUDE_KACHELN, GEBAEUDE_NAMEN, PET_SLOTS, getPetEmoji, buildPetPreviewImage,
     COLLISION_RADIUS_BY_AREA_TYPE, MAX_PLOT_EXPANSIONS, ZOOM_SCHRITT, ZOOM_MIN, ZOOM_MAX,
 } from "../engine/gameConstants";
 import { isPlantReady } from "../engine/PlantSystem";
@@ -378,21 +378,43 @@ export default function useSpielflaecheMaus({
             if (verschiebtGebaeude) {
                 const slot = layout.current.slots[mySlotRef.current] || layout.current.slots[0];
                 const drawY = slot.isTopRow ? slot.anchorY - MAP_CONFIG.territoryHeight : slot.anchorY;
+                // Kantenlänge des Fußabdrucks: Schuppen 4, Hof-Denkmal 2 Kacheln
+                const kacheln = GEBAEUDE_KACHELN[verschiebtGebaeude] || SCHUPPEN_KACHELN;
                 const tx = Math.floor((worldX - slot.x) / TILE_SIZE);
                 const ty = Math.floor((worldY - drawY) / TILE_SIZE);
                 const maxTilesX = Math.round(MAP_CONFIG.territoryWidth / TILE_SIZE);
                 const maxTilesY = Math.round(MAP_CONFIG.territoryHeight / TILE_SIZE);
-                if (tx < 0 || ty < 0 || tx + SCHUPPEN_KACHELN > maxTilesX || ty + SCHUPPEN_KACHELN > maxTilesY) {
-                    notify("Der Schuppen passt dort nicht mehr aufs Grundstück.", "error");
+                if (tx < 0 || ty < 0 || tx + kacheln > maxTilesX || ty + kacheln > maxTilesY) {
+                    notify(`${GEBAEUDE_NAMEN[verschiebtGebaeude] || "Das Gebäude"} passt dort nicht mehr aufs Grundstück.`, "error");
                     return;
                 }
                 const footprint = [];
-                for (let dx = 0; dx < SCHUPPEN_KACHELN; dx++) {
-                    for (let dy = 0; dy < SCHUPPEN_KACHELN; dy++) {
+                for (let dx = 0; dx < kacheln; dx++) {
+                    for (let dy = 0; dy < kacheln; dy++) {
                         footprint.push([tx + dx, ty + dy]);
                     }
                 }
-                if (footprint.some(([fx, fy]) => kachelIstAcker(slot, fx, fy))) {
+                // Nicht auf das jeweils andere Gebäude (Schuppen ↔ Denkmal): beide als
+                // Rechteck in Weltpixeln, aus ihrem Fußpunkt und ihrer Größe
+                const neuLinks = slot.x + tx * TILE_SIZE;
+                const neuOben = drawY + ty * TILE_SIZE;
+                const neuPx = kacheln * TILE_SIZE;
+                const imWeg = Object.entries(GEBAEUDE_KACHELN).some(([art, k]) => {
+                    if (art === verschiebtGebaeude) return false;
+                    const a = engineRef.current?.areas?.[art];
+                    if (!a || a.aktiv === false || !Number.isFinite(a.fussY)) return false;
+                    const px = k * TILE_SIZE;
+                    const links = a.x - px / 2;
+                    const oben = a.fussY - px;
+                    return neuLinks < links + px && neuLinks + neuPx > links && neuOben < oben + px && neuOben + neuPx > oben;
+                });
+                if (imWeg) {
+                    notify("Dort steht schon ein Gebäude.", "error");
+                    return;
+                }
+                // Das Denkmal auch nicht auf Steinfelder: die werden später zu Acker
+                const aufAcker = verschiebtGebaeude === "denkmal" ? kachelIstAckerFlaeche : kachelIstAcker;
+                if (footprint.some(([fx, fy]) => aufAcker(slot, fx, fy))) {
                     notify("Nicht auf dem Acker abstellen.", "error");
                     return;
                 }
@@ -405,9 +427,11 @@ export default function useSpielflaecheMaus({
                     return;
                 }
                 const was = verschiebtGebaeude;
+                // Stand es vorher noch nirgends (Denkmal gleich nach dem ersten Bau), heißt es „aufgestellt“
+                const zumErstenMal = engineRef.current?.areas?.[was]?.aktiv === false;
                 setGebaeudeVersatz((prev) => ({ ...prev, [was]: { tx, ty } }));
                 setVerschiebtGebaeude(null);
-                notify(`${GEBAEUDE_NAMEN[was] || "Gebäude"} umgestellt.`);
+                notify(`${GEBAEUDE_NAMEN[was] || "Gebäude"} ${zumErstenMal ? "aufgestellt" : "umgestellt"}.`);
                 debouncedSave();
                 return;
             }

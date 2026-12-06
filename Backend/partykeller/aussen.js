@@ -28,6 +28,9 @@ const FLAECHEN = [
   { name: "tuerAnbau", x0: 19.0, x1: 20.91, z0: -11.6, z1: -10.8 },
   { name: "tuerBillard", x0: 22.11, x1: 23.43, z0: -11.6, z1: -10.8 },
   { name: "tuerEis", x0: 22.11, x1: 23.43, z0: 0.8, z1: 1.6 },
+  // Notausgang hinten rechts in der Rückwand (Runde 81): vom Saal durch die Tür und die Lücke im Zaun auf die Festwiese
+  // (Frontend: aussen.js NOTAUSGANG und FLAECHEN „notausgang“ — gleich halten, der Test runde81.test.js vergleicht)
+  { name: "notausgang", x0: 15.75, x1: 16.25, z0: -16.5, z1: -13.3 },
   // die Festwiese hinter dem Club (seit Runde 60 zu Fuß: Weg, Gasse, Platz — festwiese.js WIESE_FLAECHEN)
   ...require("./festwiese").WIESE_FLAECHEN,
 ];

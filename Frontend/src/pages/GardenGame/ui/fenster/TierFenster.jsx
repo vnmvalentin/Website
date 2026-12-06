@@ -7,6 +7,7 @@ import { formatGold } from "../gardenTokens";
 import { StandFenster, Zettel } from "../laden/Marktstand";
 import { PetIcon } from "../gameIcons";
 import { PET_SLOTS, getPetSpriteImage } from "../../engine/gameConstants";
+import { versionedAsset } from "../../engine/assetVersion";
 import PetDetailModal from "../PetDetailModal";
 import { KaufKnopf } from "../laden/Marktstand";
 
@@ -112,7 +113,7 @@ export function TierUebersicht({
                                     style={{ boxShadow: "0 4px 0 0 #3b2516" }}
                                 >
                                     <span className="flex h-24 w-full items-end justify-center border-b-[3px] border-[#3b2516]" style={{ background: "linear-gradient(#bfe6f2 0 60%, #7fb35a 60% 100%)" }}>
-                                        <img src={pet.image || getPetSpriteImage(pet.name)} alt="" draggable={false}
+                                        <img src={versionedAsset(pet.image || getPetSpriteImage(pet.name))} alt="" draggable={false}
                                             className="mb-1 h-20 w-20 object-contain" style={{ imageRendering: "pixelated" }} />
                                     </span>
                                     <span className="block w-full truncate px-2 pt-1.5 text-sm font-bold text-[#3b2516]">{pet.customName || pet.name}</span>

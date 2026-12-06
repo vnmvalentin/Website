@@ -334,6 +334,94 @@ function GebenFormular({ art, katalog, onGeben, laeuft }) {
     );
 }
 
+// ─── Wettbewerb-Reiter ───────────────────────────────────────────────────────
+// Rekord der laufenden Woche von Hand setzen (Backend/garden/admin.js, op
+// „wettbewerb“). Eine Frucht über „Ernte → Geben“ zählt dort nicht: gewertet wird
+// nur beim Ernten.
+
+const zeitText = (ms) => new Date(ms).toLocaleString("de-DE", {
+    weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+});
+const groesseZahl = (g) => Number(g).toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+// <input type="datetime-local"> will lokale Zeit ohne Zone: „2026-12-01T14:03“.
+function alsEingabeZeit(ms) {
+    const d = new Date(ms);
+    const z = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`;
+}
+
+function WettbewerbFormular({ userId, state, wettbewerb, onSetzen, laeuft }) {
+    const [groesse, setGroesse] = useState("");
+    const [zeit, setZeit] = useState("");
+    useEffect(() => { setGroesse(""); setZeit(""); }, [userId]);
+
+    if (!wettbewerb) return <div className="text-xs text-slate-500">Keine Wettbewerbsdaten.</div>;
+    const rekord = state?.wettbewerb?.[wettbewerb.woche] || null;
+    const zahl = Number(String(groesse).replace(",", "."));
+    const gueltig = groesse !== "" && zahl >= 1 && zahl <= 100;
+
+    const abschicken = () => {
+        const at = zeit ? new Date(zeit).getTime() : undefined;
+        onSetzen({ groesse: zahl, ...(Number.isFinite(at) ? { at } : {}) });
+    };
+
+    return (
+        <div className="space-y-4">
+            <div className="text-xs text-slate-300">
+                Woche {wettbewerb.woche} · <span className="font-semibold text-white">{wettbewerb.sorteName}</span>
+                <span className="text-slate-500"> · {zeitText(wettbewerb.beginn)} bis {zeitText(wettbewerb.ende)}</span>
+            </div>
+
+            <div className="text-xs text-slate-300">
+                Rekord dieses Spielers:{" "}
+                {rekord
+                    ? <span className="font-semibold text-white tabular-nums">{groesseZahl(rekord.groesse)}</span>
+                    : <span className="text-slate-500">noch keiner</span>}
+                {rekord?.at ? <span className="text-slate-500"> · geerntet {zeitText(rekord.at)}</span> : null}
+            </div>
+
+            <div className="flex flex-wrap items-end gap-3 p-3 bg-slate-900/60 border border-slate-800 rounded-md">
+                <Feld label="Größe (1,0–100,0)">
+                    <input type="number" min={1} max={100} step={0.1} value={groesse} placeholder="99,9"
+                        onChange={(e) => setGroesse(e.target.value)} className={`${EINGABE} w-24`} />
+                </Feld>
+                <Feld label="Geerntet am (leer = jetzt)">
+                    <input type="datetime-local" value={zeit}
+                        min={alsEingabeZeit(wettbewerb.beginn)} max={alsEingabeZeit(Date.now())}
+                        onChange={(e) => setZeit(e.target.value)} className={`${EINGABE} w-48`} />
+                </Feld>
+                <Knopf variante="aktion" disabled={!gueltig || laeuft} onClick={abschicken}>
+                    <Check size={13} /> Rekord setzen
+                </Knopf>
+            </div>
+            <div className="text-[11px] text-slate-500">
+                Ersetzt den Rekord dieser Woche, auch durch einen kleineren. Bei gleicher Größe liegt vorn,
+                wer früher geerntet hat. Die Zeit muss in dieser Woche liegen.
+            </div>
+
+            <div>
+                <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-2">Rangliste dieser Woche</div>
+                <div className="divide-y divide-slate-800 border border-slate-800 rounded-md">
+                    {(wettbewerb.rangliste || []).map((e) => (
+                        <div key={e.userId} className={`flex items-center gap-3 px-3 py-1.5 text-xs ${
+                            e.userId === String(userId) ? "text-white bg-slate-800/60" : "text-slate-300"
+                        }`}>
+                            <span className="w-6 text-right tabular-nums text-slate-500">{e.platz}.</span>
+                            <span className="flex-1 truncate">{e.name}</span>
+                            <span className="tabular-nums font-semibold">{groesseZahl(e.groesse)}</span>
+                            <span className="w-32 text-right tabular-nums text-slate-500">{e.at ? zeitText(e.at) : ""}</span>
+                        </div>
+                    ))}
+                    {(wettbewerb.rangliste || []).length === 0 ? (
+                        <div className="px-3 py-6 text-center text-xs text-slate-600">Noch keine Rekorde.</div>
+                    ) : null}
+                </div>
+            </div>
+        </div>
+    );
+}
+
 // ─── Werte-Reiter ────────────────────────────────────────────────────────────
 
 function WerteFormular({ katalog, state, onSpeichern, laeuft }) {
@@ -514,6 +602,7 @@ export default function GardenAdminPanel({ userId, anzeigeName, onClose, onGeaen
     const [katalog, setKatalog] = useState(null);
     const [state, setState] = useState(null);
     const [online, setOnline] = useState(false);
+    const [wettbewerb, setWettbewerb] = useState(null);
     const [reiter, setReiter] = useState("inventory");
     const [goldEingabe, setGoldEingabe] = useState("");
     const [meldung, setMeldung] = useState(null);   // { text, fehler }
@@ -532,6 +621,7 @@ export default function GardenAdminPanel({ userId, anzeigeName, onClose, onGeaen
             setKatalog(k);
             setState(s.state);
             setOnline(Boolean(s.online));
+            setWettbewerb(s.wettbewerb || null);
         } catch (err) {
             setMeldung({ text: err?.message || "Laden fehlgeschlagen.", fehler: true });
         } finally {
@@ -555,6 +645,7 @@ export default function GardenAdminPanel({ userId, anzeigeName, onClose, onGeaen
             if (!res.ok) throw new Error(data?.error || `Fehler ${res.status}`);
             setState(data.state);
             setOnline(Boolean(data.online));
+            if (data.wettbewerb) setWettbewerb(data.wettbewerb);
             // Der Gold-Betrag bleibt sonst stehen und ein zweiter Klick auf „Addieren"
             // legt unbemerkt noch einmal denselben Betrag drauf.
             if (aktion?.op === "gold") setGoldEingabe("");
@@ -664,12 +755,21 @@ export default function GardenAdminPanel({ userId, anzeigeName, onClose, onGeaen
                     }`}>
                     Werte
                 </button>
+                <button type="button" onClick={() => setReiter("wettbewerb")}
+                    className={`px-3 py-2 text-xs font-medium border-b-2 -mb-px transition-colors ${
+                        reiter === "wettbewerb" ? "border-violet-500 text-white" : "border-transparent text-slate-400 hover:text-slate-200"
+                    }`}>
+                    Wettbewerb
+                </button>
             </div>
 
             <div className="flex-1 min-h-0 overflow-y-auto" style={{ overscrollBehavior: "contain" }}>
                 {reiter === "werte" ? (
                     <WerteFormular katalog={katalog} state={state} laeuft={laeuft}
                         onSpeichern={(werte) => patch({ op: "felder", werte })} />
+                ) : reiter === "wettbewerb" ? (
+                    <WettbewerbFormular userId={userId} state={state} wettbewerb={wettbewerb} laeuft={laeuft}
+                        onSetzen={(werte) => patch({ op: "wettbewerb", ...werte })} />
                 ) : (
                     <>
                         {aktuelleListe?.art ? (

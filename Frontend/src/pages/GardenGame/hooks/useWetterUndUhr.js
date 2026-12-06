@@ -8,10 +8,11 @@ import {
 } from "../engine/Tageszeit";
 import { partyTrack, KATALOG_NACH_ID } from "../engine/gameConstants";
 import { wetterChanceFuer, zyklusMinuten, wetterEffektSchritt, isPlantReady } from "../engine/PlantSystem";
+import { genetikWetter } from "../ui/genetik";
 
 export default function useWetterUndUhr({
     showLobbyScreen, weatherState, setWeatherState, tagesInfoRef, weltRef, setTagesInfo, notify,
-    skillWirkung, setPlotPlants,
+    skillWirkung, setPlotPlants, genetikRef,
 }) {
     useEffect(() => {
         if (showLobbyScreen) return undefined;
@@ -106,7 +107,9 @@ export default function useWetterUndUhr({
                     // Tagen an Wachstum garantiert alle vier Effekte (×11,25), eine
                     // mit Minuten praktisch keinen (×1,02) — der Aufschlag hing
                     // allein an der Wachstumsdauer und liess sich nicht einpreisen.
-                    const wetterChance = wetterChanceFuer(zyklusMinuten(plant), skillFaktor);
+                    // Anlage „Wetterliebe“ der Sorte (core/genetik.js) multipliziert dazu.
+                    const wetterChance = wetterChanceFuer(zyklusMinuten(plant),
+                        skillFaktor * genetikWetter(genetikRef?.current?.[plant.seedId]));
 
                     // ── Dauerträger: Effekt hängt an der einzelnen Frucht ──────────
                     // Jede reife Frucht würfelt für sich. Dadurch können an einem Strauch
@@ -141,5 +144,5 @@ export default function useWetterUndUhr({
         // Nur der Wetter-TYP ist relevant — mit dem vollen Objekt wurde das Intervall
         // während der Intensitäts-Rampe alle 120ms neu aufgesetzt. `skillWirkung` ist
         // ein Ref-Leser und ändert sich nie, hält das Intervall also auch nicht auf.
-    }, [showLobbyScreen, weatherState?.type, skillWirkung]);
+    }, [showLobbyScreen, weatherState?.type, skillWirkung, genetikRef]);
 }

@@ -81,3 +81,13 @@ nachprüfen können (freesound.org sperrt automatische Abrufe) — bitte je Date
 | regen.ogg | wuxiascrub, „Rain + Long Thunder“ (`rain-thunder.ogg`, 3,0–9,0 s; dieselbe Datei wie `garden-assets/sounds/rain.mp3`), https://opengameart.org/content/rain-long-thunder — Partykeller-Wetter, läuft als Schleife (seit 27.11.2026) | CC0 |
 | donner.ogg | wuxiascrub, „Rain + Long Thunder“ (20,9–29,4 s; wie `garden-assets/sounds/thunder.mp3`), Quelle wie oben — Donner im Gewitter (seit 27.11.2026) | CC0 |
 | trillerpfeife.ogg | Rosa-Orenes256, „Referee whistle sound.wav“, https://freesound.org/s/538422/ — dieselbe Datei wie `../../blobby3d/klang/pfiff.ogg`; Pfeifen beim Verstecken im Dunkeln (seit 30.11.2026) | CC0 |
+| schuss.ogg | dieselbe Aufnahme wie `../../../garden-assets/sounds/shotgun.mp3` (ältere Datei der Farm, vom Betreiber; Quelle dort nicht vermerkt) — mono, auf −1 dB Spitze, die letzten 0,2 s ausgeblendet; Schuss im Partykeller (seit 3.12.2026) | noch zu bestätigen |
+
+## Mitbenutzt: Geisterbahn auf der Festwiese (seit Runde 73, 3.12.2026)
+
+Die Geisterbahn (`src/pages/Partykeller/geisterKlang.js`) spielt nur diese Aufnahmen von hier, alle CC0 (Quellen in
+den Tabellen oben): `knarzen-1.ogg`, `knarzen-2.ogg` (Türen, Seile, Holz, Sargdeckel), `wusch-1..3.ogg` (Luftstöße im
+Wirbeltunnel, Sense, Fledermäuse, Fall im Aufzug), `regen.ogg` (Regen hinter den Friedhofsfenstern), `donner.ogg`
+(Donner nach den Blitzen). Alles andere entsteht im Browser ohne Datei (Brummen, Rollen, Herzschlag, Heulen, Schrei,
+Glas, Klicken, mahlender Stein, Flüstern, Kirmesorgel mit eigener Melodie, Motor, Schreck-Schlag). Aufnahmen aus
+Lights Out nimmt sie nicht mehr. Was als Aufnahme besser wäre: `docs/partykeller/klang-lieferung/GEISTERBAHN-WUNSCHLISTE.md`.

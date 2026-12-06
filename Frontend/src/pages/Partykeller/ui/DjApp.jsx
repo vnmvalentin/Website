@@ -9,19 +9,94 @@
 //   Abstimmen   Lied überspringen, DJ abwählen (ui/DjAbstimmung.jsx)
 //   Bewerten    1–5 Sterne; die eigene Wertung liegt in Keller.jsx und gilt auch im Pult-Tablet
 //
+//   Verlauf     die letzten Lieder des Saals mit „Zu meinen Favoriten“ (Runde 85, Nutzer 4.12.2026: „was lief eben?“) —
+//               der Server merkt sich 20 (party.js merkeLied), geholt mit pk:verlauf, sobald die App offen ist und bei
+//               jedem neuen Lied
+//
 // Der Server bindet keine dieser Aktionen an einen Ort (Backend/partykeller/party.js „schlange“, „sterne“,
 // „abstimmen“, „dj“).
-import React from "react";
-import { Disc3, Music2, Star } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Disc3, Heart, History, Music2, Star } from "lucide-react";
 import DjAbstimmung from "./DjAbstimmung.jsx";
+import { ladeFavoriten, speichereFavoriten } from "../prefs.js";
+
+/** „vor 3 Min.“ — ms: wie lange her. */
+function vorWann(ms) {
+  const min = Math.floor(Math.max(0, ms) / 60000);
+  if (min < 1) return "gerade eben";
+  if (min < 60) return `vor ${min} Min.`;
+  const std = Math.floor(min / 60);
+  return std === 1 ? "vor einer Stunde" : `vor ${std} Stunden`;
+}
+
+/**
+ * Was zuletzt lief (ohne das laufende Lied), die neuesten zuerst. holen: () => Promise<{ ok, liste, jetzt } | null>;
+ * nr: Nummer des laufenden Lieds — im Übergang das, das hereinkommt — wechselt sie, wird neu geholt. Ein Lied, das
+ * noch nicht angefangen hat (der Server merkt es sich schon beim Ankündigen, 1,5 s vorher), steht nicht da.
+ */
+function LiedVerlauf({ holen, nr }) {
+  const [stand, setStand] = useState(null); // null = lädt; sonst { liste, jetzt }
+  const [favs, setFavs] = useState(() => new Set(ladeFavoriten().map((f) => f.id)));
+  const holenRef = useRef(holen);
+  holenRef.current = holen;
+  useEffect(() => {
+    let da = true;
+    Promise.resolve(holenRef.current?.())
+      .then((r) => da && setStand({ liste: r?.ok && Array.isArray(r.liste) ? r.liste : [], jetzt: r?.jetzt || Date.now(), fehler: !r?.ok }))
+      .catch(() => da && setStand({ liste: [], jetzt: Date.now(), fehler: true }));
+    return () => {
+      da = false;
+    };
+  }, [nr]);
+  const merke = (l) => {
+    const alle = ladeFavoriten();
+    if (alle.some((f) => f.id === l.id)) speichereFavoriten(alle.filter((f) => f.id !== l.id));
+    else speichereFavoriten([{ id: l.id, titel: l.titel || "" }, ...alle]);
+    setFavs(new Set(ladeFavoriten().map((f) => f.id)));
+  };
+  const liste = (stand?.liste || []).filter((l) => l.nr !== nr && !(l.um > stand.jetzt + 250));
+  return (
+    <section className="pk-dj-verlauf" aria-label="Zuletzt gelaufen">
+      <span className="pk-t-label"><History size={14} aria-hidden="true" /> Zuletzt gelaufen</span>
+      {!stand && <p className="pk-t-leer">Einen Moment …</p>}
+      {stand && liste.length === 0 && <p className="pk-t-leer">{stand.fehler ? "Der Verlauf kam gerade nicht an. Schließ die App und öffne sie noch einmal." : "Heute ist noch kein Lied zu Ende gelaufen. Hier stehen danach die letzten 20."}</p>}
+      {liste.length > 0 && (
+        <ul className="pk-t-liste">
+          {liste.map((l) => {
+            const drin = favs.has(l.id);
+            return (
+              <li key={`${l.nr}-${l.um}`}>
+                <span className="pk-t-titel">
+                  <b>{l.titel || "Lied ohne Titel"}</b>
+                  <small>{[l.von && `von ${l.von}`, vorWann(stand.jetzt - l.um)].filter(Boolean).join(" · ")}</small>
+                </span>
+                <button
+                  type="button"
+                  className={`pk-t-btn pk-t-schmal${drin ? " an" : ""}`}
+                  aria-pressed={drin}
+                  onClick={() => merke(l)}
+                  title={drin ? "Steht in deinen Favoriten am Pult — Klick nimmt es wieder heraus" : "Merkt das Lied in deinen Favoriten am Pult"}
+                >
+                  <Heart size={14} fill={drin ? "currentColor" : "none"} aria-hidden="true" />
+                  <span>{drin ? "In Favoriten" : "Zu meinen Favoriten"}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 /**
  * @param {{ party: object | null, ich: number, djAdmin?: boolean, meineStimmen: object, onAbstimmen: (was: string) => void,
  *   meineSterne: { dj: number | null, wert: number }, onSterne: (wert: number) => void, onParty: (daten: object) => void,
- *   onPult?: () => void }} props
- *   onParty: pk:party an den Server (schlange, dj); onPult: das Pult-Tablet öffnen (nur wer gerade auflegt)
+ *   onPult?: () => void, holeVerlauf?: () => Promise<object | null> }} props
+ *   onParty: pk:party an den Server (schlange, dj); onPult: das Pult-Tablet öffnen (nur wer gerade auflegt);
+ *   holeVerlauf: pk:verlauf beim Server (Runde 85)
  */
-export default function DjApp({ party, ich, djAdmin = false, meineStimmen, onAbstimmen, meineSterne, onSterne, onParty, onPult }) {
+export default function DjApp({ party, ich, djAdmin = false, meineStimmen, onAbstimmen, meineSterne, onSterne, onParty, onPult, holeVerlauf = null }) {
   if (!party) return <p className="pk-t-leer">Einen Moment …</p>;
   const djDa = party.dj !== null && party.dj !== undefined;
   const binDj = djDa && party.dj === ich;
@@ -121,6 +196,8 @@ export default function DjApp({ party, ich, djAdmin = false, meineStimmen, onAbs
           {party.djGesamt && <small className="pk-t-gesamt">Über alle Abende: {party.djGesamt.schnitt.toFixed(1).replace(".", ",")} ★ aus {party.djGesamt.stimmen === 1 ? "einer Stimme" : `${party.djGesamt.stimmen} Stimmen`}</small>}
         </section>
       )}
+
+      {holeVerlauf && <LiedVerlauf holen={holeVerlauf} nr={party.wechsel?.video?.nr ?? party.video?.nr ?? null} />}
     </>
   );
 }

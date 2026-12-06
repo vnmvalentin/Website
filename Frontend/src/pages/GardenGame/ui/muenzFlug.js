@@ -5,19 +5,18 @@
 // (der Goldzähler), dessen Lage die Leinwand nicht kennt. Die Münzen sind
 // kurzlebige <img>-Elemente mit der Web-Animations-API, danach weg.
 //
-// Wer im System „Bewegung reduzieren" eingestellt hat, bekommt keinen Flug — der
-// Zähler zählt trotzdem hoch, es fehlt nur die Verzierung.
+// Spiel-Animationen laufen immer (Wunsch des Betreibers, 04.12.): Die Windows-Einstellung
+// „Animationseffekte" (prefers-reduced-motion) zählt hier nicht mehr. Nur wer auf der Website
+// unter /barrierefreiheit ausdrücklich „Bewegung reduzieren: Immer" wählt, bekommt keinen Flug —
+// der Zähler zählt trotzdem hoch, es fehlt nur die Verzierung.
 import { versionedAsset } from '../engine/assetVersion';
 
 const MUENZ_BILD = "/garden-assets/icons/hud/gold.png";
 export const MUENZ_ZIEL_ATTR = "data-muenzziel";
 
+/** Nur die eigene Wahl auf der Website (utils/barrierefrei.js setzt data-bewegung auf <html>). */
 function bewegungReduziert() {
-    try {
-        return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
-    } catch {
-        return false;
-    }
+    return document.documentElement?.dataset?.bewegung === "reduziert";
 }
 
 /**

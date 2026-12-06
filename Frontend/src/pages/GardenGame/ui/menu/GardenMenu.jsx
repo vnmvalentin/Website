@@ -9,6 +9,9 @@ import { HudIcon } from "../gameIcons";
 import { formatGold } from "../gardenTokens";
 import { FARM_SEO, TwitchGlyph } from "../../engine/gameConstants";
 import MenuWelt from "./MenuWelt";
+import { DENKMAL_MATERIALIEN, denkmalMaterialIndex } from "../denkmal";
+
+const denkmalMaterial = (stufe) => DENKMAL_MATERIALIEN[Math.max(0, denkmalMaterialIndex(stufe))].name;
 import SiteKopf from "../../../../components/SiteKopf.jsx";
 import { HUELLE_TEXTE } from "../../../../components/huelleTexte.js";
 import { useLanguage } from "../../../../i18n/language.js";
@@ -18,6 +21,8 @@ const LISTEN = [
   { key: "logbuch", label: "Logbuch" },
   { key: "wettbewerb", label: "Siege" },
   { key: "saison", label: "Saison" },
+  { key: "meister", label: "Meister" },
+  { key: "denkmal", label: "Denkmal" },
 ];
 
 /** Für Besucher ohne Login: was sie nach der Anmeldung erwartet. */
@@ -33,6 +38,8 @@ function listenWert(liste, e) {
   if (liste === "logbuch") return <span title={`${e.sorten} Sorten eingetragen`}>{e.seiten} Seiten</span>;
   if (liste === "wettbewerb") return <span title={`${e.ersterPlatz}× Platz 1`}>{e.punkte} Punkte</span>;
   if (liste === "saison") return <span>{e.anzahl}×</span>;
+  if (liste === "meister") return <span title="Medaillen und Sterne aller Sorten zusammen">Rang {e.rang}</span>;
+  if (liste === "denkmal") return <span title={`Hof-Denkmal aus ${denkmalMaterial(e.stufe)}`}>Stufe {e.stufe}</span>;
   return <><HudIcon.gold size={14} /> {formatGold(e.gold)}</>;
 }
 

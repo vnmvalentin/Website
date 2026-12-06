@@ -844,7 +844,9 @@ const Auction3D = React.forwardRef(function Auction3D(props, ref) {
       const hits = raycaster.intersectObjects(cardObjs.map(o => o.front), false);
       const idx = hits.length ? hits[0].object.userData.idx : -1;
       const P = propsRef.current;
-      return idx >= 0 && P.bidStates?.[idx] === 'open' && !P.revealKey ? idx : -1;
+      // Auch die eigene Karte ('mine') bleibt antippbar: noch einmal antippen nimmt die Wahl zurück
+      const st = idx >= 0 ? P.bidStates?.[idx] : null;
+      return (st === 'open' || st === 'mine') && !P.revealKey ? idx : -1;
     };
     const onMove = (e) => {
       hoverIdx = pick(e);

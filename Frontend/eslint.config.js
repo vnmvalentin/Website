@@ -40,4 +40,14 @@ export default defineConfig([
       }],
     },
   },
+  {
+    // Fremdcode (pixelfx, MIT) bleibt so, wie er im Original steht, damit er sich später
+    // neu übernehmen lässt. Er hat ungenutzte Importe und Hilfsfunktionen namens use…,
+    // die keine React-Hooks sind. Unsere eigenen Dateien in utils/pixelfx/ prüft Lint normal.
+    files: ['src/utils/pixelfx/core/**', 'src/utils/pixelfx/fx/**'],
+    rules: {
+      'no-unused-vars': 'off',
+      'react-hooks/rules-of-hooks': 'off',
+    },
+  },
 ])

@@ -4,13 +4,14 @@
 const express = require("express");
 const router = express.Router();
 const { v4: uuidv4 } = require("uuid");
-const { farmStates, setFarmState, scheduleFarmsSave } = require("../store/farms");
+const { farmStates, setFarmState, scheduleFarmsSave, ladeWeltwert, speichereWeltwert } = require("../store/farms");
 const { sendMail, claimMail, getMailbox, checkRateLimit, filtereVerschenkte } = require("../world/mail");
 const {
     notifyPlotChanged, notifyMail, notifyVeredelt, istOnline, istAktivGenug,
+    notifyWelt, notifyDorf, meldeImChatAnAlle,
 } = require("../world/lobby");
 const {
-    harvestCell, harvestCellAll, harvestManyCells, sellAll, spendGold, sellPet, petFind, wachstumsBonus,
+    harvestCell, harvestCellAll, harvestManyCells, sellAll, spendGold, sellPet, petFind, wachstumsAbzugFuer, fruchtZyklusFuer,
     ablageEinlagern, ablageAuslagern, ablageAllesEin, ablageAllesAus, gutschreiben,
     GOLD_MAX,
 } = require("../core/economy");
@@ -30,6 +31,12 @@ const nachfrage = require("../core/nachfrage");
 const wettbewerb = require("../world/wettbewerb");
 const prestige = require("../core/prestige");
 const saisonziele = require("../core/saisonziele");
+const meisterschaft = require("../core/meisterschaft");
+const genetik = require("../core/genetik");
+const denkmal = require("../core/denkmal");
+const goenner = require("../world/goenner");
+const dorf = require("../world/dorf");
+const dorfWirkung = require("../core/dorfWirkung");
 const { ranglisten } = require("../world/ranglisten");
 const { SEED_CATALOGUE } = require("../core/catalogue");
 const {
@@ -120,13 +127,13 @@ function advancePlantTime(plants, now = Date.now()) {
                 const iid = p.instanceId;
                 p.fruitSlots = Array.from(
                     { length: p.maxFruits || 1 },
-                    (_, i) => createFruitSlot(start, cycleMs, iid ? `${iid}:erstfrucht:${i}` : null),
+                    (_, i) => createFruitSlot(start, cycleMs, iid ? `${iid}:erstfrucht:${i}` : null, p.normExp),
                 );
             }
         }
         if (!p.singleUse && Array.isArray(p.fruitSlots) && p.fruitSlots.length > 0) {
             p.fruitSlots = p.fruitSlots.map((slot) => {
-                const norm = Number.isFinite(slot?.norm) ? slot.norm : randomNorm();
+                const norm = Number.isFinite(slot?.norm) ? slot.norm : meisterschaft.wuerfleNorm(p.normExp);
                 return {
                     ...(slot || {}),
                     norm,
@@ -166,10 +173,6 @@ function stripFruitSizeFromPlants(plants) {
     return out;
 }
 
-function randomNorm() {
-    return Math.pow(Math.random(), 1.35);
-}
-
 function sizeFromNorm(norm) {
     return Math.max(1, Math.round(1 + 49 * Math.max(0, Math.min(1, Number(norm) || 0))));
 }
@@ -191,8 +194,9 @@ function rollSpecialType(now = Date.now()) {
 // harvestCell (POST /action) unabhängig voneinander dieselbe Reifezeit
 // errechnen wie der Browser (engine/PlantSystem.js), statt jede Seite ihr
 // eigenes Zufallsergebnis zu würfeln.
-function createFruitSlot(now, cycleMs, seed = null) {
-    const norm = randomNorm();
+function createFruitSlot(now, cycleMs, seed = null, normExp = null) {
+    // `normExp` der Pflanze: Silber-Meisterschaft beim Pflanzen (core/meisterschaft.js)
+    const norm = meisterschaft.wuerfleNorm(normExp);
     const streuung = seed != null ? unitAusText(seed) : Math.random();
     return {
         readyAt: now + Math.round(cycleMs * (0.8 + streuung * 0.4)),
@@ -357,7 +361,8 @@ function verplausibilisierePflanzen(eingehend, bestehend, unlockedCount, now = D
     const maxZellen = BASE_DIRT_COLS * BASE_DIRT_ROWS + Math.max(0, unlockedCount);
     // Dieselbe Rechnung wie beim Nachwuchs des Gärtners (core/economy.js), damit
     // eine frisch gesetzte Pflanze nicht langsamer wächst als eine nachgewachsene.
-    const wachstumsAbzug = wachstumsBonus(bestehend || {});
+    // Je Sorte, weil die Gold-Meisterschaft (core/meisterschaft.js) an der Sorte hängt.
+    const wachstumsAbzug = (seedId) => wachstumsAbzugFuer(bestehend || {}, seedId);
     const out = {};
     let n = 0;
 
@@ -405,6 +410,11 @@ function verplausibilisierePflanzen(eingehend, bestehend, unlockedCount, now = D
                 growthMsBasis: Number(vorher.growthMsBasis) || Number(vorher.growthMs) || undefined,
                 stage: vorher.stage,
                 norm: vorher.norm,
+                // Größen-Exponent aus der Meisterschaft beim Pflanzen — vom SERVER, sonst
+                // könnte ein Browser sich mit einem kleinen Wert lauter Riesen würfeln.
+                normExp: vorher.normExp,
+                // Wuchs und Größe beim Pflanzen (core/genetik.js beimPflanzen), nur zur Anzeige
+                anlagen: vorher.anlagen,
                 specialType: vorher.specialType,
                 structureGrowthMs: vorher.structureGrowthMs,
                 structureReadyAt: vorher.structureReadyAt,
@@ -451,7 +461,16 @@ function verplausibilisierePflanzen(eingehend, bestehend, unlockedCount, now = D
             }
             // Neu gesetzt: Zeiten hier würfeln, ab jetzt laufend.
             const single = profil.singleUse !== false;
+            // Meisterschaft der Sorte (core/meisterschaft.js): Silber → größere Früchte
+            // (Exponent wandert mit der Pflanze bis zu jedem neuen Fruchtstand),
+            // Gold → kürzere Wachstumszeit. Dazu die Anlagen „Größe“ und „Wuchs“ der Sorte
+            // (core/genetik.js), beide in normExp bzw. wachstumsAbzug enthalten.
+            const normExp = genetik.normExp(bestehend || {}, profil.id);
+            const abzug = wachstumsAbzug(profil.id);
             const gemeinsam = {
+                normExp,
+                // Stufen von Wuchs und Größe, mit denen diese Pflanze gewürfelt wurde (Infokarte)
+                anlagen: genetik.beimPflanzen(bestehend || {}, profil.id) || undefined,
                 seedId: profil.id,
                 name: profil.name,
                 rarity: profil.rarity,
@@ -479,19 +498,21 @@ function verplausibilisierePflanzen(eingehend, bestehend, unlockedCount, now = D
                 out[key] = {
                     ...gemeinsam,
                     stage: "growing",
-                    growthMs: Math.max(1000, Math.round(ms * (1 - wachstumsAbzug))),
+                    growthMs: Math.max(1000, Math.round(ms * (1 - abzug))),
                     // Ausgangsdauer merken — daran hängt der Gießkannen-Deckel.
-                    growthMsBasis: Math.max(1000, Math.round(ms * (1 - wachstumsAbzug))),
-                    norm: Math.pow(Math.random(), 1.35),
+                    growthMsBasis: Math.max(1000, Math.round(ms * (1 - abzug))),
+                    norm: meisterschaft.wuerfleNorm(normExp),
                 };
             } else {
-                const strukturMs = Math.round(profil.structureGrowSec * 1000 * (1 - wachstumsAbzug));
+                const strukturMs = Math.round(profil.structureGrowSec * 1000 * (1 - abzug));
                 out[key] = {
                     ...gemeinsam,
                     stage: "structure",
                     structureGrowthMs: strukturMs,
                     structureReadyAt: now + strukturMs,
-                    fruitCycleMs: Math.round(profil.fruitCycleSec * 1000),
+                    // Zeit zwischen zwei Früchten: Gold-Medaille und Anlage „Wuchs“ der Sorte
+                    // (core/economy.js fruchtZyklusFuer), wie bei jeder nachwachsenden Frucht
+                    fruitCycleMs: fruchtZyklusFuer(bestehend || {}, profil),
                     maxFruits: Math.max(1, Number(profil.maxFruits) || 1),
                     fruitSlots: [],
                     harvested: 0,
@@ -816,16 +837,25 @@ function makeSeededRng(seedString) {
  * 30.08.: "sieht klein aus", dann 3, seit 06.11. 4).
  */
 const SCHUPPEN_KACHELN = 4;
-function normalizeGebaeudeVersatz(roh) {
+// Hof-Denkmal (core/denkmal.js): 2×2 Kacheln, Standort wie beim Schuppen. Ohne Standort
+// steht es nicht auf dem Hof (anders als der Schuppen gibt es keinen Standardplatz).
+// Muss zu DENKMAL_KACHELN im Frontend passen (engine/gameConstants.jsx).
+const DENKMAL_KACHELN = 2;
+function kachelVersatz(roh, kacheln) {
     // Grundstück ist 28×33 Kacheln (MAP_CONFIG im Frontend) — hier nur die Grenzen,
     // die Geometrie selbst braucht der Server nicht.
-    const maxX = GRUNDSTUECK_KACHELN_X - SCHUPPEN_KACHELN;
-    const maxY = GRUNDSTUECK_KACHELN_Y - SCHUPPEN_KACHELN;
-    const tx = Number(roh?.shed?.tx);
-    const ty = Number(roh?.shed?.ty);
-    if (!Number.isInteger(tx) || !Number.isInteger(ty)) return { shed: null };
-    if (tx < 0 || tx > maxX || ty < 0 || ty > maxY) return { shed: null };
-    return { shed: { tx, ty } };
+    const maxX = GRUNDSTUECK_KACHELN_X - kacheln;
+    const maxY = GRUNDSTUECK_KACHELN_Y - kacheln;
+    const tx = Number(roh?.tx);
+    const ty = Number(roh?.ty);
+    if (!Number.isInteger(tx) || !Number.isInteger(ty)) return null;
+    if (tx < 0 || tx > maxX || ty < 0 || ty > maxY) return null;
+    return { tx, ty };
+}
+function normalizeGebaeudeVersatz(roh) {
+    const shed = kachelVersatz(roh?.shed, SCHUPPEN_KACHELN);
+    const denkmalOrt = kachelVersatz(roh?.denkmal, DENKMAL_KACHELN);
+    return denkmalOrt ? { shed, denkmal: denkmalOrt } : { shed };
 }
 
 function normalizePlotUnlockedCells(cells) {
@@ -923,10 +953,12 @@ function generateGlobalShopRotation() {
      *             wer davon schon wie viel geholt hat. Beide Ziele erfüllt: kein
      *             Wettlauf um dieselben Samen, und der Browser bestimmt nichts.
      */
+    // Markthalle im Dorf (core/dorfWirkung.js): +5 % Vorrat je Stufe, aufgerundet.
+    const dorfJetzt = dorfWirkung.wirkung();
     const bestand = {};
     for (const seed of SHOP_POOL) {
         bestand[seed.seedId] = activeSet.has(seed.seedId)
-            ? randomInt(seed.stockMin, seed.stockMax)
+            ? Math.ceil(randomInt(seed.stockMin, seed.stockMax) * dorfJetzt.vorrat)
             : 0;
     }
 
@@ -948,7 +980,9 @@ function generateGlobalShopRotation() {
     const now = Date.now();
     // `bestand` wandert mit heraus: die Rotation IST das Kontingent je Spieler, ein
     // zweiter Zähler daneben könnte davon abweichen.
-    return { seeds, bestand, generatedAt: now, nextRotation: getNextRotationAt(now, SHOP_ROTATION_MS) };
+    // `mondschein`: Zuschlag des Leuchtturms für den Wetterwurf DIESER Rotation. Steht in
+    // der Rotation, damit der Browser dasselbe würfelt wie der Server (core/wetterVerlauf.js).
+    return { seeds, bestand, generatedAt: now, nextRotation: getNextRotationAt(now, SHOP_ROTATION_MS), mondschein: dorfJetzt.mondschein };
 }
 
 /**
@@ -1072,7 +1106,7 @@ const globalShopState = {
     rotation: generateGlobalShopRotation(8),
     nextRotationAt: getNextRotationAt(Date.now(), SHOP_ROTATION_MS),
 };
-wetterVerlauf.merkeRotation(globalShopState.rotation.generatedAt);
+wetterVerlauf.merkeRotation(globalShopState.rotation.generatedAt, Date.now(), globalShopState.rotation.mondschein);
 const globalToolShopState = {
     rotation: generateGlobalToolShopRotation(),
     nextRotationAt: getNextRotationAt(Date.now(), TOOL_EGG_ROTATION_MS),
@@ -1195,6 +1229,10 @@ module.exports = function ({ requireAuth, ladenBesitzt = null }) {
         });
     };
 
+    // Dorf-Ausbau (world/dorf.js): Stand aus der Tabelle garden_welt. Ohne Speicher
+    // (Prüfstand) lebt er nur im Arbeitsspeicher.
+    dorf.init({ laden: ladeWeltwert, speichern: speichereWeltwert });
+
     // Party-Veredelung: veredelt reihum, solange eine Party läuft, und meldet dem
     // Besitzer, was passiert ist (siehe garden/world/ereignisse.js).
     ereignisse.starteVeredelung(farmStates, {
@@ -1205,12 +1243,13 @@ module.exports = function ({ requireAuth, ladenBesitzt = null }) {
     });
 
     // Global shop rotation tick – eine Rotation für alle Singleplayer-Farmen
+    let goennerGeprueft = false;
     setInterval(() => {
         const now = Date.now();
         if (now >= globalShopState.nextRotationAt) {
             globalShopState.rotation = generateGlobalShopRotation(8);
             globalShopState.nextRotationAt = globalShopState.rotation.nextRotation;
-            wetterVerlauf.merkeRotation(globalShopState.rotation.generatedAt, now);
+            wetterVerlauf.merkeRotation(globalShopState.rotation.generatedAt, now, globalShopState.rotation.mondschein);
         }
         if (now >= globalToolShopState.nextRotationAt) {
             globalToolShopState.rotation = generateGlobalToolShopRotation(now);
@@ -1220,6 +1259,16 @@ module.exports = function ({ requireAuth, ladenBesitzt = null }) {
             globalEggShopState.rotation = generateGlobalEggShopRotation(now);
             brutkasten.eierVerbrauchAufraeumen(globalEggShopState.rotation);
             globalEggShopState.nextRotationAt = globalEggShopState.rotation.nextRotation;
+        }
+        // Bezahlte Gönner-Bestellung nach einem Neustart wieder setzen (einmal, sobald
+        // die Spielstände da sind; world/goenner.js).
+        // Dorf-Stand laden, sobald die Datenbank offen ist — vorher wirken die Stufen nicht
+        // (Laden, Verkauf, Wachstum lesen core/dorfWirkung.js). Danach kehrt der Aufruf sofort zurück.
+        dorf.sicherGeladen();
+        if (!goennerGeprueft && farmStates.size > 0) {
+            goennerGeprueft = true;
+            const wieder = goenner.wiederherstellen(farmStates, now);
+            if (wieder) notifyWelt(wieder);
         }
         // Admin-Wetter mitschreiben, damit Effekte daraus beim Speichern gelten.
         const welt = ereignisse.stand(now);
@@ -1239,6 +1288,11 @@ module.exports = function ({ requireAuth, ladenBesitzt = null }) {
             // Browser, der die Socket-Meldung verpasst hat, spätestens nach vier
             // Sekunden dasselbe sieht wie alle anderen.
             welt: ereignisse.stand(),
+            // Dorf-Ausbau: Stufen, Fortschritt, Wirkung (world/dorf.js). Wie `welt` bei jedem
+            // Poll, falls die Socket-Meldung verpasst wurde.
+            dorf: dorf.kurzStand(),
+            // Eigener Mitbauer-Stand je Gebäude (core/dorfWirkung.js): volle oder halbe Wuchszeit
+            dorfMitbauer: dorfWirkung.mitbauerVon(farmStates.get(String(req.twitchId)) || null),
             // Preis und Reststand kommen vom Server, weil auch der Kauf dort liegt.
             // Vorher rechnete der Browser den Spitzhackenpreis selbst — und wich nach
             // einem Nachladen vom Server ab, worauf der Kauf still fehlschlug.
@@ -1467,6 +1521,17 @@ module.exports = function ({ requireAuth, ladenBesitzt = null }) {
     });
 
     // Alle Bestenlisten fürs Hauptmenü (world/ranglisten.js) — ohne Anmeldung, wie /leaderboard.
+    // Dorf-Ausbau: alles für das Fenster eines Gebäudes (Ziel, Fortschritt, Spendertafel).
+    router.get("/dorf/:id", requireAuth, (req, res) => {
+        const ansicht = dorf.ansicht(req.params.id, req.twitchId, farmStates.get(String(req.twitchId)) || null);
+        if (!ansicht) return res.status(404).json({ error: "Dieses Gebäude gibt es nicht." });
+        res.json(ansicht);
+    });
+
+    // Gönner-Bestellungen: Preis, wer diese Woche bestellt hat, ob gerade etwas läuft.
+    router.get("/goenner", requireAuth, (req, res) => {
+        res.json(goenner.stand(farmStates, farmStates.get(String(req.twitchId)) || null));
+    });
     router.get("/ranglisten", (req, res) => {
         res.json(ranglisten(farmStates));
     });
@@ -1806,6 +1871,15 @@ module.exports = function ({ requireAuth, ladenBesitzt = null }) {
         if (existing.tierFutter && typeof existing.tierFutter === "object") compact.tierFutter = existing.tierFutter;
         // Zuchtbuch: entdeckte Kreuzungen (core/economy.js harvestCell).
         if (existing.zuchtbuch && typeof existing.zuchtbuch === "object") compact.zuchtbuch = existing.zuchtbuch;
+        // Anlagen je Sorte (core/genetik.js): mit Erbgut gekauft, also Serverbesitz wie das Logbuch.
+        if (existing.genetik && typeof existing.genetik === "object") compact.genetik = existing.genetik;
+        // Hof-Denkmal (core/denkmal.js): mit Gold gebaut, gehört dem Server. Der Standort
+        // steht in gebaeudeVersatz und kommt wie beim Schuppen aus dem Browser.
+        if (existing.denkmal && typeof existing.denkmal === "object") compact.denkmal = existing.denkmal;
+        // Gönner-Bestellungen (world/goenner.js): mit Gold bezahlt, zählen für den Wochenpreis.
+        if (existing.goenner && typeof existing.goenner === "object") compact.goenner = existing.goenner;
+        // Dorf-Spenden je Gebäude (core/dorfWirkung.js, Mitbauer): nur über die Aktion dorfSpenden.
+        if (existing.dorfGegeben && typeof existing.dorfGegeben === "object") compact.dorfGegeben = existing.dorfGegeben;
         // Wochenwettbewerb (world/wettbewerb.js): Rekorde, Siege, Abrechnungsstand.
         if (existing.wettbewerb && typeof existing.wettbewerb === "object") compact.wettbewerb = existing.wettbewerb;
         if (Array.isArray(existing.wettbewerbSiege)) compact.wettbewerbSiege = existing.wettbewerbSiege;
@@ -1922,6 +1996,10 @@ module.exports = function ({ requireAuth, ladenBesitzt = null }) {
         }
 
         let ergebnis;
+        // Meisterschaft (core/meisterschaft.js): Stand vor der Ernte merken, damit die
+        // Antwort jede gewonnene Stufe meldet — egal ob Einzel-, Sammel- oder Flächenernte.
+        const istErnte = aktion === "harvest" || aktion === "harvestAll" || aktion === "harvestMany";
+        const meisterVorher = istErnte ? meisterschaft.rangKopie(state) : null;
 
         if (aktion === "harvest") {
             const key = String(req.body?.key || "");
@@ -2043,6 +2121,28 @@ module.exports = function ({ requireAuth, ladenBesitzt = null }) {
             // core/economy.js) — kein gutschreiben/spendGold nötig, der Preis ist
             // vorher gegen den Kontostand geprüft.
             ergebnis = reskins.reskinKaufen(state, req.body?.kategorie, req.body?.id);
+        } else if (aktion === "anlageVerbessern") {
+            // Genetik (core/genetik.js): eine Anlage einer Sorte mit Erbgut heben. Preis,
+            // Deckel der Medaille und Erbgut prüft verbessern() selbst.
+            ergebnis = genetik.verbessern(state, req.body?.seedId, req.body?.anlage);
+        } else if (aktion === "denkmalBauen") {
+            // Hof-Denkmal (core/denkmal.js): eine Stufe höher, bucht das Gold selbst ab.
+            ergebnis = denkmal.bauen(state);
+        } else if (aktion === "dorfSpenden") {
+            // Dorf-Ausbau (world/dorf.js): Gold und/oder Früchte der verlangten Sorte.
+            ergebnis = dorf.spenden(state, userId, req.body?.gebaeude, { gold: req.body?.gold, anzahl: req.body?.anzahl });
+            if (ergebnis.ok) {
+                notifyDorf(ergebnis.dorfStand);
+                if (ergebnis.fertig) meldeImChatAnAlle(dorf.chatText(ergebnis.fertig));
+            }
+        } else if (aktion === "goennerBestellen") {
+            ergebnis = goenner.bestellen(farmStates, state, req.body?.typ);
+            if (ergebnis.ok) {
+                notifyWelt(ergebnis.welt);
+                meldeImChatAnAlle(goenner.chatText(state.twitchLogin, ergebnis.typ));
+            }
+        } else if (aktion === "denkmalFrucht") {
+            ergebnis = denkmal.fruchtWaehlen(state, req.body?.seedId);
         } else if (aktion === "reskinAusruesten") {
             ladenAbgleich(req, state); // erst nach dem Laden-Kauf ist der Hut „gekauft“
             ergebnis = reskins.reskinAusruesten(state, req.body?.kategorie, req.body?.id);
@@ -2136,9 +2236,10 @@ module.exports = function ({ requireAuth, ladenBesitzt = null }) {
         }
 
         // Schädlinge/Unkraut: nur beim Ernten, also nur wenn jemand spielt (core/stoerer.js).
-        if (aktion === "harvest" || aktion === "harvestAll" || aktion === "harvestMany") {
+        if (istErnte) {
             stoerer.vielleichtErscheinen(state);
         }
+        const meisterAufstiege = meisterVorher ? meisterschaft.aufstiegeSeit(meisterVorher, state) : [];
 
         // Jede erfolgreiche Aktion macht jeden PUT ungültig, der vorher losgeschickt
         // wurde — genau das schliesst die Doppel-Buchungen (siehe erhoeheVersion).
@@ -2159,6 +2260,8 @@ module.exports = function ({ requireAuth, ladenBesitzt = null }) {
             ernteRausch: rausch.anzeige(state),
             stoerer: stoerer.aktive(state),
             zuchtbuch: state.zuchtbuch || {},
+            // Anlagen je Sorte (core/genetik.js) — dem Server gehörend wie das Logbuch.
+            genetik: state.genetik || {},
             // Angeln (core/angeln.js): Fischeimer, Fischbuch, satte Tiere
             fische: state.fische ?? [],
             aquarium: state.aquarium ?? [],
@@ -2167,6 +2270,7 @@ module.exports = function ({ requireAuth, ladenBesitzt = null }) {
             tierFutter: angeln.tierFutterAnzeige(state),
             ...(wettbewerbRekord ? { wettbewerbRekord } : {}),
             ...(saisonAbschluss ? { saisonAbschluss } : {}),
+            ...(meisterAufstiege.length ? { meisterAufstiege } : {}),
             // Ergebnis eines Fangs (Erfahrung, Ort) für die Rückmeldung im Browser.
             ...(aktion === "stoererFangen" ? { gefangen: { xp: ergebnis.fangXp, aufgestiegen: ergebnis.aufgestiegen, art: ergebnis.art, key: ergebnis.key } } : {}),
             harvestedItems: state.harvestedItems ?? [],

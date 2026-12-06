@@ -70,7 +70,8 @@ export function svgPfad(l) {
  * Farben der Menü-Apps in ihrer Reihenfolge (ui/KellerMenue.jsx REITER, ohne Events — gleich halten). Das Tablet in der
  * Hand zeigt sie als Symbole; lesen kann man auf ihm nichts, erkennen soll man den Startbildschirm.
  */
-export const MENUE_APP_FARBEN = ["#19d3c5", "#e8ff5a", "#ff3f9e", "#2fb873", "#3d8bff", "#ff8a3d", "#e9b93a", "#8fd1ff"];
+// (Runde 85: Karte nach Leute, Hilfe vor Feedback)
+export const MENUE_APP_FARBEN = ["#19d3c5", "#f2efe6", "#e8ff5a", "#ff3f9e", "#2fb873", "#3d8bff", "#ff8a3d", "#e9b93a", "#aab4c8", "#8fd1ff"];
 
 const rund = (c, x, y, b, h, r) => {
   c.beginPath();
@@ -119,8 +120,10 @@ export function maleHandTablet(c, b, h, uhr = "") {
   rund(c, 90 * k, 88 * k, 150 * k, 10 * k, 5 * k);
   c.fill();
   // App-Symbole in einer Reihe wie auf dem großen Startbildschirm, darunter je ein Strich als Name
-  const s = 44 * k;
-  const luecke = (b - 44 * k - MENUE_APP_FARBEN.length * s) / (MENUE_APP_FARBEN.length - 1);
+  // (seit Runde 85 zehn Apps: die Symbole werden schmaler, statt aneinanderzustoßen)
+  const n = MENUE_APP_FARBEN.length;
+  const s = Math.min(44 * k, (b - 44 * k - (n - 1) * 8 * k) / n);
+  const luecke = (b - 44 * k - n * s) / (n - 1);
   MENUE_APP_FARBEN.forEach((f, i) => {
     const x = 22 * k + i * (s + luecke);
     rund(c, x, 142 * k, s, s, s * 0.24);

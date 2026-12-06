@@ -31,7 +31,7 @@ const MAX_MINUTEN = 120;
 const STANDARD_WETTER_MINUTEN = 15;
 const STANDARD_PARTY_MINUTEN = 5;
 
-let wetter = null;   // { typ, bis }
+let wetter = null;   // { typ, bis, von }  von: Login des Gönners (world/goenner.js), sonst null
 let party = null;    // { bis }
 
 /** Was gerade zusätzlich gilt. Abgelaufenes wird dabei aufgeräumt. */
@@ -41,6 +41,7 @@ function stand(now = Date.now()) {
     return {
         wetterTyp: wetter?.typ || null,
         wetterBis: wetter?.bis || null,
+        wetterVon: wetter?.von || null,
         partyBis: party?.bis || null,
     };
 }
@@ -51,10 +52,11 @@ function minuten(roh, standard) {
     return Math.min(MAX_MINUTEN, n);
 }
 
-function setzeWetter(typ, dauerMinuten, now = Date.now()) {
+/** @param {string|null} [von]  wer es bestellt hat (Gönner); Admin-Wetter ohne Namen */
+function setzeWetter(typ, dauerMinuten, now = Date.now(), von = null) {
     const t = String(typ || "");
     if (!WETTER_TYPEN.has(t)) return { ok: false, error: "Diese Wetterlage gibt es nicht." };
-    wetter = { typ: t, bis: now + minuten(dauerMinuten, STANDARD_WETTER_MINUTEN) * 60000 };
+    wetter = { typ: t, bis: now + minuten(dauerMinuten, STANDARD_WETTER_MINUTEN) * 60000, von: von ? String(von) : null };
     return { ok: true, ...stand(now) };
 }
 

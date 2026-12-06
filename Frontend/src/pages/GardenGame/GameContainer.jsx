@@ -23,6 +23,7 @@ import {
 import { HudIcon, TabIcon } from './ui/gameIcons';
 import { MAILBOX_RESKIN_BILD } from './engine/Renderer';
 import { versionedAsset } from './engine/assetVersion';
+import { persoenlicheDorfWirkung } from './engine/dorfMitbau';
 import { ladeBild } from './engine/bildLaden';
 import { generatePlotSlots, TILE_SIZE, MAP_CONFIG, getDirtCellWorldPos, STEIN_REIHEN, STEIN_WEG_REIHEN, istSteinfeldWegRow, istWegReihe } from './engine/MapConfig';
 // harvestPlant und getGoldfinderRange stehen bewusst nicht mehr hier: diese
@@ -49,6 +50,9 @@ import { createHoverStore } from './ui/hoverStore';
 import MailboxModal from './ui/MailboxModal';
 import AquariumFenster, { FremdesAquariumFenster } from './ui/fenster/AquariumFenster';
 import LogbuchModal from './ui/LogbuchModal';
+import MeisterAufstieg from './ui/MeisterAufstieg';
+import { aufstiegSaeulenText, saeulenFarben } from './ui/meisterLook';
+import { meisterRang } from './ui/meisterschaft';
 import SkillTreeModal from './ui/SkillTreeModal';
 import Umkleide from './ui/Umkleide';
 import QuestBoardModal from './ui/QuestBoardModal';
@@ -89,6 +93,9 @@ import { EditorLeiste } from './ui/hud/EditorLeiste';
 import { WeltVollHinweis } from './ui/fenster/WeltVollHinweis';
 import { ProfilFenster, EinstellungenFenster, NeuerungenFenster } from './ui/fenster/ProfilFenster';
 import NeueSaatFenster from './ui/fenster/NeueSaatFenster';
+import DenkmalFenster from './ui/fenster/DenkmalFenster';
+import GoennerFenster from './ui/fenster/GoennerFenster';
+import DorfFenster from './ui/fenster/DorfFenster';
 import { MarktFenster } from './ui/fenster/MarktFenster';
 import { RucksackFenster, GegenstandTooltip } from './ui/fenster/RucksackFenster';
 import { TierUebersicht, TierDetail } from './ui/fenster/TierFenster';
@@ -118,7 +125,7 @@ import {
     zeitBisErsteErnte, SHOP_SORTIERUNGEN, sortiere, KATALOG_NACH_ID,
     DEFAULT_TOOL_INVENTORY, BASE_DIRT_COLS, BASE_DIRT_ROWS, AREA_IMAGES,
     GEBAEUDE_NAMEN, TOOL_IMAGE_BY_KEY, TOOL_IMAGE_BY_ID, TERRAIN_ASSET_IMAGES,
-    PET_IMAGE_BY_TYPE, DEFAULT_RENDER_PROFILE, 
+    PET_IMAGE_BY_TYPE, DEFAULT_RENDER_PROFILE, WEATHER_BY_ROLL,
     EGG_SHOP_CATALOGUE, DECO_SHOP_ITEMS, WARDROBE_SKINS, PET_EMOJI_BY_TYPE, getPetEmoji,
     hashToUnit, 
     buildPetPreviewImage, normalizeToolInventory, 
@@ -283,6 +290,11 @@ export default function GameContainer() {
     /** Nachschlagewerk: seedId → { min, max, effekte: string[], anzahl } */
     const [logbuch, setLogbuch] = useState({});
     const [isLogbuchOpen, setLogbuchOpen] = useState(false);
+    // Sorte, die das Logbuch gleich offen zeigen soll (Klick auf das Banner einer neuen Medaille)
+    const [logbuchStart, setLogbuchStart] = useState(null);
+    // Banner „Orange: Gold!“ (ui/MeisterAufstieg.jsx), 6 Sekunden sichtbar
+    const [meisterBanner, setMeisterBanner] = useState(null);
+    const meisterBannerTimerRef = useRef(null);
     const [incubatorTargetSlot, setIncubatorTargetSlot] = useState(null);
     const [incubator, setIncubator] = useState({
         unlockedSlots: 1,
@@ -420,7 +432,7 @@ export default function GameContainer() {
      * jemand etwas verteilen müsste. „Jetzt Party" lässt sich daraus nicht ablesen —
      * also kommt die Ausnahme über den Socket und wird hier oben draufgelegt.
      */
-    const [weltUebersteuerung, setWeltUebersteuerung] = useState({ wetterTyp: null, wetterBis: null, partyBis: null });
+    const [weltUebersteuerung, setWeltUebersteuerung] = useState({ wetterTyp: null, wetterBis: null, wetterVon: null, partyBis: null });
     const weltRef = useRef(weltUebersteuerung);
     useEffect(() => { weltRef.current = weltUebersteuerung; }, [weltUebersteuerung]);
     /**
@@ -445,9 +457,38 @@ export default function GameContainer() {
         setWeltUebersteuerung({
             wetterTyp: welt?.wetterTyp || null,
             wetterBis: Number(welt?.wetterBis) || null,
+            // Gönner-Bestellung (Backend world/goenner.js): wer das Wetter spendiert hat
+            wetterVon: welt?.wetterVon || null,
             partyBis: Number(welt?.partyBis) || null,
         });
     }, []);
+    // Wetter aus der Laden-Abfrage (alle paar Sekunden): so sieht auch, wer erst nach
+    // der Socket-Meldung dazukommt, das bestellte Wetter. Nur das Wetter, die Party
+    // bleibt bei der Socket-Meldung (und beim Prüfstand-Schalter __farmTest.party).
+    const uebernimmWetter = useCallback((welt) => {
+        if (!welt || typeof welt !== "object") return;
+        const typ = welt.wetterTyp || null;
+        const bis = Number(welt.wetterBis) || null;
+        const von = welt.wetterVon || null;
+        setWeltUebersteuerung((alt) => (alt.wetterTyp === typ && alt.wetterBis === bis && alt.wetterVon === von
+            ? alt : { ...alt, wetterTyp: typ, wetterBis: bis, wetterVon: von }));
+    }, []);
+    // Dorf-Ausbau (Backend world/dorf.js): Stufen, Gerüst und Wirkung für alle. Kommt mit
+    // jeder Laden-Abfrage und sofort per Live-Meldung, wenn jemand spendet.
+    const [dorfStand, setDorfStand] = useState(null);
+    // Eigener Mitbauer-Stand je Gebäude (Backend core/dorfWirkung.js): volle oder halbe
+    // Wuchszeit. Kommt mit der Laden-Abfrage und nach jeder eigenen Spende — die Live-
+    // Meldung für alle trägt ihn nicht, deshalb hier getrennt vom Stand.
+    const [dorfMitbauer, setDorfMitbauer] = useState(null);
+    const uebernimmMitbauer = useCallback((mitbauer) => {
+        if (!mitbauer || typeof mitbauer !== "object") return;
+        setDorfMitbauer((alt) => (alt && JSON.stringify(alt) === JSON.stringify(mitbauer) ? alt : mitbauer));
+    }, []);
+    const uebernimmDorf = useCallback((stand, mitbauer) => {
+        if (mitbauer) uebernimmMitbauer(mitbauer);
+        if (!stand || typeof stand !== "object" || !stand.gebaeude) return;
+        setDorfStand((alt) => (alt && JSON.stringify(alt) === JSON.stringify(stand) ? alt : stand));
+    }, [uebernimmMitbauer]);
 
     const [tagesInfo, setTagesInfo] = useState(() => {
         const now = Date.now();
@@ -691,12 +732,25 @@ export default function GameContainer() {
     const [stoerer, setStoerer] = useState([]);
     /** Entdeckte Kreuzungen (Backend harvestCell → state.zuchtbuch), für das Logbuch. */
     const [zuchtbuch, setZuchtbuch] = useState({});
+    /** Anlagen je Sorte (Backend core/genetik.js): { [seedId]: { wuchs, groesse, ertrag, wetter, ausgegeben } }. */
+    const [genetik, setGenetik] = useState({});
+    // Für Pflanzen und Wetter, die in Intervallen und Klick-Handlern lesen
+    const genetikRef = useRef({});
+    useEffect(() => { genetikRef.current = genetik; }, [genetik]);
     /** Platzierungen im Wochenwettbewerb (Backend world/wettbewerb.js), fürs Profil. */
     const [wettbewerbSiege, setWettbewerbSiege] = useState([]);
     // „Neue Saat" (Backend core/prestige.js): Stand vom Server, Sterne auch für den Renderer.
     const [prestigeStand, setPrestigeStand] = useState(null);
     const eigeneSterneRef = useRef(0);
     const [neueSaatOffen, setNeueSaatOffen] = useState(false);
+    /** Hof-Denkmal (Backend core/denkmal.js): { stufe, frucht, ausgegeben }, gehört dem Server. */
+    const [denkmal, setDenkmal] = useState({ stufe: 0, frucht: null, ausgegeben: 0 });
+    const [denkmalOffen, setDenkmalOffen] = useState(false);
+    const [goennerOffen, setGoennerOffen] = useState(false);
+    /** Offenes Dorfgebäude ("muehle" …) oder null. */
+    const [dorfOffen, setDorfOffen] = useState(null);
+    /** Fremdes Denkmal zum Ansehen: { besitzer, stufe, frucht } oder null. */
+    const [fremdesDenkmal, setFremdesDenkmal] = useState(null);
     useEffect(() => { eigeneSterneRef.current = prestigeStand?.sterne || 0; }, [prestigeStand]);
     const [skillKatalog, setSkillKatalog] = useState([]);
     /**
@@ -900,6 +954,7 @@ export default function GameContainer() {
         onKicked: handleKicked,
         onVeredelt: handleVeredelt,
         onWelt: handleWelt,
+        onDorf: uebernimmDorf,
     });
 
     const lastRotationSoundRef = useRef(0);
@@ -934,6 +989,8 @@ export default function GameContainer() {
             // im selben Schuppen — ein E-Tastendruck öffnet eine Auswahl statt
             // dass jedes einzeln auf dem Grundstück steht.
             shed: { x: 0, y: 0, label: "Schuppen", type: "shed" },
+            // Hof-Denkmal (Backend core/denkmal.js): steht erst, wenn gebaut UND aufgestellt
+            denkmal: { x: 0, y: 0, label: "Denkmal", type: "denkmal", art: "denkmal", aktiv: false, denkmal: null },
             questBoard: { x: 0, y: 0, label: "Missionen", type: "questBoard" },
             // Seit 04.11. ein Stand auf dem Dorfplatz statt eines HUD-Knopfs.
             goldShop: { x: 0, y: 0, label: "Gold-Shop", type: "goldShop" },
@@ -942,12 +999,55 @@ export default function GameContainer() {
             erntefest: { x: 0, y: 0, label: "Erntefest", type: "erntefest" },
             // 06.11.: Angelstelle am Steg — kein Gebäude, nur ein Ziel für E (ui/fenster/AngelFenster.jsx)
             angeln: { x: 0, y: 0, label: "Angeln", type: "angeln" },
+            // Dorf-Ausbau (04.12., Backend world/dorf.js): vier Gebäude für alle. Plätze aus der
+            // Weltkarte (layout.dorf), Stufe und Gerüst vom Server (dorfStand, siehe unten).
+            dorf_muehle: { x: 0, y: 0, label: "Mühle", type: "dorf", art: "dorf", gebaeude: "muehle", stufe: 0, fortschritt: 0 },
+            dorf_gewaechshaus: { x: 0, y: 0, label: "Gewächshaus", type: "dorf", art: "dorf", gebaeude: "gewaechshaus", stufe: 0, fortschritt: 0 },
+            dorf_markthalle: { x: 0, y: 0, label: "Markthalle", type: "dorf", art: "dorf", gebaeude: "markthalle", stufe: 0, fortschritt: 0 },
+            dorf_leuchtturm: { x: 0, y: 0, label: "Leuchtturm", type: "dorf", art: "dorf", gebaeude: "leuchtturm", stufe: 0, fortschritt: 0 },
+            // 04.12.: Wettermaschine im Dorf — hier bestellt man Wetter für alle (ui/fenster/GoennerFenster.jsx).
+            // Platz aus layout.geraete, laufende Bestellung (wetter, wetterBis) siehe unten.
+            wettermaschine: { x: 0, y: 0, label: "Wettermaschine", type: "wettermaschine", art: "wettermaschine", wetter: null, wetterBis: 0 },
         },
         plotPlants: {}, // mirror for canvas reads without stale closure
         petPlacements: [],
         decoPlacements: [],
     });
     useEffect(() => { engineRef.current.stoerer = stoerer; }, [stoerer]);
+    // Dorf-Ausbau: Stufe und Gerüst an die Gebäude (Renderer, engine/dorfBild.js), Wirkung
+    // für den Wuchs beim Pflanzen (hooks/useErnte.js). Neue Stufe → Meldung für alle.
+    const dorfStufenRef = useRef(null);
+    const dorfWirkungRef = useRef(null);
+    // Persönlich: Gewächshaus voll nur als Mitbauer, sonst halb (engine/dorfMitbau.js)
+    useEffect(() => {
+        dorfWirkungRef.current = persoenlicheDorfWirkung(dorfStand?.wirkung, dorfMitbauer, dorfStand?.mitbau);
+    }, [dorfStand, dorfMitbauer]);
+    useEffect(() => {
+        const areas = engineRef.current.areas;
+        const vorher = dorfStufenRef.current;
+        const jetzt = {};
+        for (const [id, g] of Object.entries(dorfStand?.gebaeude || {})) {
+            const a = areas[`dorf_${id}`];
+            const stufe = Math.max(0, Math.floor(Number(g?.stufe) || 0));
+            jetzt[id] = stufe;
+            if (a) {
+                a.stufe = stufe;
+                a.fortschritt = Math.max(0, Math.min(1, Number(g?.fortschritt) || 0));
+            }
+            if (vorher && stufe > (vorher[id] ?? stufe)) notify(`${a?.label || "Ein Gebäude"} im Dorf ist jetzt Stufe ${stufe}!`, "success");
+        }
+        dorfStufenRef.current = jetzt;
+    }, [dorfStand, notify]);
+
+    // Wettermaschine: Läuft ein von einem Spieler bestelltes Wetter, pustet sie passende Wolken aus
+    // (engine/wettermaschineBild.js). Der Renderer prüft wetterBis selbst, das Ende braucht keinen Anstoß.
+    useEffect(() => {
+        const a = engineRef.current.areas.wettermaschine;
+        if (!a) return;
+        const { wetterTyp, wetterBis, wetterVon } = weltUebersteuerung;
+        a.wetter = wetterVon && wetterTyp ? wetterTyp : null;
+        a.wetterBis = a.wetter ? Number(wetterBis) || 0 : 0;
+    }, [weltUebersteuerung]);
 
     // 3D-Ansicht laden, solange sie an ist und man in der Welt steht. three.js kommt
     // erst hier per import() — wer bei 2D bleibt, lädt es nie.
@@ -1064,7 +1164,16 @@ export default function GameContainer() {
         // ob Kiste/Vitrine DARIN nutzbar sind, entscheidet die Auswahl beim
         // Öffnen, nicht die Sichtbarkeit des Gebäudes.
         a.shed.aktiv = true;
-    }, [mySlotIndex, gebaeudeVersatz]);
+        // Hof-Denkmal: nur mit Stufe UND Standort (kein Standardplatz)
+        const stufe = Number(denkmal?.stufe) || 0;
+        a.denkmal.aktiv = Boolean(pos.denkmal) && stufe > 0;
+        if (pos.denkmal) {
+            a.denkmal.x = pos.denkmal.x;
+            a.denkmal.y = pos.denkmal.y;
+            a.denkmal.fussY = pos.denkmal.fussY;
+        }
+        a.denkmal.denkmal = stufe > 0 ? { stufe, frucht: denkmal.frucht } : null;
+    }, [mySlotIndex, gebaeudeVersatz, denkmal]);
 
     // ── Helpers (defined before any useEffect that references them) ───────────
     const preloadImage = useCallback((src) => {
@@ -1222,6 +1331,14 @@ export default function GameContainer() {
             engineRef.current.eintrittWunsch = "goldshop";
             // Über eine Ref: ladeGoldShop steht weiter unten in der Komponente.
             ladeGoldShopRef.current?.();
+        } else if (target.type === "denkmal") {
+            setDenkmalOffen(true);
+        } else if (target.type === "dorf") {
+            setDorfOffen(target.gebaeude || null);
+        } else if (target.type === "wettermaschine") {
+            setGoennerOffen(true);
+        } else if (target.type === "fremdesDenkmal") {
+            if (target.denkmal) setFremdesDenkmal({ besitzer: target.owner || "Nachbar", ...target.denkmal });
         } else if (target.type === "fremdesHaus") {
             // 11.11.: Das Haus eines Nachbarn betritt man wie das eigene (Spielschleife
             // „INS HAUS“); drinnen steht seine Vitrine zum Ansehen.
@@ -1630,6 +1747,8 @@ export default function GameContainer() {
             if (data.ernteRausch) setErnteRausch(data.ernteRausch);
             if (Array.isArray(data.stoerer)) setStoerer(data.stoerer);
             setZuchtbuch(data.state?.zuchtbuch || {});
+            setGenetik(data.state?.genetik || {});
+            setDenkmal(data.state?.denkmal || { stufe: 0, frucht: null, ausgegeben: 0 });
             setWettbewerbSiege(Array.isArray(data.state?.wettbewerbSiege) ? data.state.wettbewerbSiege : []);
             if (data.prestige) setPrestigeStand(data.prestige);
             if (hinweis) notify(hinweis, typ);
@@ -1795,6 +1914,9 @@ export default function GameContainer() {
         letztesLevelRef.current = level;
         if (vorher === null || level <= vorher) return;
         notify(`Level ${level} erreicht — ein Fähigkeitspunkt wartet.`);
+        // Lichtsäule mit „LEVEL 14!“, die mit der Figur mitläuft (engine/pixelEffekte.js)
+        const engine = engineRef.current;
+        engine?.renderer?.pixelEffekte?.spielLevel(engine.player, level);
     }, [skillStand?.level, notify]);
 
     const lerneSkill = useCallback(async (id) => {
@@ -1851,6 +1973,8 @@ export default function GameContainer() {
                 if (data.ernteRausch) setErnteRausch(data.ernteRausch);
                 if (Array.isArray(data.stoerer)) setStoerer(data.stoerer);
                 setZuchtbuch(data.state?.zuchtbuch || {});
+                setGenetik(data.state?.genetik || {});
+                setDenkmal(data.state?.denkmal || { stufe: 0, frucht: null, ausgegeben: 0 });
                 setWettbewerbSiege(Array.isArray(data.state?.wettbewerbSiege) ? data.state.wettbewerbSiege : []);
             if (data.prestige) setPrestigeStand(data.prestige);
                 // Gewinne aus dem Wochenwettbewerb, beim Laden abgerechnet.
@@ -2130,12 +2254,25 @@ export default function GameContainer() {
         letzterToolKaufAtRef, setEggShopRotation, eggRotationKeyRef, eggShopSeededForGenAtRef,
         eggNextRotationAtRef, setShopCountdown, setToolShopCountdown, setEggShopCountdown,
         ladenOffenRef, shopRotation, shopBootstrapTriedRef, weltUebersteuerung, setWeatherState,
-        playSound, notify, setWerkzeugPreise,
+        playSound, notify, setWerkzeugPreise, uebernimmWetter, uebernimmDorf,
     });
+
+    // Gönner-Bestellung angekommen: einmal ansagen, der Chat ist oft zugeklappt.
+    const goennerAngesagtRef = useRef(null);
+    useEffect(() => {
+        const { wetterVon, wetterBis, wetterTyp } = weltUebersteuerung;
+        if (!wetterVon || !wetterBis || wetterBis <= Date.now()) return;
+        const schluessel = `${wetterVon}|${wetterBis}`;
+        if (goennerAngesagtRef.current === schluessel) return;
+        goennerAngesagtRef.current = schluessel;
+        const name = WEATHER_BY_ROLL.find((w) => w.type === wetterTyp)?.label || "Wetter";
+        const selbst = wetterVon === localPlayerNameRef.current;
+        notify(selbst ? `Du hast ${name} für alle bestellt.` : `${wetterVon} hat ${name} für alle bestellt.`, "success");
+    }, [weltUebersteuerung, notify]);
 
     useWetterUndUhr({
         showLobbyScreen, weatherState, setWeatherState, tagesInfoRef, weltRef, setTagesInfo,
-        notify, skillWirkung, setPlotPlants,
+        notify, skillWirkung, setPlotPlants, genetikRef,
     });
 
     // Ungelesene Chatzeilen zählen, solange das Fenster zu ist. Beim Öffnen wieder
@@ -2379,11 +2516,27 @@ export default function GameContainer() {
             notify(e?.message || "Füttern hat nicht geklappt.", "error");
         }
     };
-    const { flushSave, payServer, applyEconomy, questAbholen, auftragLiefern, erntefestAbholen, auftragAblehnen, reskinKaufen, reskinAusruesten } = useServerAktionen({
+    // Neue Medaille einer Sorte (Meisterschaft, Backend core/meisterschaft.js): Banner plus
+    // Lichtsäule über der Figur in den Farben der Medaille. Bei einer Sammelernte steht die
+    // höchste Stufe im Banner, die übrigen Sorten werden nur gezählt.
+    const meisterAufstiegMelden = useCallback((liste) => {
+        const gueltig = liste.filter((a) => a?.seedId && KATALOG_NACH_ID.has(a.seedId) && Number(a.stufe) > 0);
+        if (!gueltig.length) return;
+        const wichtigster = [...gueltig].sort((a, b) => (b.stufe - a.stufe) || ((b.sterne || 0) - (a.sterne || 0)))[0];
+        setMeisterBanner({ aufstieg: wichtigster, weitere: gueltig.length - 1, id: Date.now() });
+        clearTimeout(meisterBannerTimerRef.current);
+        meisterBannerTimerRef.current = setTimeout(() => setMeisterBanner(null), 6000);
+        const engine = engineRef.current;
+        engine?.renderer?.pixelEffekte?.spielMedaille(
+            engine.player, aufstiegSaeulenText(wichtigster.stufe, wichtigster.sterne), saeulenFarben(wichtigster.stufe));
+    }, []);
+    useEffect(() => () => clearTimeout(meisterBannerTimerRef.current), []);
+
+    const { flushSave, payServer, applyEconomy, questAbholen, auftragLiefern, erntefestAbholen, auftragAblehnen, reskinKaufen, reskinAusruesten, anlageVerbessern, denkmalBauen, denkmalFrucht, goennerBestellen, dorfSpenden } = useServerAktionen({
         saveTimeoutRef, flushFarmStateToServerRef, apiCall, goldRef, setGold, setLogbuch, notify,
         playSound, setGoldGesamt, setSkillStand, setHarvestedItems, setPlotPlants,
         normalizePlotPlantsMap, hydratePlantVisuals, ladeQuests, setQuestDaten, ladeGoldShop,
-        setErnteRausch, setStoerer, setZuchtbuch,
+        setErnteRausch, setStoerer, setZuchtbuch, meisterAufstiegMelden, setGenetik, setDenkmal,
     });
 
     const { handleAblage } = useAblage({
@@ -2405,7 +2558,7 @@ export default function GameContainer() {
         notify, ernteLaeuftRef, ernteWarteschlangeRef, apiCall, kreuzungenAufnehmen,
         isDragHarvestingRef, applyEconomy, hydratePlantVisuals, letzteErnteRef, uebernimmVomServer,
         farmStateRef, flushSave, handleHarvestRef, dragErnteFlushTimerRef, dragErnteSammlungRef,
-        spieleErnteTon, spielePflanzTon,
+        spieleErnteTon, spielePflanzTon, genetikRef, dorfWirkungRef,
     });
 
     const { handleBuyTool, handleBuyToolAll, handleMineRock, handleWaterPlant, handleMovePlantWithPot } = useWerkzeuge({
@@ -2814,6 +2967,8 @@ export default function GameContainer() {
             // Ziel, das E gerade öffnen würde, samt gezeichneter Bildfläche (Ring-Prüfstand)
             ziel: () => { const z = activeTargetRef.current; return z ? { type: z.type, x: z.x, y: z.y, bild: z._bild ? { ...z._bild } : null } : null; },
             welt3d: () => engineRef.current.welt3d || null,
+            // Fliegende Schmetterlinge (engine/pixelEffekte.js): Lage und Alter, für die Flugprobe
+            falter: () => (engineRef.current.renderer?.pixelEffekte?._falterListe || []).map((f) => ({ x: Math.round(f.x), y: Math.round(f.y), alter: Math.round(f.alter * 10) / 10 })),
             // Besuchs-Prüfstand (11.11.): Haus eines Nachbarn betreten, wer steht in welchem Raum
             besuche: (slotIndex) => activateInteractable({ type: "fremdesHaus", slotIndex }),
             mitspieler: () => [...remotePlayersRef.current.values()].map((r) => ({ name: r.name, slot: r.slotIndex, raum: r.raum || null })),
@@ -2944,6 +3099,21 @@ export default function GameContainer() {
                 >
                     <span className="h-3 w-3 shrink-0 border-2" style={{ borderColor: "#3b2516", background: notification.type === "error" ? "#e8403a" : "#5faa45" }} />
                     {notification.msg}
+                </div>
+            )}
+            {/* ── Neue Medaille einer Sorte ────────────────────────────────────── */}
+            {meisterBanner && (
+                <div key={meisterBanner.id} className="absolute left-1/2 top-[10.6rem] z-[299] -translate-x-1/2">
+                    <MeisterAufstieg
+                        aufstieg={meisterBanner.aufstieg}
+                        weitere={meisterBanner.weitere}
+                        rang={meisterRang(logbuch, KATALOG_NACH_ID)}
+                        onOeffnen={() => {
+                            setLogbuchStart(meisterBanner.aufstieg.seedId);
+                            setLogbuchOpen(true);
+                            setMeisterBanner(null);
+                        }}
+                    />
                 </div>
             )}
             {/* ── Zweiter Tab: dieser hier speichert nicht mehr ────────────────── */}
@@ -3087,6 +3257,8 @@ export default function GameContainer() {
                 chatEingabe={chatEingabe}
                 lobbyConnected={lobbyConnected}
                 weatherState={weatherState}
+                weltUebersteuerung={weltUebersteuerung}
+                setGoennerOffen={setGoennerOffen}
                 isPublicWorld={isPublicWorld}
                 activeCode={activeCode}
                 notify={notify}
@@ -3181,6 +3353,8 @@ export default function GameContainer() {
             <PlantHoverLayer
                 store={hoverStore}
                 xpJeSorte={xpJeSorte}
+                genetik={genetik}
+                logbuch={logbuch}
                 getPlant={(k) => {
                     const trenner = String(k).indexOf(":");
                     if (trenner === -1) return engineRef.current.plotPlants?.[k] || null;
@@ -3231,6 +3405,8 @@ export default function GameContainer() {
                     wettbewerbSiege={wettbewerbSiege}
                     prestigeStand={prestigeStand}
                     setNeueSaatOffen={setNeueSaatOffen}
+                    setDenkmalOffen={setDenkmalOffen}
+                    denkmal={denkmal}
                     zuchtbuch={zuchtbuch}
                     goldShopDaten={goldShopDaten}
                 />
@@ -3241,6 +3417,62 @@ export default function GameContainer() {
                     notify={notify}
                     stand={prestigeStand}
                     onClose={() => setNeueSaatOffen(false)}
+                />
+            )}
+            {dorfOffen && (
+                <DorfFenster
+                    gebaeude={dorfOffen}
+                    apiCall={apiCall}
+                    gold={gold}
+                    harvestedItems={harvestedItems}
+                    stand={dorfStand?.gebaeude?.[dorfOffen] || null}
+                    onSpenden={async (menge) => {
+                        const data = await dorfSpenden(dorfOffen, menge);
+                        // Mit dieser Spende vielleicht Mitbauer geworden → Wuchszeit gleich voll
+                        if (data?.dorfMitbauer) uebernimmMitbauer(data.dorfMitbauer);
+                        return data;
+                    }}
+                    onClose={() => setDorfOffen(null)}
+                />
+            )}
+            {goennerOffen && (
+                <GoennerFenster
+                    apiCall={apiCall}
+                    gold={gold}
+                    onBestellen={async (typ) => {
+                        const data = await goennerBestellen(typ);
+                        if (data?.welt) uebernimmWetter(data.welt);
+                        return data;
+                    }}
+                    onClose={() => setGoennerOffen(false)}
+                />
+            )}
+            {denkmalOffen && (
+                <DenkmalFenster
+                    denkmal={denkmal}
+                    gold={gold}
+                    logbuch={logbuch}
+                    aufgestellt={Boolean(gebaeudeVersatz?.denkmal)}
+                    onBauen={async () => {
+                        const r = await denkmalBauen();
+                        // Gleich nach dem ersten Bau auf den Hof damit
+                        if (r?.ok && (Number(r.denkmal?.stufe) || 0) === 1 && !gebaeudeVersatz?.denkmal) {
+                            setDenkmalOffen(false);
+                            setEditorAktiv(true);
+                            setVerschiebtGebaeude("denkmal");
+                        }
+                    }}
+                    onFrucht={denkmalFrucht}
+                    onAufstellen={() => { setDenkmalOffen(false); setEditorAktiv(true); setVerschiebtGebaeude("denkmal"); }}
+                    onClose={() => setDenkmalOffen(false)}
+                />
+            )}
+            {fremdesDenkmal && (
+                <DenkmalFenster
+                    gast
+                    besitzer={fremdesDenkmal.besitzer}
+                    denkmal={fremdesDenkmal}
+                    onClose={() => setFremdesDenkmal(null)}
                 />
             )}
 
@@ -3441,8 +3673,11 @@ export default function GameContainer() {
                     logbuch={logbuch}
                     zuchtbuch={zuchtbuch}
                     inventory={inventory}
-                    onClose={() => setLogbuchOpen(false)}
-                    onBack={() => { setLogbuchOpen(false); setProfilOffen(true); }}
+                    genetik={genetik}
+                    onAnlageVerbessern={anlageVerbessern}
+                    startSorte={logbuchStart}
+                    onClose={() => { setLogbuchOpen(false); setLogbuchStart(null); }}
+                    onBack={() => { setLogbuchOpen(false); setLogbuchStart(null); setProfilOffen(true); }}
                 />
             )}
 
@@ -3561,7 +3796,7 @@ export default function GameContainer() {
                         editorAktiv ? "bottom-72" : "bottom-32"
                     }`}
                 >
-                    {currentInteractable.type === "shed" ? "Haus betreten" : currentInteractable.type === "fremdesHaus" ? `${currentInteractable.label} betreten` : currentInteractable.type === "angeln" ? "Angel auswerfen" : `${currentInteractable.label} öffnen`}
+                    {currentInteractable.type === "shed" ? "Haus betreten" : currentInteractable.type === "fremdesHaus" ? `${currentInteractable.label} betreten` : currentInteractable.type === "angeln" ? "Angel auswerfen" : currentInteractable.type === "wettermaschine" ? "Wetter bestellen" : (currentInteractable.type === "denkmal" || currentInteractable.type === "fremdesDenkmal" || currentInteractable.type === "dorf") ? `${currentInteractable.label} ansehen` : `${currentInteractable.label} öffnen`}
                     {/* Am eigenen Kasten direkt sehen, ob etwas drin liegt */}
                     {currentInteractable.type === "mailbox" && currentInteractable.isOwn && mailbox.length > 0 && (
                         <span className="px-1.5 rounded-xl bg-white/20 text-[10px] font-semibold tabular-nums">

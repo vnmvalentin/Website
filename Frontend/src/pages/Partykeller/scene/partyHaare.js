@@ -20,7 +20,7 @@
 // Winkel hier: phi um die Hochachse, 0 = vorn (+z), +π/2 = Seite +x; theta vom Scheitel (0) nach unten.
 import * as THREE from "three";
 import { createSchlauch } from "../../Worldflip/scene/schlauch.js";
-import { HAAR_FARBEN, haarFarbe } from "../teile.js";
+import { HAAR_FARBEN, LANGE_HAARE, haarFarbe } from "../teile.js";
 
 const KOPF_R = 0.43;
 const RUMPF_R = 0.42;
@@ -37,6 +37,74 @@ const weich = (a, b, v) => {
 };
 /** Winkel auf −π … π */
 const winkel = (p) => Math.atan2(Math.sin(p), Math.cos(p));
+
+// ── Herausschieben mit Stetigkeit (Runde 70, 03.12.2026) ──
+// Nutzer: „die langen Haare gehen oft durch den Körper beim Strippen“. Gemessen (an der Stange, Twerk, Sideflip): Jeder
+// Punkt der Mähne wurde einzeln auf kürzestem Weg aus dem Körper geschoben. Fällt eine Strähne aber quer durch den
+// Körper (schräg an der Stange, vornübergebeugt beim Twerk), liegt ihr nächster Punkt schon jenseits der Achse und
+// kommt auf der ANDEREN Seite heraus — die Fläche zwischen den beiden Punkten ging mitten durch den Körper (bis 0,41
+// tief, also durch die Mitte). Dazu kannte die Mähne weder Brust noch Arme und Beine.
+// Jetzt: Jeder Punkt kennt seinen Vorgänger auf derselben Strähne und bleibt auf dessen Seite; von dort darf er je
+// Schritt nur 35° um Körper, Brust oder Glied herum (die Sehne zwischen beiden bleibt dann außerhalb der Haut).
+const COS_STETIG = Math.cos(35 * GRAD);
+const SIN_STETIG = Math.sin(35 * GRAD);
+/** Achse der Körperkapsel (Raum des Körpers) */
+const RUMPF_A = new THREE.Vector3(0, -RUMPF_HALB, 0);
+const RUMPF_B = new THREE.Vector3(0, RUMPF_HALB, 0);
+/** Brust (partyTeile.js, Platz „brust“): zwei Kugeln im Raum des Körpers */
+const BRUST = [new THREE.Vector3(-0.2, 0.2, 0.34), new THREE.Vector3(0.2, 0.2, 0.34)];
+const BRUST_R = 0.18;
+const _a = new THREE.Vector3();
+const _m = new THREE.Vector3();
+const _n = new THREE.Vector3();
+const _q = new THREE.Vector3();
+const _r = new THREE.Vector3();
+const _s = new THREE.Vector3();
+const _t = new THREE.Vector3();
+
+/** nächster Punkt der Strecke a–b zu p → out */
+function aufStrecke(p, a, b, out) {
+  _q.subVectors(b, a);
+  const l2 = _q.lengthSq();
+  const k = l2 > 1e-12 ? klemm(_t.subVectors(p, a).dot(_q) / l2) : 0;
+  return out.copy(a).addScaledVector(_q, k);
+}
+
+/**
+ * Schiebt p aus der Kapsel um die Strecke a–b (Radius rr; a = b: Kugel) → true, wenn p sich bewegt hat.
+ * vor: der Punkt davor auf derselben Strähne (schon draußen) oder null. Ohne vor auf kürzestem Weg hinaus (stimmt nur
+ * für Punkte knapp unter der Haut). Mit vor bleibt p auf dessen Seite, höchstens 35° weiter um die Kapsel herum — auch
+ * dann, wenn p selbst schon wieder draußen liegt, die Strecke von vor zu p aber hindurchführt (dafür genügt die Mitte:
+ * die Schritte einer Strähne sind kurz). Exportiert für __tests__/haare.test.js.
+ */
+export function ausKapsel(p, a, b, rr, vor) {
+  aufStrecke(p, a, b, _a);
+  _r.subVectors(p, _a);
+  const dd = _r.length();
+  if (dd >= rr) {
+    if (!vor) return false;
+    _m.addVectors(p, vor).multiplyScalar(0.5);
+    if (_m.distanceToSquared(aufStrecke(_m, a, b, _s)) >= rr * rr) return false;
+  }
+  if (dd > 1e-6) _r.divideScalar(dd);
+  else _r.set(0, 0, -1);
+  if (vor) {
+    _n.subVectors(vor, aufStrecke(vor, a, b, _s));
+    const nl = _n.length();
+    if (nl > 1e-6) {
+      _n.divideScalar(nl);
+      const c = _r.dot(_n);
+      if (c < COS_STETIG) {
+        _m.copy(_r).addScaledVector(_n, -c);
+        const ml = _m.length();
+        if (ml < 1e-6) _r.copy(_n);
+        else _r.copy(_n).multiplyScalar(COS_STETIG).addScaledVector(_m, SIN_STETIG / ml);
+      }
+    }
+  }
+  p.copy(_a).addScaledVector(_r, rr);
+  return true;
+}
 
 /** Haaransatz als Kurve über den Abstand von vorn (0 … π): [[Winkel, Grad unter dem Scheitel], …], weich verbunden. */
 function ansatz(punkte) {
@@ -190,7 +258,7 @@ function relativ(o, ziel, out) {
  * Was alle bewegten Haare brauchen: Kopf und Körper im Raum der Figur (innen), Schwerkraft dort, und eine Feder,
  * die dem Kopf nachläuft (in Weltkoordinaten — so schwingen die Haare auch, wenn die ganze Figur läuft oder sich dreht).
  */
-function haarPhysik(av, K, R) {
+function haarPhysik(av, K, R, { brust = false } = {}) {
   const innen = av.innen;
   const Mk = new THREE.Matrix4();
   const Mr = new THREE.Matrix4();
@@ -204,12 +272,23 @@ function haarPhysik(av, K, R) {
   const kopfMitte = new THREE.Vector3();
   const lag = new THREE.Vector3(); // wie weit die Haare dem Kopf hinterherhängen (Raum der Figur)
   const feder = { pos: new THREE.Vector3(), tempo: new THREE.Vector3(), alt: new THREE.Vector3(), zug: new THREE.Vector3(), los: false };
+  // Arme und Beine (Raum der Figur, blobRig.js): je Glied die Punkte und ein Kasten drumherum (spart fast alle Prüfungen)
+  const glieder = [];
+  for (let s = 0; s < 2; s += 1) {
+    if (av.armPunkte?.[s]) glieder.push({ punkte: av.armPunkte[s], bein: false, s, r: 0, min: new THREE.Vector3(), max: new THREE.Vector3() });
+    if (av.beinPunkte?.[s]) glieder.push({ punkte: av.beinPunkte[s], bein: true, s, r: 0, min: new THREE.Vector3(), max: new THREE.Vector3() });
+  }
+  // Liegt die Figur, fallen die Haare zum Boden — und nicht hindurch: Boden = tiefster Punkt von Körper und Kopf in
+  // Richtung der Schwerkraft. Nur im Liegen (weich ein- und ausgeblendet: ein Salto ist kein Liegen)
+  const boden = { w: 0, tiefe: 0 };
+  const letzt = { p: null, r: new THREE.Vector3() }; // zuletzt aus dem Körper geschobener Punkt, im Raum des Körpers
   return {
     innen,
     Mk,
     kopfMitte,
     g,
     lag,
+    boden,
     /** Jedes Bild zuerst: Lagen messen, Feder weiterrechnen. → false, wenn die Figur (noch) kein Skelett-Raum hat */
     schritt(dt, ctx) {
       if (!innen || !relativ(K, innen, Mk) || !relativ(R, innen, Mr)) return false;
@@ -225,6 +304,28 @@ function haarPhysik(av, K, R) {
       w.y -= 1;
       w.applyMatrix4(weltInv);
       g.copy(w).sub(kopfMitte).normalize();
+      for (const gl of glieder) {
+        gl.r = (av.gliedRadius ? av.gliedRadius(gl.s, gl.bein) : gl.bein ? 0.098 : 0.078) + 0.03;
+        gl.min.set(Infinity, Infinity, Infinity);
+        gl.max.set(-Infinity, -Infinity, -Infinity);
+        for (const p of gl.punkte) {
+          gl.min.min(p);
+          gl.max.max(p);
+        }
+        gl.min.subScalar(gl.r);
+        gl.max.addScalar(gl.r);
+      }
+      // Boden: Achse des Körpers mehr als 60° aus der Senkrechten = liegt (auch vornübergebeugt — dann sind die Füße
+      // das Tiefste, und der Boden liegt dort)
+      v.set(0, 1, 0).transformDirection(Mr);
+      boden.w += (Math.abs(v.dot(g)) < 0.5 ? 1 - boden.w : -boden.w) * Math.min(1, (dt || 0.016) * 3);
+      if (boden.w > 0.001) {
+        const rr = RUMPF_R * Mr.getMaxScaleOnAxis();
+        let t = Math.max(w.copy(RUMPF_A).applyMatrix4(Mr).dot(g), w.copy(RUMPF_B).applyMatrix4(Mr).dot(g)) + rr;
+        t = Math.max(t, kopfMitte.dot(g) + KOPF_R);
+        for (const gl of glieder) for (const p of gl.punkte) t = Math.max(t, p.dot(g) + gl.r);
+        boden.tiefe = t - 0.015;
+      }
       // Feder: läuft dem Punkt unter dem Kopf hinterher
       const f = feder;
       w.copy(kopfMitte).addScaledVector(g, 0.4).applyMatrix4(welt); // Weltlage des Nackens
@@ -252,19 +353,68 @@ function haarPhysik(av, K, R) {
       if (lag.length() > 0.35) lag.setLength(0.35);
       return true;
     },
-    /** Punkt (Raum der Figur) aus dem Körper schieben: Kapsel + luft */
-    ausKoerper(p, luft) {
+    /**
+     * Punkt (Raum der Figur) aus dem Körper schieben: Kapsel + luft, dazu die Brust, wenn die Figur eine hat.
+     * vor: Punkt davor auf derselben Strähne (ausKapsel) — dann bleibt die Strähne auf ihrer Seite des Körpers.
+     */
+    ausKoerper(p, luft, vor = null) {
       v.copy(p).applyMatrix4(MrInv);
-      const ay = klemm(v.y, -RUMPF_HALB, RUMPF_HALB);
-      const dx = v.x;
-      const dy = v.y - ay;
-      const dz = v.z;
-      const dd = Math.hypot(dx, dy, dz);
-      const rr = RUMPF_R + luft;
-      if (dd >= rr) return;
-      if (dd < 1e-4) v.set(0, ay, -rr);
-      else v.set((dx / dd) * rr, ay + (dy / dd) * rr, (dz / dd) * rr);
-      p.copy(v.applyMatrix4(Mr));
+      // (der Punkt davor ist meist der, den dieser Aufruf zuletzt hatte: dann liegt er im Raum des Körpers schon vor)
+      const rv = vor ? (vor === letzt.p ? w.copy(letzt.r) : w.copy(vor).applyMatrix4(MrInv)) : null;
+      let weg = ausKapsel(v, RUMPF_A, RUMPF_B, RUMPF_R + luft, rv);
+      // (die Brust liegt vorn, samt Luft ab z = 0,34 − 0,18 − luft: alles dahinter muss nicht geprüft werden)
+      const vorn = BRUST[0].z - BRUST_R - luft;
+      if (brust && (v.z > vorn || (rv && rv.z > vorn))) {
+        for (const c of BRUST) weg = ausKapsel(v, c, c, BRUST_R + luft, rv) || weg;
+        // (wo die Brust am Körper ansetzt, schöbe sie in ihn hinein: danach noch einmal knapp aus dem Körper)
+        if (weg) ausKapsel(v, RUMPF_A, RUMPF_B, RUMPF_R + luft, null);
+      }
+      letzt.p = p;
+      letzt.r.copy(v);
+      if (weg) p.copy(v.applyMatrix4(Mr));
+    },
+    /**
+     * Zwei Nachbarn derselben Zeile (Raum der Figur): liegt die Mitte zwischen ihnen im Körper — die Strähnen sind zu
+     * beiden Seiten eines Grats gefallen, etwa über die Schulter im Salto —, gehen beide um so viel hinaus, dass die
+     * Mitte auf der Haut liegt (die Haare spannen sich darüber wie ein Tuch).
+     */
+    ausKoerperQuer(pa, pb, luft) {
+      // (nah beieinander kann die Mitte kaum tiefer liegen als die beiden: bei 0,15 Abstand 6 mm — die Luft ist größer)
+      if (pa.distanceToSquared(pb) < 0.0225) return;
+      v.addVectors(pa, pb).multiplyScalar(0.5);
+      w.copy(v).applyMatrix4(MrInv);
+      if (!ausKapsel(w, RUMPF_A, RUMPF_B, RUMPF_R + luft, null)) return;
+      w.applyMatrix4(Mr).sub(v);
+      pa.add(w);
+      pb.add(w);
+    },
+    /** Punkt (Raum der Figur) aus Armen und Beinen schieben (je Glied nur das nächste Stück; vor wie bei ausKoerper) */
+    ausGliedern(p, vor = null) {
+      for (const gl of glieder) {
+        if (p.x < gl.min.x || p.y < gl.min.y || p.z < gl.min.z || p.x > gl.max.x || p.y > gl.max.y || p.z > gl.max.z) continue;
+        const pk = gl.punkte;
+        let best = -1;
+        let bestD = gl.r * gl.r;
+        for (let k = 0; k < pk.length - 1; k += 1) {
+          const d = p.distanceToSquared(aufStrecke(p, pk[k], pk[k + 1], v));
+          if (d < bestD) {
+            bestD = d;
+            best = k;
+          }
+        }
+        if (best >= 0) ausKapsel(p, pk[best], pk[best + 1], gl.r, vor);
+      }
+    },
+    /** Im Liegen nicht unter den Boden (boden): was tiefer wäre, liegt auf ihm und breitet sich vom Kopf weg aus */
+    aufBoden(p) {
+      if (boden.w <= 0.001) return;
+      const zuTief = p.dot(g) - boden.tiefe;
+      if (zuTief <= 0) return;
+      v.copy(p).sub(kopfMitte);
+      v.addScaledVector(g, -v.dot(g));
+      const l = v.length();
+      p.addScaledVector(g, -zuTief * boden.w);
+      if (l > 1e-3) p.addScaledVector(v, (zuTief * boden.w) / l);
     },
     /** Punkt (Raum der Figur) aus dem Kopf schieben */
     ausKopf(p, luft) {
@@ -283,8 +433,8 @@ function haarPhysik(av, K, R) {
  * Lange Haare: die Haarmasse über Hinterkopf, Seiten und Rücken. Spalten von der einen Schläfe über den Hinterkopf
  * zur anderen; Zeilen von oben (unter der Kappe) bis zu den Spitzen. Zwei Lagen (außen/innen) mit geschlossenen Rändern.
  */
-function baueMaehne({ av, K, R, mat, teil, laeufe, geos, mats, weg, kappeR, bis, koerperLuft = 0.055 }) {
-  const phys = haarPhysik(av, K, R);
+function baueMaehne({ av, K, R, mat, teil, laeufe, geos, mats, weg, kappeR, bis, koerperLuft = 0.055, brust = false }) {
+  const phys = haarPhysik(av, K, R, { brust });
   if (!phys.innen) return;
   const NC = 21;
   const NR = 16;
@@ -344,7 +494,12 @@ function baueMaehne({ av, K, R, mat, teil, laeufe, geos, mats, weg, kappeR, bis,
   maehneM.map = tex;
   mats.add(maehneM);
   const mesh = teil(geo, maehneM, phys.innen);
-  mesh.frustumCulled = false;
+  // (Runde 82: statt frustumCulled = false eine Kugel, die jedes Bild mitgerechnet wird — sonst zeichnete three.js
+  // die Mähne auch hinter einem und in jedem Schattenbild)
+  geo.boundingSphere = new THREE.Sphere();
+  mesh.userData.kugelJeBild = true; // (Prüfstand: Weglassen außerhalb des Bilds geprüft)
+  const kMin = new THREE.Vector3();
+  const kMax = new THREE.Vector3();
   geos.add(geo);
 
   // feste Werte je Spalte
@@ -358,7 +513,10 @@ function baueMaehne({ av, K, R, mat, teil, laeufe, geos, mats, weg, kappeR, bis,
     return { psi, phi, th0, thL, lang };
   });
   const P = Array.from({ length: NC * NR }, () => new THREE.Vector3());
+  const JL = Math.round(SL * (NR - 1)); // letzte Zeile am Kopf: hier verlässt die Strähne ihn
   const L = new THREE.Vector3();
+  const Z = new THREE.Vector3(); // wohin der Punkt ohne Hindernis fiele
+  const Zvor = new THREE.Vector3();
   const n = new THREE.Vector3();
   const h = new THREE.Vector3();
   laeufe.push((time, dt, ctx) => {
@@ -379,27 +537,47 @@ function baueMaehne({ av, K, R, mat, teil, laeufe, geos, mats, weg, kappeR, bis,
           const r = Math.max(kappeR(th, sp.phi) + 0.006, KOPF_R + 0.03 + 0.025 * weich(0.3, 1, t));
           const st = Math.sin(th);
           p.set(r * st * sinP, r * Math.cos(th), r * st * cosP).applyMatrix4(Mk);
-          if (j === Math.round(SL * (NR - 1))) L.copy(p);
+          // (gebeugt oder mit zurückgelegtem Kopf liegt der Nacken schon am Rücken: der untere Teil am Kopf geht aus
+          // dem Körper, und die Strähne beginnt außerhalb)
+          if (j >= JL - 2) phys.ausKoerper(p, koerperLuft);
+          if (j === JL) L.copy(p);
         } else {
           // fällt: von der Stelle, an der sie den Kopf verlässt, der Schwerkraft nach; schwingt nach
           const t = (s - SL) / (1 - SL);
           const wipp = Math.pow(t, 1.25);
-          p.copy(L).addScaledVector(g, sp.lang * t).addScaledVector(lag, wipp);
+          Z.copy(L).addScaledVector(g, sp.lang * t).addScaledVector(lag, wipp);
           // leichtes Wehen quer, je Spalte etwas versetzt
           h.set(-g.z, 0, g.x);
-          p.addScaledVector(h, Math.sin(time * 1.3 + sp.psi * 2.2) * 0.012 * wipp);
-          // nicht in Körper und Kopf: zweimal schieben (Rücken, dann Hinterkopf)
-          phys.ausKoerper(p, koerperLuft);
+          Z.addScaledVector(h, Math.sin(time * 1.3 + sp.psi * 2.2) * 0.012 * wipp);
+          // Die Strähne geht vom Punkt davor aus ihren Schritt weiter (nicht zu ihrem Ziel Z): hat Körper, Arm oder Bein
+          // sie beiseitegeschoben, hängt sie von dort weiter herab, statt durch den Körper zu ihrem Ziel zu springen.
+          // Ein Schritt ist kurz (≈ 0,07) — was dabei hineinragt, liegt knapp unter der Haut und geht zur richtigen
+          // Seite hinaus (Runde 70: vorher sprang jeder Punkt einzeln zu seinem Ziel und kam oft drüben heraus).
+          const vor = P[i * NR + j - 1];
+          if (j === JL + 1) p.copy(Z);
+          else p.copy(vor).add(Z).sub(Zvor);
+          Zvor.copy(Z);
+          // im Liegen auf dem Boden statt hindurch; nicht in Kopf, Glieder und Körper, der Körper zuletzt
+          phys.aufBoden(p);
           phys.ausKopf(p, 0.05);
-          phys.ausKoerper(p, koerperLuft);
+          phys.ausGliedern(p, vor);
+          phys.ausKoerper(p, koerperLuft, vor);
         }
       }
     }
+    // quer: benachbarte Strähnen, die zu beiden Seiten eines Grats gefallen sind (ausKoerperQuer)
+    for (let j = JL + 1; j < NR; j += 1) {
+      for (let i = 0; i < NC - 1; i += 1) phys.ausKoerperQuer(P[i * NR + j], P[(i + 1) * NR + j], koerperLuft);
+    }
     // zwei Lagen: außen und innen um die Mitte, die Dicke nimmt zu den Spitzen ab
+    kMin.set(Infinity, Infinity, Infinity);
+    kMax.set(-Infinity, -Infinity, -Infinity);
     for (let i = 0; i < NC; i += 1) {
       for (let j = 0; j < NR; j += 1) {
         const s = j / (NR - 1);
         const p = P[i * NR + j];
+        kMin.min(p);
+        kMax.max(p);
         n.copy(p).sub(kopfMitte);
         const quer = weich(SL, SL + 0.2, s);
         if (quer > 0) {
@@ -421,14 +599,21 @@ function baueMaehne({ av, K, R, mat, teil, laeufe, geos, mats, weg, kappeR, bis,
     }
     geo.attributes.position.needsUpdate = true;
     geo.computeVertexNormals();
+    // Kugel um die Mitte der Strähnen, plus die größte Dicke (0,03)
+    geo.boundingSphere.center.addVectors(kMin, kMax).multiplyScalar(0.5);
+    geo.boundingSphere.radius = kMin.distanceTo(kMax) / 2 + 0.035;
   });
 }
 
-/** Pferdeschwanz: ab dem Haargummi hoch am Hinterkopf, schwingt nach (wie die Mähne). */
-function baueZopf({ av, K, R, farbe, std, laeufe, dinge, geos, teil, gruppe }) {
-  const phys = haarPhysik(av, K, R);
-  // Haargummi: hoch am Hinterkopf, 52° unter dem Scheitel (ein hoher Pferdeschwanz steht erst ab, dann fällt er)
-  const thG = 52 * GRAD;
+/**
+ * Pferdeschwanz: ab dem Haargummi hoch am Hinterkopf, schwingt nach (wie die Mähne).
+ * tief: unter Hut oder Mütze sitzt er im Nacken — hoch oben stach er durch Krempe, Mütze und Helm (Runde 70).
+ */
+function baueZopf({ av, K, R, farbe, std, laeufe, dinge, geos, teil, gruppe, tief = false, brust = false }) {
+  const phys = haarPhysik(av, K, R, { brust });
+  // Haargummi: hoch am Hinterkopf, 52° unter dem Scheitel (ein hoher Pferdeschwanz steht erst ab, dann fällt er);
+  // tief 100°: unter dem Rand jeder Kopfbedeckung
+  const thG = (tief ? 100 : 52) * GRAD;
   const ansatzK = new THREE.Vector3(0, Math.cos(thG), -Math.sin(thG)).multiplyScalar(KOPF_R + 0.035);
   const nachAussen = new THREE.Vector3(0, Math.cos(thG), -Math.sin(thG));
   const gummi = gruppe(K, ansatzK.x, ansatzK.y, ansatzK.z);
@@ -444,6 +629,8 @@ function baueZopf({ av, K, R, farbe, std, laeufe, dinge, geos, teil, gruppe }) {
   const punkte = Array.from({ length: N }, () => new THREE.Vector3());
   const a = new THREE.Vector3();
   const raus = new THREE.Vector3();
+  const Z = new THREE.Vector3();
+  const Zvor = new THREE.Vector3();
   laeufe.push((time, dt, ctx) => {
     if (!phys.schritt(dt, ctx)) return;
     const { g, lag, Mk } = phys;
@@ -454,11 +641,17 @@ function baueZopf({ av, K, R, farbe, std, laeufe, dinge, geos, teil, gruppe }) {
       const p = punkte[i];
       // erst ein Stück nach hinten-oben aus dem Gummi, dann fällt er
       // (erst ein Stück nach hinten weg — wie ein echter hoher Zopf —, dann fällt er im Bogen)
-      p.copy(a).addScaledVector(raus, 0.2 * Math.min(1, k * 2.2)).addScaledVector(g, 1.0 * Math.pow(Math.max(0, k - 0.08), 1.15)).addScaledVector(lag, Math.pow(k, 1.2) * 1.2);
-      if (i > 0) {
+      Z.copy(a).addScaledVector(raus, (tief ? 0.1 : 0.2) * Math.min(1, k * 2.2)).addScaledVector(g, (tief ? 0.85 : 1.0) * Math.pow(Math.max(0, k - 0.08), 1.15)).addScaledVector(lag, Math.pow(k, 1.2) * 1.2);
+      if (i === 0) p.copy(Z);
+      else {
+        // wie die Mähne: vom Punkt davor ein Schritt weiter, dann Boden, Kopf, Glieder, Körper
+        p.copy(punkte[i - 1]).add(Z).sub(Zvor);
+        phys.aufBoden(p);
         phys.ausKopf(p, 0.09);
-        phys.ausKoerper(p, 0.09);
+        phys.ausGliedern(p, punkte[i - 1]);
+        phys.ausKoerper(p, 0.09, punkte[i - 1]);
       }
+      Zvor.copy(Z);
     }
     zopf.setze(punkte);
   });
@@ -499,7 +692,8 @@ function kammGeo() {
 }
 
 /**
- * Frisur bauen. Lange Haare (1–5, auch an der Stange), Zopf 6, Dutt 7, Irokese 8, Afro 9, Pony 10. Unter der
+ * Frisur bauen. Lange Haare (11, die alten 1–5 mit fester Farbe, auch an der Stange), Zopf 6, Dutt 7, Irokese 8, Afro 9,
+ * Pony 10. Unter der
  * hochgezogenen Kapuze (oberteil 4) gibt es keine Haare außer dem Pony (der schaut vorn heraus).
  * @param {object} h Helfer aus baueTeile (partyTeile.js): av, teile, K, R, std, teil, gruppe, laeufe, weg, geos, dinge
  * @param {{ stange?: boolean }} mehr
@@ -508,14 +702,16 @@ export function baueHaare(h, mehr = {}) {
   const { av, teile, K, std, teil, gruppe, weg } = h;
   const kapuzeAuf = teile.oberteil === 4;
   const ha = teile.haare || 0;
-  const lang = mehr.stange || (ha >= 1 && ha <= 5);
+  const lang = mehr.stange || (ha >= 1 && ha <= 5) || ha === LANGE_HAARE;
   if (!lang && !(ha >= 6 && ha <= 10)) return;
   if (kapuzeAuf && ha !== 10) return;
   // Unter einem Hut oder bedeckenden Kopfstück liegt nur die flache Kappe an (Volumen, Dutt, Kamm und Afro hätten ihn
   // durchstoßen)
   const hutDa = !!av.hut && av.hut.visible && av.hut.children.length > 0;
   const flach = (!!teile.kopf && !FREI_KOPF.has(teile.kopf)) || (hutDa && !mehr.stange);
-  const farbe = lang ? (teile.haarfarbe ? haarFarbe(teile) : HAAR_FARBEN[(ha || 1) - 1] || HAAR_FARBEN[0]) : haarFarbe(teile);
+  // (feste Farbe nur noch bei den alten langen Haaren 1–5 und an der Stange ohne Frisur: blond; „Lange Haare“ 11 wie alle
+  // anderen Frisuren nach der Haarfarbe — Runde 72)
+  const farbe = lang && !teile.haarfarbe && ha !== LANGE_HAARE ? HAAR_FARBEN[(ha || 1) - 1] || HAAR_FARBEN[0] : haarFarbe(teile);
   const tex = new THREE.CanvasTexture(straehnenCanvas());
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -538,13 +734,13 @@ export function baueHaare(h, mehr = {}) {
     // (die Mähne liegt oben bündig auf der Kappe: sie bekommt deren Oberfläche)
     const kappeR = (th, phi) => KOPF_R + LUFT + dick(th, phi, bis(phi) - th) - delle(th, phi);
     // (Kragen von Hoodie und Jacken stehen vom Körper ab: die Haare fallen dann weiter außen darüber)
-    baueMaehne({ ...h, mat, R: h.R, kappeR, bis, koerperLuft: teile.oberteil === 3 || teile.jacke ? 0.11 : 0.055 });
+    baueMaehne({ ...h, mat, R: h.R, kappeR, bis, koerperLuft: teile.oberteil === 3 || teile.jacke ? 0.11 : 0.055, brust: !!teile.brust });
     return;
   }
   if (ha === 6) {
     // Zopf: glatt zurückgekämmt, hoher Pferdeschwanz
     teil(kappeGeo({ bis: ANSATZ.zurueck, dick: (th, phi, r) => 0.016 * weich(0, 0.2, r), wirr: 0.02 }), mat, g);
-    baueZopf({ ...h, farbe });
+    baueZopf({ ...h, farbe, tief: flach, brust: !!teile.brust });
     return;
   }
   if (ha === 7) {

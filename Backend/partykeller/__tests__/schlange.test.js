@@ -99,13 +99,13 @@ test("Nach fünf Liedern ist der Nächste dran: sein vorgemerktes Lied beginnt, 
   assert.deepEqual([a.p().dj, a.p().video.id, a.p().djLieder], [1, LIED(30), 5]);
   // ein sechstes startet sie nicht mehr
   assert.equal(a.k.party("s1", { art: "video", url: LIED(31) }).ok, false);
-  a.k.party("s1", { art: "liste", url: LIED(32) }); // anhängen darf sie noch (es geht mit ihr)
+  a.k.party("s1", { art: "liste", url: LIED(32) }); // anhängen darf sie noch (seit Runde 76 bleibt es in der Playlist)
   // das fünfte ist zu Ende: Ben übernimmt
   a.ende();
   assert.equal(a.p().dj, 2);
   assert.equal(a.p().djName, "Ben");
   assert.deepEqual([a.p().video.id, a.p().video.titel, a.p().djLieder], [LIED(70), "Bens Erstes", 1]);
-  assert.deepEqual(a.p().wuensche.map((w) => w.id), [LIED(71), LIED(40)], "Bens Lieder vorn, der Wunsch bleibt, Annas Rest ist weg");
+  assert.deepEqual(a.p().wuensche.map((w) => w.id), [LIED(71), LIED(40), LIED(32)], "Bens Lieder vorn, danach alles, was schon in der Playlist stand (Runde 76: auch Annas Rest)");
   assert.deepEqual(a.p().schlange, []);
   assert.ok(a.hinweise().some((h) => /jetzt legt Ben auf/.test(h)));
   // Anna ist keine DJ mehr

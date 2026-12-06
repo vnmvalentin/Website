@@ -18,10 +18,12 @@ const LAUFTASTEN = new Set(["w", "a", "s", "d", "arrowup", "arrowdown", "arrowle
 
 /**
  * @param {{ spiel: string, casino: object | null, du: number | null, leute: { id: number, name: string }[], jetzt: () => number,
- *   schulter: number, onAktion: (daten: object) => Promise<object | null>, onSchulter: (nr: number) => void, onZu: () => void }} props
- *   casino: Stand vom Server (view.casino und pk:casino); jetzt(): Serverzeit; schulter: Tier, das man gerade trägt
+ *   schulter: number, onAktion: (daten: object) => Promise<object | null>, onSchulter: (nr: number) => void, onZu: () => void,
+ *   touch?: boolean }} props
+ *   casino: Stand vom Server (view.casino und pk:casino); jetzt(): Serverzeit; schulter: Tier, das man gerade trägt;
+ *   touch: Bedienung mit dem Finger (der Schließen-Knopf nennt dann keine Tasten)
  */
-export default function CasinoPanel({ spiel, casino, du, leute, jetzt, schulter, onAktion, onSchulter, onZu }) {
+export default function CasinoPanel({ spiel, casino, du, leute, jetzt, schulter, onAktion, onSchulter, onZu, touch = false }) {
   const [stufe, setStufe] = useState(5);
   const [, setTick] = useState(0);
   const [eingabe, setEingabe] = useState("");
@@ -329,7 +331,7 @@ export default function CasinoPanel({ spiel, casino, du, leute, jetzt, schulter,
       {pleiteZeile}
       {inhalt}
       <button type="button" className="sa-btn sa-btn-sm sa-btn-ghost pk-c-zu" onClick={onZu}>
-        <span>{spiel === "bj" ? "Schließen (E) · Lauftaste steht auf" : "Schließen (E oder loslaufen)"}</span>
+        <span>{touch ? "Schließen" : spiel === "bj" ? "Schließen (E) · Lauftaste steht auf" : "Schließen (E oder loslaufen)"}</span>
       </button>
     </div>
   );

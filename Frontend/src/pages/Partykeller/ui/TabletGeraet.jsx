@@ -8,7 +8,9 @@
 //               eigene Name zum Ändern und der Saal), rechts Mobilfunk (Balken je nach Ort, balken), WLAN = Verbindung zum
 //               Saal, ein ausgedachter Akku und der Ausschalter (seit Runde 65).
 //   Startbildschirm  schlichtes Dunkel mit Neon in einer Ecke (../tabletLook.js; bis Runde 64 ein Bild aus dem Club),
-//               oben ein Widget mit echtem Inhalt, darunter die Apps.
+//               oben ein Widget mit echtem Inhalt, darunter die Apps. Seit Runde 86 rechts neben dem Widget Platz für
+//               eine größere Karte (ecke — Menü: der VIP-Pass, ui/VipKarte.jsx); am Handy steht sie unter den Apps.
+//               Apps mit nurDock stehen nicht auf dem Startbildschirm, nur im Dock (Menü: VIP — dafür gibt es die Karte).
 //   App         Kopf mit „‹“ zurück, Symbol und Name; der Inhalt kommt wie bisher von den beiden Tablets (children).
 //   Dock        alle Apps klein zum Wechseln mit einem Klick, links und rechts Platz für Schalter (Streamer-Modus,
 //               „Pult freigeben“), darunter die Home-Leiste.
@@ -106,11 +108,13 @@ export function AppSymbol({ app, gross = false }) {
 
 /**
  * @param {{ art: "pult" | "menue", label: string, onZu: () => void, verbunden?: boolean, mitte?: React.ReactNode,
- *   apps: Array<{ id: string, name: string, Icon: any, farbe: string, auf?: string, zahl?: number, marke?: object, dringend?: boolean }>,
+ *   apps: Array<{ id: string, name: string, Icon: any, farbe: string, auf?: string, zahl?: number, marke?: object, dringend?: boolean, nurDock?: boolean }>,
  *   aktiv: string | null, onApp: (id: string | null) => void, widget?: React.ReactNode, dockLinks?: React.ReactNode,
- *   dockRechts?: React.ReactNode, children?: React.ReactNode }} props
+ *   dockRechts?: React.ReactNode, unten?: React.ReactNode, ecke?: React.ReactNode, children?: React.ReactNode }} props
+ *   unten: steht auf dem Startbildschirm unter den Apps (Runde 76: der Pult-Look am DJ-Pult);
+ *   ecke: oben rechts neben dem Widget (Runde 86); nurDock: die App fehlt auf dem Startbildschirm
  */
-export default function TabletGeraet({ art, label, onZu, verbunden = true, balken = 3, mitte = null, apps, aktiv, onApp, widget = null, dockLinks = null, dockRechts = null, children }) {
+export default function TabletGeraet({ art, label, onZu, verbunden = true, balken = 3, mitte = null, apps, aktiv, onApp, widget = null, dockLinks = null, dockRechts = null, unten = null, ecke = null, children }) {
   const uhr = useUhr();
   const akku = useAkku(art);
   const schirm = useRef(null);
@@ -118,10 +122,6 @@ export default function TabletGeraet({ art, label, onZu, verbunden = true, balke
   const [aus, setAus] = useState(false);
   const ausschalten = () => {
     if (aus) return;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      onZu();
-      return;
-    }
     setAus(true);
     setTimeout(onZu, 260);
   };
@@ -227,16 +227,24 @@ export default function TabletGeraet({ art, label, onZu, verbunden = true, balke
               {children}
             </div>
           ) : (
-            <div className="pk-tg-home">
-              {widget && <div className="pk-tg-widget">{widget}</div>}
+            <div className={`pk-tg-home${unten ? " mit-unten" : ""}${ecke ? " mit-ecke" : ""}`}>
+              {ecke ? (
+                <div className="pk-tg-oben">
+                  {widget && <div className="pk-tg-widget">{widget}</div>}
+                  <div className="pk-tg-ecke">{ecke}</div>
+                </div>
+              ) : (
+                widget && <div className="pk-tg-widget">{widget}</div>
+              )}
               <div className="pk-tg-apps" role="list">
-                {apps.map((a) => (
+                {apps.filter((a) => !a.nurDock).map((a) => (
                   <button key={a.id} type="button" role="listitem" data-app={a.id} aria-label={a.name} className="pk-tg-appknopf" onClick={(e) => oeffne(a.id, e)}>
                     <AppSymbol app={a} gross />
                     <span>{a.name}</span>
                   </button>
                 ))}
               </div>
+              {unten && <div className="pk-tg-unten">{unten}</div>}
             </div>
           )}
 

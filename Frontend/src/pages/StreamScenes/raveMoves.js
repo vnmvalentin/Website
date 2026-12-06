@@ -860,6 +860,20 @@ const qEuler = (r) => new THREE.Quaternion().setFromEuler(_e.set(r?.[0] || 0, r?
  * @returns {Map<string, THREE.AnimationClip>}
  */
 export function buildRaveClips(restScene) {
+  const all = [...Object.entries(MOVES).map(([n, m]) => [n, m, true]), ...Object.entries(DJ_MOVES).map(([n, m]) => [n, m, false])];
+  return buildPoseClips(restScene, all);
+}
+
+/**
+ * Clips aus Posen bauen — dasselbe Verfahren für andere Bewegungen als die Rave-Tänze (Partykeller: Tanz an der
+ * Stange, scene/stangenMoves.js). eintraege: [name, move, mitSpiegel], move wie in MOVES ({ beats, pose(b) });
+ * move.offen: keine Schleife — das letzte Bild ist pose(beats), nicht wieder pose(0) (für Figuren, die anders enden,
+ * als sie beginnen, z. B. unten anfangen und oben aufhören).
+ * @param {THREE.Object3D} restScene
+ * @param {Array<[string, object, boolean]>} eintraege
+ * @returns {Map<string, THREE.AnimationClip>}
+ */
+export function buildPoseClips(restScene, eintraege) {
   const rig = SkeletonUtils.clone(restScene);
   const bone = {};
   rig.traverse((o) => { if (o.isBone) bone[o.name] = o; });
@@ -954,8 +968,7 @@ export function buildRaveClips(restScene) {
   const ROT = NEED;
   const POS = ['Body', 'FootL', 'FootR'];
   const out = new Map();
-  const all = [...Object.entries(MOVES).map(([n, m]) => [n, m, true]), ...Object.entries(DJ_MOVES).map(([n, m]) => [n, m, false])];
-  for (const [name, move, withMirror] of all) {
+  for (const [name, move, withMirror] of eintraege) {
     for (const mirrored of withMirror ? [false, true] : [false]) {
       const n = move.beats * SAMPLES_PER_BEAT + 1;
       const times = new Float32Array(n);
@@ -963,7 +976,8 @@ export function buildRaveClips(restScene) {
       const pos = Object.fromEntries(POS.map((b) => [b, new Float32Array(n * 3)]));
       const beatS = 60 / NOMINAL_BPM;
       for (let i = 0; i < n; i++) {
-        const b = (i / SAMPLES_PER_BEAT) % move.beats;   // letztes Bild = erstes (nahtlose Schleife)
+        // letztes Bild = erstes (nahtlose Schleife) — außer bei offenen Figuren
+        const b = move.offen ? i / SAMPLES_PER_BEAT : (i / SAMPLES_PER_BEAT) % move.beats;
         times[i] = (i / SAMPLES_PER_BEAT) * beatS;
         const pose = move.pose(b);
         applyPose(mirrored ? mirror(pose) : pose);

@@ -1,0 +1,43 @@
+/* ui/umkleideHinweise.css — Hinweise in der Umkleide (ui/PartyUmkleide.jsx, Runde 75):
+   Streamer-Modus: welche Spaßteile dein Bild bei niemandem zeichnet (teile.js STREAMER_OHNE) und welche zu sehen bleiben
+   (Nutzer 3.12.2026: „besser markieren, was in der Umkleide beim Streamer-Modus verborgen ist und was nicht“);
+   Ganzkörper-Skin des Betreibers: was er zudeckt. Gehört zum Spiel-Tablet (Farben aus Spieleabend/ui/theme.css). */
+
+/* Kasten über den Plätzen (kein <section>: die farbigen Kanten der Plätze zählen nur Abschnitte) */
+.pk-uk-note { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--t-linie2); background: var(--t-fl); color: var(--t-dim); }
+.pk-uk-note p { margin: 0; font-size: 13px; line-height: 1.4; }
+.pk-uk-note b { color: var(--t-text); }
+.pk-uk-note > svg { color: var(--t-dim); }
+.pk-uk-note.stream-an { border-color: #19d3c5; background: rgb(25 211 197 / 0.1); }
+.pk-uk-note.stream-an > svg { color: #19d3c5; }
+.pk-uk-note.ganz { border-color: rgb(255 74 18 / 0.7); background: rgb(255 74 18 / 0.1); }
+.pk-uk-note.ganz > svg { color: #ff7a3a; }
+@media (max-width: 420px) { .pk-uk-note { grid-template-columns: auto 1fr; } .pk-uk-note > button { grid-column: 1 / -1; justify-self: start; } }
+
+/* Marke am Platz: rechts neben dem Namen des Platzes */
+.pk-uk-platz:has(> .pk-uk-marke) { grid-template-columns: 1fr auto; align-items: center; }
+.pk-uk-platz:has(> .pk-uk-marke) > .pk-uk-kacheln { grid-column: 1 / -1; }
+.pk-uk-marke { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 6px; border-radius: 99px; font-size: 12px; font-weight: 700; white-space: nowrap; border: 1px solid transparent; }
+.pk-uk-marke.zu-sehen { color: #8ee8a2; border-color: rgb(142 232 162 / 0.45); }
+.pk-uk-marke.verborgen { color: #ffb04a; border-color: rgb(255 176 74 / 0.55); }
+/* (an: der Modus läuft gerade — die Marke der verborgenen Plätze gefüllt, damit man sie sofort sieht) */
+.pk-uk-marke.verborgen.an { background: #ffb04a; color: #1a1006; }
+
+/* Kachel eines verborgenen Platzes, solange der Modus an ist: gedämpft, durchgestrichenes Auge unten rechts */
+.pk-uk-kachel.stream-weg { opacity: 0.62; }
+.pk-uk-kachel.stream-weg.an { opacity: 1; }
+.pk-uk-auge { position: absolute; right: 7px; bottom: 6px; color: #ffb04a; }
+.pk-uk-kachel small.pk-uk-stream-text { font-size: 12px; font-weight: 700; color: #ffb04a; }
+
+/* Reiter „Spaß“ bei laufendem Modus: durchgestrichenes Auge in der Ecke */
+.pk-uk-reiter > button { position: relative; }
+.pk-uk-reiter-auge { position: absolute; top: 3px; right: 4px; color: #ffb04a; }
+.pk-uk-reiter > button.an .pk-uk-reiter-auge { color: var(--t-auf-akzent); }
+
+/* Hinweis unter dem Namen des Platzes „Ganzkörper“ und die Kachel des Skins */
+.pk-uk-platz > .pk-uk-platz-text { grid-column: 1 / -1; margin: -4px 0 0; font-size: 12px; color: var(--t-dim); }
+.pk-uk-kachel.hoelle { border-color: rgb(255 74 18 / 0.55); color: #ffb08a; background: linear-gradient(160deg, #2a0a08, #120709 70%); }
+.pk-uk-kachel.hoelle.an { border-color: #ff4a12; color: #fff1e8; }
+/* (Runde 76) der Bass-Titan: Chrom mit Türkis und Pink */
+.pk-uk-kachel.titan { border-color: rgb(25 211 197 / 0.55); color: #9ff3ea; background: linear-gradient(160deg, #0b2a2c, #1a0a1a 75%); }
+.pk-uk-kachel.titan.an { border-color: #19d3c5; color: #f2fffd; box-shadow: inset 0 -3px 0 #ff3f9e; }

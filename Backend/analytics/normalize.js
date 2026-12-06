@@ -15,7 +15,7 @@ const KNOWN_PATHS = [
   '/clash-royale/turnier', '/clash-royale/turnier/neu', '/clash-royale/win-tracker', '/clash-royale/win-tracker/rueckblick',
   // Clash-Bereich unter /clash (Stats und Kartenspiele); ohne Eintrag fielen alle Unterseiten in „/clash/*“
   '/clash/kartenraten', '/clash/wer-bin-ich', '/clash/stats-duell', '/clash/zoom', '/clash/pixel', '/clash/wordle',
-  '/clash/farbe', '/clash/heute', '/clash/daily', '/clash/viewer-games', '/clash/spieler', '/clash/clan', '/clash/ranglisten',
+  '/clash/farbe', '/clash/heute', '/clash/royallion', '/royallion', '/clash/daily', '/clash/viewer-games', '/clash/spieler', '/clash/clan', '/clash/ranglisten',
   '/clash/karten', '/clash/decks', '/clash/baukasten', '/clash/crown-series', '/clash/meta', '/clash/vergleich',
   '/flick-soccer/spiel', '/flick-soccer/tour', '/flick-soccer/trick', '/flick-soccer/turnier',
   '/worldflip/spiel',

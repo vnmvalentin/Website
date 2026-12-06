@@ -9,6 +9,8 @@
 //              Browser (bis 1e9 erlaubt); die Tagesgrenze ist der Schutz dagegen.
 //   abzeichen  je neu erreichtem Abzeichen
 //   zeit       Spielzeit in Spielen ohne XP (zuerst der Partykeller: 1 je aktiver Minute, gemeldet vom Server des Spiels)
+//   trinkgeld  Trinkgeld für die Barkeeper-Schicht im Partykeller (seit 4.12.2026): je serviertem Getränk nach Sternen,
+//              vom Server des Spiels bewertet (Backend/partykeller/schicht.js trinkgeldFuer), eigene Tagesgrenze
 //   start      einmalig beim ersten Zugriff auf den Geldbeutel: so viele wie die XP aller Spiele (gedeckelt) plus je
 //              Abzeichen — wer schon gespielt hat, fängt nicht bei null an
 //
@@ -22,6 +24,8 @@ const REGELN = Object.freeze({
   jeAbzeichen: 25,
   tagZeit: 120, // höchstens so viele je Tag aus Spielzeit, über alle Spiele
   zeitJeMinute: 1, // Richtwert für Spiele, die Spielzeit melden (der Partykeller hält sich daran)
+  tagTrinkgeld: 60, // höchstens so viele je Tag als Trinkgeld hinter der Bar im Partykeller (Zahl von mir, 4.12.2026)
+  trinkgeldMax: 5, // so viele gibt es höchstens für ein Getränk (perfekt, schnell und jedes fünfte in Folge)
   startXpMax: 20000, // Startguthaben aus XP höchstens so viel …
   startJeAbzeichen: 25, // … plus so viel je Abzeichen
   preisMin: 10, // Preise im Laden (katalog.js preisKk)
@@ -29,7 +33,7 @@ const REGELN = Object.freeze({
 });
 
 /** Woher Kronkorken kommen dürfen; mit Tagesgrenze, wo es eine gibt */
-const QUELLEN = Object.freeze({ xp: REGELN.tagXp, zeit: REGELN.tagZeit, abzeichen: null });
+const QUELLEN = Object.freeze({ xp: REGELN.tagXp, zeit: REGELN.tagZeit, trinkgeld: REGELN.tagTrinkgeld, abzeichen: null });
 
 /** Einmaliges Startguthaben aus der Summe der XP und der Zahl der Abzeichen */
 function startGuthaben(xpSumme, abzeichen) {

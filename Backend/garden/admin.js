@@ -18,6 +18,7 @@
 const { verkaufswert } = require("./core/economy");
 const { SEED_CATALOGUE } = require("./core/catalogue");
 const { DEKO_KATALOG, KATEGORIEN: DEKO_KATEGORIEN, alsVorratsstueck } = require("./core/deko");
+const { setzeRekord } = require("./world/wettbewerb");
 
 // Spiegel von PET_IMAGE_BY_TYPE / PET_EMOJI_BY_TYPE in
 // Frontend/src/pages/GardenGame/GameContainer.jsx. Neue Tierart: dort UND hier.
@@ -199,8 +200,21 @@ const ZAHL_FELDER = {
  * Wendet EINE Aktion auf einen Spielstand an. Mutiert `state` und gibt
  * `{ ok, info }` oder `{ ok: false, status, error }` zurück.
  */
-function wendeAn(state, aktion, katalog) {
+function wendeAn(state, aktion, katalog, now = Date.now()) {
     const op = String(aktion?.op || "");
+
+    // Wochenwettbewerb: Rekord der laufenden Woche von Hand setzen. Eine Frucht über
+    // „geben“ zählt dort nicht, gewertet wird nur beim Ernten (world/wettbewerb.js).
+    if (op === "wettbewerb") {
+        const r = setzeRekord(state, aktion?.groesse, aktion?.at, now);
+        if (!r.ok) return { ok: false, status: 400, error: r.error };
+        const sorte = SEED_CATALOGUE.find((s) => s.id === r.sorte)?.name || r.sorte;
+        const zeit = new Date(r.at).toLocaleString("de-DE", {
+            timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+        });
+        const zahl = r.groesse.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+        return { ok: true, info: `Wettbewerb ${sorte}: Rekord ${zahl}, geerntet ${zeit}` };
+    }
 
     if (op === "gold") {
         const wert = Number(aktion?.wert);

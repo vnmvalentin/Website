@@ -17,7 +17,7 @@ import { isLowGfx } from "./lowGfx.js";
 
 const ENDPUNKT = "/api/leistung";
 const AUSGESCHLOSSEN = /(^\/winchallengeoverlay\/)|(\/overlay\/)|(^\/winchallengecontrol(\/|$))|(^\/admin(\/|$))|(^\/auth(\/|$))/i;
-const SPIELE = ["/adventures", "/garden", "/blobby", "/blobby-3d", "/seed-runners", "/sacrifice-and-sigils", "/flick-soccer", "/worldflip", "/lights-out", "/spieleabend", "/partykeller"];
+const SPIELE = ["/adventures", "/garden", "/blobby", "/blobby-3d", "/seed-runners", "/sacrifice-and-sigils", "/flick-soccer", "/worldflip", "/lights-out", "/spieleabend", "/partykeller", "/royallion"];
 const AUFWAERMEN_MS = 3000;
 const WIEDER_AUFWAERMEN_MS = 1000;
 const MIN_SPIEL_MS = 5000;

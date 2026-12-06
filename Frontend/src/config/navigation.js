@@ -1,6 +1,8 @@
 // Zentrale Navigations-Struktur — wird von Header, Mobile-Menü und den
 // Kategorie-Seiten gemeinsam benutzt. Neue Unterseiten nur hier eintragen.
 // nurSuche: true — nicht auf der Übersicht und nicht im Handy-Menü, nur in der Suche (Strg+K).
+// ausgeblendet: true — steht nirgends mehr (Übersicht, Menü, Suche, Startseite), die Adresse funktioniert weiter. Für
+// Spiele, die erst mal eingestellt sind; zum Zurückholen das Merkmal löschen.
 import {
   Gamepad2,
   Swords,
@@ -51,7 +53,8 @@ import crPotionImg from "../assets/clashRoyale/ui/card_boost_potion.webp";
 const icon = (id) => `/media/icons/${id}.webp`;
 const preview = (id, fit = "cover") => ({ src: `/media/previews/${id}.webp`, fit });
 
-export const NAV_CATEGORIES = [
+// Alle Einträge samt ausgeblendeten — nur für Stellen, die zu alten Spielständen ein Bild brauchen (Visitenkarte)
+export const NAV_ALLE = [
   {
     key: "fun",
     label: "Fun",
@@ -107,6 +110,7 @@ export const NAV_CATEGORIES = [
         label: "Blobby Volley",
         to: "/blobby",
         id: "blobby",
+        ausgeblendet: true, // erst mal eingestellt (4.12.2026), Blobby 3D bleibt
         thumb: icon("blobby"),
         previews: [preview("blobby"), preview("blobby-2")],
         icon: Volleyball,
@@ -126,6 +130,7 @@ export const NAV_CATEGORIES = [
         label: "Seed Runners",
         to: "/seed-runners",
         id: "seed-runners",
+        ausgeblendet: true, // erst mal eingestellt (4.12.2026)
         thumb: icon("seed-runners"),
         previews: [preview("seed-runners")],
         icon: Flag,
@@ -135,6 +140,7 @@ export const NAV_CATEGORIES = [
         label: "Sacrifice & Sigils",
         to: "/sacrifice-and-sigils",
         id: "sacrifice-and-sigils",
+        ausgeblendet: true, // erst mal eingestellt (4.12.2026)
         thumb: "/media/cards/bestien_grauwolf.webp",
         previews: [preview("sacrifice-and-sigils")],
         icon: Flame,
@@ -250,6 +256,16 @@ export const NAV_CATEGORIES = [
         previews: [preview("cr-minigames")],
         icon: Dices,
         description: "Bingo Royale, Elixier Auktion, Snake Royale und mehr.",
+      },
+      // Tagesspiel rund um Clash Royale, eigene Seite seit Dez. 2026 (vorher Kachel unter Daily Games; kurz unter
+      // „Spiele“, der Nutzer will es unter Clash Royale)
+      {
+        label: "Royallion",
+        to: "/royallion",
+        id: "royallion",
+        thumb: crTrophyImg,
+        icon: Trophy,
+        description: "Tagesspiel rund um Clash Royale: fünf Fragen, nenne die Antwort, an die sonst kaum einer denkt. Je seltener sie ist, desto höher klettert sie die Trophäenstraße hinauf.",
       },
       {
         label: "Nuzlocke",
@@ -440,6 +456,9 @@ export const NAV_CATEGORIES = [
     ],
   },
 ];
+
+/** Die Seitenliste, wie sie überall gezeigt wird: ohne ausgeblendete Einträge */
+export const NAV_CATEGORIES = NAV_ALLE.map((c) => ({ ...c, links: c.links.filter((l) => !l.ausgeblendet) }));
 
 /** Alle Unterseiten mit Vorschau, flach (für Startseite und "Schnell weiter") — ohne noch nicht fertige */
 export function showcaseLinks() {

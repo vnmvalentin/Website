@@ -1,5 +1,285 @@
 export const NEWS_UPDATES = [
   {
+    date: "04.12.2026",
+    version: "v6.51: Virtual Farm: Rekord-Ernte der Woche",
+    sections: [
+      {
+        title: "Virtual Farm: Rekord-Ernte der Woche",
+        items: [
+          "Die Rekorde, die ihr diese Woche vor der Umstellung der Größen geerntet habt, zählen wieder in der Rangliste.",
+          "Eine kleinere Ernte überschreibt euren Rekord nicht mehr, auch nicht in der Woche der Umstellung.",
+        ]
+      },
+    ]
+  },
+  {
+    date: "04.12.2026",
+    version: "v6.50: Partykeller, Partykeller: Schicht hinter der Bar und Partykeller: Karte, Hilfe und Foto-Modus",
+    sections: [
+      {
+        title: "Partykeller",
+        items: [
+          "Streamer-Modus verdeckt jetzt den Saal-Code und den Einladungslink, auch in der Adresszeile. Kopieren geht weiter, und Neuladen bringt dich in denselben Saal.",
+          "Festwiese: Der Bildschirm zwischen den Boxen zeigt jetzt das Kamerabild aus dem Club, darunter Lied und DJ.",
+          "Festwiese: Vor den Boxen leuchtet eine Tanzfläche im Takt, und dort ist die Musik so laut wie drinnen. Erst weiter weg wird sie langsam leiser.",
+          "Festwiese: Das Riesenrad ist rundum mit Gittern abgesperrt, hinein geht es nur durchs Tor.",
+          "Festwiese: Mehr Deko mit Feuerkörben, Strohballen, Lichterbäumen, Wimpelketten, einem Ballonwagen und Dixi-Klos.",
+          "Der Stehtisch mitten auf dem Gehweg vor dem Dönerladen ist weg, der Weg zur Festwiese ist frei.",
+          "Neu im Hof: ein Bällebad für alle. Hineinspringen, bis zum Hals in bunten Bällen stecken, mit H ganz abtauchen oder obenauf treiben. Wer wieder auftaucht, hat ein paar Bälle auf dem Kopf. Beim Verstecken treibst du dort immer obenauf, ganz abtauchen geht dann nicht.",
+          "Neue Fotowand rechts neben dem Eingang: Jeder Streifen aus der Fotobox hängt dort mit dem Namen dessen, der ausgelöst hat, die neuesten sieben des Abends. Du siehst alle Streifen ab dem Moment, in dem du da bist.",
+          "Mit VIP-Pass kannst du als DJ dein Pult in Gold, Holz oder Neon auflegen lassen, direkt auf dem Startbildschirm des Tablets am Pult unter den Apps. Alle im Saal sehen es, und beim nächsten Auflegen kommt dein Look von selbst wieder.",
+          "Wechselt das Pult, übernimmt der neue DJ die ganze Playlist, auch die Lieder, die der alte DJ selbst eingereiht hatte. Vorher gingen die verloren.",
+          "Als DJ kannst du die Playlist mit einem Knopf neben „Mischen“ ganz leeren, auch die Wünsche der Gäste. Der Knopf fragt einmal nach, das laufende Lied spielt weiter.",
+          "Im Streamer-Modus ist jetzt auch der Riesen-Hintern verborgen.",
+          "Ich kann besonders netten Gästen im Partykeller ein Geschenk machen, das es nirgends zu kaufen gibt: Sternenmantel, Planetenring oder Goldene Schallplatte. Mit Konto bleibt es für immer.",
+          "Wer von mir ein Geschenk bekommt, sieht ein Fenster in der Mitte: sich selbst mit dem neuen Stück, langsam rundum gezeigt, dazu, warum ich es verschenkt habe, und was es kann. Mit „Danke sagen“ erfahre ich, dass es angekommen ist.",
+          "Umkleide: Unter „Spaß“ steht an jedem Platz, ob er im Streamer-Modus verborgen oder zu sehen ist. Ist der Modus an, sind verborgene Sachen gedämpft und mit einem durchgestrichenen Auge markiert, und du kannst ihn dort direkt ein- und ausschalten.",
+          "Mich als Betreiber erkennt man jetzt sofort: Ich kann als Höllenfürst auftreten, ein Dämon aus glühendem Gestein mit Hörnern, Flammenkrone, Reißzähnen, großen Flügeln, Schwanz und einem Bannkreis am Boden.",
+          "Oder als Bass-Titan: ein Roboter aus Chrom, der selbst die Anlage ist. Leuchtende Fugen, ein Visier mit LED-Augen, das beim Tanzen zum Equalizer wird, DJ-Kopfhörer mit Mikro, ein Subwoofer in der Brust, der auf den Bass pumpt und Schallringe ausstößt, Boxen auf den Schultern, die Lichtpixel sprühen, Flügel aus Equalizer-Balken, Düsen am Rücken, mein Wappen als Hologramm über dem Kopf und ein Spektrumkreis am Boden.",
+          "Casino: Papagei und Mini-Drache sind neu gebaut. Der Papagei hat jetzt Augen, der Drache Hörner, Krallen, richtige Flügel und einen Schwanz mit Spitze, und beide blinzeln.",
+          "Im Dezember ist der Partykeller weihnachtlich geschmückt: Tannen mit Lichtern und Geschenken im Saal, an der Bushaltestelle, im Hof und auf der Dachterrasse, Socken am Tresen, Girlanden und ein Kranz über der Tür, in jeder Karaoke-Kabine ein kleiner Baum mit Geschenken und Girlanden über den Sofas, Schneemänner, und auf der Festwiese ein sieben Meter hoher Baum und ein Rentierschlitten neben dem Riesenrad.",
+          "Draußen schneit es den ganzen Dezember, bei Schauern dichter. Auf Buden, Haltestelle und Dächern liegt Schnee. Regen und Gewitter gibt es im Dezember nicht.",
+          "Im Oktober wird es gruselig: leuchtende Kürbisse, tote Bäume, Spinnennetze, Fledermäuse, orange-violette Lichterketten (auch in den Karaoke-Kabinen, mit Kürbis, Kerzen und Schädel), Grabsteine im Hof, ein Riesenkürbis mitten auf der Festwiese und neben der Geisterbahn ein Friedhof mit Nebel.",
+          "Verstecken im Dunkeln: Die Taschenlampe leuchtet jetzt quer durch den Raum. Tanzfläche, Bühne, Bar und Flur werden angestrahlt, und gefunden wird man schon aus 16 statt 10 Metern.",
+          "Lange Haare fallen beim Tanzen und an der Stange nicht mehr durch den Körper, sondern liegen auf Rücken und Schultern. Im Liegen breiten sie sich auf dem Boden aus.",
+          "Ein Zopf sitzt unter Hut, Mütze oder Helm jetzt im Nacken, statt durch die Krempe zu stechen. Katzen- und Fuchsschwanz liegen im Liegen neben dem Körper statt im Boden.",
+          "Tablet-Animationen, Blitzlicht und die Einblendungen laufen jetzt bei allen gleich, auch wenn am Computer „Animationen aus“ eingestellt ist. Wer weniger will, stellt Blitzlicht und Bildwackeln im Menü (Taste M) ab.",
+          "Die Hüpfburg im Hof federt jetzt richtig: Bei jeder Landung sinkst du ins Polster ein und wirst wieder hochgeworfen, das Polster schlägt Wellen, und die Wände wackeln. Halt beim Runterkommen die Leertaste, dann hüpfst du von Mal zu Mal höher, bis weit über die Türme, und ganz oben gibt es einen Salto. Landet jemand neben dir hart, fliegst du mit hoch.",
+          "Der Weihnachtsbaum links im Saal steht jetzt in der Ecke neben der Hoftür statt mitten im Weg zur Tanzfläche.",
+          "Hau den Lukas steht im Spaßraum jetzt an der linken Wand neben den Dartscheiben statt frei im Raum.",
+          "Mein Abzeichen als Betreiber am Namensschild ist neu: ein Wappen mit Krone, in Rot mit einem Glanz, der darüber wandert, oder schwarz wie ein Schatten.",
+          "Farbige Namensschilder wie Regenbogen zeigen sich jetzt sofort, gleich beim Betreten und direkt nach dem Umziehen, bei dir und bei allen anderen. Vorher blieb das Schild manchmal normal, bis man sich neu ausgerüstet hatte.",
+          "Neu auf der Festwiese: eine Geisterbahn, ganz hinten mit Abstand zum Riesenrad. Sie hat eine bemalte Kirmes-Fassade mit Lauflichtern, und auf dem Dach winkt ein Geist. An der Kasse mit E einsteigen, kostenlos und zu zweit im Wagen.",
+          "Die Fahrt dauert gut drei Minuten und geht unter der Wiese durch einen Gang mit Fenstern auf einen Friedhof bei Gewitter, einen Spiegelsaal, einen Tunnel, der sich dreht, eine Spinnenhöhle und eine Gruft. Am Boden zieht Nebel. Die Schrecks kommen meist mitten in der Fahrt, und der Wagen hält auch mal an, ohne dass etwas passiert. Lauter oder leiser stellst du sie im Menü (Taste M, Ton) unter „Einzelne Geräusche“ mit dem Regler „Geisterbahn“.",
+          "Alle Lautstärke-Regler im Menü (Taste M, Ton) gehen jetzt in 1-%-Schritten, auch die Musik. Ganz leise gestellte Musik bleibt hörbar, statt still zu werden.",
+          "Neue Regler unter „Einzelne Geräusche“: Regen und Donner, Tornado und Ufo, Platschen im Pool und bei der Flut, Bällebad, Hüpfburg und die Glocke am Hau den Lukas. Der Regler für das Klacken an den Spieltischen heißt jetzt „Spiele: Airhockey, Kicker, Billard …“, weil er für alle Tische gilt.",
+          "Lange Haare sind jetzt eine Frisur ohne feste Farbe, die Farbe wählst du unter „Haarfarbe“. Wer vorher lange Haare in Blond, Braun, Schwarz, Rot oder Pink trug, sieht genauso aus wie vorher.",
+          "Der Nebelstoß macht jetzt eine dichte Nebelbank über der ganzen Tanzfläche, die bis weit über die Köpfe steigt und langsam wabert. Die Laser stehen darin als leuchtende Strahlen und Lichtfächer, die Scheinwerfer als helle Kegel, und auch der Laserkäfig glüht im Nebel. Nach einer guten halben Minute löst sie sich wieder auf. Auf Rechnern ohne Grafikkarte bleibt der leichtere Nebel von vorher.",
+          "An der Stange tanzt du jetzt eine richtige Kür, statt nur im Kreis zu laufen: mit einer Hand an der Stange um sie herum, hochspringen und mit angezogenen Knien herumwirbeln, mit dem Rücken an der Stange in die Hocke und mit einer Körperwelle wieder hoch, Hand über Hand hinaufklettern, kopfüber hängen, in einer Spirale hinuntergleiten und zum Schluss auf den Knien. Die Hände greifen dabei wirklich die Stange, und läuft Musik, tanzt du in ihrem Tempo.",
+          "Dein eigenes Stöhnen für die Peitsche nimmst du jetzt mit dem Knopf unter deinem Namen auf dem Startbildschirm des Tablets auf, statt unter „VIP“. Im Knopf siehst du, wie lange die Aufnahme noch läuft, daneben kannst du sie anhören und löschen.",
+          "Unter „Ton“ stellst du jetzt auch die Stimmen der einzelnen Leute im Sprachchat ein, und dort steht der Schalter „Durchsagen des DJs hören“. „Einzelne Geräusche“ ist zugeklappt und öffnet sich mit einem Klick.",
+          "Im Sprachchat steht die Wahl deines Mikrofons jetzt ganz oben bei „Dein Mikrofon“ statt in den Feineinstellungen.",
+          "Unter „Bild“ sind die Wahl zwischen Ich-Sicht und Von hinten und der Schalter „Mich von vorne ansehen“ weg. Mit dem Mausrad, V und C wechselst du die Ansicht wie bisher.",
+          "In der Leiste unten steht jetzt auch M für das Menü.",
+          "Neuer Notausgang hinten rechts im Saal, links neben der Tür zu Billard und Eisbar: eine Stahltür mit grünem Fluchtweg-Schild, die aufschwingt, wenn du davor stehst. Dahinter führt ein Plattenweg durch eine Lücke im Zaun direkt auf die Festwiese, und von dort kommst du genauso zurück. Die beiden Kisten neben dem rechten Käfig sind dafür weg.",
+          "Der Partykeller läuft flüssiger, vor allem im Spaßraum und wenn viele Gäste im Saal tanzen. Die Kamera-Leinwand bremst das Spiel kaum noch. Wird sie auf einem Rechner zu teuer, zeigt sie lieber weniger Bilder pro Sekunde, statt das ganze Spiel langsamer zu machen.",
+          "Die Playlist am DJ-Pult fasst jetzt 200 Lieder statt 100. Eine ganze YouTube-Playlist passt damit auf einmal in eine leere Playlist.",
+          "An der großen Bar im Saal stehen jetzt alle sechs Cocktails einzeln auf der Karte, mit Farbe und Zutaten: Mojito, Tequila Sunrise, Cuba Libre, Blue Lagoon, Espresso Martini und Piña Colada. Der Barkeeper reicht dir genau diesen Cocktail im passenden Glas. Hat jemand Schicht hinter der Bar, mixt er ihn dir.",
+          "Blue Lagoon ist im Glas jetzt richtig blau und Espresso Martini dunkel wie Kaffee. Vorher waren sie fast weiß und grau.",
+          "Festwiese: In der Zuckerwatte-Bude und der Crêpe-Bude steht jetzt jemand und verkauft. Mit E an der Theke suchst du dir Zuckerwatte in Rosa, Blau oder Einhorn aus oder einen Crêpe mit Schoko-Banane, Zimt & Zucker oder Apfelmus, kostenlos wie der Döner. Abbeißen mit B oder dem Knopf „Abbeißen“: Zuckerwatte reicht für fünf Bissen, ein Crêpe für vier und macht dich etwas nüchterner.",
+          "In der Zuckerwatte-Bude dreht sich jetzt eine Zuckerwatte-Maschine.",
+        ]
+      },
+      {
+        title: "Partykeller: Schicht hinter der Bar",
+        items: [
+          "An der großen Bar im Saal kannst du jetzt selbst hinter den Tresen und eine Schicht übernehmen, auch zu zweit. Der Barkeeper macht so lange Pause auf dem letzten Hocker.",
+          "Während deiner Schicht setzen sich Gäste an den Tresen und bestellen Bier, Kurze und sechs Cocktails: Mojito, Tequila Sunrise, Cuba Libre, Blue Lagoon, Espresso Martini und Piña Colada. Wer aus dem Saal an der Bar bestellt, sucht sich die Cocktail-Sorte selbst aus, und du machst ihm das Getränk.",
+          "Gemixt wird direkt an der Rückbar hinter dir, ohne extra Fenster: Gläser stehen im Regal, Eis liegt in der Wanne, die Flaschen stehen in zwei Reihen, Limette, Minze und Zucker in Schalen, Deko im Fach, dazu Shaker, Barlöffel und eine Spüle. Bier zapfst du aus einem Holzfass mit Messinghahn. Du schaust einfach auf das, was du brauchst: Glas anklicken, Flaschen, Zapfhahn, Shaker und Löffel gedrückt halten, bis genug drin ist.",
+          "Die Flasche hebt sich dabei über dein Glas und gießt sichtbar ein, im Glas steigen die Schichten (Grenadine sinkt nach unten), beim Bier wächst die Schaumkrone. Mit R kippst du ein verpatztes Glas in die Spüle.",
+          "Links oben hängt dein Bon: alle offenen Bestellungen (mit 1 bis 9 wählst du eine), das Rezept, das beim Mixen mithakt, und nach dem Servieren die Sterne. Zum Servieren schaust du den Gast an und klickst. Feierabend machst du mit E am Tresen.",
+          "Jedes Getränk bekommt ein bis fünf Sterne. Ab drei Sternen gibt es Trinkgeld in Kronkorken, für schnelles Servieren und lange Serien extra, bis zu 60 am Tag. Wer großzügig einschenkt, macht den Drink stärker.",
+          "Wartet ein Gast zu lange, geht er sauer. Bestellungen aus dem Saal übernimmt nach anderthalb Minuten wieder der Barkeeper. Nach Feierabend siehst du, wie viele Getränke du ausgegeben hast, deinen Sterne-Schnitt und dein Trinkgeld.",
+          "Im Laden unter „Kronkorken“ steht die Schicht an der Bar als neuer Weg, mit eigener Zeile, wie viel Trinkgeld du heute schon bekommen hast.",
+        ]
+      },
+      {
+        title: "Partykeller: Karte, Hilfe und Foto-Modus",
+        items: [
+          "Neu im Menü (Taste M): die App „Karte“. Sie zeigt Club und draußen, die VIP-Empore, die Dachterrasse und das Untergeschoss, dich als Pfeil und die anderen als Punkte. Klickst du auf einen Ort oder irgendwo auf den Boden, läuft deine Figur von selbst hin, auch durch Türen und über die Treppe. Zur Dachterrasse und ins Untergeschoss bringt sie dich bis vor den Aufzug. Ziehen verschiebt die Karte, Mausrad oder + und − zoomen, und eine Lauftaste hält dich jederzeit an.",
+          "Unter „Leute“ steht bei allen, wo sie gerade sind, zum Beispiel „am Riesenrad“, und mit „Hingehen“ läufst du direkt zu ihnen. Wer sich beim Verstecken versteckt hat, steht dort nicht und auch nicht auf der Karte.",
+          "Neue App „Hilfe“: „Zurück zum Eingang“ holt dich heraus, wenn du irgendwo festhängst. Darunter stehen alle Tasten auf einer Seite und die letzten 20 Hinweise zum Nachlesen.",
+          "Lange Hinweise bleiben jetzt länger stehen, bis zu neun Sekunden.",
+          "Im Chat steht in grauer Schrift, wer gekommen und wer gegangen ist. Im Streamer-Modus bleibt der Chat wie bisher aus.",
+          "Schreibt jemand deinen Namen in den Chat, ist der Satz hervorgehoben. Hast du gerade einen anderen Tab offen, steht es im Titel des Partykeller-Tabs, genauso, wenn du am DJ-Pult dran bist.",
+          "An der Bar steht oben „Nochmal“ mit deinem letzten Getränk. Ein Klick oder Enter, und du hast es wieder.",
+          "Die Leiste unten zeigt, was du trinkst: den Namen des Cocktails in seiner Farbe und das passende Glas. Zuckerwatte und Crêpe haben eigene Zeichen.",
+          "In der App „DJ“ stehen unter „Zuletzt gelaufen“ die letzten 20 Lieder des Abends, von wem sie kamen und wann sie liefen. Mit „Zu meinen Favoriten“ merkst du dir ein Lied für deinen nächsten Auftritt am Pult.",
+          "Foto-Modus: Taste O (oder der Schalter unter „Bild“) blendet Leiste, Chat und Hinweise aus, für saubere Bilder. Ob die Namensschilder dabei bleiben, stellst du unter „Bild“ ein.",
+          "Unter „Bild“ stellst du jetzt das Sichtfeld ein, von 60 bis 100 Grad.",
+          "Als Sprechtaste gehen O, H, J, R, P und die Zahlen 4 bis 9 nicht mehr, weil sie im Spiel schon etwas tun. Wer eine davon eingestellt hatte, spricht wieder mit T.",
+          "Am Handy stehen unter „Leute“ die Namen wieder ganz da, die Knöpfe rutschen darunter.",
+          "Hältst du das Handy quer, nutzt das Menü den ganzen Bildschirm statt eines schmalen Streifens. Tänze, die Bar-Karte und die Liste links im Laden lassen sich dann rollen, und die Reiter bei den Tänzen ragen nicht mehr aus dem Bild.",
+          "Hinweise am Handy nennen keine Tasten mehr, zum Beispiel beim Aufzug oder beim Schließen im Casino. Auf der Karte tippst du einfach auf einen Ort.",
+        ]
+      },
+      {
+        title: "Partykeller: Aufgeräumtes Tablet und Stimm-Rad",
+        items: [
+          "Das Tablet (Taste M) ist aufgeräumt. Oben rechts steht jetzt groß der VIP-Pass mit Bildern aus dem Partykeller: die gläserne Tanzfläche, das Casino und der Bulle im Spaßraum. Die Bilder wechseln alle fünf Sekunden, ein Klick zeigt das nächste, und „Ansehen“ zeigt alles, was der Pass bringt.",
+          "Mit VIP-Pass siehst du dort deine Stufe, und „Hingehen“ bringt dich direkt zum Ort auf dem Bild.",
+          "VIP ist dafür keine App mehr auf dem Startbildschirm, unten im Dock findest du sie weiter. In „Du“ stehen Saal-Code und VIP-Stufe nicht mehr doppelt: Der Saal steht oben in der Leiste, die Stufe auf der VIP-Karte.",
+          "Neu: das Stimm-Rad auf Taste J, so wie die Tänze auf G. Dort wählst du deinen Stimm-Effekt mit einem Klick oder den Zahlen 1 bis 6, und in der Mitte steht, wie er klingt. Mit „Selbst anhören“ hörst du dich mit dem Effekt, das Rad bleibt dabei offen. Die Effekte gibt es weiter mit VIP-Pass.",
+          "In der Leiste unten steht J mit dem Effekt, der gerade läuft. In der App „Sprachchat“ siehst du ihn auch und kommst von dort ins Rad. Am Handy öffnet der Knopf „Stimme“ neben „Tänze“ das Rad, solange dein Sprachchat an ist.",
+        ]
+      },
+      {
+        title: "Virtual Farm: Neue Effekte",
+        items: [
+          "Beim Level-Aufstieg steigt eine Lichtsäule um deine Figur auf, darüber steht deine neue Stufe.",
+          "Von Frühling bis Herbst kommt tagsüber ab und zu ein Schmetterling vom Rand und flattert quer über die Karte, selten auch zwei zusammen (Zitronenfalter, Kohlweißling, Tagpfauenauge, Bläuling). Im Herbst sind sie seltener, im Winter gar nicht da. Ab und zu fliegt auch ein Vogel über den Hof. Nachts und bei Regen, Gewitter, Sturm oder Schnee bleiben beide weg.",
+          "Brutmaschine: Ein fertiges Ei bleibt Ei, bis du auf „Schlüpfen lassen“ drückst. Dann wackelt es, platzt auf und dein Tier springt heraus.",
+          "Käfer und Unkraut verschwinden mit einem kleinen Puff, und wenn du einen Fisch fängst, spritzt das Wasser am Schwimmer hoch.",
+          "Abgegebene Missionen, Händler-Aufträge und Erntefest-Belohnungen bekommen ein Band mit „GESCHAFFT!“ oder „GELIEFERT!“.",
+          "Die Münzen beim Verkaufen fliegen jetzt bei allen ins Gold, auch wenn am Computer „Animationen aus“ eingestellt ist. Die Farm-Tiere in der Anprobe im Laden laufen dann ebenfalls. Wer gar keine Bewegung will, wählt auf der Seite Barrierefreiheit „Bewegung reduzieren: Immer“.",
+        ]
+      },
+      {
+        title: "Virtual Farm: Aufgeräumte Bilder",
+        items: [
+          "Alle Tiere, alle Deko-Stücke (auch aus den Themen-Paketen) und alle Briefkästen haben jetzt dieselbe Pixelgröße wie der Rest des Hofs und einen dunklen Umriss. So heben sie sich besser vom Gras ab.",
+          "Tiere in Eis, Lava, Roboter und Schatten sind nicht mehr doppelt so fein gepixelt wie die normalen Tiere, sondern passen zu ihnen.",
+          "Helle Ränder und kleine Krümel vom alten Hintergrund rund um viele Deko-Stücke sind weg.",
+          "Bistrostuhl, Gartenbank und Liegestuhl sind neu gezeichnet. Der Stuhl hat durchgehende schwarze Metallbeine mit Ring und Sitz und Lehne aus hellem Geflecht. Die Bank hat grüne Latten vor einem schwarzen Gussgestell. Der Liegestuhl hat ein Holzgestell und rot-weiß gestreiften Stoff. Vorher zerfielen dünne Beine und Latten in einzelne Stücke oder waren ungleich dick.",
+          "Pflanzen mit feinen Ranken und Zweigen aus den Themen-Paketen haben wieder durchgehende Stiele statt einzelner Punkte: Dornenstrauch, Fleischfressende Pflanze, Blütenbusch, Flammendornen, Feuerschlund, Kabelgestrüpp, Strahlenblume, Nebelbusch und Korallenbusch. Dasselbe gilt für Maschendraht, Laubhaufen und Spinnenfässer.",
+          "Feen-, Spuk-, Glut- und Riff-Briefkasten stehen wieder auf einem ganzen Stamm, ihre Wurzeln und Ranken sind nicht mehr zerstückelt.",
+        ]
+      },
+      {
+        title: "Virtual Farm: Rekord-Ernte der Woche",
+        items: [
+          "Riesige Früchte sind jetzt viel seltener: Größe 90 oder mehr gibt es etwa bei jeder 660. Ernte, 95 oder mehr etwa bei jeder 14.000. Ernte und eine 99 etwa einmal in 90 Millionen Ernten. Normale Ernten sind im Schnitt so groß wie bisher, um die 40.",
+          "Im Wochenwettbewerb landet dadurch nicht mehr fast jeder bei 99,8 oder 99,9. Wer 10.000-mal erntet, kommt meist auf etwa 95, und es gewinnt wieder die größte Frucht statt der frühesten.",
+          "In der Woche der Umstellung zählen Rekorde von vorher nicht mehr, sobald jemand mit den neuen Größen erntet. Die Rangliste fängt dann von vorn an.",
+          "Logbuch: Ein „Riese“ ist jetzt ab Größe 85, ein „Winzling“ unter Größe 7.",
+          "Das Saisonziel „Früchte ab Größe …“ verlangt jetzt Größe 75 statt 95 und ist damit so schaffbar wie vorher.",
+          "Händler-Aufträge „ab Größe …“ zählen jetzt die Größe, die du an der Frucht siehst, und verlangen 55. Vorher stand dort „ab Größe 35“, und eine Frucht mit angezeigter 60 zählte trotzdem nicht.",
+        ]
+      },
+      {
+        title: "Virtual Farm: Meisterschaft",
+        items: [
+          "Jede Sorte sammelt beim Ernten Medaillen: Bronze, Silber, Gold, Platin und Diamant, danach Sterne ohne Ende. Alle fangen bei null an, es zählen nur Ernten ab jetzt.",
+          "Wie viele Ernten eine Medaille braucht, hängt an der Sorte: Schnelle Sorten brauchen mehr, langsame und seltene weniger. Eine Orange zum Beispiel ist nach 140 Ernten Bronze, nach 1.100 Silber, nach 7.100 Gold und erst nach 140.000 Diamant. Eine Banane braucht 40 % weniger Ernten als eine Blaubeere, obwohl beide gleich schnell reifen, weil sie Legendary ist.",
+          "Jede Medaille macht die Sorte besser: Ab Silber trägt sie frisch gepflanzt etwas größere Früchte, ab Gold reift sie 5 % schneller (bei Dauerträgern wachsen die Früchte 5 % schneller nach), und ab Platin wird eine normale Frucht mit 3 % Chance Golden oder Rainbow.",
+          "Im Logbuch trägt jede Sorte ihre Medaille, und ein Balken zeigt, wie weit es bis zur nächsten ist. Ein Klick auf eine Frucht öffnet ihren Meisterpfad: alle Stufen mit ihren Belohnungen, wie viele Ernten jede braucht und wo du gerade stehst.",
+          "Oben im Logbuch stehen dein Meister-Rang, wie viele Medaillen jeder Stufe du hast und welche drei Sorten als Nächstes aufsteigen. Mit „Medaillen“ sortierst du deine besten Sorten nach vorn.",
+          "Steigt eine Sorte auf, steigt eine Lichtsäule in der Farbe der Medaille um deine Figur auf, und ein Schild sagt, was die neue Medaille bringt. Ein Klick auf das Schild öffnet die Sorte im Logbuch.",
+          "In der Bestenliste im Farm-Menü gibt es die neue Liste „Meister“ mit dem Meister-Rang aller Farmer.",
+        ]
+      },
+      {
+        title: "Virtual Farm: Erbgut und Anlagen",
+        items: [
+          "Jede Frucht, die du erntest, bringt Erbgut ihrer Sorte mit, ganz ohne Extra-Knopf. Langsame und seltene Sorten bringen mehr Erbgut pro Frucht.",
+          "Mit dem Erbgut verbesserst du im Logbuch auf der Seite der Sorte vier Anlagen: Wuchs (1 % schneller reif je Stufe, bei Dauerträgern wachsen die Früchte 1 % schneller nach), Größe (öfter Riesen), Ertrag (1 % Chance je Stufe auf ein zweites Stück) und Wetterliebe (5 % öfter Wetter-Effekte je Stufe).",
+          "Die Anlagen gelten für alle Pflanzen dieser Sorte auf deinem Hof, auch für alle, die du neu im Laden kaufst. Ertrag und Wetterliebe wirken sofort. Wuchs und Größe wirken bei Einmal-Ernten ab der nächsten Pflanzung, bei Dauerträgern ab der nächsten Frucht, auch an Stauden, die schon stehen.",
+          "Fährst du mit der Maus über eine eigene Pflanze, zeigt die Infokarte jetzt die Medaille ihrer Sorte und, mit welchen Anlagen genau diese Pflanze wächst. Ist die Sorte inzwischen weiter, steht dabei, was eine neu gepflanzte bekäme, und ob dein Erbgut schon für die nächste Stufe reicht.",
+          "Jede Anlage geht bis Stufe 20. Wie weit, bestimmt die Medaille der Sorte: Bronze gibt bis Stufe 4 frei, jede weitere Medaille 4 Stufen mehr, Diamant alles. Die erste Stufe kostet 100 Erbgut, jede weitere etwas mehr.",
+          "Oben im Logbuch steht, bei welchen Sorten das Erbgut schon für eine Stufe reicht, und diese Sorten tragen ein kleines Erbgut-Zeichen auf ihrer Kachel.",
+        ]
+      },
+      {
+        title: "Virtual Farm: Hof-Denkmal",
+        items: [
+          "Neu im Profil: das Hof-Denkmal. Deine Lieblingsfrucht steht als Statue auf einem Sockel, und du baust sie mit Gold immer weiter aus. Es bringt nichts außer Ansehen.",
+          "Stufe 1 kostet 100 Mio Gold, jede weitere das 1,6-Fache. Ein Ende gibt es nicht.",
+          "Alle fünf Stufen wechselt das Material: Holz, Stein, Bronze, Gold, Kristall und ab Stufe 26 Sternenstaub. Dazwischen wird die Statue mit jeder Stufe größer, und auf dem Sockel steht die Stufe.",
+          "Welche Frucht oben steht, wählst du selbst aus allem, was du schon geerntet hast. Wechseln kostet nichts.",
+          "Du stellst das Denkmal selbst auf deinen Hof, auf die Wiese, nicht auf Acker oder Steinfelder. Mit E kannst du es dir ansehen und weiter ausbauen.",
+          "Besucher sehen dein Denkmal und können es sich mit E ansehen. In der Bestenliste gibt es dafür die neue Liste „Denkmal“.",
+          "Neue Saat lässt das Denkmal stehen.",
+        ]
+      },
+      {
+        title: "Virtual Farm: Wetter für alle bestellen",
+        items: [
+          "Neu im Dorf: die Wettermaschine im Park unten rechts am Dorfteich. Mit E an der Maschine bestellst du 15 Minuten Wetter für alle auf dem Server: Regen, Schnee, Donner oder Mondschein. Alle bekommen dabei die passenden Wetter-Effekte auf ihre Früchte.",
+          "Solange ein bestelltes Wetter läuft, pufft die Maschine Wolken mit genau diesem Wetter aus ihrem Trichter, ihr Glastank füllt sich in seiner Farbe, und am Pult ist der Hebel umgelegt und die Lampe des Wetters leuchtet. Nachts glühen Ofen und Pult, und bei Betrieb leuchtet auch der Trichter.",
+          "Jedes Wetter kostet so viel, wie sein Effekt beim Verkauf bringt: Regen 250 Mio, Schnee 500 Mio, Donner 1 Mrd und Mondschein 2 Mrd Gold. Nach jeder Bestellung kostet jedes Wetter das Doppelte, egal wer was bestellt hat. Jeden Montag fangen die Preise wieder von vorn an.",
+          "Wer bestellt, steht im Weltchat aller Welten und auf einem Schild oben rechts, solange das Wetter läuft. Im Bestellfenster siehst du, wer diese Woche zuletzt spendiert hat.",
+          "Solange ein bestelltes Wetter läuft, kann niemand ein neues bestellen.",
+          "Wer später ins Spiel kommt, sieht das laufende Sonderwetter jetzt nach wenigen Sekunden. Vorher sahen es nur die, die schon da waren.",
+        ]
+      },
+      {
+        title: "Virtual Farm: Dorf-Ausbau",
+        items: [
+          "Im Dorf gibt es vier neue Baustellen, die alle auf dem Server gemeinsam ausbauen: die Mühle am Westende der Straße, das Gewächshaus und die Markthalle im Park links und rechts vom Dorfteich und den Leuchtturm am kleinen Teich oben rechts.",
+          "Mit E an einem Gebäude öffnest du sein Fenster: oben steht, was das Gebäude gerade bringt, darunter je eine Karte für Gold und für die verlangte Frucht. Dort gibst du so viel, wie du willst. Eine Stufe ist fertig, sobald beides voll ist. Die nächste kostet dann 30 % mehr Gold und verlangt eine andere Fruchtsorte.",
+          "Du musst nicht alles auf einmal geben: Knöpfe für 1 %, 10 % oder 50 % deines Golds, „Auffüllen“ für den ganzen Rest, wenn dein Gold dafür reicht, oder „Eigener Betrag“. Dort tippst du so, wie das Spiel Gold anzeigt, etwa „50 Mrd“ oder „2,5 T“. Vor dem Geben fragt das Fenster noch einmal nach.",
+          "Stufe 1 kostet 40 Mrd Gold, Stufe 10 gut 420 Mrd und Stufe 20 knapp 6 T. Bis alle vier Gebäude bei Stufe 20 sind, braucht es zusammen rund 100 T Gold. Das ist ein Ziel für viele Wochen, an dem alle mitbauen. Wie viele Früchte gebraucht werden, hängt an der Sorte: Von schnellen, häufigen Sorten braucht es mehr als von seltenen.",
+          "Fertige Stufen bleiben für immer. Die Mühle bringt +1 % Erlös für Ernte am Markt, das Gewächshaus lässt alles 1 % schneller wachsen (auch die Früchte an Stauden), die Markthalle füllt den Samenladen um 5 % mehr, und der Leuchtturm gibt nachts 5 % mehr Glück beim Angeln.",
+          "Wer an einem Gebäude mitbaut, bekommt dessen Vorteil voll: Ab 1 Mrd gegeben (Gold und der Marktwert deiner Früchte zusammen, egal für welche Stufe) bist du dort Mitbauer, und das bleibt so. Sonst wirken der Aufschlag der Mühle, das schnellere Wachsen im Gewächshaus und das Angelglück am Leuchtturm für dich zur Hälfte. Wer später dazukommt, kann so jederzeit noch voll einsteigen. Die Markthalle und alles, was alle fünf Stufen neu dazukommt, gilt für alle gleich. Im Fenster siehst du, wie viel dir bis zum Mitbauer noch fehlt.",
+          "Alle fünf Stufen kommt etwas Neues dazu: An der Mühle ist eine Sorte mehr am Markt gefragt, durch das Gewächshaus kommen Saisonsorten weiterer Jahreszeiten doppelt so oft in den Laden, die Markthalle bringt erst einen Rare-Platz und dann einen Epic-Platz mehr in den Samenladen und später öfter Legendary, und mit dem Leuchtturm kommt öfter Mondschein. Im Fenster klickst du die Stufen 5, 10, 15 und 20 an und siehst, was dort jeweils dazukommt.",
+          "Die Gebäude wachsen sichtbar mit: Aus der Baustelle wird ein Haus, das alle fünf Stufen größer wird, und während für eine Stufe gesammelt wird, wächst an der Seite ein Gerüst. Nachts leuchten die Fenster, und der Leuchtturm schickt seinen Lichtstrahl über den Teich.",
+          "Unten im Fenster steht die Spendertafel: Du schaltest um zwischen denen, die insgesamt am meisten gegeben haben, und denen der laufenden Stufe. Daneben steht, was du selbst gegeben hast. Ist eine Stufe fertig, steht es im Weltchat, mit Dank an die größten Spender.",
+        ]
+      },
+      {
+        title: "adVentures: Neue Effekte",
+        items: [
+          "Nach dem Stufenaufstieg steigt eine Lichtsäule mit „STUFE 7!“ um deinen Helden auf, sobald du deine Belohnung gewählt hast.",
+          "Beute kommt zu dir: Items vom Boss, von Champions, vom Kampfschrein und nach dem Blutmond springen heraus und fliegen von selbst zu deinem Helden. Du musst nicht mehr hinlaufen.",
+          "Ausrüstung fliegt auch zu dir, wenn dein Ausrüstungsplatz leer ist. Hast du schon eine, bleibt die neue in einer Lichtsäule liegen, und du entscheidest mit E, ob du tauschst.",
+          "Kisten gehen jetzt richtig auf: Sie rütteln kurz, springen auf, ein Lichtstoß in der Farbe der Seltenheit kommt heraus, und das Item fliegt zu dir.",
+          "Jedes neue Item funkelt kurz in seiner Seltenheitsfarbe um deinen Helden, sobald es bei ihm ankommt.",
+          "Bosse erscheinen in einem Bodenportal, das aufreißt. Thunderwing kommt weiter von oben.",
+          "Feuerkugeln sind jetzt echte Feuerbälle mit Flammenschweif, der hinter ihnen auf der Kreisbahn herzieht. Der Sonnenkranz brennt golden.",
+          "Kriegsrad und Bumerang drehen sich als glühende Bronze-Sägen mit Funken, die Orbitalklingen als kleine Stahlsägen.",
+          "Jede kreisende Waffe hat ihre eigene Bahn: innen die Orbitalklingen, dann Feuerkugeln oder Sonnenkranz, außen das Kriegsrad. Liegen zwei zu nah beieinander, rückt die äußere ein Stück weiter hinaus. So erkennst du jede Waffe, und sie decken verschiedene Abstände ab. Gezeichnet sind sie etwas kleiner als vorher.",
+          "Geschosse sehen nach dem aus, was sie sind: Feuerbälle des Magiers und der Feuer-Gegner lodern, Pfeile haben Spitze und Federn, Eisnadeln fliegen als Eislanzen, Laser als leuchtende Strahlen, Gift und die Seelen der Nekromantin als grün bzw. hell leuchtende Kugeln mit Schweif, dazu die roten Kugeln der Gegner.",
+          "Bäume, Säulen und Figuren davor verdecken die Effekte. Auf Rechnern ohne Grafikkarte fällt nur das Leuchten drumherum weg.",
+          "Über dem Würfelschrein steht beim zweiten Wurf jetzt der richtige, höhere Preis. Vorher stand dort weiter der Preis des ersten Wurfs.",
+        ]
+      },
+      {
+        title: "Website: Neue Titelbilder",
+        items: [
+          "Jedes Spiel und jedes Werkzeug hat ein neues Titelbild: eine echte Szene aus dem Spiel, leicht unscharf, und groß in der Mitte der Name in der Schrift, die das Spiel selbst benutzt. Die alten Titelbilder sind weg.",
+          "Bei den Werkzeugen für Streamer, den Abstimmungen und den Giveaways siehst du auf dem Titelbild das echte Overlay, zum Beispiel die Abstimmung im Stream, die Bingo-Karte oder den Gewinner-Moment.",
+          "Auf der englischen Seite stehen die Namen auf Englisch, zum Beispiel „Game Night“ oder „Polls“.",
+          "Die Übersichten Spiele, Für Streamer, Community und Clash Royale haben oben ebenfalls neue Bilder.",
+          "Auf der Startseite steht oben rechts jetzt fest der Partykeller statt wechselnder Spiele.",
+          "Seed Runners, Sacrifice & Sigils und Blobby Volley (2D) sind erst mal eingestellt und stehen nicht mehr in den Übersichten, im Menü und in der Suche. Blobby 3D bleibt.",
+        ]
+      },
+      {
+        title: "Laden: Blobby 3D",
+        items: [
+          "Der Blobby-Bereich im Laden heißt jetzt Blobby 3D und bietet Bälle und Plätze. Die Bilder dazu zeigen das 3D-Spiel, und „Anprobieren“ zeigt deinen eigenen Blob mit dem Ball am Feld.",
+          "Stoffe für den Blob gibt es nicht mehr einzeln. Dieselben Muster trägt dein Blob in Blobby 3D, Worldflip und am Spieleabend. Wer einen Stoff gekauft hat, hat das passende Muster automatisch.",
+          "Strohhut und Sonnenbrille sind jetzt Kopfschmuck für deinen Blob, in Blobby 3D, Worldflip, am Spieleabend und im Partykeller. Wer sie schon hatte, behält sie.",
+          "Im Menü von Blobby 3D führt kein Knopf mehr zu Blobby Volley.",
+        ]
+      },
+      {
+        title: "Clash Royale Minigames",
+        items: [
+          "Elixier Auktion: Karte und Gebot wählst du jetzt in beliebiger Reihenfolge, ganz ohne Festlegen. Bis die Zeit abläuft, kannst du Karte und Gebot beliebig ändern, und dieselbe Karte noch einmal antippen nimmt die Wahl zurück. Haben alle eine Karte gewählt, läuft die Uhr nur noch 5 Sekunden.",
+          "Kartendaten korrigiert: Mirror, Giant, Elite Barbarians und Electro Giant zählen jetzt als Karten mit Evolution, der Ballon läuft mittelschnell statt langsam. Das gilt für die Hinweise in den Kartenrätseln, für Bingo Royale und für Royallion.",
+        ]
+      },
+      {
+        title: "Clash Royale: Royallion",
+        items: [
+          "Neues Tagesspiel Royallion, zu finden unter „Clash Royale“: Jeden Tag gibt es fünf Fragen rund um Clash Royale wie „Nenne eine Win-Condition“ oder „Nenne eine Arena der Trophäenstraße“, für alle dieselben. Du nennst eine passende Antwort, an die sonst kaum einer denkt. Je seltener deine Antwort, desto mehr Trophäen bringt sie, von Gewöhnlich (10) bis Champion (100).",
+          "Das Spiel füllt den ganzen Bildschirm: Deine Antwort klettert eine gewundene Trophäenstraße hinauf, vorbei an den Arenen vom Goblin Stadium bis zur Legendary Arena. Der Himmel nimmt die Farben der Arena an, in der du gerade stehst. Eine gewöhnliche Antwort kommt kaum vom Fleck, eine Champion-Antwort springt über mehrere Arenen.",
+          "Eine Champion-Antwort bekommt einen goldenen Rahmen, Lichtstrahlen, eine Krone und einen Goldregen, Legendär den Regenbogenrahmen.",
+          "Für jede Frage hast du 25 Sekunden. Passt eine Antwort nicht zur Frage, wackelt das Eingabefeld rot, die Antwort steht unter „Passt nicht“, und du rätst einfach weiter, solange die Zeit läuft. Danach siehst du deine Stufe und wie viel Prozent dasselbe genannt haben. Welche Antworten am häufigsten kamen und welche am seltensten genannt wurden, zeigt die Auflösung erst nach der fünften Frage, damit sie dir nicht die Antwort für die nächste Frage verrät.",
+          "Zwei ähnliche Fragen kommen nie am selben Tag dran, etwa „genau 2 Elixier“ und „höchstens 3 Elixier“.",
+          "Gefragt wird nicht nur nach Karten: Es gibt auch Fragen zu Arenen, Weltmeistern und Profis, Teams der Clash Royale League, Städten mit offiziellen Turnieren sowie Streamern und YouTubern. Jeden Tag ist mindestens eine davon dabei. Bei Streamern und YouTubern zählen Follower und Abonnenten mit Stand Dezember 2026, wer knapp unter der Grenze liegt, zählt auch. Zu den Clash-Royale-Streamern gehören auch große Namen, die mit Clash Royale angefangen haben oder es bis heute regelmäßig spielen, etwa Trymacs und TheGrefg.",
+          "Antworten tippst du aus dem Kopf ein und schickst sie mit Enter oder dem Knopf im Feld ab, es gibt keine Vorschläge. Erkannt wird der ganze Name, ein bekanntes Kürzel wie „MK“ oder ein eindeutiger Teil wie „Surgical“, kleine Tippfehler wie „Mohamad“ sind egal. Ein Anfang wie „mo“ reicht nicht. Was Royallion nicht kennt oder was auf mehrere Antworten passt, kostet keinen Versuch.",
+          "Am Ende stehen deine Trophäen, die erreichte Arena, die Auflösung aller fünf Fragen, deine Serie und ein Ergebnis zum Kopieren. Mit Twitch-Login kommst du in die Bestenliste des Tages, spielen kannst du auch ohne.",
+        ]
+      },
+    ]
+  },
+  {
+    date: "02.12.2026",
+    version: "v6.49: Partykeller",
+    sections: [
+      {
+        title: "Partykeller",
+        items: [
+          "Der Illusionswürfel gehört jetzt zum VIP-Pass: Schließen kann ihn, wer als DJ den Pass hat. Steht danach jemand anderes am Pult, kann er weiter die Welten wählen und den Würfel öffnen.",
+          "Auch die Brüste (mit und ohne Nippel-Quasten), der Pimmel zum Ankleben und das aufblasbare Pimmel-Kostüm gibt es jetzt mit dem VIP-Pass. In der Umkleide tragen sie das VIP-Band.",
+          "Die Liste, was der VIP-Pass enthält, ist vollständig: Als DJ löst du damit Illusionswürfel, Fahrt in den Keller, Achterbahn, Kippboden, Tornado, Flut, Lichtgewitter und Überladung aus, dazu kommen 13 VIP-Stücke.",
+        ]
+      },
+    ]
+  },
+  {
     date: "02.12.2026",
     version: "v6.48: Partykeller",
     sections: [

@@ -1,0 +1,9 @@
+weihnachten.glb — Modelle aus dem „Holiday Kit (2.0)“ von Kenney (www.kenney.nl), Lizenz: Creative Commons Zero (CC0)
+http://creativecommons.org/publicdomain/zero/1.0/
+Quelle: https://kenney.nl/assets/holiday-kit
+
+Zusammengefasst zu einer Datei (je Modell ein Wurzelknoten „WX_<name>“, Farbtextur eingebettet), sonst unverändert.
+Verwendet im Partykeller für die Weihnachtsdeko im Dezember (src/pages/Partykeller/scene/festtage3d.js).
+
+Halloween-Deko im Oktober nutzt KayKit „Halloween Bits“ (CC0) aus /media/stream3d/halloween/halloween.glb
+(Lizenz dort: LICENSE_KayKit.txt).

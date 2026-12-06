@@ -10,6 +10,7 @@ import { damageEnemy, enemiesNear, addHazard, addZone, healPlayer } from "./comb
 import { lightning, ring, slash, burst } from "./fx.js";
 import { dist2, clamp } from "./util.js";
 import { collectEnemies } from "./grid.js";
+import { KLINGE_R } from "./procs.js";
 
 const nearHits = [];
 const whipHits = [];
@@ -194,6 +195,25 @@ FIRE.klingensturm = FIRE.wurfstern;
 const ORBITS = { feuerkugeln: true, sonnenkranz: true, kriegsrad: true };
 const AURAS = { glutaura: true, hoellenherz: true };
 
+// Jede kreisende Waffe auf ihrer eigenen Bahn (4.12.2026, Rückmeldung: „die Säge zwischen den kreisenden Feuerbällen
+// erkennt man fast nicht“ — Feuerkugeln 105–180 und Kriegsrad 170–250 lagen oft fast auf demselben Kreis). Von innen
+// nach außen: Orbitalklingen, Feuerkugeln, Sonnenkranz, Kriegsrad. Jede behält ihren Radius aus den Stufen; liegt sie
+// näher als BAHN_ABSTAND an der Bahn darunter, rückt sie nach außen. Abstand mit √Fläche, wie die Größe der Kugeln.
+const BAHN_FOLGE = ["feuerkugeln", "sonnenkranz", "kriegsrad"];
+const BAHN_ABSTAND = { feuerkugeln: 55, sonnenkranz: 55, kriegsrad: 65 };
+export function orbitLane(p, id) {
+  const f = Math.sqrt(p.stats.area);
+  let innen = p.items.orbitalklinge ? KLINGE_R : 0;
+  for (const w of BAHN_FOLGE) {
+    if (!p.weapons[w]) continue;
+    let r = weaponLevel(p, w).r * p.stats.area;
+    if (innen) r = Math.max(r, innen + BAHN_ABSTAND[w] * f);
+    if (w === id) return r;
+    innen = r;
+  }
+  return weaponLevel(p, id).r * p.stats.area;
+}
+
 function pulse(g, l, r) {
   const p = g.player;
   ring(g, p.x, p.y, r, "#9ad1ff", 0.4);
@@ -220,7 +240,7 @@ export function updateWeapons(g, dt) {
     const st = p.weaponState[id] || (p.weaponState[id] = { t: 0 });
     const count = (l.count || 1) + p.stats.weaponCount;
 
-    if (ORBITS[id]) { updateOrbs(g, dt, l, count, st, id === "kriegsrad"); continue; }
+    if (ORBITS[id]) { updateOrbs(g, dt, l, count, st, id === "kriegsrad", orbitLane(p, id)); continue; }
     if (AURAS[id]) { updateAura(g, dt, l, st); continue; }
     if (st.echo > 0) {
       st.echo -= dt;
@@ -238,11 +258,10 @@ export function updateWeapons(g, dt) {
 }
 
 // Kreisende Waffen (Feuerkugeln, Sonnenkranz, Kriegsrad): jede trifft denselben Gegner höchstens alle 0,5 s
-function updateOrbs(g, dt, l, count, st, wheel) {
+function updateOrbs(g, dt, l, count, st, wheel, R) {
   const p = g.player;
   st.angle = (st.angle || 0) + dt * (wheel ? 3.4 : 2.7);
   st.hits = st.hits || new Map();
-  const R = l.r * p.stats.area;
   const hitR = (wheel ? 26 : 18) * Math.sqrt(p.stats.area);
   st.orbs = [];
   for (let i = 0; i < count; i++) {

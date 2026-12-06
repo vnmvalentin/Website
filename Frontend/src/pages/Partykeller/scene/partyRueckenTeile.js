@@ -30,6 +30,8 @@ export function baueRueckenTeile(h) {
     const yA = -0.3;
     const g = gruppe(R, 0, yA, -koerperZ(yA) + 0.03);
     const N = 14;
+    // Katze: schlank, zur Spitze dünner; Fuchs: buschig, in der Mitte am dicksten
+    const dicke = katze ? (k) => 0.048 - 0.02 * k : (k) => 0.05 + 0.11 * Math.sin(Math.min(1, k * 1.05) * Math.PI * 0.92);
     const punkte = Array.from({ length: N }, () => new THREE.Vector3());
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: katze ? 0.55 : 0.95, emissive: katze ? "#1a1a22" : "#5a2408", emissiveIntensity: 0.35 });
     h.mats.add(mat);
@@ -37,15 +39,27 @@ export function baueRueckenTeile(h) {
       punkte: N,
       rund: 10,
       material: mat,
-      // Katze: schlank, zur Spitze dünner; Fuchs: buschig, in der Mitte am dicksten
-      radius: katze ? (k) => 0.048 - 0.02 * k : (k) => 0.05 + 0.11 * Math.sin(Math.min(1, k * 1.05) * Math.PI * 0.92),
+      radius: dicke,
       farbe: katze ? (k) => (k > 0.92 ? "#3a3a44" : "#16151b") : (k) => (k > 0.8 ? "#f6f3ee" : "#d9661e"),
     });
     schwanz.mesh.castShadow = true;
     g.add(schwanz.mesh);
     h.geos.add(schwanz.mesh.geometry);
+    // Im Liegen (Körperachse quer zur Schwerkraft) zeigte der Schwanz nach hinten — also in den Boden: dann liegt er
+    // auf ihm (Boden = tiefster Punkt der Körperkapsel in Richtung der Schwerkraft; Runde 70)
+    const unten = new THREE.Vector3();
+    const inv = new THREE.Matrix4();
+    let liegt = 0;
     laeufe.push((time, dt, ctx) => {
       const geht = ctx.geht ? 1 : 0;
+      R.updateWorldMatrix(true, false);
+      inv.copy(R.matrixWorld).invert();
+      unten.setFromMatrixPosition(R.matrixWorld);
+      unten.y -= 1;
+      unten.applyMatrix4(inv).normalize(); // „unten“ im Raum des Körpers (sein Nullpunkt ist die Mitte)
+      // (quer zur Schwerkraft UND Rücken oder Seite unten — vornübergebeugt beim Twerk zeigt der Schwanz nach oben)
+      liegt += ((Math.abs(unten.y) < 0.5 && unten.z < 0.3 ? 1 : 0) - liegt) * Math.min(1, (dt || 0.016) * 3);
+      const boden = 0.42 + 0.095 * Math.abs(unten.y) - 0.015 - (g.position.x * unten.x + g.position.y * unten.y + g.position.z * unten.z);
       for (let i = 0; i < N; i += 1) {
         const s = i / (N - 1);
         if (katze) {
@@ -56,6 +70,16 @@ export function baueRueckenTeile(h) {
           // buschig nach hinten, leicht nach oben gebogen; beim Gehen etwas höher getragen
           const welle = Math.sin(time * 1.6 - s * 1.9) * 0.18 * s;
           punkte[i].set(welle, -0.12 * s + 0.16 * s * s + geht * 0.1 * s, -0.06 - 0.58 * s);
+        }
+        if (liegt > 0.001) {
+          // statt nach hinten (unter den Körper) zur Seite hinaus — zu der, die oben liegt —, dann auf den Boden; die
+          // Mitte bleibt um die Dicke an dieser Stelle über ihm
+          const p = punkte[i];
+          const hinten = -Math.min(0, p.z) * liegt;
+          p.z += hinten;
+          p.x += hinten * (unten.x > 0 ? -1 : 1);
+          const zuTief = p.dot(unten) - (boden - dicke(s));
+          if (zuTief > 0) p.addScaledVector(unten, -zuTief * liegt);
         }
       }
       schwanz.setze(punkte);

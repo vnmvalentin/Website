@@ -570,6 +570,7 @@ function buildFace(kind) {
     eyes.add(e, p);
   };
   const extra = new THREE.Group(); // blinzelt nicht mit
+  const brille = []; // Gesicht „Brille“: verschwindet unter der Sonnenbrille
   /** Halbbogen: up = ∩ (fröhlich zugekniffen), sonst ∪. tilt kippt den unteren Teil an den Kopf. */
   const arc = (parent, x, y, z, r, tube, up, mat = black) => {
     const m = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 6, 16, Math.PI), mat);
@@ -677,10 +678,12 @@ function buildFace(kind) {
       const rim = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.022, 8, 20), black);
       rim.position.set(x, 0, 0.42);
       extra.add(rim);
+      brille.push(rim);
     }
     const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.022, 0.022), black);
     bridge.position.set(0, 0.02, 0.44);
     extra.add(bridge);
+    brille.push(bridge);
   } else if (kind === 3) {
     for (const x of [-0.16, 0.16]) {
       const brow = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.045, 0.05), black);
@@ -696,7 +699,7 @@ function buildFace(kind) {
       extra.add(half);
     }
   }
-  return { eyes, extra, open: kind === 2 ? 0.42 : 1 };
+  return { eyes, extra, brille, open: kind === 2 ? 0.42 : 1 };
 }
 
 // Muster aus dem Laden (skins.SKIN_MUSTER): der Körper bekommt die Stoff-Abwicklung aus Blobby Volley als Textur —
@@ -742,7 +745,11 @@ export function createAvatar(seat, skin, team = null) {
   const face = buildFace(look.f);
   face.eyes.position.y = 1.84;
   face.extra.position.y = 1.84;
-  inner.add(face.eyes, face.extra);
+  // Die Augen stehen in einer eigenen Hülle: die blendet die Sonnenbrille (Laden-Hut) aus, face.eyes.visible bleibt frei
+  // für Spiele, die die Augen selbst verstecken (Partykeller-Helme)
+  const augenHuelle = new THREE.Group();
+  augenHuelle.add(face.eyes);
+  inner.add(augenHuelle, face.extra);
 
   const hands = [];
   for (const x of [-0.5, 0.5]) {
@@ -862,7 +869,7 @@ export function createAvatar(seat, skin, team = null) {
   // Skelett mit Armen und Beinen: nimmt Körper, Kopf und alles, was daran sitzt, an seine Gelenke (blobRig.js)
   const rig = createBlobRig({
     inner, body, outfit: outfit.group, zubehoer: zubehoer.group, hands, farbe: color, phase: seat * 0.37, kleid: OUTFIT_GLIEDER[look.o] || null,
-    kopfTeile: [head, face.eyes, face.extra, hat.group, crown, outfit.kopf],
+    kopfTeile: [head, augenHuelle, face.extra, hat.group, crown, outfit.kopf],
   });
   let bewegung = { name: 'idle', opts: {} }; // was das Spiel gewählt hat (Sieger tanzen unabhängig davon)
   // Besondere Farben aus dem Laden: Metall glänzt, Regenbogen wandert durch alle Farben (update)
@@ -886,6 +893,12 @@ export function createAvatar(seat, skin, team = null) {
      */
     kopf: head,
     augen: face.eyes,
+    /**
+     * Mund, Wangen, Brille des Gesichts und das Accessoire des Blobs — für Spiele, die die ganze Figur verkleiden
+     * (Partykeller, Ganzkörper-Skin des Betreibers: blendet sie aus und danach wieder ein).
+     */
+    gesichtExtra: face.extra,
+    zubehoer: zubehoer.group,
     /**
      * Körper, Hut und Outfit für Spiele mit eigenen Teilen (Partykeller: Party-Sachen): Was am Körper hängt, wächst
      * mit dem Bauch mit (Kapsel mit Radius 0,46, Mitte im Nullpunkt, vorn ist +z). Hut und Outfit lassen sich
@@ -1013,6 +1026,11 @@ export function createAvatar(seat, skin, team = null) {
         rig.gliedMat.color.setHSL((h + 0.88) % 1, 0.82, 0.58);
       }
       hat.tick?.(time);
+      // Sonnenbrille auf: Augen und die Brille des Gesichts darunter aus — außer ein Spiel hat den Hut ausgeblendet
+      if (hat.ohneAugen) {
+        augenHuelle.visible = !hat.group.visible;
+        for (const b of face.brille) b.visible = augenHuelle.visible;
+      }
       outfit.tick?.(time);
       zubehoer.tick?.(time);
       // getroffen oder im Visier: Augen weit auf; sonst ab und zu blinzeln

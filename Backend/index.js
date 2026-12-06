@@ -468,6 +468,8 @@ app.use("/api/clash/scout", createScoutRouter({
 }));
 // Tagesrunde der CR-Ratespiele: Bestenliste (clashRoyale/daily/, Frontend /clash/heute)
 app.use("/api/clash/heute", require("./clashRoyale/daily/dailyRoutes").createDailyRouter({ requireAuth, optionalAuth }));
+// Royallion: Tagesspiel „Nenne die seltenste Karte“ (clashRoyale/royallion/, Frontend /royallion)
+app.use("/api/clash/royallion", require("./clashRoyale/royallion/routes").createRoyallionRouter({ optionalAuth, STREAMER_TWITCH_ID }));
 // Turniere der CR-Minigames (Plan: docs/clash-royale/PLANUNG_TURNIER.md)
 app.use("/api/clash/tournaments", createTournamentRouter({
   requireAuth, optionalAuth,
@@ -861,7 +863,7 @@ io.on("connection", sicherVerbinden((socket) => {
     // Partykeller — eigener großer Saal mit DJ-Pult und Musik von YouTube (Regeln des Pults: spieleabend/party.js)
     // istVip: VIP-Pass des Partykellers am Twitch-Konto hinter dem Socket (billing/entitlements.js)
     // spielzeit: je aktiver Minute ein Kronkorken (Website-Währung, konto/kronkorken.js; Tagesgrenze beim Konto)
-    registerPartykellerSocket(socket, io, { isAdmin: isClashAdmin, kontoId: getKontoFromSocket(socket)?.kontoId || null, istVip: () => !!clashSocketTwitchId && require("./billing/entitlements").isVip(clashSocketTwitchId), vipMonate: () => (clashSocketTwitchId ? require("./billing/vipTreue").vipMonate(clashSocketTwitchId) : 0), spielzeit: (kontoId) => kontoStore.verdieneKronkorken(kontoId, { quelle: "zeit", spiel: "partykeller", menge: 1 }), ladenBesitz: () => { const k = getKontoFromSocket(socket)?.kontoId; return k ? ladenDienst.besitzImSpiel(k, "partykeller") : []; } });
+    registerPartykellerSocket(socket, io, { isAdmin: isClashAdmin, kontoId: getKontoFromSocket(socket)?.kontoId || null, istVip: () => !!clashSocketTwitchId && require("./billing/entitlements").isVip(clashSocketTwitchId), vipMonate: () => (clashSocketTwitchId ? require("./billing/vipTreue").vipMonate(clashSocketTwitchId) : 0), spielzeit: (kontoId) => kontoStore.verdieneKronkorken(kontoId, { quelle: "zeit", spiel: "partykeller", menge: 1 }), trinkgeld: (kontoId, menge) => kontoStore.verdieneKronkorken(kontoId, { quelle: "trinkgeld", spiel: "partykeller", menge }), ladenBesitz: () => { const k = getKontoFromSocket(socket)?.kontoId; return k ? ladenDienst.besitzImSpiel(k, "partykeller") : []; } });
 
     // Clash Royale „Wer bin ich?“ — 1v1-Klappbrett per Link (clashRoyale/guessWhoRoutes.js)
     registerGuessWhoSocket(socket, io);

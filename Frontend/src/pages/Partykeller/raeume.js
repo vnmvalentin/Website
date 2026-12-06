@@ -1,7 +1,7 @@
 // raeume.js — in welchem Raum eine Stelle liegt (seit Runde 46, 28.11.2026 — Nutzer: „Man kann ganz viele Knöpfe durch
 // Wände bedienen“). Das Fadenkreuz nimmt nur noch Ziele, die im eigenen Raum liegen; wer in einer Tür steht, gehört
 // zu beiden Räumen. Rein, ohne three.js (Prüfung: __tests__/runde46.test.js).
-import { HOF, SPASS, TUER_EINGANG, TUER_HOF, zoneBei } from "./aussen.js";
+import { HOF, NOTAUSGANG, SPASS, TUER_EINGANG, TUER_HOF, zoneBei } from "./aussen.js";
 import { EBENE, VIP_RAEUME, vipTuerZ } from "./ebenen.js";
 import { KLO } from "./klo.js";
 import { FLUR_WAND, TUER_ANBAU, TUER_BILLARD, TUER_EIS, imAnbau, imBillardzimmer, inEisbar } from "./anbau.js";
@@ -42,6 +42,8 @@ export const TUEREN = [
   { x: (TUER_EINGANG.x0 + TUER_EINGANG.x1) / 2, z: TUER_EINGANG.z, a: "saal", b: "strasse" },
   { x: TUER_HOF.x, z: (TUER_HOF.z0 + TUER_HOF.z1) / 2, a: "saal", b: "hof" },
   { x: 23.3, z: 17.7, a: "strasse", b: "festwiese" }, // (Runde 60: das Tor zur Festwiese am rechten Ende des Gehwegs)
+  // (Runde 81: der Notausgang hinten rechts — Mitte zwischen Tür und Zaun, so gehört man an beiden zu Saal und Wiese)
+  { x: (NOTAUSGANG.x0 + NOTAUSGANG.x1) / 2, z: NOTAUSGANG.z - 0.6, a: "saal", b: "festwiese" },
   { x: (SPASS.tuer.x0 + SPASS.tuer.x1) / 2, z: HOF.z0, a: "hof", b: "spass" },
   { x: KLO.x0, z: (KLO.tuer.z0 + KLO.tuer.z1) / 2, a: "saal", b: "klo" },
   { x: 20, z: (TUER_ANBAU.z0 + TUER_ANBAU.z1) / 2, a: "saal", b: "flur" },
